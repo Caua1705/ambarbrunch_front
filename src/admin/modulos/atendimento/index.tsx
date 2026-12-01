@@ -2,8 +2,8 @@
 // e conversa à direita; no celular, uma de cada vez. O atendente automático é o "Assistente virtual" — não é a Júlia do
 // grupo interno. O servidor decide tudo (estado, dono da conversa, janela de 24 h, bloqueios de campanha); a tela só mostra
 // e pede.
-// Uma central de mensagens, não um painel de números: quatro estados (Assistente · Esperando · Equipe · Encerradas) e as
-// conversas esperando a equipe primeiro (o backend ordena). Cardápio e Campanhas abrem em gavetas, com um botão discreto
+// Uma central de mensagens, não um painel de números: duas abas (Todas · Não respondidas) e a lista sempre da conversa
+// mais recente para a mais antiga. Cardápio e Campanhas abrem em gavetas, com um botão discreto
 // cada. A Base de conhecimento e os Cadastros duplicados ficam em Configurações, seção Atendimento; o Atendente, que não
 // entra em Configurações, continua lendo a base por um botão aqui. Não existe mais página Clientes: quem é o contato
 // aparece na ficha da própria conversa.
@@ -120,7 +120,9 @@ export default function Atendimento({ contexto }: { contexto: ContextoPainel }) 
             ) : null}
           </div>
           <Dados consulta={lista} recurso="A caixa de entrada" compacto esqueleto={<div style={{ padding: '16px' }}><Esqueleto linhas={6} altura={36} /></div>}>
-            {(conversas) => {
+            {(recebidas) => {
+              // Sempre da mais recente para a mais antiga, como no Rapidex (o backend põe as "esperando" primeiro; aqui não).
+              const conversas = [...recebidas].sort((a, b) => Date.parse(b.ultima_atividade_em) - Date.parse(a.ultima_atividade_em));
               return conversas.length ? (
                 <ul class="lista" aria-label="Conversas">
                   {conversas.map((c) => (
@@ -150,7 +152,7 @@ export default function Atendimento({ contexto }: { contexto: ContextoPainel }) 
               confirmar={confirmar}
             />
           ) : (
-            <Vazio icone={<MessageSquareOff aria-hidden="true" />} titulo="Escolha uma conversa">As conversas esperando a equipe aparecem primeiro.</Vazio>
+            <Vazio icone={<MessageSquareOff aria-hidden="true" />} titulo="Escolha uma conversa">A mais recente aparece no topo da lista.</Vazio>
           )}
         </div>
       </div>
