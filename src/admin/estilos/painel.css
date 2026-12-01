@@ -1947,68 +1947,89 @@ button.lista__item {
   background: #fff;
 }
 
-/* Conversa (Atendimento) */
+/* Conversa (Atendimento) — tela cheia, no desenho da tela de Conversas do Rapidex (30/11/2026): sem cartão nem margens,
+   a lista à esquerda e a conversa à direita separadas por uma divisória discreta; cada coluna rola sozinha e a caixa de
+   resposta fica fixa embaixo. */
+.conteudo[data-modulo='atendimento'] {
+  max-width: none;
+  padding: 0;
+  gap: 0;
+}
 .caixa {
   display: grid;
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  min-height: calc(100dvh - var(--topo) - 220px);
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  height: calc(100dvh - var(--topo));
+  min-height: 420px;
+  background: var(--superficie);
   overflow: hidden;
 }
 .caixa__lista {
+  min-height: 0;
   border-right: 1px solid var(--borda);
   overflow-y: auto;
-  max-height: calc(100dvh - var(--topo) - 220px);
+  overscroll-behavior: contain;
 }
 .caixa__conversa {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-height: calc(100dvh - var(--topo) - 220px);
+  min-height: 0;
+}
+.caixa__conversa > .estado {
+  margin: auto;
 }
 .mensagens {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--e-5);
+  overscroll-behavior: contain;
+  padding: var(--e-5) var(--e-6);
   display: flex;
   flex-direction: column;
-  gap: var(--e-2);
-  background: var(--superficie-2);
+  gap: var(--e-3);
+  background: var(--superficie);
 }
+/* Balões simples: cliente à esquerda (branco com borda), o que sai à direita (cinza quente, sem borda); a equipe no
+   rosado da marca. Horário no canto de baixo, à direita. */
 .msg {
-  max-width: min(560px, 82%);
-  padding: var(--e-2) var(--e-3);
-  border-radius: var(--r-l);
+  align-self: flex-start;
+  max-width: min(560px, 78%);
+  padding: 10px var(--e-3) 8px;
+  border-radius: var(--r-m);
   background: var(--superficie);
   border: 1px solid var(--borda);
   font-size: var(--t-m);
+  line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .msg--saida {
   align-self: flex-end;
-  background: var(--marca-suave);
+  background: var(--afundado);
   border-color: transparent;
+}
+.msg--equipe {
+  background: var(--marca-suave);
 }
 .msg__meta {
   display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--e-2);
-  margin-top: 4px;
-  font-size: 11px;
+  margin-top: 6px;
+  font-size: var(--t-xs);
   color: var(--texto-3);
   align-items: center;
 }
 .msg__autor {
-  font-size: 11px;
+  font-size: var(--t-s);
   font-weight: 600;
   color: var(--texto-2);
-  margin-bottom: 2px;
+  margin-bottom: 4px;
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
-}
-.msg__autor svg {
-  width: 12px;
-  height: 12px;
 }
 .msg--falha {
   border-color: var(--perigo);
@@ -2016,10 +2037,6 @@ button.lista__item {
 @media (max-width: 860px) {
   .caixa {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .caixa__lista,
-  .caixa__conversa {
-    max-height: none;
   }
   .caixa[data-aberta='1'] .caixa__lista {
     display: none;
@@ -2031,7 +2048,10 @@ button.lista__item {
     border-right: 0;
   }
   .mensagens {
-    min-height: 50dvh;
+    padding: var(--e-4);
+  }
+  .msg {
+    max-width: 88%;
   }
 }
 
@@ -2776,177 +2796,87 @@ button.ambiente-reservas__item:hover {
   }
 }
 
-/* Atendimento: central de conversas -------------------------------------------------------------------------------- */
-.caixa {
-  min-height: calc(100dvh - var(--topo) - 64px);
-}
-.caixa__lista,
-.caixa__conversa {
-  max-height: calc(100dvh - var(--topo) - 64px);
-}
+/* Atendimento: lista de conversas (30/11/2026, desenho do Rapidex) -------------------------------------------------- */
+/* Topo da lista: filtros em linha (abas com sublinhado) acima da busca; avisos e falhas só quando existem. */
 .caixa__filtros {
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--e-2);
-  padding: var(--e-3);
+  gap: var(--e-3);
+  padding: var(--e-3) var(--e-4);
   background: var(--superficie);
   border-bottom: 1px solid var(--borda);
 }
-.caixa__filtros .segmentado {
-  width: 100%;
-}
-.caixa__filtros .segmentado button {
-  flex: 1;
-  justify-content: center;
-  padding-inline: var(--e-2);
-}
-.caixa__extras {
+.caixa__abas {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--e-2);
-  flex-wrap: wrap;
-  min-height: 24px;
-}
-.contador {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--r-pilula);
-  background: var(--marca);
-  color: var(--marca-contraste);
-  font-size: 11px;
-  font-weight: 700;
-}
-.link--discreto {
-  font-size: var(--t-xs);
-  font-weight: 600;
-  color: var(--texto-2);
-  text-decoration: none;
-}
-.link--discreto:hover,
-.link--discreto[aria-pressed='true'] {
-  color: var(--marca-texto);
-  text-decoration: underline;
-}
-.pilula--perigo {
-  background: var(--perigo-suave);
-  color: var(--perigo);
-  border-color: color-mix(in srgb, var(--perigo) 25%, transparent);
-}
-.pilula--perigo:hover {
-  border-color: var(--perigo);
-}
-.conversa-item {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
   gap: var(--e-3);
-  width: 100%;
-  padding: var(--e-3) var(--e-4);
-  border: 0;
-  border-bottom: 1px solid var(--borda);
-  background: none;
-  text-align: left;
-  cursor: pointer;
-  color: var(--texto-2);
+  margin-bottom: -4px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.conversa-item:hover {
-  background: var(--sobre-hover);
+.caixa__abas::-webkit-scrollbar {
+  display: none;
 }
-.conversa-item--ativa,
-.conversa-item--ativa:hover {
-  background: var(--marca-suave);
-}
-.conversa-item--ativa::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--marca);
-}
-.conversa-item .avatar {
-  margin-top: 2px;
-}
-.conversa-item__texto {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-.conversa-item__topo {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--e-2);
-}
-.conversa-item__topo strong {
-  color: var(--texto);
-  font-weight: 550;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.conversa-item__topo .fraco {
+.caixa__abas button {
   flex: none;
-  font-size: var(--t-xs);
-}
-.conversa-item__ultima {
-  font-size: var(--t-s);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.conversa-item--nova .conversa-item__topo strong {
-  font-weight: 700;
-}
-.conversa-item--nova .conversa-item__ultima {
-  color: var(--texto);
-}
-.conversa-item__estado {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 4px;
+  min-height: 34px;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--texto-2);
+  font: inherit;
+  font-size: var(--t-m);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.conversa-item__ponto {
-  position: absolute;
-  right: var(--e-4);
-  bottom: 16px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--marca);
+.caixa__abas button:hover {
+  color: var(--texto);
 }
-@media (max-width: 860px) {
-  .caixa__lista,
-  .caixa__conversa {
-    max-height: none;
-  }
+.caixa__abas button[aria-pressed='true'] {
+  color: var(--texto);
+  font-weight: 600;
+  border-bottom-color: var(--marca);
 }
-
-/* Atendimento: central única (02/11) — estados, ficha, nova conversa e gavetas da gerência ---------------------------- */
-/* Cinco filtros não cabem numa linha da coluna (nem no celular): quebram em duas, sem rolagem escondida. */
-.caixa__filtros .segmentado {
-  flex-wrap: wrap;
-  overflow: visible;
+.caixa__abas button:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
 }
-.caixa__filtros .segmentado button {
-  flex: 1 0 auto;
-}
-.caixa__acoes {
+.caixa__busca {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--e-2);
+  gap: var(--e-1);
+}
+.caixa__busca .entrada-grupo {
+  flex: 1;
+  min-width: 0;
+}
+.caixa__falhas {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--perigo);
+  font: inherit;
+  font-size: var(--t-s);
+  font-weight: 600;
+  cursor: pointer;
+}
+.caixa__falhas:hover {
+  text-decoration: underline;
+}
+.caixa__falhas svg {
+  width: 14px;
+  height: 14px;
 }
 .caixa__aviso {
   display: flex;
@@ -2971,64 +2901,233 @@ button.ambiente-reservas__item:hover {
   background: var(--perigo-suave);
   color: var(--perigo);
 }
-.conversa-item--esperando::before {
+.contador {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pilula);
+  background: var(--marca);
+  color: var(--marca-contraste);
+  font-size: 11px;
+  font-weight: 700;
+}
+.link--discreto {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--texto-2);
+  text-decoration: none;
+}
+.link--discreto:hover,
+.link--discreto[aria-pressed='true'] {
+  color: var(--marca-texto);
+  text-decoration: underline;
+}
+
+/* Item: nome e horário na primeira linha; prévia e não lidas na segunda. Sem avatar nem faixa colorida: o estado aparece
+   em texto pequeno ao lado do horário (Esperando no tom de atenção). A selecionada ganha o fundo rosado da marca. */
+.conversa-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px var(--e-4);
+  border: 0;
+  border-bottom: 1px solid var(--borda);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--texto-2);
+  font: inherit;
+}
+.conversa-item:hover {
+  background: var(--sobre-hover);
+}
+.conversa-item:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+}
+.conversa-item--ativa,
+.conversa-item--ativa:hover {
+  background: var(--marca-suave);
+}
+.conversa-item--ativa::before {
   content: '';
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
-  width: 3px;
-  background: var(--atencao);
-}
-.conversa-item--esperando.conversa-item--ativa::before {
+  width: 2px;
   background: var(--marca);
 }
-.conversa-item__ultima .fraco {
-  color: var(--texto-3);
-}
-.conversa-item__conta {
-  position: absolute;
-  right: var(--e-4);
-  bottom: 14px;
-}
-.conversa__topo {
+.conversa-item__topo,
+.conversa-item__linha {
   display: flex;
   align-items: center;
   gap: var(--e-2);
-  padding: var(--e-3) var(--e-4);
-  border-bottom: 1px solid var(--borda);
-}
-.conversa__quem {
   min-width: 0;
-  flex: 1;
 }
-.conversa__quem h3 {
-  font-size: 15px;
+.conversa-item__topo strong {
+  min-width: 0;
+  color: var(--texto);
+  font-size: var(--t-m);
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.conversa__barra {
+.conversa-item__topo .etiqueta {
+  flex: none;
+}
+.conversa-item__meta {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--e-2);
+  margin-left: auto;
+  font-size: var(--t-xs);
+  color: var(--texto-3);
+}
+.conversa-item__situacao {
+  font-weight: 600;
+}
+.conversa-item__situacao--atencao {
+  color: var(--atencao);
+}
+.conversa-item__ultima {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-s);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conversa-item__ultima .fraco {
+  color: var(--texto-3);
+}
+.conversa-item--nova .conversa-item__ultima {
+  color: var(--texto);
+}
+.conversa-item__conta {
+  flex: none;
+}
+
+/* Conversa aberta: cabeçalho único (nome; telefone e estado embaixo; controles à direita) ------------------------- */
+.conversa__topo {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--e-2);
-  padding: var(--e-2) var(--e-4);
+  gap: var(--e-2) var(--e-3);
+  padding: var(--e-3) var(--e-6);
   border-bottom: 1px solid var(--borda);
-  background: var(--superficie);
+}
+.conversa__quem {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.conversa__quem h3 {
+  font-size: var(--t-l);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conversa__dados {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px var(--e-3);
+  margin-top: 4px;
+  font-size: var(--t-s);
+  color: var(--texto-2);
+}
+.conversa__telefone {
+  color: var(--texto-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.conversa__telefone:hover {
+  color: var(--marca-texto);
+}
+.conversa__estado {
+  padding: 1px var(--e-2);
+  border-radius: var(--r-s);
+  background: var(--afundado);
+  color: var(--texto-2);
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+.conversa__estado[data-tom='atencao'] {
+  background: var(--atencao-suave);
+  color: var(--atencao);
+}
+.conversa__controles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--e-1) var(--e-2);
+  margin-left: auto;
+}
+.conversa__extras {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 .conversa__motivo {
-  padding: var(--e-2) var(--e-4);
+  padding: 6px var(--e-6);
   border-bottom: 1px solid var(--borda);
-  font-size: var(--t-s);
+  font-size: var(--t-xs);
 }
 .conversa__resposta {
-  padding: var(--e-3) var(--e-4);
+  padding: var(--e-3) var(--e-6) var(--e-4);
   border-top: 1px solid var(--borda);
   background: var(--superficie);
 }
+.conversa__resposta > p {
+  font-size: var(--t-s);
+}
 .conversa__resposta .aviso .btn {
   margin-top: var(--e-2);
+}
+.conversa__escrever {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--e-2);
+}
+.conversa__escrever .area {
+  flex: 1;
+  min-width: 0;
+  min-height: 64px;
+  max-height: 180px;
+  resize: vertical;
+}
+@media (max-width: 860px) {
+  .conversa__topo {
+    padding: var(--e-2) var(--e-4);
+  }
+  .caixa__filtros {
+    padding-inline: var(--e-3);
+  }
+  .conversa__quem {
+    flex-basis: 0;
+  }
+  .conversa__controles {
+    order: 2;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .conversa__controles .interruptor {
+    margin-right: auto;
+  }
+  .conversa__motivo,
+  .conversa__resposta {
+    padding-inline: var(--e-4);
+  }
+  .conversa__escrever .area {
+    min-height: 48px;
+  }
 }
 
 /* Interruptor (role="switch"): o assistente ligado ou desligado nesta conversa */
@@ -3082,24 +3181,15 @@ button.ambiente-reservas__item:hover {
   transition: transform var(--anim);
 }
 .interruptor[aria-checked='true'] .interruptor__trilho {
-  background: var(--info);
+  background: var(--ok);
 }
 .interruptor[aria-checked='true'] .interruptor__bola {
   transform: translateX(14px);
 }
 
-/* Balões: assistente, campanha, automação e o que saiu por outros caminhos (reserva, Clube, botões) */
-.msg--robo {
-  background: var(--info-suave);
-}
-.msg--campanha,
-.msg--automacao {
-  background: var(--caramelo-suave);
-}
+/* Balões: assistente, campanha e automação no mesmo cinza da saída (o rótulo diz quem foi); o que saiu por outros
+   caminhos (reserva, Clube, botões) no mesmo balão, com o texto um tom mais apagado. */
 .msg--externa {
-  background: var(--superficie);
-  border: 1px dashed var(--borda-forte);
-  font-size: var(--t-s);
   color: var(--texto-2);
 }
 .msg__autor .etiqueta {

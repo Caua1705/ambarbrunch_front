@@ -107,6 +107,15 @@ export function relativo(i: string | null | undefined): string {
   return dataHora(i);
 }
 
+/** Horário curto de lista de conversas: "16:52" (hoje), "Ontem" ou "25 nov". */
+export function quandoCurto(i: string | null | undefined): string {
+  if (!i) return VAZIO;
+  const dia = isoEm(new Date(i).getTime());
+  if (dia === hojeISO()) return horaDe(i);
+  if (dia === somarDias(hojeISO(), -1)) return 'Ontem';
+  return dataCurta(dia);
+}
+
 /** Data de hoje em Fortaleza, "AAAA-MM-DD". */
 export function hojeISO(): string {
   return isoEm(Date.now());

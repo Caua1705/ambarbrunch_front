@@ -649,12 +649,39 @@ button.op-secoes__item {
   color: var(--marca);
 }
 
-/* Conversas dentro do Modo Operação: a caixa ocupa a altura que sobra abaixo do cabeçalho e das seções. */
-.op-conversas .caixa {
-  min-height: calc(100dvh - 210px);
+/* Conversas dentro do Modo Operação (30/11/2026): a página vira uma coluna da altura da tela e a caixa ocupa, de ponta a
+   ponta, o que sobra abaixo do cabeçalho e das seções — a lista e o histórico rolam sozinhos, a resposta fica à vista. */
+body.op:has(.op-conversas) {
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-.op-conversas .caixa__lista {
-  max-height: calc(100dvh - 210px);
+body.op:has(.op-conversas) .faixa-demo,
+body.op:has(.op-conversas) .faixa-teste,
+body.op:has(.op-conversas) .op-topo,
+body.op:has(.op-conversas) .op-secoes {
+  flex: none;
+}
+.op-conteudo:has(> .op-conversas) {
+  flex: 1;
+  min-height: 0;
+  max-width: none;
+  padding: var(--e-3) 0 env(safe-area-inset-bottom);
+  gap: 0;
+}
+.op-conversas {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.op-conversas .caixa {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border-top: 1px solid var(--borda);
 }
 
 /* Ponto: Registrar ponto | Checklist de abertura -------------------------------------------------------------------- */

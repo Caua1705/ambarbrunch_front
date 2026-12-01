@@ -15,11 +15,11 @@ import { Search, Inbox, MessageSquareOff, BookOpen, BotOff, CloudOff, AlertCircl
 import type { ContextoPainel } from '../../lib/sessao';
 import { useConsulta } from '../../lib/consulta';
 import { atendimento } from '../../lib/api/atendimento-clube';
-import { telefone, relativo, plural } from '../../lib/formato';
+import { telefone, relativo, plural, quandoCurto, dataHora } from '../../lib/formato';
 import { lerParam, gravarParams } from '../../lib/rotas';
 import { pode } from '../../lib/permissoes';
 import { Raiz, Gaveta, useConfirmacao } from '../../ui/camadas';
-import { Botao, Segmentado, Situacao, Etiqueta } from '../../ui/base';
+import { Botao, Etiqueta } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import type { ConversaResumo, EstadoConversa } from '../../lib/tipos/atendimento-clube';
 import { ESTADO, PREFIXO_ORIGEM } from './comum';
@@ -35,6 +35,12 @@ import { Oportunidades } from './Evento';
 type Filtro = 'todas' | 'esperando' | 'atendimento' | 'encerrada';
 type Gestao = 'cardapio' | 'campanhas' | 'conhecimento' | null;
 const EM_ATENDIMENTO: EstadoConversa[] = ['automatico', 'em_atendimento'];
+const FILTROS: { valor: Filtro; rotulo: string }[] = [
+  { valor: 'todas', rotulo: 'Todas' },
+  { valor: 'esperando', rotulo: 'Pendentes' },
+  { valor: 'atendimento', rotulo: 'Em atendimento' },
+  { valor: 'encerrada', rotulo: 'Encerradas' },
+];
 
 /** Filtro da URL, aceitando os nomes antigos (links do sino e favoritos de antes). */
 function filtroInicial(): Filtro {
@@ -82,7 +88,7 @@ export default function Atendimento({ contexto }: { contexto: ContextoPainel }) 
 
   return (
     <Raiz>
-      <div class="cartao caixa" data-aberta={aberta ? '1' : undefined}>
+      <div class="caixa" data-aberta={aberta ? '1' : undefined}>
         <div class="caixa__lista">
           <div class="caixa__filtros">
             {config && !config.assistente_ativo && (
@@ -91,34 +97,32 @@ export default function Atendimento({ contexto }: { contexto: ContextoPainel }) 
             {config && !config.envio_configurado && (
               <p class="caixa__aviso caixa__aviso--perigo" role="note"><CloudOff aria-hidden="true" /> Envio pelo WhatsApp não configurado no servidor (respostas não saem).</p>
             )}
-            <div class="entrada-grupo">
-              <Search aria-hidden="true" />
-              <input class="entrada" type="search" placeholder="Nome ou telefone" aria-label="Buscar conversa" value={busca} onInput={(e) => setBusca(e.currentTarget.value)} />
+            {/* Filtros em linha, como abas (Encerradas volta para Todas quando clicada de novo). */}
+            <div class="caixa__abas" role="group" aria-label="Filtrar conversas">
+              {FILTROS.map((f) => (
+                <button
+                  key={f.valor}
+                  type="button"
+                  aria-pressed={filtro === f.valor}
+                  title={f.valor === 'atendimento' ? 'Com o assistente virtual ou com alguém da equipe' : undefined}
+                  onClick={() => setFiltro(f.valor === 'encerrada' && filtro === 'encerrada' ? 'todas' : f.valor)}
+                >
+                  {f.rotulo}
+                  {f.valor === 'esperando' && r?.por_estado?.esperando ? <span class="contador">{r.por_estado.esperando}</span> : null}
+                </button>
+              ))}
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <div style={{ flex: 1, minWidth: 0 }}><Segmentado
-                rotulo="Filtrar conversas"
-                valor={filtro === 'encerrada' ? ('' as Filtro) : filtro}
-                aoMudar={setFiltro}
-                opcoes={[
-                  { valor: 'todas', rotulo: 'Todas' },
-                  { valor: 'esperando', rotulo: <>Pendentes{r?.por_estado?.esperando ? <span class="contador">{r.por_estado.esperando}</span> : null}</> },
-                  { valor: 'atendimento', rotulo: <span title="Com o assistente virtual ou com alguém da equipe">Em atendimento</span> },
-                ]}
-              /></div>
-              <button type="button" style={{ background: "none", border: 0, padding: "4px 2px", font: "inherit", fontSize: "var(--t-s)", cursor: "pointer", whiteSpace: "nowrap", color: filtro === "encerrada" ? "var(--marca-texto)" : "var(--texto-3)", fontWeight: filtro === "encerrada" ? 600 : 400, textDecoration: filtro === "encerrada" ? "underline" : "none" }} class={`caixa__secundario${filtro === 'encerrada' ? ' caixa__secundario--ativo' : ''}`} aria-pressed={filtro === 'encerrada'} onClick={() => setFiltro(filtro === 'encerrada' ? 'todas' : 'encerrada')}>
-                Encerradas
-              </button>
-              {!veCampanhas && <Botao tamanho="p" variante="fantasma" so_icone aria-label="Base de conhecimento" title="Base de conhecimento" icone={<BookOpen aria-hidden="true" />} onClick={() => setGestao("conhecimento")} />}
+            <div class="caixa__busca">
+              <div class="entrada-grupo">
+                <Search aria-hidden="true" />
+                <input class="entrada" type="search" placeholder="Buscar por nome ou telefone" aria-label="Buscar conversa" value={busca} onInput={(e) => setBusca(e.currentTarget.value)} />
+              </div>
+              {!veCampanhas && <Botao tamanho="p" variante="fantasma" so_icone aria-label="Base de conhecimento" title="Base de conhecimento" icone={<BookOpen aria-hidden="true" />} onClick={() => setGestao('conhecimento')} />}
             </div>
             {r?.falhas_de_envio_24h ? (
-              <div class="caixa__extras">
-                {r?.falhas_de_envio_24h ? (
-                  <button type="button" class="pilula pilula--perigo" onClick={() => setVerFalhas(true)}>
-                    <MessageSquareOff aria-hidden="true" /> {plural(r.falhas_de_envio_24h, 'falha de envio', 'falhas de envio')} (24 h)
-                  </button>
-                ) : null}
-              </div>
+              <button type="button" class="caixa__falhas" onClick={() => setVerFalhas(true)}>
+                <MessageSquareOff aria-hidden="true" /> {plural(r.falhas_de_envio_24h, 'falha de envio', 'falhas de envio')} (24 h)
+              </button>
             ) : null}
           </div>
           <Dados consulta={lista} recurso="A caixa de entrada" compacto esqueleto={<div style={{ padding: '16px' }}><Esqueleto linhas={6} altura={36} /></div>}>
@@ -170,12 +174,21 @@ export default function Atendimento({ contexto }: { contexto: ContextoPainel }) 
   );
 }
 
+/** Estado na lista, discreto: só o que pede atenção (esperando), quem atende e as encerradas. Com o assistente, nada. */
+function situacaoNaLista(c: ConversaResumo): { texto: string; tom: 'atencao' | 'fraco' } | null {
+  if (c.estado === 'esperando') return { texto: 'Esperando', tom: 'atencao' };
+  if (c.estado === 'em_atendimento') return { texto: c.atendente_nome?.split(' ')[0] ?? 'Equipe', tom: 'fraco' };
+  if (c.estado === 'encerrada') return { texto: 'Encerrada', tom: 'fraco' };
+  return null;
+}
+
 function ItemConversa({ c, ativa, evento, aoAbrir }: { c: ConversaResumo; ativa: boolean; evento: boolean; aoAbrir: () => void }) {
-  const estado = ESTADO[c.estado] ?? ESTADO.automatico;
   const esperando = c.estado === 'esperando';
   // Não respondidas: só o que importa agora (numa conversa encerrada, não cobra ninguém).
   const pendentes = c.estado !== 'encerrada' ? c.nao_respondidas : 0;
   const prefixo = c.ultima_origem && c.ultima_origem !== 'cliente' ? PREFIXO_ORIGEM[c.ultima_origem] : '';
+  const situacao = situacaoNaLista(c);
+  const rotuloEstado = ESTADO[c.estado]?.rotulo;
   return (
     <button
       type="button"
@@ -184,28 +197,32 @@ function ItemConversa({ c, ativa, evento, aoAbrir }: { c: ConversaResumo; ativa:
       aria-current={ativa ? 'true' : undefined}
       data-estado={c.estado}
     >
-      <span class="avatar" aria-hidden="true">{(c.nome_contato ?? '?').slice(0, 1).toUpperCase()}</span>
-      <span class="conversa-item__texto">
-        <span class="conversa-item__topo">
-          <strong>{c.nome_contato || telefone(c.telefone_e164)}</strong>
-          <span class="fraco">{relativo(c.ultima_atividade_em)}</span>
+      <span class="conversa-item__topo">
+        <strong>{c.nome_contato || telefone(c.telefone_e164)}</strong>
+        {/* Evento esperando a equipe é a prioridade comercial: a etiqueta ganha o tom de atenção. */}
+        {evento && <Etiqueta tom={esperando ? 'atencao' : 'neutro'} icone={<PartyPopper aria-hidden="true" />}>Evento</Etiqueta>}
+        <span class="conversa-item__meta">
+          {situacao && (
+            <span class={`conversa-item__situacao conversa-item__situacao--${situacao.tom}`} title={c.estado === 'em_atendimento' ? `Com ${c.atendente_nome ?? 'a equipe'}` : rotuloEstado}>
+              {situacao.texto}
+            </span>
+          )}
+          {!situacao && rotuloEstado && <span class="sr">{rotuloEstado}</span>}
+          <span class="conversa-item__quando" title={dataHora(c.ultima_atividade_em)}>{quandoCurto(c.ultima_atividade_em)}</span>
         </span>
+      </span>
+      <span class="conversa-item__linha">
         <span class="conversa-item__ultima">
           {prefixo && <span class="fraco">{prefixo}</span>}
           {c.ultima_mensagem ?? 'Sem mensagens'}
         </span>
-        <span class="conversa-item__estado">
-          <Situacao tom={estado.tom}>{c.estado === 'em_atendimento' && c.atendente_nome ? c.atendente_nome : estado.rotulo}</Situacao>
-          {/* Evento esperando a equipe é a prioridade comercial: a etiqueta ganha o tom de atenção. */}
-          {evento && <Etiqueta tom={esperando ? 'atencao' : 'neutro'} icone={<PartyPopper aria-hidden="true" />}>Evento</Etiqueta>}
-        </span>
+        {pendentes > 0 && (
+          <span class="contador conversa-item__conta" title={plural(pendentes, 'mensagem sem resposta', 'mensagens sem resposta')}>
+            {pendentes > 99 ? '99+' : pendentes}
+            <span class="sr"> {pendentes === 1 ? 'mensagem sem resposta' : 'mensagens sem resposta'}</span>
+          </span>
+        )}
       </span>
-      {pendentes > 0 && (
-        <span class="contador conversa-item__conta" title={plural(pendentes, 'mensagem sem resposta', 'mensagens sem resposta')}>
-          {pendentes > 99 ? '99+' : pendentes}
-          <span class="sr"> {pendentes === 1 ? 'mensagem sem resposta' : 'mensagens sem resposta'}</span>
-        </span>
-      )}
     </button>
   );
 }
