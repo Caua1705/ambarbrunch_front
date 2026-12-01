@@ -1,28 +1,26 @@
-// Conversa aberta: um cabeçalho só (nome, telefone que liga, estado e, à direita, assistente ligado/desligado, assumir,
-// assumir no lugar, encerrar, ficha do contato e, no menu "…", enviar template e follow-up), a linha do tempo única e a
-// caixa de resposta fixa embaixo. Desenho simples, no modelo da tela de Conversas do Rapidex (30/11/2026).
+// Conversa aberta, no modelo da tela de Conversas do Rapidex (30/11/2026): cabeçalho limpo (nome; telefone que liga e
+// estado; à direita, só o assistente ligado/desligado), a linha do tempo única e a caixa de resposta fixa embaixo, com o
+// aviso de que responder assume a conversa e até quando a janela de 24 h deixa responder. Sem botões de assumir, encerrar,
+// ficha ou menu "…" (pedido do responsável): responder já assume; "Assumir no lugar" só aparece, como link, quando outra
+// pessoa está atendendo; fora da janela, "Enviar template" aparece no aviso da caixa de resposta.
 // Linha do tempo: as mensagens da conversa (cliente, assistente, equipe, campanha, automação) intercaladas por horário com
 // as que saíram por outros caminhos (templates de reserva e do Clube, respostas automáticas dos botões), estas só leitura.
 // Mídia (imagem, áudio, documento) vem pela ponte do painel com o login, carregada só quando aparece na tela.
 // Um controle só para o assistente: ligar = devolver ao assistente (vale para o que o cliente escrever depois); desligar =
 // a conversa vai para "Esperando". Responder também desliga o assistente (o backend faz isso ANTES do envio).
 // Evento: com oportunidade (aberta ou a última), a ficha fica na coluna lateral (tela larga) ou numa faixa que abre a gaveta
-// (tablet e celular); sem evento aberto, "Registrar evento" no menu "…". O status comercial não muda o estado da conversa.
+// (tablet e celular). O status comercial não muda o estado da conversa.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import {
-  Send, ArrowLeft, Hand, CheckCheck, AlertCircle, Clock, Mic, ArrowLeftRight,
-  Ellipsis, MessageSquarePlus, Bell, BellOff, Contact, FileText, ImageOff, PartyPopper,
-} from 'lucide-preact';
+import { ArrowLeft, AlertCircle, Clock, Mic, MessageSquarePlus, FileText, ImageOff, PartyPopper } from 'lucide-preact';
 import { useConsulta, invalidar } from '../../lib/consulta';
 import { atendimento, urlMidia } from '../../lib/api/atendimento-clube';
 import { ErroApi } from '../../lib/api/cliente';
-import { telefone, horaDe, dataHora } from '../../lib/formato';
-import { Gaveta, Suspenso, avisar, avisarErro, type useConfirmacao } from '../../ui/camadas';
+import { telefone, horaDe, dataHora, diaEHora } from '../../lib/formato';
+import { Gaveta, avisar, avisarErro, type useConfirmacao } from '../../ui/camadas';
 import { Botao, Aviso, Etiqueta } from '../../ui/base';
 import { Esqueleto, Falha } from '../../ui/estados';
 import type { ConversaDetalhe, MensagemExterna, MensagemPainel } from '../../lib/tipos/atendimento-clube';
-import { ESTADO, TEXTO_MAX, erroMetaLegivel, motivoHumano, mensagemDeEnvio } from './comum';
-import { Contato } from './Contato';
+import { ESTADO, TEXTO_MAX, erroMetaLegivel, mensagemDeEnvio } from './comum';
 import type { DestinoInicial } from './NovaConversa';
 import { FaixaEvento, FichaEvento, RegistrarEvento, useOpcoesEventos } from './Evento';
 
@@ -61,7 +59,6 @@ export function Conversa({ id, meuId, assistenteAtivo, eventos, podeMudarStatus,
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
-  const [verContato, setVerContato] = useState(false);
   const [verEvento, setVerEvento] = useState(false);
   const [registrar, setRegistrar] = useState(false);
   const opcoesEventos = useOpcoesEventos(eventos);
@@ -72,7 +69,6 @@ export function Conversa({ id, meuId, assistenteAtivo, eventos, podeMudarStatus,
     setAnteriores([]);
     setSemMais(false);
     setTexto('');
-    setVerContato(false);
     setVerEvento(false);
     setRegistrar(false);
   }, [id]);
@@ -204,51 +200,8 @@ export function Conversa({ id, meuId, assistenteAtivo, eventos, podeMudarStatus,
             <span class="interruptor__trilho" aria-hidden="true"><span class="interruptor__bola" /></span>
             <span>{c.assistente_ligado ? 'ligado' : 'desligado'}</span>
           </button>
-          {semDono && c.modo !== 'encerrada' && (
-            <Botao tamanho="p" variante={c.estado === 'esperando' ? 'primario' : 'secundario'} icone={<Hand aria-hidden="true" />} carregando={ocupado === 'assumir'} disabled={!!ocupado} onClick={() => acao('assumir', () => atendimento.assumir(id), 'Você assumiu a conversa. O assistente está desligado nela.')}>
-              Assumir
-            </Botao>
-          )}
-          {deOutro && (
-            <Botao tamanho="p" icone={<ArrowLeftRight aria-hidden="true" />} onClick={() => confirmar({ titulo: `Assumir a conversa no lugar de ${c.atendente_nome ?? 'outra pessoa'}?`, texto: 'A conversa passa para você; quem atendia deixa de responder por ela.', confirmar: 'Assumir no lugar', acao: async () => { try { await atendimento.assumir(id, true); } catch (e) { comMensagem(e); } finally { invalidar('atendimento'); } }, sucesso: 'Conversa transferida para você.' })}>
-              Assumir no lugar{c.atendente_nome ? ` de ${c.atendente_nome.split(' ')[0]}` : ''}
-            </Botao>
-          )}
-          {c.modo !== 'encerrada' && (
-            <Botao tamanho="p" icone={<CheckCheck aria-hidden="true" />} aria-label="Encerrar conversa" onClick={() => confirmar({ titulo: 'Encerrar esta conversa?', texto: 'Ela sai da fila e o assistente descarta o que ia responder. Se o cliente escrever de novo, a conversa reabre.', confirmar: 'Encerrar', acao: async () => { try { await atendimento.encerrar(id); } finally { invalidar('atendimento'); } }, sucesso: 'Conversa encerrada.' })}>
-              <span class="so-desktop">Encerrar</span>
-            </Botao>
-          )}
-        </div>
-        {/* Ficha e "…" à parte: no celular ficam na linha do nome, e os controles acima descem para a linha de baixo. */}
-        <div class="conversa__extras">
-          <Botao tamanho="p" variante="fantasma" so_icone icone={<Contact aria-hidden="true" />} aria-label="Ficha do contato" title="Ficha do contato" onClick={() => setVerContato(true)} />
-          <Suspenso rotulo="Mais ações da conversa" gatilho={(p) => <Botao tamanho="p" variante="fantasma" so_icone icone={<Ellipsis aria-hidden="true" />} {...p} />}>
-            {(fechar) => (
-              <>
-                <button type="button" class="suspenso__item" role="menuitem" onClick={() => { fechar(); aoEnviarTemplate({ telefone: c.telefone_e164, nome: c.nome_contato ?? undefined, conversaId: c.id }); }}>
-                  <MessageSquarePlus aria-hidden="true" /> Enviar template
-                </button>
-                <button
-                  type="button"
-                  class="suspenso__item"
-                  role="menuitem"
-                  onClick={() => {
-                    fechar();
-                    acao('followup', () => atendimento.followup(id, c.followup_desligado), c.followup_desligado ? 'Follow-up ligado nesta conversa.' : 'Follow-up desligado nesta conversa.');
-                  }}
-                >
-                  {c.followup_desligado ? <Bell aria-hidden="true" /> : <BellOff aria-hidden="true" />} {c.followup_desligado ? 'Ligar follow-up' : 'Desligar follow-up'}
-                </button>
-              </>
-            )}
-          </Suspenso>
         </div>
       </div>
-
-      {c.motivo_humano && c.modo === 'humano' && (
-        <div class="conversa__motivo fraco">Motivo do encaminhamento: {motivoHumano(c.motivo_humano)}</div>
-      )}
 
       <div class={`conversa__corpo${evento ? ' conversa__corpo--evento' : ''}`}>
       <div class="conversa__fluxo">
@@ -261,24 +214,33 @@ export function Conversa({ id, meuId, assistenteAtivo, eventos, podeMudarStatus,
         <div ref={fim} />
       </div>
 
-      <form onSubmit={responder} class="conversa__resposta pilha pilha--p">
+      <form onSubmit={responder} class="conversa__resposta">
         {!c.dentro_da_janela ? (
           <Aviso tom="atencao" icone={<Clock aria-hidden="true" />}>
             <span>Passaram 24 h desde a última mensagem do cliente: pela regra da Meta, texto livre não sai. Envie um template aprovado ou ligue para o cliente.</span>{' '}
             <Botao tamanho="p" icone={<MessageSquarePlus aria-hidden="true" />} onClick={() => aoEnviarTemplate({ telefone: c.telefone_e164, nome: c.nome_contato ?? undefined, conversaId: c.id })}>Enviar template</Botao>
           </Aviso>
         ) : semDono ? (
-          <p class="fraco">Responder assume a conversa e desliga o assistente nela.</p>
-        ) : !comigo ? (
-          <p class="fraco">{c.atendente_nome ?? 'Outra pessoa'} está atendendo esta conversa.</p>
+          <p class="conversa__nota">Ao responder, você assume a conversa e o assistente para de responder nela.</p>
+        ) : deOutro ? (
+          <p class="conversa__nota">
+            {c.atendente_nome ?? 'Outra pessoa'} está atendendo esta conversa.{' '}
+            <button
+              type="button"
+              class="conversa__link"
+              onClick={() => confirmar({ titulo: `Assumir a conversa no lugar de ${c.atendente_nome ?? 'outra pessoa'}?`, texto: 'A conversa passa para você; quem atendia deixa de responder por ela.', confirmar: 'Assumir no lugar', acao: async () => { try { await atendimento.assumir(id, true); } catch (e) { comMensagem(e); } finally { invalidar('atendimento'); } }, sucesso: 'Conversa transferida para você.' })}
+            >
+              Assumir no lugar
+            </button>
+          </p>
         ) : null}
         <div class="conversa__escrever">
           <label class="sr" for="resposta">Resposta</label>
           <textarea
             id="resposta"
             class="area"
-            rows={2}
-            placeholder={!podeEscrever ? 'Resposta indisponível' : comigo ? 'Escreva a resposta…' : 'Responder assume a conversa e desliga o assistente'}
+            rows={4}
+            placeholder={podeEscrever ? 'Escreva a resposta' : 'Resposta indisponível'}
             disabled={!podeEscrever}
             maxLength={TEXTO_MAX}
             value={texto}
@@ -290,16 +252,18 @@ export function Conversa({ id, meuId, assistenteAtivo, eventos, podeMudarStatus,
               }
             }}
           />
-          <Botao type="submit" variante="primario" aria-label="Enviar resposta" carregando={enviando} disabled={!podeEscrever || !texto.trim()} icone={<Send aria-hidden="true" />}>
-            <span class="so-desktop">Enviar</span>
+          <Botao type="submit" variante="primario" aria-label="Enviar resposta" carregando={enviando} disabled={!podeEscrever || !texto.trim()}>
+            Enviar
           </Botao>
         </div>
+        {c.dentro_da_janela && c.ultima_entrada_em && (
+          <p class="conversa__janela">Pode responder até {diaEHora(new Date(Date.parse(c.ultima_entrada_em) + 24 * 3600_000).toISOString())}.</p>
+        )}
       </form>
       </div>
       {ficha && <aside class="conversa__lateral" aria-label="Ficha do evento">{ficha}</aside>}
       </div>
 
-      <Contato conversaId={verContato ? c.id : null} aoFechar={() => setVerContato(false)} />
       {ficha && (
         <Gaveta aberta={verEvento} aoFechar={() => setVerEvento(false)} titulo="Evento" subtitulo={nome} largura="media">
           {ficha}

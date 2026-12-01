@@ -171,3 +171,11 @@ export function paraDecimal(texto: string): string | null {
 }
 
 export const plural = (n: number, um: string, varios: string) => `${inteiro(n)} ${n === 1 ? um : varios}`;
+
+/** Dia e hora em fala: "hoje, 16:52", "amanhã, 16:52" ou "2 dez, 16:52". */
+export function diaEHora(i: string | null | undefined): string {
+  if (!i) return VAZIO;
+  const dia = isoEm(new Date(i).getTime());
+  const nome = dia === hojeISO() ? 'hoje' : dia === somarDias(hojeISO(), 1) ? 'amanhã' : dataCurta(dia);
+  return `${nome}, ${horaDe(i)}`;
+}

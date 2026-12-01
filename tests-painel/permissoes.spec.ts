@@ -16,7 +16,7 @@ test('Atendente: abre no Modo Operação com Conversas, Reservas e Ponto, tudo n
     const caixa = await secoes.getByRole('button', { name: nome }).boundingBox();
     expect(caixa!.height, String(nome)).toBeGreaterThanOrEqual(48);
   }
-  // Contador da aba Conversas = conversas esperando a equipe (o mesmo "Pendentes" da caixa), já visível em Reservas.
+  // Contador da aba Conversas = conversas esperando a equipe (o mesmo "Não respondidas" da caixa), já visível em Reservas.
   const abaConversas = secoes.getByRole('button', { name: /Conversas/ });
   const contador = abaConversas.locator('.op-secoes__contador');
   await expect(contador).toHaveText(/^\d+$/);
@@ -26,7 +26,7 @@ test('Atendente: abre no Modo Operação com Conversas, Reservas e Ponto, tudo n
   await abaConversas.click();
   await expect(page).toHaveURL(/\/admin\/operacao\?secao=atendimento/);
   await expect(page.getByRole('list', { name: 'Conversas' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Filtrar conversas' }).getByRole('button', { name: /Pendentes/ }).locator('.contador')).toHaveText(String(pendentes));
+  await expect(page.getByRole('group', { name: 'Filtrar conversas' }).getByRole('button', { name: /Não respondidas/ }).locator('.contador')).toHaveText(String(pendentes));
   await expect(contador).toHaveText(String(pendentes));
   // Gestão do atendimento fica com a gerência: sem Campanhas; a base de conhecimento só para ler.
   await expect(page.getByRole('button', { name: /Campanhas/ })).toHaveCount(0);

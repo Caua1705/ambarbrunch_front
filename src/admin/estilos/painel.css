@@ -2844,6 +2844,16 @@ button.ambiente-reservas__item:hover {
   font-weight: 600;
   border-bottom-color: var(--marca);
 }
+/* Contador da aba em texto miúdo e cinza, sem pílula (Rapidex). */
+.caixa__abas .contador {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--texto-3);
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
 .caixa__abas button:focus-visible {
   outline: 2px solid var(--foco);
   outline-offset: 2px;
@@ -2990,12 +3000,6 @@ button.ambiente-reservas__item:hover {
   font-size: var(--t-xs);
   color: var(--texto-3);
 }
-.conversa-item__situacao {
-  font-weight: 600;
-}
-.conversa-item__situacao--atencao {
-  color: var(--atencao);
-}
 .conversa-item__ultima {
   flex: 1;
   min-width: 0;
@@ -3070,23 +3074,31 @@ button.ambiente-reservas__item:hover {
   gap: var(--e-1) var(--e-2);
   margin-left: auto;
 }
-.conversa__extras {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.conversa__motivo {
-  padding: 6px var(--e-6);
-  border-bottom: 1px solid var(--borda);
-  font-size: var(--t-xs);
-}
+/* Resposta (Rapidex): nota em cinza acima, caixa alta com "Enviar" ao lado, embaixo, e até quando dá para responder. */
 .conversa__resposta {
-  padding: var(--e-3) var(--e-6) var(--e-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  padding: var(--e-3) var(--e-6) var(--e-3);
   border-top: 1px solid var(--borda);
   background: var(--superficie);
 }
-.conversa__resposta > p {
+.conversa__nota,
+.conversa__janela {
+  margin: 0;
   font-size: var(--t-s);
+  color: var(--texto-2);
+}
+.conversa__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--marca-texto);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 .conversa__resposta .aviso .btn {
   margin-top: var(--e-2);
@@ -3099,8 +3111,8 @@ button.ambiente-reservas__item:hover {
 .conversa__escrever .area {
   flex: 1;
   min-width: 0;
-  min-height: 64px;
-  max-height: 180px;
+  min-height: 120px;
+  max-height: 240px;
   resize: vertical;
 }
 @media (max-width: 860px) {
@@ -3121,12 +3133,11 @@ button.ambiente-reservas__item:hover {
   .conversa__controles .interruptor {
     margin-right: auto;
   }
-  .conversa__motivo,
   .conversa__resposta {
     padding-inline: var(--e-4);
   }
   .conversa__escrever .area {
-    min-height: 48px;
+    min-height: 64px;
   }
 }
 
