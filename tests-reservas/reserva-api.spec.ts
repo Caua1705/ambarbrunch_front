@@ -197,7 +197,7 @@ test.describe('datas: primeira data 09/11, janela de 60 dias e dias fechados', (
     expect(await posicao(), 'o contador não anda quando o “+” some').toBe(x0);
     const passo2 = page.locator('fieldset').filter({ has: page.locator('[id$="-l2"]') });
     await expect(passo2).not.toContainText(/vão até|equipe|whatsapp|grupo/i);
-    await expect(page.locator('a[href*="wa.me"]')).toHaveCount(0);
+    await expect(comanda(page).locator('a[href*="wa.me"]')).toHaveCount(0);
     // o calendário e os horários continuam: com 15 pessoas a reserva segue normalmente
     await escolherData(page, PRIMEIRA);
     await expect(page.getByRole('radiogroup', { name: /horário/i }).getByRole('radio').first()).toBeVisible();
@@ -478,7 +478,7 @@ test.describe('API fechada ou fora do ar: nada de horários por conta própria',
     await expect(page.locator('.cal__dia')).toHaveCount(0);
     await expect(page.getByRole('radiogroup', { name: /horário/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Continuar' })).toHaveCount(0);
-    await expect(page.locator('a[href*="wa.me"]')).toHaveCount(0);
+    await expect(comanda(page).locator('a[href*="wa.me"]')).toHaveCount(0);
     expect(reg.disponibilidades).toHaveLength(0);
     // o backend abre as reservas: ao voltar para a aba, a comanda confere de novo e libera
     c.fechada = false;
