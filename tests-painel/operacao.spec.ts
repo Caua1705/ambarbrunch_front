@@ -177,6 +177,21 @@ test.describe('perfis (demonstração)', () => {
     await expect(page.getByRole('menuitem', { name: 'Abrir o painel completo' })).toHaveCount(0);
   });
 
+  test('Atendente: aba Semana mostra as reservas de hoje até 6 dias à frente, sem contato', async ({ page }) => {
+    await entrarDemo(page, 'operador');
+    await page.goto(`${DEMO}/admin/operacao`);
+    await page.getByRole('button', { name: 'Semana' }).click();
+    const dias = page.locator('.op-semana__dia');
+    await expect(dias.first()).toBeVisible();
+    expect(await dias.count()).toBeGreaterThan(1);
+    await expect(page.locator('body')).not.toContainText(/\+55|\(\d{2}\) \d{4,5}-\d{4}|@exemplo/);
+    await dias.last().locator('.op-reserva__abrir').first().click();
+    const gaveta = page.getByRole('dialog');
+    await expect(gaveta).toBeVisible();
+    await expect(gaveta.getByRole('button', { name: /Cliente chegou/ })).toHaveCount(0);
+    await gaveta.getByRole('button', { name: 'Fechar' }).click();
+  });
+
   test('Proprietário e Gerente entram; o painel completo abre na Visão Geral', async ({ page }) => {
     for (const papel of ['admin', 'gerente'] as const) {
       await entrarDemo(page, papel);

@@ -263,6 +263,21 @@ button.op-numero:hover {
   box-shadow: var(--sombra-1);
   overflow: hidden;
 }
+/* Aba Semana: um cartão por dia, com o título do dia em cima da lista */
+.op-semana__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e-1) var(--e-3);
+  padding: var(--e-3) var(--e-4);
+  border-bottom: 1px solid var(--borda);
+  background: var(--superficie-2, var(--superficie));
+}
+.op-semana__titulo strong {
+  font-size: var(--t-l);
+  font-weight: 600;
+}
 .op-lista {
   list-style: none;
   margin: 0;

@@ -15,6 +15,8 @@ export interface FiltroReservas {
   status?: StatusReserva[];
   comparecimento?: Comparecimento[];
   ambiente_id?: string;
+  /** Código da unidade (o Modo Operação lê só a unidade da conta). */
+  unidade?: string;
   /** Código, nome ou telefone em qualquer formato, até 80 caracteres. Telefone só para quem vê o contato. */
   busca?: string;
   limite?: number;

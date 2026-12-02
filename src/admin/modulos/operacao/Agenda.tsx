@@ -1,5 +1,6 @@
 // Agenda do dia no tablet: resumo em quatro números, próximas reservas primeiro e "Cliente chegou" com um toque.
 // Dados só de GET /reservas/operacao (relido a cada minuto); a chegada vai pela mesma rota real do painel de Reservas.
+// Aba Semana (01/12/2026, pedido do dono): o Atendente também vê as reservas de hoje até 6 dias à frente (./Semana).
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { UserCheck, Users, Check, RotateCw, MapPin, MessageSquareText, UserX, ExternalLink, CalendarCheck, Clock3, AlertTriangle, Undo2 } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
@@ -12,9 +13,10 @@ import { avisar, avisarErro, Gaveta, useConfirmacao } from '../../ui/camadas';
 import { Botao, Situacao, type Tom } from '../../ui/base';
 import { Falha, Vazio } from '../../ui/estados';
 import { CANAL, registrarComparecimento, emAberto } from '../reservas/comum';
+import { Semana } from './Semana';
 import { momento, resumir, proximas, diaInteiro, ehAtencao, aceitaChegada, chegadaAntecipada, aceitaAusencia, comChegada, type Momento } from './regras';
 
-type Vista = 'proximas' | 'atencao' | 'dia';
+type Vista = 'proximas' | 'atencao' | 'dia' | 'semana';
 const RELER_MS = 60_000;
 /** A chegada confirmada pelo servidor vale na tela até a próxima leitura da agenda mostrar o mesmo (ou 2 min). */
 const VALIDADE_LOCAL_MS = 120_000;
@@ -175,6 +177,7 @@ export function Agenda({ contexto, agora }: { contexto: ContextoPainel; agora: n
             ['proximas', 'Próximas'],
             ['atencao', `Atenção${resumo.atencao ? ` (${resumo.atencao})` : ''}`],
             ['dia', 'Dia inteiro'],
+            ['semana', 'Semana'],
           ] as [Vista, string][]).map(([v, t]) => (
             <button type="button" key={v} aria-pressed={vista === v} onClick={() => setVista(v)}>{t}</button>
           ))}
@@ -204,6 +207,7 @@ export function Agenda({ contexto, agora }: { contexto: ContextoPainel; agora: n
         </div>
       )}
 
+      {vista === 'semana' ? <Semana unidade={unidade} ambiente={ambiente} /> : (
       <section class="op-cartao" aria-label={vista === 'dia' ? 'Todas as reservas de hoje' : vista === 'atencao' ? 'Reservas que precisam de atenção' : 'Próximas reservas'}>
         {carregando ? (
           <div class="op-lista" aria-busy="true" aria-label="Carregando a agenda">
@@ -246,6 +250,7 @@ export function Agenda({ contexto, agora }: { contexto: ContextoPainel; agora: n
           </Vazio>
         )}
       </section>
+      )}
 
       <Gaveta
         aberta={!!aberto}
