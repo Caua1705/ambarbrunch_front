@@ -184,6 +184,7 @@ test.describe('cliques da home', () => {
       ['.hero__wa', 'click_whatsapp', { secao: 'abertura', contexto: 'geral', ...wa }],
       ['#gastronomia .mesa__atalhos a[href="/cardapio/#cafes"]', 'click_menu', { secao: 'para_sua_mesa', destino: 'cafes' }],
       ['#roll .sabores__link', 'click_menu', { secao: 'fornada', destino: 'rolls' }],
+      ['#roll .sabores__wa', 'click_roll_whatsapp', { secao: 'fornada', marca: 'roll' }],
       ['#reservar .reserva__ajuda a', 'click_whatsapp', { secao: 'reserva', contexto: 'reserva', ...wa }],
       ['#eventos .eventos__cta', 'click_event_whatsapp', { secao: 'eventos', contexto: 'evento', ...wa }],
       ['[data-sticky-wa]', 'click_whatsapp', { secao: 'botao_fixo', contexto: 'geral', ...wa }],
@@ -200,19 +201,20 @@ test.describe('cliques da home', () => {
     }
   });
 
-  test('Meta: só os eventos de intenção certa — Contact, Lead (orçamento), FindLocation; clique em reservar NÃO vira Schedule', async ({ page }) => {
+  test('Meta: só os eventos de intenção certa — Contact (WhatsApp, orçamento e Roll separados), FindLocation; clique em reservar NÃO vira Schedule nem clique vira Lead', async ({ page }) => {
     const { terceiros } = await medindo(page);
     await page.goto('/');
     await carregadas(page);
     await expect.poll(() => meta(terceiros)).toContainEqual(['track', 'PageView']);
     expect(meta(terceiros)).toContainEqual(['set', 'autoConfig', false, CFG.meta]);   // sem leitura automática de botões e formulários
-    for (const sel of ['.hero__foot a[href="#reservar"]', '.hero__wa', '#eventos .eventos__cta', 'footer a[href*="maps"]']) await clicarSemIr(page, sel);
+    for (const sel of ['.hero__foot a[href="#reservar"]', '.hero__wa', '#eventos .eventos__cta', '#roll .sabores__wa', 'footer a[href*="maps"]']) await clicarSemIr(page, sel);
     await expect.poll(() => meta(terceiros).filter((a) => a[0] !== 'set' && a[0] !== 'init' && a[1] !== 'PageView' && a[1] !== 'ViewContent')).toEqual([
       ['track', 'Contact', { content_category: 'geral' }],
-      ['track', 'Lead', { content_category: 'evento' }],
+      ['track', 'Contact', { content_category: 'orcamento_evento' }],
+      ['track', 'Contact', { content_category: 'roll' }],
       ['track', 'FindLocation', {}],
     ]);
-    expect(JSON.stringify(meta(terceiros))).not.toMatch(/Schedule|value|currency/);
+    expect(JSON.stringify(meta(terceiros))).not.toMatch(/Schedule|Lead|value|currency/);
   });
 
   test('card de ambiente: click_reserve + select_environment com o ambiente, e a comanda já vem com ele', async ({ page }) => {
@@ -235,13 +237,14 @@ test.describe('cliques da home', () => {
     await expect.poll(() => ultimo(eventos, 'click_reserve')?.params).toEqual({ secao: 'menu' });
   });
 
-  test('página de eventos: orçamento medido como click_event_whatsapp da “eventos_pagina” e Lead na Meta', async ({ page }) => {
+  test('página de eventos: orçamento medido como click_event_whatsapp da “eventos_pagina” e Contact (não Lead) na Meta', async ({ page }) => {
     const { eventos, terceiros } = await medindo(page);
     await page.goto('/eventos/');
     await carregadas(page);
     await clicarSemIr(page, '.evp__topo .eventos__cta');
     await expect.poll(() => ultimo(eventos, 'click_event_whatsapp')?.params).toEqual({ secao: 'eventos_pagina', contexto: 'evento', marca: 'ambar' });
-    await expect.poll(() => meta(terceiros)).toContainEqual(['track', 'Lead', { content_category: 'evento' }]);
+    await expect.poll(() => meta(terceiros)).toContainEqual(['track', 'Contact', { content_category: 'orcamento_evento' }]);
+    expect(JSON.stringify(meta(terceiros))).not.toContain('Lead');
   });
 
   test('cardápio: ViewContent na Meta ao abrir a página', async ({ page }) => {

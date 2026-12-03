@@ -121,3 +121,4 @@
 }
 .sabores__link { display: inline-flex; align-items: center; gap: .4em; min-height: 44px; color: var(--butter); font: var(--t-link); letter-spacing: var(--track-caps); text-transform: uppercase; text-decoration: underline 1.5px color-mix(in srgb, var(--butter) 45%, transparent); text-underline-offset: 5px; }
 @media (hover: hover) { .sabores__link:hover { text-decoration-color: var(--butter); } }
+.sabores__wa { margin-top: calc(-1 * var(--s-6)); color: var(--caramel-lt); }   /* 2ª ação, abaixo do cardápio */

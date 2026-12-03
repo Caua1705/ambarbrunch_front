@@ -1,8 +1,9 @@
 // Seção “Eventos e celebrações” (2026-12-02, pedido do responsável). Sem preço, sem capacidade e sem promessa de
 // exclusividade: o pedido segue pelo WhatsApp, onde o pré-atendimento pergunta data, pessoas e tipo e passa para a equipe
 // (data/whatsapp.ts, contexto "evento"). Capacidades e regras de cada espaço continuam fora do site.
+// 2026-12-03: coffee breaks confirmados pelo responsável — sempre sob orçamento personalizado, como os demais.
 export const eventos = {
-  tipos: ['Aniversários', 'Confraternizações', 'Chás de bebê', 'Reuniões', 'Eventos particulares'],
+  tipos: ['Aniversários', 'Confraternizações', 'Chás de bebê', 'Reuniões', 'Coffee breaks', 'Eventos particulares'],
   texto: 'Menus fechados e propostas personalizadas para reunir quem você gosta.',
   como: 'Conte a data, o número de convidados e o tipo de celebração: a equipe monta a proposta com você.',
   carimbo: 'sob medida',
@@ -17,8 +18,8 @@ export const eventos = {
 // ou exclusividade de espaço: isso a equipe combina caso a caso pelo WhatsApp.
 export const paginaEventos = {
   titulo: 'Eventos e confraternizações — Âmbar, café e brunch no Meireles, Fortaleza',
-  descricao: 'Aniversários, confraternizações e reuniões no Âmbar Café & Brunch, no Meireles, em Fortaleza: menus fechados ou sob medida. Peça seu orçamento pelo WhatsApp.',
-  abertura: 'Do café da manhã de aniversário à confraternização da equipe: menus fechados e propostas personalizadas no Âmbar, cafeteria e brunch no Meireles, em Fortaleza.',
+  descricao: 'Aniversários, confraternizações, reuniões e coffee breaks no Âmbar Café & Brunch, no Meireles, em Fortaleza. Orçamento personalizado pelo WhatsApp.',
+  abertura: 'Do café da manhã de aniversário à confraternização da equipe, passando pelo coffee break da reunião: menus fechados e propostas personalizadas no Âmbar, cafeteria e brunch no Meireles, em Fortaleza.',
   espacos: {
     titulo: 'Os espaços',
     texto: 'Jardim, salão principal, lounge e a sala privativa do andar de cima. A equipe indica o espaço que combina com o tamanho e o clima do seu encontro.',

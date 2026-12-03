@@ -112,9 +112,12 @@ const cfg = {
     // ---- central de eventos: cada evento às ferramentas aceitas --------------------------------------------------
     // Meta: só as ações que importam para campanhas, nos eventos-padrão de intenção certa. Nenhum valor, nenhum dado
     // pessoal; o clique nunca vira reserva — Schedule só sai com reservation_confirmed (resposta de sucesso da API).
+    // Todo clique no WhatsApp é Contact (a pessoa ABRIU a conversa), separado por content_category; Lead fica reservado
+    // para o pedido de orçamento efetivamente recebido, que só o atendimento sabe (2026-12-03: nada no site manda Lead).
     var META = {
       click_whatsapp: function (p) { return ['track', 'Contact', { content_category: p.contexto || 'geral' }]; },
-      click_event_whatsapp: function () { return ['track', 'Lead', { content_category: 'evento' }]; },
+      click_event_whatsapp: function () { return ['track', 'Contact', { content_category: 'orcamento_evento' }]; },
+      click_roll_whatsapp: function () { return ['track', 'Contact', { content_category: 'roll' }]; },
       click_directions: function () { return ['track', 'FindLocation', {}]; },
       begin_reservation: function (p) { return ['trackCustom', 'BeginReservation', { ambiente: p.ambiente }]; },
       reservation_confirmed: function (p) { return ['track', 'Schedule', { content_category: 'reserva', ambiente: p.ambiente, situacao: p.situacao }]; },
@@ -122,7 +125,7 @@ const cfg = {
     };
     // Clarity: os mesmos marcos, para filtrar gravações e mapas (“quem errou na reserva”, “quem pediu orçamento”).
     var CLARITY = /^(click_|begin_reservation|select_|reservation_)/;
-    var PRIORIDADE = /^(reservation_error|reservation_confirmed|click_event_whatsapp)$/;
+    var PRIORIDADE = /^(reservation_error|reservation_confirmed|click_event_whatsapp|click_roll_whatsapp)$/;
     var SO_META = { view_content: 1 };
     window.ambarMedir = function (nome, params, aoEnviar) {
       params = params || {};
@@ -185,9 +188,10 @@ const cfg = {
       var secao = secaoDe(a);
       if (a.hasAttribute('data-wa') || /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(h)) {
         var contexto = a.getAttribute('data-wa') || 'geral';
-        // marca do número: o oficial do Âmbar ou outro (a Roll, quando tiver link próprio com data-marca="roll")
-        var marca = a.getAttribute('data-marca') || (/5585958550369/.test(h) ? 'ambar' : 'outro');
-        ambarMedir(contexto === 'evento' ? 'click_event_whatsapp' : 'click_whatsapp', { secao: secao, contexto: contexto, marca: marca });
+        // marca do número: o oficial do Âmbar, o da Roll (2026-12-03, evento próprio) ou outro
+        var marca = a.getAttribute('data-marca') || (/5585958550369/.test(h) ? 'ambar' : /5585958551280/.test(h) ? 'roll' : 'outro');
+        if (marca === 'roll') ambarMedir('click_roll_whatsapp', { secao: secao, marca: 'roll' });
+        else ambarMedir(contexto === 'evento' ? 'click_event_whatsapp' : 'click_whatsapp', { secao: secao, contexto: contexto, marca: marca });
       } else if (/(^|\/)#reservar$|^\/reservar\/?$/.test(h)) {
         // a comanda lê a origem para o begin_reservation e o reservation_confirmed (lib/medicao/eventos.ts)
         window.__ambarOrigemReserva = secao;

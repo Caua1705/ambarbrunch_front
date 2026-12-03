@@ -115,9 +115,11 @@ test('cada página indexável tem título e descrição próprios, um H1 só e d
     expect(descricao.length, `${url}: ${descricao}`).toBeLessThanOrEqual(160);
     await expect(page.locator('h1'), url).toHaveCount(1);
   }
-  // home: o H1 diz o que é e onde fica (o logo + texto para leitores de tela e buscadores)
+  // home: o H1 diz o que é e onde fica (o logo + texto para leitores de tela e buscadores) — e só com o que a 1ª tela mostra
   await page.goto('/');
-  await expect(page.locator('h1')).toHaveAccessibleName('Âmbar Café & Brunch — cafeteria e brunch no Meireles, Fortaleza');
+  await expect(page.locator('h1')).toHaveAccessibleName('Âmbar Café & Brunch — café, brunch & rolls no Meireles, Fortaleza');
+  await expect(page.locator('.hero__headline')).toHaveText(/Café,\s*brunch\s*&\s*rolls/);
+  await expect(page.locator('.hero__note strong')).toHaveText('Meireles · Fortaleza');
 });
 
 test('/eventos/: indexável, com H1, orçamento pelo WhatsApp (mensagem de evento), os quatro espaços e dados estruturados', async ({ page }) => {
@@ -133,6 +135,8 @@ test('/eventos/: indexável, com H1, orçamento pelo WhatsApp (mensagem de event
   const tipos = ld['@graph'].map((n: { '@type': string }) => n['@type']);
   expect(tipos).toEqual(['WebPage', 'Service']);
   expect(ld['@graph'][1].provider['@id']).toBe(`${OFICIAL}/#cafe`);
+  // coffee break (confirmado em 2026-12-03) entre os tipos, sempre sob orçamento
+  await expect(page.locator('.evp__topo .eventos__tipos li', { hasText: 'Coffee breaks' })).toHaveCount(1);
   // nada inventado: sem preço nem capacidade
   expect(await page.locator('main').textContent()).not.toMatch(/R\$|pessoas|capacidade/i);
 });
@@ -160,4 +164,16 @@ test('fontes: a home pré-carrega só os recortes da 1ª pintura e recebe as fam
   await page.goto('/cardapio/');
   expect(await page.locator('link[rel="preload"][as="font"]').evaluateAll((ls) => ls.map((l) => l.getAttribute('href')!.split('/').pop()!.split('.')[0])))
     .toEqual(['bricolage-grotesque-latin-standard-normal', 'fraunces-latin-opsz-italic']);
+});
+
+test('Roll: link próprio para o WhatsApp oficial da Roll, com a mensagem definida, separado do número do Âmbar', async ({ page }) => {
+  await page.goto('/');
+  const roll = page.locator('#roll .sabores__wa');
+  await expect(roll).toHaveCount(1);
+  const href = (await roll.getAttribute('href'))!;
+  expect(href.startsWith('https://wa.me/5585958551280?text=')).toBe(true);
+  expect(decodeURIComponent(href.split('text=')[1])).toBe('Olá! Gostaria de conhecer os sabores disponíveis da Roll e fazer um pedido.');
+  expect(await roll.getAttribute('data-marca')).toBe('roll');
+  // os demais links seguem no número do Âmbar
+  for (const a of await page.locator('a[data-wa]:not([data-wa="roll"])').all()) expect(await a.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/5585958550369\?/);
 });

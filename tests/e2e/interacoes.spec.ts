@@ -29,6 +29,7 @@ test('ordem final das seções e títulos aprovados', async ({ page }) => {
   await expect(fornada.locator('.sabores')).toHaveCount(1);
   expect(await fornada.locator('.sabores__lista li').count()).toBeGreaterThan(0);
   await expect(fornada.locator('.sabores__link')).toHaveAttribute('href', '/cardapio/#rolls');
+  await expect(fornada.locator('.sabores__wa')).toHaveText('Pedir pelo WhatsApp da Roll');   // 2026-12-03: pedido com a Roll
   await expect(fornada.locator('.anatomia')).not.toContainText('Nutella');
   await expect(fornada).not.toContainText('Os sabores mudam');
   await expect(fornada).not.toContainText('já passaram pela fornada');

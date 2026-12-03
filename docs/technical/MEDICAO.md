@@ -54,8 +54,9 @@ um evento. Todo clique leva `secao` (onde estava o botão): `abertura`, `reacoes
 | GA4 | Quando | Parâmetros | Meta Pixel | Clarity |
 | --- | --- | --- | --- | --- |
 | `reservation_confirmed` | **a API respondeu 201** (confirmada ou pendente) — a página só troca depois do envio (≤ 0,9 s) | `situacao`, `ambiente`, `pessoas`, `dia_semana`, `hora`, `antecedencia_dias`, `secao` | `Schedule` (padrão) | evento + gravação priorizada |
-| `click_event_whatsapp` | “Solicitar orçamento” (home e `/eventos/`) | `secao`, `contexto: evento`, `marca` | `Lead` (padrão) | evento + gravação priorizada |
-| `click_whatsapp` | outros links do WhatsApp | `secao`, `contexto`, `marca` (`ambar`; `roll` quando houver número da Roll com `data-marca="roll"`) | `Contact` (padrão) | evento |
+| `click_event_whatsapp` | “Solicitar orçamento” (home e `/eventos/`) | `secao`, `contexto: evento`, `marca` | `Contact` com `content_category: orcamento_evento` | evento + gravação priorizada |
+| `click_roll_whatsapp` | “Pedir pelo WhatsApp da Roll” (Direto da fornada) — número da Roll, (85) 95855-1280 | `secao`, `marca: roll` | `Contact` com `content_category: roll` | evento + gravação priorizada |
+| `click_whatsapp` | outros links do WhatsApp (número do Âmbar) | `secao`, `contexto`, `marca: ambar` | `Contact` com `content_category` = contexto (`geral`, `reserva`) | evento |
 | `click_directions` | “Como chegar” | `secao` | `FindLocation` (padrão) | evento |
 | `click_reserve` | qualquer “Reservar mesa” | `secao` | — (clique não é reserva) | evento |
 | `click_menu` | links para o cardápio | `secao`, `destino` | — | evento |
@@ -69,6 +70,11 @@ um evento. Todo clique leva `secao` (onde estava o botão): `abertura`, `reacoes
 | `adicionar_agenda`, `abrir_instagram` | confirmação / Instagram | —, `secao` + `perfil` | — | evento |
 | (página) | abrir `/cardapio/` | — | `ViewContent` `cardapio` | — |
 
+**Clique não é lead (2026-12-03):** abrir o WhatsApp é `Contact` — a pessoa iniciou a conversa, nada mais. O site **não
+manda `Lead`**: um lead de verdade é o pedido de orçamento que chegou à equipe, e isso só o atendimento sabe. Quando
+fizer sentido, o `Lead` sairia do backend (Conversions API, quando o pré-atendimento reconhecer um pedido de evento) —
+não nesta etapa.
+
 Nenhum evento leva valor em R$ (não há preço real por reserva). Nunca vão: nome, telefone, e-mail, observações, código
 da reserva — testado.
 
@@ -80,7 +86,8 @@ da reserva — testado.
   - **Medição otimizada → Rolagens: desligado** (o site manda `scroll_depth` com 25/50/75/90; o automático só mede 90 % e duplicaria).
   - Dimensões personalizadas novas (escopo Evento): `Marca do WhatsApp` → `marca`; `Profundidade da rolagem` → `percent`.
     (`secao` já cobre `view_section`.)
-  - **Eventos-chave:** `reservation_confirmed` (principal), `click_event_whatsapp`, `click_whatsapp`, `click_directions`.
+  - **Eventos-chave:** `reservation_confirmed` (principal), `click_event_whatsapp`, `click_roll_whatsapp`, `click_whatsapp`,
+    `click_directions`. (São intenções, não vendas: nos relatórios, leia `click_*` como “abriu o WhatsApp”.)
 - **Associar ao Search Console:** Administrador → Links de produtos → Search Console.
 
 ### Microsoft Clarity (https://clarity.microsoft.com)
@@ -104,7 +111,9 @@ da reserva — testado.
    - **Configuração automática de eventos (autoConfig):** já desligada no código; deixe desligada também no painel.
 3. **Verificação de domínio** (Configurações do negócio → Segurança da marca → Domínios): `ambarbrunch.com` por TXT na
    Cloudflare — necessária para anúncios otimizados para conversão.
-4. **Conversões personalizadas** (opcional): “Reserva no site” = evento `Schedule`; “Pedido de orçamento” = `Lead`.
+4. **Conversões personalizadas** (opcional): “Reserva no site” = evento `Schedule`; “Contato para orçamento de evento” =
+   `Contact` com `content_category` igual a `orcamento_evento`; “Contato com a Roll” = `Contact` com `content_category`
+   igual a `roll`. Não crie nenhuma conversão com `Lead` por enquanto (o site não envia).
 
 ### Conversions API (avaliação — nada foi feito no backend)
 
@@ -122,8 +131,9 @@ Pixel antes de decidir.
 2. **Aceitar** → os três carregam. GA4 → **Relatórios → Tempo real** (origem `teste`) e **Administrador → DebugView**
    (com a extensão Tag Assistant). Clarity → **Recordings** (aparece em ~2 h). Meta → **Gerenciador de Eventos →
    Testar eventos** (ou a extensão Meta Pixel Helper): `PageView`.
-3. Toque em “Reservar mesa”, WhatsApp, “Como chegar” e “Solicitar orçamento” → `click_*` com `secao` no DebugView;
-   `Contact`, `FindLocation`, `Lead` no Testar eventos. “Reservar mesa” **não** gera nada na Meta.
+3. Toque em “Reservar mesa”, WhatsApp, “Como chegar”, “Solicitar orçamento” e “Pedir pelo WhatsApp da Roll” → `click_*`
+   com `secao` no DebugView; `Contact` (com `content_category` `geral`, `orcamento_evento` e `roll`) e `FindLocation` no
+   Testar eventos. “Reservar mesa” **não** gera nada na Meta, e nada gera `Lead`.
 4. Reserva de teste **real** só com o OK do responsável (marcar e cancelar pelo painel): `reservation_confirmed` no GA4
    e `Schedule` na Meta, sem nome nem telefone.
 5. “Preferências de cookies” no rodapé → desmarcar tudo → recarregar → nenhum pedido às ferramentas.

@@ -31,6 +31,9 @@
 
 @media (min-width: 960px) {
   .eventos { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s-44); align-items: center; padding-inline: max(var(--gutter), calc((100% - var(--container-l)) / 2)); }
+  /* no computador EVENTOS ocupa a coluna inteira e o carimbo cairia sobre o “S”: ele vai para o vazio à esquerda do
+     “NO” (2ª linha, alinhada à direita), girado para o outro lado */
+  .eventos__carimbo { right: auto; left: 14%; top: 40%; rotate: -8deg; }
   .eventos__corpo { margin-top: 0; }
   .eventos__cta { width: auto; justify-self: start; }
 }

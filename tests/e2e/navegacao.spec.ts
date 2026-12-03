@@ -331,10 +331,13 @@ test('rodapé: logo, assinatura da Roll e os três contatos funcionais (WhatsApp
     expect((await a.boundingBox())!.height, 'alvo de toque').toBeGreaterThanOrEqual(44);
   }
   // em toda a página, cada Instagram aparece uma vez (o menu não repete); o WhatsApp tem um link por contexto, sempre o oficial
+  // do Âmbar — exceto o pedido da Roll (2026-12-03), que vai ao WhatsApp oficial da Roll, uma vez, em Direto da fornada
+  await expect(page.locator('a[href^="https://wa.me/5585958551280?text="]')).toHaveCount(1);
+  await expect(page.locator('#roll a[href^="https://wa.me/5585958551280?text="]')).toHaveCount(1);
   for (const href of ['https://www.instagram.com/ambarbrunch/', 'https://www.instagram.com/roll.ofc/']) {
     await expect(page.locator(`a[href="${href}"]`)).toHaveCount(1);
   }
-  for (const href of await page.locator('a[href*="wa.me"], a[href*="whatsapp"]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) {
+  for (const href of await page.locator('a[href*="wa.me"]:not([data-wa="roll"]), a[href*="whatsapp"]:not([data-wa="roll"])').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) {
     expect(href).toMatch(/^https:\/\/wa\.me\/5585958550369\?text=/);
   }
   // no fim da rolagem o botão fixo e o WhatsApp ao lado ficam na tela e não cobrem nada do rodapé
