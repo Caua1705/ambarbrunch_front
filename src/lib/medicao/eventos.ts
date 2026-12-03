@@ -1,20 +1,25 @@
-// Medição de audiência (GA4) no NAVEGADOR: eventos de conversão sem nenhum dado pessoal. Se a medição não estiver
-// ligada nesta página (sem ID, política sem a seção aprovada, pessoa que recusou, Global Privacy Control), `gtag` não
-// existe e tudo aqui é nada. Nunca lança erro: medir não pode atrapalhar a reserva.
-// Quando a medição liga e o que nunca vai ao Google: src/components/Medicao.astro e docs/technical/SEO-LOCAL-GA4.md.
+// Eventos da comanda no NAVEGADOR, sem nenhum dado pessoal. Vão pela central de components/Medicao.astro
+// (window.ambarMedir), que os entrega só às ferramentas que a pessoa aceitou (GA4, Clarity, Meta). Sem ferramenta ligada
+// nesta página, ou sem consentimento, tudo aqui é nada. Nunca lança erro: medir não pode atrapalhar a reserva.
+// Mapa completo dos eventos e o que nunca sai do site: docs/technical/MEDICAO.md.
 // 2026-12-02: funil da comanda com nomes em inglês (begin_reservation → select_environment → select_datetime →
 // reservation_error / reservation_confirmed). Os cliques fora da comanda são medidos em Medicao.astro.
 
 type Valor = string | number | boolean;
 
-/** Envia um evento ao GA4. Parâmetros só com categorias e números — nunca nome, telefone, e-mail, observação ou código. */
+type Central = (evento: string, params: Record<string, Valor>, aoEnviar?: () => void) => void;
+const central = () => (window as unknown as { ambarMedir?: Central }).ambarMedir;
+const semVazios = (params: Record<string, Valor | undefined>) => {
+  const limpos: Record<string, Valor> = {};
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) limpos[k] = v;
+  return limpos;
+};
+
+/** Envia um evento. Parâmetros só com categorias e números — nunca nome, telefone, e-mail, observação ou código. */
 export function medir(evento: string, params: Record<string, Valor | undefined> = {}): void {
   try {
-    const g = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
-    if (typeof g !== 'function') return;
-    const limpos: Record<string, Valor> = {};
-    for (const [k, v] of Object.entries(params)) if (v !== undefined) limpos[k] = v;
-    g('event', evento, limpos);
+    const m = central();
+    if (typeof m === 'function') m(evento, semVazios(params));
   } catch { /* medição nunca interfere no site */ }
 }
 
@@ -49,6 +54,11 @@ export function medirAmbiente(ambienteId: string): void {
   medir('select_environment', { secao: 'reserva', ambiente: ambienteId });
 }
 
+/** Data escolhida no calendário (antes do horário). */
+export function medirData(r: { ambienteId: string; pessoas: number; data: string }, fuso: string): void {
+  medir('select_date', { ambiente: r.ambienteId, pessoas: r.pessoas, dia_semana: diaSemana(r.data), antecedencia_dias: antecedencia(r.data, fuso) });
+}
+
 /** Data e horário escolhidos (o horário só existe com a data). */
 export function medirDataHora(r: { ambienteId: string; pessoas: number; data: string; hora: string }, fuso: string): void {
   medir('select_datetime', { ambiente: r.ambienteId, pessoas: r.pessoas, dia_semana: diaSemana(r.data), hora: r.hora, antecedencia_dias: antecedencia(r.data, fuso) });
@@ -63,9 +73,11 @@ export function medirErroReserva(tipo: string, etapa: string, extra: { codigo?: 
  * A conversão principal: reserva criada pela API do site — só depois da resposta de sucesso do backend. Só o que
  * descreve a reserva em categorias — situação (confirmada ou pendente de aprovação), ambiente, pessoas, dia da semana,
  * horário e antecedência —, nada que identifique quem reservou.
+ * Devolve uma promessa que se cumpre quando o GA4 confirma o envio (no máximo ~0,9 s; na hora, sem ferramenta aceita):
+ * a comanda espera por ela antes de trocar de página, para a conversão não se perder na navegação.
  */
-export function medirReserva(r: { status: string; ambienteId: string; pessoas: number; data: string; hora: string }, fuso: string): void {
-  medir('reservation_confirmed', {
+export function medirReserva(r: { status: string; ambienteId: string; pessoas: number; data: string; hora: string }, fuso: string): Promise<void> {
+  const params = semVazios({
     situacao: r.status,
     ambiente: r.ambienteId,
     pessoas: r.pessoas,
@@ -73,5 +85,11 @@ export function medirReserva(r: { status: string; ambienteId: string; pessoas: n
     hora: r.hora,
     antecedencia_dias: antecedencia(r.data, fuso),
     secao: origemDaReserva(),
+  });
+  return new Promise((pronto) => {
+    try {
+      const m = central();
+      if (typeof m === 'function') m('reservation_confirmed', params, () => pronto()); else pronto();
+    } catch { pronto(); }
   });
 }

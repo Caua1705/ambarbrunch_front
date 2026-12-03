@@ -141,7 +141,9 @@ test('a faixa leva a etiqueta da vez para a área visível sem mover a página',
   await irPara(page, await fimDaPagina(page));
   const y = await page.evaluate(() => scrollY);
   await pararDeRolar(page);
-  expect(await page.evaluate(() => scrollY)).toBe(y);
+  // até 1 px: com a altura da página fracionária, o fim cai num meio pixel e o navegador arredonda o scrollY uma vez
+  // (2026-12-03, rodapé com a linha de links); mover a página de verdade seria bem mais que isso
+  expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThanOrEqual(1);
   const faixa = (await page.locator(`${NAV} ul`).boundingBox())!;
   const etiqueta = (await page.locator(`${NAV} a[aria-current="true"]`).boundingBox())!;
   expect(etiqueta.x).toBeGreaterThanOrEqual(faixa.x);

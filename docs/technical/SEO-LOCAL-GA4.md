@@ -1,5 +1,11 @@
 # SEO local, Search Console e GA4 — Âmbar
 
+> **Atualização 2026-12-03:** medição agora é **com consentimento** e inclui Microsoft Clarity e Meta Pixel — ver
+> [`MEDICAO.md`](MEDICAO.md) (substitui “Quando o GA4 liga”, a recusa “Não medir minhas visitas” e o passo 6).
+> SEO: `/eventos/` nova (sitemap com 4 URLs: `/`, `/reservar/`, `/cardapio/`, `/eventos/`); o telefone público
+> (WhatsApp oficial, já no rodapé desde 01/12) entrou nos dados estruturados, com `hasMenu` e os espaços
+> (`amenityFeature`); H1 da home com texto descritivo; rodapé com links internos e “antigo Giardini Café”.
+
 > 30/10/2026 · branch `seo-local-ga4` (worktree `ambarbrunch_front-seo`). O visual do site e o fluxo de reservas não
 > mudam: no `<body>`, o HTML de produção é idêntico ao da `main` (só o `uid` interno das ilhas muda com o hash do JS).
 

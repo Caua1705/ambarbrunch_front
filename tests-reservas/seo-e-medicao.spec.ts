@@ -32,12 +32,16 @@ test('home: dados estruturados do café (CafeOrCoffeeShop) com endereço, horár
   expect(cafe.address).toMatchObject({ streetAddress: 'Rua Tavares Coutinho, 1580', addressLocality: 'Fortaleza', addressRegion: 'CE', postalCode: '60160-130', addressCountry: 'BR' });
   // terça a domingo, 07h30–18h; segunda-feira fechado (fora da lista = fechado no schema.org)
   expect(cafe.openingHoursSpecification).toEqual([expect.objectContaining({ dayOfWeek: ['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], opens: '07:30', closes: '18:00' })]);
-  expect(cafe.description).toContain('terça a domingo');
+  expect(cafe.description).toMatch(/terça a domingo/i);
+  // 2026-12-03: o telefone público é o WhatsApp oficial que o rodapé mostra; o cardápio e os espaços que existem
+  expect(cafe.telephone).toBe('+55 85 95855-0369');
+  expect(cafe.hasMenu).toBe(`${OFICIAL}/cardapio/`);
+  expect(cafe.amenityFeature.map((a: { name: string }) => a.name)).toEqual(['Jardim', 'Salão principal', 'Lounge', 'Sala privativa']);
   expect(cafe.potentialAction.target.urlTemplate).toBe(`${OFICIAL}/reservar/`);
   expect(cafe.sameAs).toEqual(['https://www.instagram.com/ambarbrunch/']);
   for (const campo of ['image', 'logo']) expect((await request.get(new URL(cafe[campo]).pathname)).status(), campo).toBe(200);
-  // nada que o responsável não confirmou: telefone público, coordenadas, faixa de preço, avaliações
-  for (const campo of ['telephone', 'geo', 'priceRange', 'aggregateRating', 'review']) expect(cafe[campo], campo).toBeUndefined();
+  // nada que o responsável não confirmou: coordenadas, faixa de preço, avaliações
+  for (const campo of ['geo', 'priceRange', 'aggregateRating', 'review']) expect(cafe[campo], campo).toBeUndefined();
   expect(grafo.find((n) => n['@type'] === 'WebSite')?.url).toBe(`${OFICIAL}/`);
 });
 
@@ -58,7 +62,7 @@ test('robots.txt e sitemap.xml: só o painel bloqueado; o sitemap lista só pág
   const sitemap = await request.get('/sitemap.xml');
   expect(await sitemap.text()).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
   const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  expect(locs).toEqual([`${OFICIAL}/`, `${OFICIAL}/reservar/`, `${OFICIAL}/cardapio/`]);
+  expect(locs).toEqual([`${OFICIAL}/`, `${OFICIAL}/reservar/`, `${OFICIAL}/cardapio/`, `${OFICIAL}/eventos/`]);
   for (const loc of locs) {
     const caminho = new URL(loc).pathname;
     await page.goto(caminho);
@@ -95,4 +99,65 @@ test('sem GA4 aprovado: nenhum pedido ao Google e nenhum gtag, da home até a re
   await expect(page.getByText('Este site não usa cookies de rastreamento nem ferramentas de publicidade.')).toBeVisible();
   await expect(page.getByText('Versão 2026-11-v1')).toBeVisible();
   await expect(page.locator('[data-medicao-recusa]')).toHaveCount(0);
+});
+
+// ---- 2026-12-03: SEO local (títulos, H1, página de eventos, links internos) e fontes da 1ª pintura ----------------------
+
+test('cada página indexável tem título e descrição próprios, um H1 só e descrição de até 160 caracteres', async ({ page }) => {
+  const vistos = new Set<string>();
+  for (const url of ['/', '/reservar/', '/cardapio/', '/eventos/']) {
+    await page.goto(url);
+    const titulo = await page.title();
+    const descricao = (await meta(page, 'meta[name="description"]'))!;
+    expect(vistos.has(titulo), `${url}: título repetido`).toBe(false);
+    vistos.add(titulo);
+    expect(titulo, url).toMatch(/Fortaleza/);
+    expect(descricao.length, `${url}: ${descricao}`).toBeLessThanOrEqual(160);
+    await expect(page.locator('h1'), url).toHaveCount(1);
+  }
+  // home: o H1 diz o que é e onde fica (o logo + texto para leitores de tela e buscadores)
+  await page.goto('/');
+  await expect(page.locator('h1')).toHaveAccessibleName('Âmbar Café & Brunch — cafeteria e brunch no Meireles, Fortaleza');
+});
+
+test('/eventos/: indexável, com H1, orçamento pelo WhatsApp (mensagem de evento), os quatro espaços e dados estruturados', async ({ page }) => {
+  await page.goto('/eventos/');
+  expect(await meta(page, 'link[rel="canonical"]', 'href')).toBe(`${OFICIAL}/eventos/`);
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Eventos');
+  const cta = page.locator('.evp__topo a[data-wa="evento"]');
+  expect(decodeURIComponent((await cta.getAttribute('href'))!)).toContain('orçamento para um evento');
+  await expect(page.locator('.evp__espacos figure')).toHaveCount(4);
+  for (const img of await page.locator('.evp__espacos img').all()) expect(await img.getAttribute('alt')).toBeTruthy();
+  const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
+  const tipos = ld['@graph'].map((n: { '@type': string }) => n['@type']);
+  expect(tipos).toEqual(['WebPage', 'Service']);
+  expect(ld['@graph'][1].provider['@id']).toBe(`${OFICIAL}/#cafe`);
+  // nada inventado: sem preço nem capacidade
+  expect(await page.locator('main').textContent()).not.toMatch(/R\$|pessoas|capacidade/i);
+});
+
+test('links internos: a home leva à página de eventos e o rodapé às páginas do site e à política', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#eventos a[href="/eventos/"]')).toHaveCount(1);
+  const rodape = page.locator('footer .footer__links a');
+  expect(await rodape.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/cardapio/', '/eventos/', '/privacidade/']);
+  await expect(page.locator('footer')).toContainText('antigo Giardini Café');
+  // sem ferramenta de medição ligada, não há “Preferências de cookies” nem aviso
+  await expect(page.locator('[data-abrir-consentimento]')).toHaveCount(0);
+  await expect(page.locator('[data-consent]')).toHaveCount(0);
+});
+
+test('fontes: a home pré-carrega só os recortes da 1ª pintura e recebe as famílias completas depois; as outras páginas, as completas', async ({ page }) => {
+  const fontes: string[] = [];
+  page.on('request', (r) => { if (r.url().endsWith('.woff2')) fontes.push(r.url().split('/').pop()!.split('.')[0]); });
+  await page.goto('/');
+  const preloads = await page.locator('link[rel="preload"][as="font"]').evaluateAll((ls) => ls.map((l) => l.getAttribute('href')!.split('/').pop()!.split('.')[0]));
+  expect(preloads).toEqual(['bricolage-inicial', 'fraunces-inicial']);
+  await expect.poll(() => page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')).sort())).toEqual(
+    expect.arrayContaining(['Bricolage Grotesque', 'Bricolage Inicial', 'Fraunces', 'Fraunces Inicial']));
+  expect(fontes).toEqual(expect.arrayContaining(['bricolage-inicial', 'fraunces-inicial', 'bricolage-grotesque-latin-standard-normal', 'fraunces-latin-opsz-italic']));
+  await page.goto('/cardapio/');
+  expect(await page.locator('link[rel="preload"][as="font"]').evaluateAll((ls) => ls.map((l) => l.getAttribute('href')!.split('/').pop()!.split('.')[0])))
+    .toEqual(['bricolage-grotesque-latin-standard-normal', 'fraunces-latin-opsz-italic']);
 });

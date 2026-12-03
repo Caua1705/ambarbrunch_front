@@ -8,11 +8,13 @@ interface Props {
   nome: 'Âmbar Brunch' | 'Âmbar Café';
   voltar?: boolean;
   prioridade?: boolean;
+  /** Barra que só aparece depois (revisão da comanda, dentro da home): logo lazy — o arquivo é o mesmo do menu, já baixado. */
+  adiada?: boolean;
   class?: string;
 }
-const { nome, voltar = false, prioridade = false, class: cls } = Astro.props;
+const { nome, voltar = false, prioridade = false, adiada = false, class: cls } = Astro.props;
 ---
 <header class:list={['page-bar', cls]}>
-  <a href="/" aria-label={`${nome} — voltar ao início`}><span class="label"><Foto src="brand/logo-ambar.png" alt={nome} sizes="122px" widths={[122, 244, 366]} prioridade={prioridade} eager={!prioridade} qualidade={80} /></span></a>
+  <a href="/" aria-label={`${nome} — voltar ao início`}><span class="label"><Foto src="brand/logo-ambar.png" alt={nome} sizes="122px" widths={[122, 244, 366]} prioridade={prioridade} eager={!prioridade && !adiada} qualidade={80} /></span></a>
   {voltar && <a class="page-back" href="/">← início</a>}
 </header>

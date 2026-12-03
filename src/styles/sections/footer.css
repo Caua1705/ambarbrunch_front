@@ -90,6 +90,11 @@ body:not(:has([data-hero])) .footer { padding-bottom: max(var(--s-30), env(safe-
 .footer__contatos a:active { scale: var(--press-scale); }
 
 .footer__fine { margin-top: var(--s-14); font-size: var(--fs-micro); color: var(--text-muted); }
+.footer__links { display: flex; flex-wrap: wrap; gap: 0 var(--s-16); margin-top: var(--s-18); }
+.footer__links a, .footer__links button {
+  min-height: 44px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--wine); font: var(--t-body-s); text-decoration: underline; text-underline-offset: 3px;
+}
 
 /* link-pílula (contornada, na cor do texto): usada no Design System */
 .pill-link {
@@ -122,5 +127,6 @@ body:not(:has([data-hero])) .footer { padding-bottom: max(var(--s-30), env(safe-
   .footer__visita { grid-template-columns: minmax(0, 1fr) 260px; gap: var(--s-30); }
   .footer__mapa { min-height: 150px; }
   .footer__contatos { justify-content: start; gap: 0 var(--s-22); }
+  .footer__links { grid-column: 1 / -1; }
   .footer__fine { grid-column: 1 / -1; margin-top: var(--s-30); }
 }

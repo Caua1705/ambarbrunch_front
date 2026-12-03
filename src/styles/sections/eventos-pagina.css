@@ -1,0 +1,33 @@
+/* /eventos (2026-12-03): a abertura reaproveita a seção caramelo da home (.eventos); abaixo, dois blocos em creme —
+   os espaços (as fotos dos quatro ambientes) e como funciona (três passos numerados) — e a mesma ação do WhatsApp. */
+
+.evp__topo { padding-top: var(--s-44); }
+.evp__bloco { display: grid; gap: var(--s-18); padding: var(--rhythm-a) var(--gutter) var(--s-44); }
+.evp__bloco--como { padding-bottom: calc(var(--rhythm-a) + var(--rhythm-tail)); background: var(--butter); }
+.evp__h2 {
+  margin: 0; color: var(--wine);
+  font: var(--t-ticket-title); font-variation-settings: var(--fvs-text); font-stretch: var(--stretch-tag); text-transform: uppercase;
+}
+.evp__texto { max-width: 52ch; margin: 0; font: var(--t-prose); }
+
+.evp__espacos { display: grid; gap: var(--s-18); margin: 0; padding: 0; list-style: none; }
+.evp__espacos figure { display: grid; gap: var(--s-8); margin: 0; }
+.evp__espacos img { width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: cover; border-radius: var(--radius-l); box-shadow: var(--shadow-offset); }
+.evp__espacos figcaption { font: var(--t-body-s); }
+.evp__espacos figcaption strong { display: block; color: var(--wine); font: var(--t-button); font-variation-settings: var(--fvs-text); font-stretch: var(--stretch-button); text-transform: uppercase; letter-spacing: var(--track-caps); }
+
+.evp__passos { display: grid; gap: var(--s-12); max-width: 52ch; margin: 0; padding: 0; list-style: none; counter-reset: passo; }
+.evp__passos li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--s-12); align-items: start; font: var(--t-prose); counter-increment: passo; }
+.evp__passos li::before {
+  content: counter(passo); display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-round);
+  background: var(--wine); color: var(--butter); font: var(--t-button);
+}
+.evp__cta { max-width: 520px; }
+.evp__mesa { margin: 0; font: var(--t-body-s); }
+.evp__mesa a { color: var(--wine); font-weight: 700; }
+
+@media (min-width: 600px) { .evp__espacos { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 960px) {
+  .evp__bloco { padding-inline: max(var(--gutter), calc((100% - var(--container-l)) / 2)); }
+  .evp__espacos { grid-template-columns: repeat(4, 1fr); }
+}

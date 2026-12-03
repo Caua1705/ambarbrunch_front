@@ -17,7 +17,8 @@ export const seo = {
   nomesAlternativos: ['Âmbar Café', 'Âmbar Brunch', 'Âmbar Café & Brunch'],
   /** Título e descrição da home: o que aparece no resultado do Google (com “cafeteria” e “brunch”, o que se busca). */
   titulo: 'Âmbar — cafeteria e brunch no Meireles, Fortaleza',
-  descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: mesa cheia, café e os cinnamon rolls da Roll. Aberto de terça a domingo, das 07h30 às 18h. Reserve sua mesa pelo site.',
+  // 2026-12-03: o que as pessoas buscam sem saber o nome — café da manhã, brunch, cinnamon rolls, jardim — em frases reais
+  descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e os cinnamon rolls da Roll, no salão ou no jardim. Terça a domingo, 07h30–18h.',
   endereco: {
     rua: visita.endereco,
     bairro: 'Meireles',
@@ -29,7 +30,11 @@ export const seo = {
   // mesmo horário de visita.horarios (“Terça a domingo, 07h30 às 18h”; segunda fechado)
   abre: '07:30',
   fecha: '18:00',
-  cozinha: ['Brunch', 'Cafeteria', 'Café', 'Cinnamon rolls'],
+  cozinha: ['Brunch', 'Café da manhã', 'Cafeteria', 'Café', 'Cinnamon rolls'],
+  /** Telefone público: o WhatsApp oficial, que o site mostra no rodapé desde 01/12/2026 (visita.whatsapp). */
+  telefone: '+55 85 95855-0369',
+  /** O que existe de fato no café (data/ambientes.ts) — vale para “cafeteria com jardim”, sem inventar capacidade. */
+  espacos: ['Jardim', 'Salão principal', 'Lounge', 'Sala privativa'],
   /** Página da reserva (uma ação do Google “Reservar” pode apontar para cá). */
   reservar: `${SITE}/reservar/`,
   // sameAs = o mesmo negócio em outro lugar: só o Instagram do Âmbar (a Roll é outra marca)
@@ -68,6 +73,10 @@ export function dadosEstruturados({ capa, logo }: { capa?: string; logo?: string
         areaServed: { '@type': 'City', name: `${e.cidade} - ${e.uf}` },
         openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: DIAS, opens: seo.abre, closes: seo.fecha }],
         servesCuisine: seo.cozinha,
+        telephone: seo.telefone,
+        hasMenu: `${SITE}/cardapio/`,
+        amenityFeature: seo.espacos.map((name) => ({ '@type': 'LocationFeatureSpecification', name, value: true })),
+        currenciesAccepted: 'BRL',
         acceptsReservations: true,
         potentialAction: {
           '@type': 'ReserveAction',

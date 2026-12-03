@@ -13,7 +13,7 @@ import { criarApiHttp } from '../lib/reservas/http';
 import { mascaraTel, telefoneNacional, uuid } from '../lib/telefone';
 import { FUSO_CAFE, linkGoogleAgenda, type ReservaAgenda } from '../lib/reservas/agenda';
 import { guardarConfirmacao, ROTA_CONFIRMADA } from '../lib/reservas/confirmacao';
-import { medirAmbiente, medirDataHora, medirErroReserva, medirInicioReserva, medirReserva } from '../lib/medicao/eventos';
+import { medirAmbiente, medirData, medirDataHora, medirErroReserva, medirInicioReserva, medirReserva } from '../lib/medicao/eventos';
 import { comUtm } from '../lib/medicao/utm';
 import { dataPermitida, ehSegunda, hojeNoFuso, MSG_SEGUNDA, primeiraDataAberta } from '../lib/reservas/datas';
 import { NOME_MAX, validar, type DadosContato } from '../lib/reservas/validacao';
@@ -318,13 +318,15 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
       const r = await api.criar(pedido(), chave.current);
       // a próxima reserva (outra mesa, outro dia) nasce com chave nova
       chaveDe.current = '';
-      // conversão no GA4, quando a medição está ligada (sem dados pessoais; lib/medicao/eventos.ts) — nunca lança erro
-      if (modo === 'api' && !demo) medirReserva(r, fusoCafe);
+      // conversão (sem dados pessoais; lib/medicao/eventos.ts) — só aqui, depois da resposta de sucesso da API; nunca lança
+      // erro. A troca de página espera o envio (no máximo ~0,9 s, só com ferramenta aceita) para a conversão não se perder.
+      const conversao = modo === 'api' && !demo ? medirReserva(r, fusoCafe) : Promise.resolve();
       // No site (API real), a confirmação é uma página própria, sem a landing nem a comanda: a reserva vai para o
       // sessionStorage (sem dados pessoais) e a página é TROCADA (replace) — o “voltar” não reabre a comanda preenchida
       // e recarregar a confirmação não envia nada. Se o navegador recusar o armazenamento, a confirmação fica aqui mesmo.
       if (modo === 'api' && !demo && guardarConfirmacao({ ...agendaDe(r), fuso: fusoCafe })) {
         saindo = true;
+        await conversao;
         location.replace(comUtm(ROTA_CONFIRMADA));   // os utm_* da entrada seguem até a confirmação
         return;
       }
@@ -384,9 +386,10 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
       <div><dt>Pessoas</dt><dd>{pessoas}</dd></div>
       <div><dt>Data</dt><dd>{dataTexto}</dd></div>
       <div><dt>Horário</dt><dd>{hora}</dd></div>
-      {etapa !== 'confirmada' && <div><dt>Nome</dt><dd>{dados.nome}</dd></div>}
-      {etapa !== 'confirmada' && <div><dt>Telefone</dt><dd>{dados.telefone}</dd></div>}
-      {etapa !== 'confirmada' && dados.email.trim() && <div><dt>E-mail</dt><dd>{dados.email.trim()}</dd></div>}
+      {/* dados pessoais mascarados nas gravações do Microsoft Clarity (o resto da revisão continua legível) */}
+      {etapa !== 'confirmada' && <div data-clarity-mask="true"><dt>Nome</dt><dd>{dados.nome}</dd></div>}
+      {etapa !== 'confirmada' && <div data-clarity-mask="true"><dt>Telefone</dt><dd>{dados.telefone}</dd></div>}
+      {etapa !== 'confirmada' && dados.email.trim() && <div data-clarity-mask="true"><dt>E-mail</dt><dd>{dados.email.trim()}</dd></div>}
     </dl>
   );
 
@@ -443,7 +446,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
               onKeyDown={(ev) => { if (ev.key === 'Escape' && calAberto) { ev.stopPropagation(); fecharCal(); } }}>
               {hoje && pronto
                 ? <Calendario id={`${px}-l3`} hoje={hoje} diasMax={cfg.antecedencia.diasMax} fechadas={fechadas} valor={data}
-                    aoEscolher={(v) => { setData(v); setFalha(''); setAvisoData(''); }} aoConfirmar={fecharCal}
+                    aoEscolher={(v) => { if (real && v !== data) medirData({ ambienteId: ambiente, pessoas, data: v }, fusoCafe); setData(v); setFalha(''); setAvisoData(''); }} aoConfirmar={fecharCal}
                     aoRecusar={() => { setAvisoData(MSG_SEGUNDA); setAnuncio(MSG_SEGUNDA); }} />
                 : <div class="cal cal--esqueleto" aria-hidden="true"><div class="cal__grade">{Array.from({ length: 35 }, () => <span class="cal__dia chip--skeleton" />)}</div></div>}
             </div>
@@ -467,7 +470,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
             )}
           </fieldset>
           {api && (hora || dadosAbertos.current) && (
-            <fieldset class="ticket__dados">
+            <fieldset class="ticket__dados" data-clarity-mask="true">
               <legend>05 · seus dados</legend>
               <div class="ticket__fields">
                 <label class="field" data-invalid={erros.nome ? '' : undefined}>

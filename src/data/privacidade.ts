@@ -121,29 +121,44 @@ export const privacidade = {
   ] satisfies Secao[],
 };
 
-// Medição de audiência (Google Analytics 4), preparada em 30/10/2026. O GA4 SÓ entra no site com as duas coisas:
-// PUBLIC_GA4_ID na Vercel e esta seção aprovada pelo responsável (`aprovada: true`). Aprovada, ela substitui a seção
-// “Cookies e armazenamento no navegador” acima (que hoje diz, com razão, que não há cookies de rastreamento) e a versão
-// da política passa a ser a daqui — que também precisa ser registrada no backend:
-// `app.cli aprovar-privacidade --unidade ambar_cafe --versao "<versao>"`. Até lá, o texto aparece só no build de revisão.
-// Fatos conferidos no código (src/components/Medicao.astro): sem sinais de publicidade, endereços sem parâmetros,
-// eventos sem dados pessoais, cookie de 13 meses, recusa guardada no navegador e Global Privacy Control respeitado.
+// Cookies, medição e publicidade COM CONSENTIMENTO (2026-12-03; a 1ª versão, só com o GA4, é de 30/10/2026 e nunca foi
+// publicada). As ferramentas só entram no site com o ID na Vercel E esta seção aprovada pelo responsável
+// (`aprovada: true`), e mesmo assim só carregam depois do “Aceitar” da pessoa (components/Medicao.astro e
+// Consentimento.astro). Aprovada e com alguma ferramenta no site, esta seção substitui a “Cookies e armazenamento no
+// navegador” acima (que diz, com razão, que hoje não há cookies de rastreamento) e a versão da política passa a ser a
+// daqui — registrar no backend: `app.cli aprovar-privacidade --unidade ambar_cafe --versao "<versao>"`.
+// Até a aprovação, o texto aparece só no build de revisão (/privacidade/, marcado como rascunho).
+// O texto descreve SÓ as ferramentas ligadas (secaoMedicao recebe quais estão): nada de citar ferramenta que não roda.
+// Fatos conferidos no código: nada antes do consentimento, medição e publicidade separadas, eventos sem dados pessoais,
+// URLs sem parâmetros no GA4 (só utm_*), máscara do Clarity nos dados da reserva, Meta sem autoConfig, GPC respeitado.
 export const medicao = {
   aprovada: false,
-  versao: 'Versão 2026-11-v2',
-  secao: {
-    id: 'cookies', titulo: 'Cookies, medição de audiência e armazenamento no navegador',
-    itens: [
-      'Este site não usa ferramentas de publicidade nem cookies de publicidade.',
-      'Para saber quantas pessoas visitam o site, de onde elas chegam (por exemplo, pela busca do Google, pelo Google Maps ou pelo Instagram) e quantas reservas são feitas por ele, usamos o Google Analytics 4, do Google. Ele grava no seu navegador cookies próprios (_ga e _ga_…) com um número aleatório, que vencem em até 13 meses, e registra dados técnicos da visita, como páginas vistas, aparelho, navegador e cidade aproximada.',
-      'Não enviamos ao Google seu nome, telefone, e-mail, observações nem o código da reserva. De uma reserva feita pelo site, o Google recebe só a situação, o ambiente, o número de pessoas, o dia da semana, o horário e a antecedência. Os endereços das páginas vão sem parâmetros, exceto os de campanha (utm_). Os sinais de publicidade e de personalização de anúncios do Google ficam desligados.',
-      'As páginas do Clube Âmbar e o painel da equipe não são medidos.',
-      revisar('Usamos essa medição por legítimo interesse do Âmbar em entender o uso do site e melhorá-lo (Lei 13.709/2018, art. 7º, IX).',
-        'base proposta: legítimo interesse, com recusa simples (botão abaixo) e sem publicidade; registrar a avaliação de legítimo interesse (art. 10). O Guia de Cookies da ANPD (2022) prefere consentimento para cookies não necessários — a alternativa é um aviso de consentimento, que muda o visual do site'),
-      revisar('O Google é uma empresa estrangeira e pode tratar esses dados fora do Brasil (transferência internacional, art. 33 da lei).',
-        'conferir nos termos do Google Analytics (Google Ads Data Processing Terms) o mecanismo do art. 33 — cláusulas-padrão da ANPD, Res. CD/ANPD nº 19/2024'),
-      'Para não ser medido neste navegador, use o botão “Não medir minhas visitas” logo abaixo; a escolha fica guardada só no seu navegador, até você apagar os dados do site. Se o seu navegador enviar o sinal Global Privacy Control, a medição também não acontece.',
-      'Ficam só no seu navegador a escolha “pausar animações” e, se você usar esse botão, a de não ser medido. O que você digita na reserva não fica guardado no navegador.',
-    ],
-  } satisfies Secao,
+  versao: 'Versão 2026-12-v1',
 };
+
+export interface FerramentasLigadas { ga4: boolean; clarity: boolean; meta: boolean }
+
+/** Seção “Cookies…” com as ferramentas que estão no site (todas, na prévia do build de revisão). */
+export function secaoMedicao(f: FerramentasLigadas): Secao {
+  const analise = f.ga4 || f.clarity;
+  const escolhas = [analise && 'medição', f.meta && 'publicidade'].filter(Boolean).join(' e ');
+  const empresas = [f.ga4 && 'o Google', f.clarity && 'a Microsoft', f.meta && 'a Meta'].filter((x): x is string => !!x);
+  const listaEmpresas = empresas.length > 1 ? `${empresas.slice(0, -1).join(', ')} e ${empresas[empresas.length - 1]}` : empresas[0] ?? '';
+  const itens: Texto[] = [
+    `Usamos cookies e ferramentas de outras empresas só com a sua permissão, pedida num aviso na primeira visita. ${analise && f.meta ? 'São duas escolhas separadas — medição e publicidade —, e você pode aceitar uma sem a outra.' : `A escolha é sobre ${escolhas}.`} Sem a sua permissão, nenhuma delas é carregada.`,
+  ];
+  if (f.ga4) itens.push('Medição — Google Analytics 4 (Google): conta as visitas e de onde as pessoas chegam (busca do Google, Google Maps, Instagram, campanhas), as páginas vistas, o aparelho, o navegador, a cidade aproximada, a rolagem e os toques nos botões (reservar, cardápio, WhatsApp, como chegar). Grava no seu navegador os cookies _ga e _ga_…, com um número aleatório, que vencem em até 13 meses. Os sinais de publicidade e de personalização de anúncios do Google ficam desligados.');
+  if (f.clarity) itens.push('Medição — Microsoft Clarity (Microsoft): mapas de calor e gravações da navegação (movimentos, toques e rolagem), para encontrar o que atrapalha o uso do site, como um botão que não responde. O nome, o telefone, o e-mail e as observações da reserva ficam mascarados e não aparecem nas gravações. Grava os cookies _clck e _clsk, que vencem em até 1 ano.');
+  if (f.meta) itens.push('Publicidade — Meta Pixel (Meta Platforms): mede quantas pessoas que viram um anúncio do Âmbar no Instagram ou no Facebook visitaram o site, falaram com a gente ou reservaram, e ajuda a mostrar os anúncios a quem tem mais interesse. Grava o cookie _fbp, que vence em até 90 dias. Se você estiver conectado ao Instagram ou ao Facebook neste navegador, a Meta pode associar a visita à sua conta, conforme a política de privacidade dela.');
+  itens.push(
+    'O que nunca enviamos a essas ferramentas: seu nome, telefone, e-mail, observações e o código da reserva. De uma reserva feita pelo site, elas recebem só a situação, o ambiente, o número de pessoas, o dia da semana, o horário e a antecedência — sem valores.' + (f.ga4 ? ' Ao Google, os endereços das páginas vão sem parâmetros, exceto os de campanha (utm_).' : ''),
+    revisar('A base legal é o seu consentimento (Lei 13.709/2018, art. 7º, I), que você pode retirar quando quiser, tão facilmente quanto deu.',
+      'consentimento livre, informado e inequívoco, separado por finalidade, como recomenda o Guia de Cookies da ANPD (2022); os cookies só são gravados depois do “Aceitar”'),
+    revisar(`${listaEmpresas.charAt(0).toUpperCase()}${listaEmpresas.slice(1)} ${empresas.length > 1 ? 'são empresas estrangeiras e podem' : 'é uma empresa estrangeira e pode'} tratar esses dados fora do Brasil (transferência internacional, art. 33 da lei).`,
+      'conferir nos termos de cada ferramenta (Google Ads Data Processing Terms, Microsoft Products and Services DPA, Meta Data Processing Terms) o mecanismo do art. 33 — cláusulas-padrão da ANPD, Res. CD/ANPD nº 19/2024'),
+    'Para mudar ou retirar a sua escolha, use o botão logo abaixo ou “Preferências de cookies”, no rodapé de cada página. A escolha fica guardada só neste navegador por 12 meses; depois, perguntamos de novo. Se o seu navegador enviar o sinal Global Privacy Control, nada disso é carregado.',
+    'As páginas do Clube Âmbar e o painel da equipe não são medidos.',
+    'Ficam também só no seu navegador a escolha “pausar animações” e a sua escolha de cookies. O que você digita na reserva não fica guardado no navegador.',
+  );
+  return { id: 'cookies', titulo: 'Cookies, medição e publicidade', itens };
+}

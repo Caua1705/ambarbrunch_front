@@ -18,7 +18,7 @@ const { titulo = 'h2' } = Astro.props;
 const s = secoes.reserva;
 ---
 <!-- barra do logo da revisão da reserva: só aparece com a comanda sozinha na tela (ReservaFlow, html[data-comanda-sozinha]) -->
-<PageBar nome="Âmbar Café" class="reserva-marca" />
+<PageBar nome="Âmbar Café" class="reserva-marca" adiada />
 <section class="reserva" id={s.id} aria-labelledby="reserva-titulo" data-reserva data-vivo tabindex="-1">
   <MegaTitle linhas={[...s.linhas]} id="reserva-titulo" tom="light" scribble={s.sub} as={titulo} />
   <ReservaFlow client:visible={{ rootMargin: '400px' }} modo={modo} apiUrl={apiUrl} ambientes={reservaveis.opcoes} privacidadeUrl="/privacidade/" />

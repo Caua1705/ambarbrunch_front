@@ -21,7 +21,7 @@ import { dadosEstruturados, imagensSeo, jsonLd, seo } from '../data/seo';
 
 const ld = dadosEstruturados(await imagensSeo());
 ---
-<Base social={{ titulo: seo.titulo, descricao: seo.descricao, imagem: '/og/home.jpg', alt: 'Logo do Âmbar Café & Brunch entre as fotos de um prato com café e do lounge' }}>
+<Base fontesTardias social={{ titulo: seo.titulo, descricao: seo.descricao, imagem: '/og/home.jpg', alt: 'Logo do Âmbar Café & Brunch entre as fotos de um prato com café e do lounge' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <Hero />
   <main class="home">

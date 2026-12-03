@@ -1,41 +1,171 @@
 ---
-// Google Analytics 4 (2026-10-30). Só é renderizado com MEDICAO_LIGADA (src/lib/medicao/config.ts): ID definido, seção de
-// medição da política aprovada e build de produção. O que garante a ausência de dados pessoais:
-// - nada carrega para quem recusou (botão em /privacidade/, localStorage “ambar:medicao”) ou com Global Privacy Control;
-// - publicidade desligada: consentimento de anúncios negado, sem Google Signals e sem personalização de anúncios;
-// - page_location/page_referrer sem query string (só utm_* passam) e sem fragmento — nenhum token ou dado vai na URL;
-// - eventos só com categorias e números (lib/medicao/eventos.ts); o código da reserva nunca vai;
-// - cookie do GA de 13 meses (395 dias), não os 2 anos do padrão.
-// O gtag.js (~150 KB) só baixa depois do `load` da página, no tempo ocioso: não pesa no LCP nem na primeira interação.
-// Cliques medidos aqui (delegação, sem tocar nos componentes), cada um com a seção de origem (`secao`) — 2026-12-02:
-// click_reserve, click_menu, click_whatsapp, click_event_whatsapp, select_environment (cards de “Escolha seu lugar”),
-// click_directions, adicionar_agenda e abrir_instagram. Os da comanda (begin_reservation, select_environment,
-// select_datetime, reservation_error, reservation_confirmed) saem de lib/medicao/eventos.ts.
-// UTMs: page_location guarda os utm_* da entrada; a comanda os leva até /reserva-confirmada/ (lib/medicao/utm.ts).
-import { GA4_ID } from '../lib/medicao/config';
+// Medição e publicidade com consentimento (GA4 2026-10-30; Clarity, Meta Pixel e consentimento 2026-12-03). Só é
+// renderizado com alguma ferramenta ligada (lib/medicao/config.ts: ID definido, seção de medição da política aprovada,
+// build de produção) e fora do Clube/painel. Duas categorias, escolhidas pela pessoa no aviso (components/Consentimento):
+//   - “medição” (analise): Google Analytics 4 e Microsoft Clarity;
+//   - “publicidade”: Meta Pixel.
+// NADA carrega antes da escolha: sem consentimento, nenhum script, cookie ou pedido de terceiros. A escolha fica só neste
+// navegador (localStorage “ambar:consentimento”, 12 meses) e pode ser mudada a qualquer hora (rodapé e /privacidade/).
+// Global Privacy Control = recusa de tudo, sem perguntar. A recusa antiga (“ambar:medicao” = recusada) continua valendo.
+// O que nunca sai do site: nome, telefone, e-mail, observações, código da reserva; URLs vão sem query (só utm_*) ao GA4;
+// publicidade do Google desligada (sem Google Signals); Meta sem configuração automática de eventos (autoConfig: false).
+// Uma central só (window.ambarMedir) manda cada evento às ferramentas aceitas — eventos de lib/medicao/eventos.ts (comanda)
+// e os daqui (cliques, rolagem, seções). Mapa de eventos e configuração dos painéis: docs/technical/MEDICAO.md.
+// Desempenho: as ferramentas só baixam depois do `load`, no tempo ocioso (ou no clique em “Aceitar”).
+import { CATEGORIAS, CLARITY_ID, FERRAMENTAS, GA4_ID, META_PIXEL_ID } from '../lib/medicao/config';
+
+const cfg = {
+  ga4: FERRAMENTAS.ga4 ? GA4_ID : '',
+  clarity: FERRAMENTAS.clarity ? CLARITY_ID : '',
+  meta: FERRAMENTAS.meta ? META_PIXEL_ID : '',
+  categorias: CATEGORIAS,
+};
 ---
-<script is:inline define:vars={{ id: GA4_ID }}>
-try {
-  var recusou = false;
-  try { recusou = localStorage.getItem('ambar:medicao') === 'recusada'; } catch (e) {}
-  if (!recusou && !navigator.globalPrivacyControl) {
+<script is:inline define:vars={{ cfg }}>
+(function () {
+  try {
+    var CHAVE = 'ambar:consentimento', VALIDADE = 365 * 864e5;
+    var gpc = !!navigator.globalPrivacyControl;
+    var ativo = { ga4: false, clarity: false, meta: false };
+    var ouvintes = [];
+
+    // ---- escolha da pessoa -------------------------------------------------------------------------------------
+    var ler = function () {
+      try {
+        var v = JSON.parse(localStorage.getItem(CHAVE) || 'null');
+        if (v && v.v === 1 && Date.now() - v.em < VALIDADE) return v;
+        if (localStorage.getItem('ambar:medicao') === 'recusada') return { v: 1, analise: false, publicidade: false, em: Date.now() };
+      } catch (e) {}
+      return null;
+    };
+    var escolha = gpc ? { v: 1, analise: false, publicidade: false, gpc: true } : ler();
+    /** Falta responder alguma categoria oferecida? (uma ferramenta nova pede de novo só a parte nova) */
+    var pendente = function (e) {
+      return !e || (cfg.categorias.analise && typeof e.analise !== 'boolean') || (cfg.categorias.publicidade && typeof e.publicidade !== 'boolean');
+    };
+
+    // ---- endereços sem dado nenhum: só o caminho e os utm_* -------------------------------------------------------
     var limpa = function (href) {
       var u = new URL(href, location.href), q = new URLSearchParams();
       u.searchParams.forEach(function (v, k) { if (/^utm_/.test(k)) q.append(k, v); });
       var s = q.toString();
       return u.origin + u.pathname + (s ? '?' + s : '');
     };
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function () { window.dataLayer.push(arguments); };
-    gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
-    gtag('set', { allow_google_signals: false, allow_ad_personalization_signals: false });
-    gtag('js', new Date());
-    gtag('config', id, {
-      page_location: limpa(location.href),
-      page_referrer: document.referrer ? limpa(document.referrer) : '',
-      cookie_expires: 34128000,
-    });
-    // Seção de origem de cada clique: data-origem do link (ou de um ancestral) e, sem ele, a seção da home onde está.
+
+    // ---- carregar e desligar cada ferramenta ---------------------------------------------------------------------
+    var script = function (src) { var s = document.createElement('script'); s.async = true; s.src = src; document.head.appendChild(s); };
+    var apagarCookies = function (re) {
+      document.cookie.split(';').forEach(function (c) {
+        var n = c.split('=')[0].trim();
+        if (!re.test(n)) return;
+        var partes = location.hostname.split('.');
+        for (var i = 0; i < partes.length; i++) document.cookie = n + '=; Max-Age=0; path=/; domain=.' + partes.slice(i).join('.');
+        document.cookie = n + '=; Max-Age=0; path=/';
+      });
+    };
+    var ligar = {
+      ga4: function () {
+        window['ga-disable-' + cfg.ga4] = false;
+        if (window.gtag) return;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+        gtag('set', { allow_google_signals: false, allow_ad_personalization_signals: false });
+        gtag('js', new Date());
+        gtag('config', cfg.ga4, { page_location: limpa(location.href), page_referrer: document.referrer ? limpa(document.referrer) : '', cookie_expires: 34128000 });
+        script('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(cfg.ga4));
+      },
+      clarity: function () {
+        if (!window.clarity) {
+          window.clarity = function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+          script('https://www.clarity.ms/tag/' + encodeURIComponent(cfg.clarity));
+        } else clarity('consent');   // volta a gravar depois de uma recusa nesta mesma página
+        clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'granted' });
+      },
+      meta: function () {
+        if (window.fbq) { fbq('consent', 'grant'); return; }
+        var n = window.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+        if (!window._fbq) window._fbq = n;
+        n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+        // sem configuração automática: a Meta não lê botões nem formulários da página por conta própria
+        fbq('set', 'autoConfig', false, cfg.meta);
+        fbq('init', cfg.meta);
+        fbq('track', 'PageView');
+        if (/^\/cardapio\/?$/.test(location.pathname)) fbq('track', 'ViewContent', { content_category: 'cardapio' });
+        script('https://connect.facebook.net/en_US/fbevents.js');
+      },
+    };
+    var desligar = {
+      ga4: function () { window['ga-disable-' + cfg.ga4] = true; apagarCookies(/^_ga/); },
+      clarity: function () { try { window.clarity && clarity('consent', false); } catch (e) {} apagarCookies(/^_cl(ck|sk)$/); },
+      meta: function () { try { window.fbq && fbq('consent', 'revoke'); } catch (e) {} apagarCookies(/^_fb[pc]$/); },
+    };
+    var aplicar = function (e) {
+      var quer = { ga4: !!(cfg.ga4 && e.analise), clarity: !!(cfg.clarity && e.analise), meta: !!(cfg.meta && e.publicidade) };
+      for (var k in quer) {
+        if (quer[k] && !ativo[k]) { try { ligar[k](); ativo[k] = true; } catch (x) {} }
+        else if (!quer[k] && ativo[k]) { try { desligar[k](); } catch (x) {} ativo[k] = false; }
+        else if (!quer[k] && cfg[k]) apagarCookies(k === 'ga4' ? /^_ga/ : k === 'clarity' ? /^_cl(ck|sk)$/ : /^_fb[pc]$/);
+      }
+    };
+
+    // ---- central de eventos: cada evento às ferramentas aceitas --------------------------------------------------
+    // Meta: só as ações que importam para campanhas, nos eventos-padrão de intenção certa. Nenhum valor, nenhum dado
+    // pessoal; o clique nunca vira reserva — Schedule só sai com reservation_confirmed (resposta de sucesso da API).
+    var META = {
+      click_whatsapp: function (p) { return ['track', 'Contact', { content_category: p.contexto || 'geral' }]; },
+      click_event_whatsapp: function () { return ['track', 'Lead', { content_category: 'evento' }]; },
+      click_directions: function () { return ['track', 'FindLocation', {}]; },
+      begin_reservation: function (p) { return ['trackCustom', 'BeginReservation', { ambiente: p.ambiente }]; },
+      reservation_confirmed: function (p) { return ['track', 'Schedule', { content_category: 'reserva', ambiente: p.ambiente, situacao: p.situacao }]; },
+      view_section: function (p) { return p.secao === 'eventos' ? ['track', 'ViewContent', { content_category: 'eventos' }] : null; },
+    };
+    // Clarity: os mesmos marcos, para filtrar gravações e mapas (“quem errou na reserva”, “quem pediu orçamento”).
+    var CLARITY = /^(click_|begin_reservation|select_|reservation_)/;
+    var PRIORIDADE = /^(reservation_error|reservation_confirmed|click_event_whatsapp)$/;
+    var SO_META = { view_content: 1 };
+    window.ambarMedir = function (nome, params, aoEnviar) {
+      params = params || {};
+      var feito = false, fim = function () { if (!feito) { feito = true; try { aoEnviar && aoEnviar(); } catch (x) {} } };
+      try {
+        if (ativo.ga4 && !SO_META[nome]) {
+          var p = {};
+          for (var k in params) if (params[k] !== undefined) p[k] = params[k];
+          if (aoEnviar) { p.event_callback = fim; p.event_timeout = 800; }
+          gtag('event', nome, p);
+        }
+        if (ativo.clarity && CLARITY.test(nome)) { clarity('event', nome); if (PRIORIDADE.test(nome)) clarity('upgrade', nome); }
+        if (ativo.meta && META[nome]) { var m = META[nome](params); if (m) fbq(m[0], m[1], m[2]); }
+      } catch (e) {}
+      if (aoEnviar) setTimeout(fim, ativo.ga4 ? 900 : ativo.meta ? 300 : 0);
+    };
+
+    // ---- API do aviso (components/Consentimento.astro) e do /privacidade/ -----------------------------------------
+    window.ambarConsentimento = {
+      categorias: cfg.categorias,
+      gpc: gpc,
+      escolha: function () { return escolha; },
+      pendente: function () { return !gpc && pendente(escolha); },
+      salvar: function (e) {
+        if (gpc) return;
+        escolha = { v: 1, em: Date.now() };
+        if (cfg.categorias.analise) escolha.analise = !!e.analise;
+        if (cfg.categorias.publicidade) escolha.publicidade = !!e.publicidade;
+        try { localStorage.setItem(CHAVE, JSON.stringify(escolha)); localStorage.removeItem('ambar:medicao'); } catch (x) {}
+        aplicar(escolha);
+        ouvintes.forEach(function (f) { try { f(escolha); } catch (x) {} });
+      },
+      aoMudar: function (f) { ouvintes.push(f); },
+      abrir: function () { document.dispatchEvent(new CustomEvent('ambar:consentimento-abrir')); },
+    };
+
+    // escolha já feita: as ferramentas aceitas carregam depois do `load`, no tempo ocioso
+    if (escolha && !pendente(escolha)) {
+      var ir = function () { 'requestIdleCallback' in window ? requestIdleCallback(function () { aplicar(escolha); }, { timeout: 2500 }) : setTimeout(function () { aplicar(escolha); }, 1); };
+      document.readyState === 'complete' ? ir() : addEventListener('load', ir, { once: true });
+    }
+
+    // ---- cliques: um evento por clique, com a seção de origem (data-origem do link ou a seção onde ele está) -------
     var SECOES = { 'quem-provou': 'reacoes', gastronomia: 'para_sua_mesa', roll: 'fornada', ambientes: 'ambientes', reservar: 'reserva', eventos: 'eventos', clube: 'clube' };
     var secaoDe = function (el) {
       var o = el.closest('[data-origem]');
@@ -46,38 +176,60 @@ try {
       var sec = el.closest('section[id]');
       return sec ? (SECOES[sec.id] || sec.id) : 'outro';
     };
-    // Um evento por clique (capture, antes de qualquer outro tratamento); nunca a URL, o texto do link nem dado pessoal.
     document.addEventListener('click', function (ev) {
-      var a = ev.target instanceof Element ? ev.target.closest('a[href]') : null;
+      var alvo = ev.target instanceof Element ? ev.target : null;
+      if (alvo && alvo.closest('[data-abrir-consentimento]')) { ev.preventDefault(); window.ambarConsentimento.abrir(); return; }
+      var a = alvo ? alvo.closest('a[href]') : null;
       if (!a) return;
       var h = a.getAttribute('href') || '';
       var secao = secaoDe(a);
       if (a.hasAttribute('data-wa') || /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(h)) {
         var contexto = a.getAttribute('data-wa') || 'geral';
-        gtag('event', contexto === 'evento' ? 'click_event_whatsapp' : 'click_whatsapp', { secao: secao, contexto: contexto });
+        // marca do número: o oficial do Âmbar ou outro (a Roll, quando tiver link próprio com data-marca="roll")
+        var marca = a.getAttribute('data-marca') || (/5585958550369/.test(h) ? 'ambar' : 'outro');
+        ambarMedir(contexto === 'evento' ? 'click_event_whatsapp' : 'click_whatsapp', { secao: secao, contexto: contexto, marca: marca });
       } else if (/(^|\/)#reservar$|^\/reservar\/?$/.test(h)) {
-        // a comanda lê a origem para o begin_reservation (islands/ReservaFlow.tsx)
+        // a comanda lê a origem para o begin_reservation e o reservation_confirmed (lib/medicao/eventos.ts)
         window.__ambarOrigemReserva = secao;
-        gtag('event', 'click_reserve', { secao: secao });
-        if (a.hasAttribute('data-ambiente')) gtag('event', 'select_environment', { secao: secao, ambiente: a.getAttribute('data-ambiente') });
+        ambarMedir('click_reserve', { secao: secao });
+        if (a.hasAttribute('data-ambiente')) ambarMedir('select_environment', { secao: secao, ambiente: a.getAttribute('data-ambiente') });
       } else if (/^\/cardapio\/?(#[\w-]+)?$/.test(h)) {
-        gtag('event', 'click_menu', { secao: secao, destino: h.split('#')[1] || 'cardapio' });
+        ambarMedir('click_menu', { secao: secao, destino: h.split('#')[1] || 'cardapio' });
       } else if (/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/.test(h)) {
-        gtag('event', 'click_directions', { secao: secao });
+        ambarMedir('click_directions', { secao: secao });
       } else if (/calendar\.google\.com/.test(h)) {
-        gtag('event', 'adicionar_agenda');
+        ambarMedir('adicionar_agenda');
       } else if (/instagram\.com/.test(h)) {
-        gtag('event', 'abrir_instagram', { secao: secao, perfil: /instagram\.com\/ambarbrunch/.test(h) ? 'ambar' : /instagram\.com\/roll\.ofc/.test(h) ? 'roll' : 'outro' });
+        ambarMedir('abrir_instagram', { secao: secao, perfil: /instagram\.com\/ambarbrunch/.test(h) ? 'ambar' : /instagram\.com\/roll\.ofc/.test(h) ? 'roll' : 'outro' });
       }
-    }, { capture: true, passive: true });
-    var carregar = function () {
-      var s = document.createElement('script');
-      s.async = true;
-      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
-      document.head.appendChild(s);
+    }, { capture: true, passive: false });
+
+    // ---- profundidade de rolagem (25/50/75/90 %, uma vez cada por página) -----------------------------------------
+    var marcos = [25, 50, 75, 90], agendado = false;
+    var medirRolagem = function () {
+      agendado = false;
+      var d = document.documentElement, total = d.scrollHeight - innerHeight;
+      if (total <= 0) return;
+      var pct = (scrollY / total) * 100;
+      while (marcos.length && pct >= marcos[0]) ambarMedir('scroll_depth', { percent: marcos.shift() });
+      if (!marcos.length) removeEventListener('scroll', aoRolar);
     };
-    var ocioso = function () { 'requestIdleCallback' in window ? requestIdleCallback(carregar, { timeout: 2500 }) : setTimeout(carregar, 1); };
-    document.readyState === 'complete' ? ocioso() : addEventListener('load', ocioso, { once: true });
-  }
-} catch (e) {}
+    var aoRolar = function () { if (!agendado) { agendado = true; requestAnimationFrame(medirRolagem); } };
+    addEventListener('scroll', aoRolar, { passive: true });
+
+    // ---- seções vistas (o topo passou de 60 % da tela — vale para seção mais alta que a tela —, uma vez cada por página)
+    var observarSecoes = function () {
+      if (!('IntersectionObserver' in window)) return;
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          io.unobserve(e.target);
+          ambarMedir('view_section', { secao: e.target.tagName === 'FOOTER' ? 'rodape' : (SECOES[e.target.id] || e.target.id) });
+        });
+      }, { rootMargin: '0px 0px -40% 0px' });
+      document.querySelectorAll('main section[id], footer#visite').forEach(function (s) { io.observe(s); });
+    };
+    document.readyState === 'loading' ? addEventListener('DOMContentLoaded', observarSecoes, { once: true }) : observarSecoes();
+  } catch (e) {}
+})();
 </script>

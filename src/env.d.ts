@@ -19,6 +19,10 @@ interface ImportMetaEnv {
   /** ID de medição do GA4 (G-XXXXXXXXXX). Público por natureza; só liga com a seção de medição da política aprovada
    *  (src/lib/medicao/config.ts). Vazio = sem GA4. */
   readonly PUBLIC_GA4_ID?: string;
+  /** ID do projeto do Microsoft Clarity (mapas de calor e gravações, com consentimento de medição). Vazio = sem Clarity. */
+  readonly PUBLIC_CLARITY_ID?: string;
+  /** ID do pixel (conjunto de dados) da Meta (com consentimento de publicidade). Vazio = sem Meta Pixel. */
+  readonly PUBLIC_META_PIXEL_ID?: string;
   /** Valor de content="…" da meta google-site-verification (opcional: a verificação recomendada é por DNS). */
   readonly PUBLIC_GSC_VERIFICACAO?: string;
   /** Definida na compilação pelo painel (src/admin/integracao.mjs): `false` em build da Vercel — sem código de demonstração. */

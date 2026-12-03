@@ -55,6 +55,7 @@
   --fs-micro: 12px;       /* mínimo para texto informativo */
   --fs-nota: 15px;       /* notas em serifa itálica: dica dos ambientes, ajuda da reserva, como pedir o orçamento */
   --fs-cta-longo: 14.5px; /* botão de texto longo no celular (“Solicitar orçamento pelo WhatsApp”) */
+  --fs-consent-btn: 14px; /* botões do aviso de cookies: os três cabem numa linha em 360 px */
   --fs-cal-mes: 20px;     /* nome do mês no calendário da comanda */
   --fs-tagline-s: 22px;   /* tagline menor (polaroide da sala privativa) */
   --fs-menu-fluid: clamp(32px, 10.5vw, 44px);   /* itens da folha do menu: “Saladas & bowls” cabe em 360 px */

@@ -3,9 +3,13 @@
 import '../styles/index.css';
 import bricolage from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2?url';
 import fraunces from '@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2?url';
+import bricolageInicial from '../assets/fontes/bricolage-inicial.woff2?url';
+import frauncesInicial from '../assets/fontes/fraunces-inicial.woff2?url';
+import { E_COMERCIAL, MAIUSCULAS, faixaUnicode } from '../lib/fontes';
 import Dock from '../components/Dock.astro';
 import NavSheet from '../components/NavSheet.astro';
 import Medicao from '../components/Medicao.astro';
+import Consentimento from '../components/Consentimento.astro';
 import { REVISAO } from '../lib/conteudo';
 import { imagensSeo, seo, SITE } from '../data/seo';
 import { GSC_VERIFICACAO, MEDICAO_LIGADA, paginaMedida } from '../lib/medicao/config';
@@ -21,6 +25,9 @@ interface Props {
   enxuta?: boolean;
   /** Preview próprio no WhatsApp e nas redes: título curto, descrição e arte de public/og/, sem mudar o que o Google lê. */
   social?: { titulo: string; descricao: string; imagem: string; alt: string };
+  /** Home (desempenho, 2026-12-03): a 1ª pintura usa só os recortes das fontes (maiúsculas da Bricolage e o “&” da
+   *  Fraunces, ~32 KB); as famílias completas entram logo depois do 1º quadro, sem disputar a rede com o logo (o LCP). */
+  fontesTardias?: boolean;
 }
 const {
   titulo = seo.titulo,
@@ -29,6 +36,7 @@ const {
   home = true,
   enxuta = false,
   social,
+  fontesTardias = false,
 } = Astro.props;
 // SEO (2026-10-30): endereço canônico sempre no domínio oficial — o mesmo HTML também responde em *.vercel.app, e o
 // Google deve contar só o ambarbrunch.com. Imagem de compartilhamento: o salão principal, 1200 × 630.
@@ -38,9 +46,18 @@ const imagemSocial = social ? new URL(social.imagem, SITE).href : capa;
 const medir = MEDICAO_LIGADA && paginaMedida(Astro.url.pathname);
 // Faixa Latin (português incluso), igual ao subconjunto do Google Fonts usado no protótipo.
 const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
-const fontes = `
+// Faces completas (Bricolage e Fraunces). Na home elas não vão no CSS: o script abaixo as acrescenta depois do 1º quadro.
+const DESC_BRICOLAGE = { style: 'normal', weight: '200 800', stretch: '75% 100%', unicodeRange: LATIN, display: 'swap' };
+const DESC_FRAUNCES = { style: 'italic', weight: '100 900', unicodeRange: LATIN, display: 'swap' };
+const completas = `
 @font-face{font-family:"Bricolage Grotesque";font-style:normal;font-display:swap;font-weight:200 800;font-stretch:75% 100%;src:url(${bricolage}) format("woff2");unicode-range:${LATIN}}
-@font-face{font-family:"Fraunces";font-style:italic;font-display:swap;font-weight:100 900;src:url(${fraunces}) format("woff2");unicode-range:${LATIN}}
+@font-face{font-family:"Fraunces";font-style:italic;font-display:swap;font-weight:100 900;src:url(${fraunces}) format("woff2");unicode-range:${LATIN}}`;
+// Recortes da 1ª pintura (só na home): famílias próprias, logo depois das completas na pilha (tokens/primitives.css) —
+// enquanto as completas não existem, a abertura sai com o mesmo desenho; quando chegam, elas assumem tudo.
+const iniciais = `
+@font-face{font-family:"Bricolage Inicial";font-style:normal;font-display:swap;font-weight:200 800;font-stretch:75% 100%;src:url(${bricolageInicial}) format("woff2");unicode-range:${faixaUnicode(MAIUSCULAS)}}
+@font-face{font-family:"Fraunces Inicial";font-style:italic;font-display:swap;font-weight:100 900;src:url(${frauncesInicial}) format("woff2");unicode-range:${faixaUnicode(E_COMERCIAL)}}`;
+const fontes = `${fontesTardias ? iniciais : completas}
 @font-face{font-family:"Bricolage Fallback";src:local("Arial"),local("ArialMT"),local("Roboto"),local("Helvetica");size-adjust:90.9%;ascent-override:102.3%;descent-override:29.7%;line-gap-override:0%;unicode-range:${LATIN}}
 @font-face{font-family:"Fraunces Fallback";font-style:italic;src:local("Georgia Italic"),local("Georgia-Italic"),local("Georgia");size-adjust:85.1%;ascent-override:115.2%;descent-override:30.6%;line-gap-override:0%;unicode-range:${LATIN}}`;
 // Fontes de reserva (auditoria I-20): Arial/Roboto e Georgia com as métricas da Bricolage e da Fraunces (medidas no navegador:
@@ -76,10 +93,11 @@ const fontes = `
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
-  <link rel="preload" href={bricolage} as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href={fontesTardias ? bricolageInicial : bricolage} as="font" type="font/woff2" crossorigin />
   <!-- a Fraunces também é pré-carregada: o “&” do título usa essa fonte, e a troca tardia empurrava a colagem (CLS) -->
-  <link rel="preload" href={fraunces} as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href={fontesTardias ? frauncesInicial : fraunces} as="font" type="font/woff2" crossorigin />
   <style set:html={fontes}></style>
+  {fontesTardias && <noscript><style set:html={completas}></style></noscript>}
   <!-- Entrada do hero em TODO carregamento (F5 incluso): o recarregamento volta ao topo e tira a âncora que um clique
        anterior deixou na URL (antes, “#reservar” ou a rolagem restaurada desligavam a cena). Link direto para uma seção
        continua indo até ela. A classe sai sozinha ao fim da cena (scripts/motion.js), então rolar de volta não repete. -->
@@ -91,8 +109,30 @@ const fontes = `
   {!enxuta && <a class="skip-link" href={home ? '#reservar' : '/#reservar'}>Pular para a reserva</a>}
   {!enxuta && <div class="progresso" aria-hidden="true"></div>}
   <slot />
+  {medir && <Consentimento />}
   {!enxuta && <Dock href={home ? '#reservar' : '/#reservar'} />}
   {!enxuta && <NavSheet base={home ? '' : '/'} />}
   <script>import '../scripts/site.js';</script>
+  {fontesTardias && (<>
+    <!-- Famílias completas depois do 1º quadro (first-contentful-paint): entram já baixadas (FontFace API), então nada
+         some nem pisca; até lá, o que não é caixa alta só existe fora da 1ª tela. Sem Paint Timing: no próximo quadro. -->
+    <script is:inline define:vars={{ faces: [['Bricolage Grotesque', bricolage, DESC_BRICOLAGE], ['Fraunces', fraunces, DESC_FRAUNCES]] }}>
+    (function () {
+      var feito = false;
+      var carregar = function () {
+        if (feito) return; feito = true;
+        faces.forEach(function (f) {
+          try { var face = new FontFace(f[0], 'url(' + f[1] + ') format("woff2")', f[2]); face.load().then(function () { document.fonts.add(face); }, function () {}); } catch (e) {}
+        });
+      };
+      try {
+        if (PerformanceObserver.supportedEntryTypes.indexOf('paint') < 0) throw 0;
+        var po = new PerformanceObserver(function (l) { if (l.getEntriesByName('first-contentful-paint').length) { po.disconnect(); carregar(); } });
+        po.observe({ type: 'paint', buffered: true });
+      } catch (e) { requestAnimationFrame(function () { setTimeout(carregar, 0); }); }
+      setTimeout(carregar, 2500);
+    })();
+    </script>
+  </>)}
 </body>
 </html>

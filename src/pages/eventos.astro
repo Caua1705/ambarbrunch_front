@@ -1,0 +1,84 @@
+---
+// /eventos — aniversários, confraternizações, chás de bebê e reuniões (2026-12-03). Uma página só, com conteúdo real:
+// para quem busca onde comemorar em Fortaleza e quer orçamento (intenção diferente da mesa do dia a dia, que é a
+// /reservar/). Uma ação: “Solicitar orçamento pelo WhatsApp” (mensagem de evento, reconhecida pelo pré-atendimento).
+// Mesmas regras da seção da home: sem preço, capacidade nem exclusividade prometida (data/eventos.ts).
+import Base from '../layouts/Base.astro';
+import PageBar from '../components/PageBar.astro';
+import MegaTitle from '../components/MegaTitle.astro';
+import Spiral from '../components/Spiral.astro';
+import Stamp from '../components/Stamp.astro';
+import Foto from '../components/Foto.astro';
+import WhatsApp from '../components/WhatsApp.astro';
+import Footer from '../sections/Footer.astro';
+import { ambientes } from '../data/ambientes';
+import { eventos as e, paginaEventos as p } from '../data/eventos';
+import { secoes } from '../data/secoes';
+import { jsonLd, SITE } from '../data/seo';
+
+const espacos = [ambientes.jardim, ambientes.salao, ambientes.lounge, ambientes.privativa];
+const ld = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage', '@id': `${SITE}/eventos/#pagina`, url: `${SITE}/eventos/`, name: p.titulo, description: p.descricao, inLanguage: 'pt-BR',
+      isPartOf: { '@id': `${SITE}/#site` }, about: { '@id': `${SITE}/#cafe` },
+      breadcrumb: { '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Âmbar', item: `${SITE}/` },
+        { '@type': 'ListItem', position: 2, name: 'Eventos', item: `${SITE}/eventos/` },
+      ] },
+    },
+    {
+      '@type': 'Service', '@id': `${SITE}/eventos/#servico`, name: 'Eventos e confraternizações no Âmbar',
+      serviceType: 'Espaço para eventos e confraternizações', description: p.abertura,
+      provider: { '@id': `${SITE}/#cafe` }, areaServed: { '@type': 'City', name: 'Fortaleza - CE' },
+      audience: { '@type': 'Audience', audienceType: e.tipos.join(', ') },
+    },
+  ],
+};
+---
+<Base titulo={p.titulo} descricao={p.descricao} home={false} social={{ titulo: 'Eventos no Âmbar', descricao: 'Aniversários, confraternizações e encontros no Âmbar Café & Brunch. Peça seu orçamento.', imagem: '/og/home.jpg', alt: 'Logo do Âmbar Café & Brunch entre as fotos de um prato com café e do lounge' }}>
+  <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
+  <PageBar nome="Âmbar Brunch" voltar prioridade />
+  <main class="evp" data-origem="eventos_pagina">
+    <section class="eventos evp__topo" aria-labelledby="evp-titulo">
+      <Spiral class="eventos__spiral" />
+      <div class="eventos__cabeca">
+        <MegaTitle as="h1" linhas={[...secoes.eventos.linhas]} id="evp-titulo" tom="wine" scribble={secoes.eventos.sub} reveal="" />
+        <Stamp class="eventos__carimbo">{e.carimbo}</Stamp>
+      </div>
+      <div class="eventos__corpo">
+        <p class="eventos__texto">{p.abertura}</p>
+        <ul class="eventos__tipos" aria-label="Para que tipo de encontro">
+          {e.tipos.map((t) => <li>{t}</li>)}
+        </ul>
+        <WhatsApp contexto="evento" origem="eventos_pagina" variante="botao" class="eventos__cta">{e.cta}</WhatsApp>
+      </div>
+    </section>
+
+    <section class="evp__bloco" aria-labelledby="evp-espacos">
+      <h2 class="evp__h2" id="evp-espacos">{p.espacos.titulo}</h2>
+      <p class="evp__texto">{p.espacos.texto}</p>
+      <ul class="evp__espacos">
+        {espacos.map((a) => (
+          <li>
+            <figure>
+              <Foto src={a.foto} alt={a.alt} sizes="(min-width: 960px) 25vw, (min-width: 600px) 46vw, 92vw" widths={[360, 540, 720]} />
+              <figcaption><strong>{a.nome}</strong> {a.clima}</figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="evp__bloco evp__bloco--como" aria-labelledby="evp-como">
+      <h2 class="evp__h2" id="evp-como">{p.passos.titulo}</h2>
+      <ol class="evp__passos">
+        {p.passos.itens.map((t) => <li>{t}</li>)}
+      </ol>
+      <WhatsApp contexto="evento" origem="eventos_pagina" variante="botao" class="eventos__cta evp__cta">{e.cta}</WhatsApp>
+      <p class="evp__mesa">{p.mesa} <a href="/reservar/">Reserve pelo site</a> ou veja o <a href="/cardapio/">cardápio</a>.</p>
+    </section>
+  </main>
+  <Footer />
+</Base>

@@ -8,21 +8,23 @@
 import Base from '../layouts/Base.astro';
 import PageBar from '../components/PageBar.astro';
 import Footer from '../sections/Footer.astro';
-import { privacidade, medicao, isRevisar } from '../data/privacidade';
+import { privacidade, medicao, secaoMedicao, isRevisar } from '../data/privacidade';
 import { REVISAO, isPendente } from '../lib/conteudo';
-import { GA4_ID, MEDICAO_LIGADA } from '../lib/medicao/config';
+import { FERRAMENTAS, MEDICAO_LIGADA } from '../lib/medicao/config';
 
 const rascunho = !privacidade.aprovada && REVISAO;
 const reservasNoSite = import.meta.env.PUBLIC_RESERVAS_MODO === 'api' && !!import.meta.env.PUBLIC_RESERVAS_API_URL;
 const provisoria = !privacidade.aprovada && !REVISAO && reservasNoSite;
 const mostrar = privacidade.aprovada || rascunho || provisoria;
-// Medição de audiência (GA4, 2026-10-30): com o GA4 no ar, a seção de medição substitui a de cookies e a versão da
-// política é a dela. Antes de aprovada, ela aparece só no build de revisão, marcada como rascunho e com as notas.
+// Cookies, medição e publicidade (2026-12-03): com alguma ferramenta no ar (GA4, Clarity, Meta Pixel), a seção de
+// medição — só com as ferramentas ligadas — substitui a de cookies e a versão da política é a dela. Antes de aprovada,
+// ela aparece só no build de revisão (com as três ferramentas), marcada como rascunho e com as notas.
 const previaMedicao = REVISAO && !medicao.aprovada;
 const comMedicao = MEDICAO_LIGADA || previaMedicao;
-const secoes = comMedicao ? privacidade.secoes.map((s) => (s.id === medicao.secao.id ? medicao.secao : s)) : privacidade.secoes;
+const secaoNova = secaoMedicao(MEDICAO_LIGADA ? FERRAMENTAS : { ga4: true, clarity: true, meta: true });
+const secoes = comMedicao ? privacidade.secoes.map((s) => (s.id === secaoNova.id ? secaoNova : s)) : privacidade.secoes;
 const versao = MEDICAO_LIGADA ? medicao.versao : privacidade.versao;
-const notas = (secao: { id: string }) => rascunho || (previaMedicao && secao === medicao.secao);
+const notas = (secao: { id: string }) => rascunho || (previaMedicao && secao === secaoNova);
 ---
 <Base titulo="Privacidade — Âmbar Brunch" home={false} indexar={false}>
   <PageBar nome="Âmbar Brunch" voltar prioridade />
@@ -41,18 +43,18 @@ const notas = (secao: { id: string }) => rascunho || (previaMedicao && secao ===
           {secoes.map((secao) => (
             <section aria-labelledby={`priv-${secao.id}`}>
               <h2 id={`priv-${secao.id}`}>{secao.titulo}</h2>
-              {previaMedicao && secao === medicao.secao && (
-                <p class="doc__rascunho" role="note">Rascunho da medição de audiência (GA4) — não publicado. Só entra no site aprovado pelo responsável e com o ID do GA4 na Vercel ({medicao.versao}).</p>
+              {previaMedicao && secao === secaoNova && (
+                <p class="doc__rascunho" role="note">Rascunho de cookies, medição e publicidade — não publicado. Só entra no site aprovado pelo responsável e com os IDs na Vercel; no ar, cita só as ferramentas ligadas ({medicao.versao}).</p>
               )}
               {secao.itens.map((item) => isPendente(item)
                 ? (notas(secao) && <p class="doc__pendente">A confirmar: {item.falta}</p>)
                 : isRevisar(item)
                   ? <><p>{item.texto}</p>{notas(secao) && <p class="doc__pendente">Validar: {item.revisar}</p>}</>
                   : <p>{item}</p>)}
-              {comMedicao && secao === medicao.secao && (
+              {comMedicao && secao === secaoNova && (
                 <p>
-                  <button type="button" class="btn btn--wine" data-medicao-recusa hidden>Não medir minhas visitas</button>
-                  <span data-medicao-estado role="status"></span>
+                  <button type="button" class="btn btn--wine" data-abrir-consentimento hidden>Alterar minhas escolhas de cookies</button>
+                  <span data-consent-estado role="status"></span>
                 </p>
               )}
             </section>
@@ -71,27 +73,23 @@ const notas = (secao: { id: string }) => rascunho || (previaMedicao && secao ===
     </article>
   </main>
   <Footer />
-  {/* recusa da medição (só com a seção de medição): guardada só neste navegador e lida por components/Medicao.astro */}
-  {comMedicao && (
-    <script is:inline define:vars={{ id: GA4_ID }}>
+  {/* estado da escolha de cookies (guardada e aplicada por components/Medicao.astro; o aviso reabre pelo botão) */}
+  {MEDICAO_LIGADA && (
+    <script is:inline>
     (function () {
-      var b = document.querySelector('[data-medicao-recusa]'), e = document.querySelector('[data-medicao-estado]');
-      if (!b || !e) return;
-      var ler = function () { try { return localStorage.getItem('ambar:medicao') === 'recusada'; } catch (x) { return null; } };
+      var api = window.ambarConsentimento, b = document.querySelector('[data-abrir-consentimento]'), e = document.querySelector('[data-consent-estado]');
+      if (!api || !b || !e) return;
+      var nomes = { analise: 'medição', publicidade: 'publicidade' };
       var mostrar = function () {
-        var r = ler();
-        if (r === null) { e.textContent = 'Seu navegador não permite guardar essa escolha.'; return; }
+        if (api.gpc) { e.textContent = ' Seu navegador envia o sinal Global Privacy Control: nenhuma ferramenta é carregada.'; return; }
         b.hidden = false;
-        b.textContent = r ? 'Voltar a medir minhas visitas' : 'Não medir minhas visitas';
-        e.textContent = navigator.globalPrivacyControl ? ' Seu navegador envia o sinal Global Privacy Control: suas visitas não são medidas.'
-          : r ? ' Suas visitas não são medidas neste navegador.' : '';
+        var x = api.escolha();
+        if (!x || api.pendente()) { e.textContent = ' Você ainda não escolheu: nada é carregado até lá.'; return; }
+        var sim = [], nao = [];
+        for (var k in nomes) if (typeof x[k] === 'boolean') (x[k] ? sim : nao).push(nomes[k]);
+        e.textContent = ' Neste navegador: ' + (sim.length ? 'aceita ' + sim.join(' e ') : '') + (sim.length && nao.length ? '; ' : '') + (nao.length ? 'recusada ' + nao.join(' e ') : '') + '.';
       };
-      b.addEventListener('click', function () {
-        var r = ler();
-        try { if (r) localStorage.removeItem('ambar:medicao'); else localStorage.setItem('ambar:medicao', 'recusada'); } catch (x) {}
-        if (id) window['ga-disable-' + id] = !r;
-        mostrar();
-      });
+      api.aoMudar(mostrar);
       mostrar();
     })();
     </script>

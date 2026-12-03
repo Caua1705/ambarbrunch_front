@@ -24,6 +24,10 @@
 .eventos__cta { width: 100%; padding-inline: var(--s-14); text-wrap: balance; }
 @media (max-width: 430px) { .eventos__cta { font-size: var(--fs-cta-longo); letter-spacing: .02em; } }
 .eventos__como { max-width: 40ch; margin: 0; font: var(--t-fine-serif); font-size: var(--fs-nota); }
+.eventos__mais {
+  justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: var(--s-6); color: var(--cacao);   /* cacau: contraste 5,07:1 no caramelo */
+  font: var(--t-pill); letter-spacing: var(--track-caps); text-transform: uppercase; text-underline-offset: 4px;
+}
 
 @media (min-width: 960px) {
   .eventos { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s-44); align-items: center; padding-inline: max(var(--gutter), calc((100% - var(--container-l)) / 2)); }

@@ -3,13 +3,16 @@
 // aqui. Versão compacta do mesmo dia: a marca (logo e a assinatura da Roll), depois endereço e horários à esquerda com o
 // minimapa desenhado da antiga Visite à direita (o mapa inteiro abre o endereço no Google Maps), e os três contatos numa
 // fileira, com ícone. Sem botão de reserva aqui: o botão fixo “Reservar mesa” fica na tela até o fim da página, e a base
-// do rodapé guarda o espaço dele (footer.css). Sem política de privacidade linkada por enquanto (decisão de 2026-10-17).
+// do rodapé guarda o espaço dele (footer.css). 2026-12-03: uma linha de links (cardápio, eventos, privacidade e,
+// com medição no site, “Preferências de cookies”) — a política publicada desde 29/10 e o consentimento pedem esse acesso.
+// Sem “Reservar mesa” aqui (decisão de 2026-10-23: o rodapé não tem botão de reserva; o botão fixo já está na tela).
 // `minimo` (página /clube, 2026-10-23): só uma linha — “Âmbar Café · Política de Privacidade · © ano”, sem marca,
 // endereço, mapa nem contatos, e sem o id “visite” (o item “Visite” do menu continua indo para o rodapé completo da home).
 import Foto from '../components/Foto.astro';
 import { visita as v } from '../data/visita';
 import { roll } from '../data/roll';
 import { linkWhatsApp } from '../data/whatsapp';
+import { MEDICAO_LIGADA } from '../lib/medicao/config';
 
 interface Props { minimo?: boolean }
 const { minimo = false } = Astro.props;
@@ -29,7 +32,7 @@ const ICONES = {
 ) : (
 <footer class="footer" id="visite" tabindex="-1">
   <div class="footer__marca">
-    <Foto src="brand/logo-ambar.png" alt="Âmbar Café" class="footer__logo" sizes="124px" widths={[124, 248, 372]} qualidade={80} />
+    <Foto src="brand/logo-ambar.png" alt="Âmbar Café" class="footer__logo" sizes="124px" widths={[122, 244, 366]} qualidade={80} />
     <p class="footer__sig">com assinatura gastronômica <Foto src="brand/logo-roll.png" alt="Roll" sizes="40px" widths={[40, 80, 120]} qualidade={80} /></p>
   </div>
 
@@ -71,6 +74,14 @@ const ICONES = {
     </nav>
   </div>
 
-  <p class="footer__fine">Âmbar Café · {v.dominio} · {ano}</p>
+  <!-- 2026-12-03: páginas do site (links internos), a política e, com medição no site, as preferências de cookies -->
+  <nav class="footer__links" aria-label="Páginas do site">
+    <a href="/cardapio/">Cardápio</a>
+    <a href="/eventos/">Eventos</a>
+    <a href="/privacidade/">Privacidade</a>
+    {MEDICAO_LIGADA && <button type="button" data-abrir-consentimento>Preferências de cookies</button>}
+  </nav>
+  <!-- o antigo nome ainda é buscado (Search Console, out–nov/2026): quem procura “Giardini” entende que é o mesmo lugar -->
+  <p class="footer__fine">Âmbar Café, antigo Giardini Café · {v.dominio} · {ano}</p>
 </footer>
 )}

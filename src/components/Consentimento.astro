@@ -1,0 +1,85 @@
+---
+// Aviso de cookies (LGPD, 2026-12-03): pequeno, no pé da tela, sem cobrir o “Reservar mesa” nem travar a página.
+// Só existe com alguma ferramenta ligada (lib/medicao/config.ts) e só aparece para quem ainda não escolheu — depois do
+// 1º gesto (rolar, tocar, teclar) ou de 4 s, para a abertura do site chegar inteira. Some enquanto se digita num campo
+// (o teclado do celular não fica com o aviso por cima do formulário). Recusar é tão fácil quanto aceitar; “Escolher”
+// separa medição (GA4 e Clarity) de publicidade (Meta Pixel), as duas desmarcadas. Reabre pelo rodapé (“Preferências de
+// cookies”) e por /privacidade/. Quem guarda e aplica a escolha é components/Medicao.astro (window.ambarConsentimento).
+import { CATEGORIAS } from '../lib/medicao/config';
+const { analise, publicidade } = CATEGORIAS;
+const ferramentas = [analise && 'medir as visitas', publicidade && 'medir nossos anúncios'].filter(Boolean).join(' e ');
+---
+<section class="consent" data-consent hidden aria-labelledby="consent-titulo">
+  <p class="consent__titulo" id="consent-titulo">Cookies</p>
+  <p class="consent__texto">Com a sua permissão, usamos cookies para {ferramentas}. Nunca seus dados da reserva. <a href="/privacidade/#priv-cookies">Saiba mais</a></p>
+  <div class="consent__opcoes" data-consent-opcoes hidden>
+    {analise && (
+      <label class="consent__opcao">
+        <input type="checkbox" data-consent-cat="analise" />
+        <span><strong>Medição</strong> Google Analytics e Microsoft Clarity: visitas, cliques e mapas de calor do site.</span>
+      </label>
+    )}
+    {publicidade && (
+      <label class="consent__opcao">
+        <input type="checkbox" data-consent-cat="publicidade" />
+        <span><strong>Publicidade</strong> Meta Pixel: medir e melhorar os anúncios do Âmbar no Instagram e no Facebook.</span>
+      </label>
+    )}
+  </div>
+  <div class="consent__acoes">
+    <button type="button" class="consent__btn" data-consent-acao="recusar">Recusar</button>
+    <button type="button" class="consent__btn" data-consent-acao="escolher">Escolher</button>
+    <button type="button" class="consent__btn consent__btn--sim" data-consent-acao="aceitar">Aceitar</button>
+  </div>
+</section>
+<script is:inline>
+(function () {
+  var api = window.ambarConsentimento, el = document.querySelector('[data-consent]');
+  if (!api || !el) return;
+  var opcoes = el.querySelector('[data-consent-opcoes]');
+  var botao = function (a) { return el.querySelector('[data-consent-acao="' + a + '"]'); };
+  var caixas = [].slice.call(el.querySelectorAll('[data-consent-cat]'));
+  var escolhendo = false;
+  var modo = function (sim) {
+    escolhendo = sim;
+    opcoes.hidden = !sim;
+    botao('escolher').hidden = sim;
+    botao('aceitar').textContent = sim ? 'Salvar escolha' : 'Aceitar';
+  };
+  var mostrar = function (detalhes) {
+    var e = api.escolha() || {};
+    caixas.forEach(function (c) { c.checked = e[c.getAttribute('data-consent-cat')] === true; });
+    modo(!!detalhes);
+    el.hidden = false;
+    requestAnimationFrame(function () { el.classList.add('is-in'); });
+    if (detalhes && caixas[0]) caixas[0].focus();
+  };
+  var fechar = function () { el.classList.remove('is-in'); el.hidden = true; };
+  var salvar = function (tudo) {
+    var e = {};
+    caixas.forEach(function (c) { e[c.getAttribute('data-consent-cat')] = tudo === undefined ? c.checked : tudo; });
+    if (!caixas.length) { e.analise = !!tudo; e.publicidade = !!tudo; }
+    api.salvar(e);
+    fechar();
+  };
+  botao('recusar').addEventListener('click', function () { salvar(false); });
+  botao('escolher').addEventListener('click', function () { modo(true); if (caixas[0]) caixas[0].focus(); });
+  botao('aceitar').addEventListener('click', function () { salvar(escolhendo ? undefined : true); });
+  document.addEventListener('ambar:consentimento-abrir', function () {
+    if (api.gpc) { location.href = '/privacidade/#priv-cookies'; return; }
+    mostrar(true);
+  });
+  // enquanto se digita num campo, o aviso sai da frente (o teclado do celular já ocupa metade da tela)
+  document.addEventListener('focusin', function (ev) { if (ev.target instanceof Element && ev.target.matches('input:not([data-consent-cat]), textarea, select')) el.classList.add('consent--recolhido'); });
+  document.addEventListener('focusout', function () { el.classList.remove('consent--recolhido'); });
+  if (!api.pendente()) return;
+  var agendado = false;
+  var quando = function () {
+    if (agendado) return; agendado = true;
+    ['scroll', 'pointerdown', 'keydown'].forEach(function (t) { removeEventListener(t, quando, true); });
+    if (api.pendente()) mostrar(false);
+  };
+  ['scroll', 'pointerdown', 'keydown'].forEach(function (t) { addEventListener(t, quando, { capture: true, passive: true }); });
+  setTimeout(quando, 4000);
+})();
+</script>
