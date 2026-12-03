@@ -7,13 +7,17 @@ export const visita = {
   dominio: 'ambarbrunch.com',
   endereco: 'Rua Tavares Coutinho, 1580',
   cidade: 'Meireles, Fortaleza - CE',
+  /** 1ª tela (2026-12-02): onde fica, em destaque na nota ao lado de “Reservar mesa” */
+  bairro: 'Meireles · Fortaleza',
   mapaUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(enderecoBusca)}`,
   // 2026-11-08: o café funciona de terça a domingo; segunda é fechado (responsável).
   // 2026-11-25: horário dos dias abertos passa a 07h30 às 18h (responsável).
   horarios: [{ dias: 'Terça a domingo', horas: '07h30 às 18h' }, { dias: 'Segunda-feira', horas: 'Fechado' }],
   horarioCurto: 'terça a domingo · 07h30–18h · segunda fechado',
-  // Número OFICIAL do Âmbar (WhatsApp Business Platform da Meta). Saiu do site em 29/10 e voltou em 01/12/2026, só no
-  // rodapé, na fileira de contatos (pedido do responsável). A comanda e o Clube seguem sem botão de WhatsApp.
+  horarioHero: 'Ter. a dom. · 07h30–18h',
+  // Número OFICIAL do Âmbar (WhatsApp Business Platform da Meta). Saiu do site em 29/10, voltou em 01/12/2026 no rodapé e,
+  // em 02/12/2026, também na abertura, perto da reserva (fora da comanda), em Eventos e junto do botão fixo — sempre com a
+  // mensagem do contexto (data/whatsapp.ts, components/WhatsApp.astro). O Clube segue sem botão de WhatsApp.
   whatsapp: { numero: '(85) 95855-0369', url: 'https://wa.me/5585958550369' },
   instagram: { handle: '@ambarbrunch', url: 'https://www.instagram.com/ambarbrunch/' },
   /** Primeira data de VISITA reservável pelo site (decisão do responsável, 29/10/2026), inclusive. O backend aplica a

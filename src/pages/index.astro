@@ -1,20 +1,20 @@
 ---
-// Homepage — ordem final (2026-10-20, sem a seção Saladas & bowls): hero e faixa · novo capítulo · para sua mesa ·
-// direto da fornada · café + roll · reações reais · escolha seu lugar · reserve sua mesa · clube âmbar (convite curto,
-// 2026-10-20; sobre a foto do Clube desde 2026-10-23) · rodapé, que absorveu a antiga “Visite o Âmbar” (2026-10-23).
-// Ritmo de fundos: vinho · manteiga · creme · cacau · caramelo · vinho · manteiga · vinho · papel da foto · creme.
+// Homepage — reestruturação de 2026-12-02 (CRO, celular e desempenho): mais curta e comercial, mesma identidade.
+// Ordem: abertura e faixa · reações reais (prova social logo depois da abertura) · para sua mesa · direto da fornada ·
+// escolha seu lugar · reserve sua mesa · eventos e celebrações · rodapé. Saíram “O Âmbar agora é brunch” (NovoCapitulo)
+// e “Café + Roll” (CafeRoll): repetiam o que a abertura, a mesa e a fornada já dizem.
+// Ritmo de fundos: vinho · manteiga · creme · cacau · manteiga · vinho · caramelo · creme.
 import Base from '../layouts/Base.astro';
 import Hero from '../sections/Hero.astro';
-import NovoCapitulo from '../sections/NovoCapitulo.astro';
+import QuemProvou from '../sections/QuemProvou.astro';
 import MesaCheia from '../sections/MesaCheia.astro';
 import Fornadas from '../sections/Fornadas.astro';
-import CafeRoll from '../sections/CafeRoll.astro';
-import QuemProvou from '../sections/QuemProvou.astro';
 import Climas from '../sections/Climas.astro';
 import Reserva from '../sections/Reserva.astro';
+import Eventos from '../sections/Eventos.astro';
 import ClubeConvite from '../sections/ClubeConvite.astro';
 import Footer from '../sections/Footer.astro';
-// 2026-10-27: o convite do Clube só entra com PUBLIC_CLUBE_HOME=1 (lib/clube/modo.ts); por padrão a reserva vai ao rodapé
+// 2026-10-27: o convite do Clube só entra com PUBLIC_CLUBE_HOME=1 (lib/clube/modo.ts)
 import { CLUBE_NA_HOME } from '../lib/clube/modo';
 // SEO local (2026-10-30): o café como negócio local para o Google (src/data/seo.ts)
 import { dadosEstruturados, imagensSeo, jsonLd, seo } from '../data/seo';
@@ -24,14 +24,13 @@ const ld = dadosEstruturados(await imagensSeo());
 <Base social={{ titulo: seo.titulo, descricao: seo.descricao, imagem: '/og/home.jpg', alt: 'Logo do Âmbar Café & Brunch entre as fotos de um prato com café e do lounge' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <Hero />
-  <main>
-    <NovoCapitulo />
+  <main class="home">
+    <QuemProvou />
     <MesaCheia />
     <Fornadas />
-    <CafeRoll />
-    <QuemProvou />
     <Climas />
     <Reserva />
+    <Eventos />
     {CLUBE_NA_HOME && <ClubeConvite />}
   </main>
   <Footer />

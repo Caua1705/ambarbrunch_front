@@ -7,7 +7,11 @@
 // - eventos só com categorias e números (lib/medicao/eventos.ts); o código da reserva nunca vai;
 // - cookie do GA de 13 meses (395 dias), não os 2 anos do padrão.
 // O gtag.js (~150 KB) só baixa depois do `load` da página, no tempo ocioso: não pesa no LCP nem na primeira interação.
-// Cliques medidos aqui (delegação, sem tocar nos componentes): “Reservar mesa”, “Como chegar”, Instagram e a agenda.
+// Cliques medidos aqui (delegação, sem tocar nos componentes), cada um com a seção de origem (`secao`) — 2026-12-02:
+// click_reserve, click_menu, click_whatsapp, click_event_whatsapp, select_environment (cards de “Escolha seu lugar”),
+// click_directions, adicionar_agenda e abrir_instagram. Os da comanda (begin_reservation, select_environment,
+// select_datetime, reservation_error, reservation_confirmed) saem de lib/medicao/eventos.ts.
+// UTMs: page_location guarda os utm_* da entrada; a comanda os leva até /reserva-confirmada/ (lib/medicao/utm.ts).
 import { GA4_ID } from '../lib/medicao/config';
 ---
 <script is:inline define:vars={{ id: GA4_ID }}>
@@ -31,18 +35,39 @@ try {
       page_referrer: document.referrer ? limpa(document.referrer) : '',
       cookie_expires: 34128000,
     });
+    // Seção de origem de cada clique: data-origem do link (ou de um ancestral) e, sem ele, a seção da home onde está.
+    var SECOES = { 'quem-provou': 'reacoes', gastronomia: 'para_sua_mesa', roll: 'fornada', ambientes: 'ambientes', reservar: 'reserva', eventos: 'eventos', clube: 'clube' };
+    var secaoDe = function (el) {
+      var o = el.closest('[data-origem]');
+      if (o) return o.getAttribute('data-origem');
+      if (el.closest('.hero')) return 'abertura';
+      if (el.closest('.sheet')) return 'menu';
+      if (el.closest('footer')) return 'rodape';
+      var sec = el.closest('section[id]');
+      return sec ? (SECOES[sec.id] || sec.id) : 'outro';
+    };
+    // Um evento por clique (capture, antes de qualquer outro tratamento); nunca a URL, o texto do link nem dado pessoal.
     document.addEventListener('click', function (ev) {
       var a = ev.target instanceof Element ? ev.target.closest('a[href]') : null;
       if (!a) return;
       var h = a.getAttribute('href') || '';
-      if (/(^|\/)#reservar$|^\/reservar\/?$/.test(h)) {
-        gtag('event', 'abrir_reserva', { origem: a.closest('.hero') ? 'hero' : a.closest('.sheet') ? 'menu' : a.hasAttribute('data-sticky-cta') ? 'botao_fixo' : a.hasAttribute('data-ambiente') ? 'ambiente' : 'link' });
+      var secao = secaoDe(a);
+      if (a.hasAttribute('data-wa') || /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(h)) {
+        var contexto = a.getAttribute('data-wa') || 'geral';
+        gtag('event', contexto === 'evento' ? 'click_event_whatsapp' : 'click_whatsapp', { secao: secao, contexto: contexto });
+      } else if (/(^|\/)#reservar$|^\/reservar\/?$/.test(h)) {
+        // a comanda lê a origem para o begin_reservation (islands/ReservaFlow.tsx)
+        window.__ambarOrigemReserva = secao;
+        gtag('event', 'click_reserve', { secao: secao });
+        if (a.hasAttribute('data-ambiente')) gtag('event', 'select_environment', { secao: secao, ambiente: a.getAttribute('data-ambiente') });
+      } else if (/^\/cardapio\/?(#[\w-]+)?$/.test(h)) {
+        gtag('event', 'click_menu', { secao: secao, destino: h.split('#')[1] || 'cardapio' });
       } else if (/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/.test(h)) {
-        gtag('event', 'como_chegar', { origem: a.closest('footer') ? 'rodape' : 'link' });
+        gtag('event', 'click_directions', { secao: secao });
       } else if (/calendar\.google\.com/.test(h)) {
         gtag('event', 'adicionar_agenda');
       } else if (/instagram\.com/.test(h)) {
-        gtag('event', 'abrir_instagram', { perfil: /instagram\.com\/ambarbrunch/.test(h) ? 'ambar' : /instagram\.com\/roll\.ofc/.test(h) ? 'roll' : 'outro' });
+        gtag('event', 'abrir_instagram', { secao: secao, perfil: /instagram\.com\/ambarbrunch/.test(h) ? 'ambar' : /instagram\.com\/roll\.ofc/.test(h) ? 'roll' : 'outro' });
       }
     }, { capture: true, passive: true });
     var carregar = function () {

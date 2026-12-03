@@ -147,15 +147,17 @@ test('SEO: canônico e cardápio estruturado com os preços do catálogo', async
   expect(menu.hasMenuSection.flatMap((s: { hasMenuItem: unknown[] }) => s.hasMenuItem)).toHaveLength(catalogo.categorias.flatMap((c) => c.itens).length);
 });
 
-test('home: sem produtos nem etiquetas de categoria, só o caminho para o cardápio completo', async ({ page }) => {
+// 2026-12-02: as categorias voltam à home só como ATALHOS para o cardápio (links /cardapio/#…), nunca como produtos ou preços
+test('home: sem produtos nem preços; categorias só como atalhos para o cardápio completo', async ({ page }) => {
   await page.goto('/');
   const secao = page.locator('#gastronomia');
   await expect(secao.getByRole('button')).toHaveCount(0);
   await expect(page.locator('main [data-item], main [data-preco]')).toHaveCount(0);
   await expect(secao).not.toContainText(/pra comer|pra beber/i);
-  for (const nome of ['Croissants', 'Brunchs', 'Sanduíches', 'Bowls', 'Cheesecakes', 'Cinnamon Rolls', 'Sucos', 'Cafés gelados', 'Outras bebidas']) {
-    await expect(secao.getByText(nome, { exact: true })).toHaveCount(0);
-  }
+  const atalhos = secao.locator('.mesa__atalhos a');
+  await expect(atalhos).toHaveText(['Brunchs', 'Croissants', 'Sanduíches', 'Bowls', 'Cheesecakes', 'Cinnamon rolls', 'Cafés']);
+  for (const href of await atalhos.evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/cardapio\/#[a-z_]+$/);
+  for (const nome of ['Sucos', 'Cafés gelados', 'Outras bebidas']) await expect(secao.getByText(nome, { exact: true })).toHaveCount(0);
   const completo = secao.getByRole('link', { name: 'Ver cardápio completo' });
   await expect(completo).toHaveAttribute('href', '/cardapio/');
   await completo.click();

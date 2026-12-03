@@ -1,4 +1,4 @@
-// Interações da homepage: cardápio tátil, Café + Roll, espiral da fornada e experiência sem avisos internos.
+// Interações da homepage: ordem das seções, espiral da fornada, sabores do momento e experiência sem avisos internos.
 import { test, expect } from '@playwright/test';
 import { CLUBE_NA_HOME } from '../clube-home';
 
@@ -14,37 +14,27 @@ test('ordem final das seções e títulos aprovados', async ({ page }) => {
   const ids = await page.$$eval('main > section', (ss) => ss.map((x) => x.id));
   // 2026-10-20: convite ao Clube Âmbar depois da reserva; 2026-10-23: a Visite foi absorvida pelo rodapé
   // 2026-10-27: o convite ao Clube saiu da home até o lançamento (PUBLIC_CLUBE_HOME)
+  // 2026-12-02: reestruturação — sem Novo capítulo e Café + Roll; Reações reais logo depois da abertura; Eventos no fim
   const comClube = (lista: string[], clube: string) => (CLUBE_NA_HOME ? [...lista, clube] : lista);
-  expect(ids).toEqual(comClube(['novo', 'gastronomia', 'roll', 'cafe-roll', 'quem-provou', 'ambientes', 'reservar'], 'clube'));
+  expect(ids).toEqual(comClube(['quem-provou', 'gastronomia', 'roll', 'ambientes', 'reservar', 'eventos'], 'clube'));
   const titulos = await page.$$eval('main > section .mega', (ms) => ms.map((m) => [...m.querySelectorAll(':scope > span')].map((s) => s.textContent).join(' ').toUpperCase()));
-  expect(titulos).toEqual(comClube(['O ÂMBAR AGORA É BRUNCH.', 'PARA SUA MESA', 'DIRETO DA FORNADA', 'CAFÉ + ROLL', 'REAÇÕES REAIS', 'ESCOLHA SEU LUGAR', 'RESERVE SUA MESA'], 'CLUBE ÂMBAR'));
+  expect(titulos).toEqual(comClube(['REAÇÕES REAIS', 'PARA SUA MESA', 'DIRETO DA FORNADA', 'ESCOLHA SEU LUGAR', 'RESERVE SUA MESA', 'EVENTOS NO ÂMBAR'], 'CLUBE ÂMBAR'));
+  await expect(page.locator('#novo, #cafe-roll')).toHaveCount(0);
   await expect(page.locator('.hero .cut--polaroid figcaption')).toHaveCount(0);
-  // Direto da fornada enxuta (2026-10-20): termina nos vídeos — sem bandejas, frase e pílulas de sabores
+  // Direto da fornada enxuta (2026-10-20): termina nos vídeos — sem bandejas nem frase. 2026-12-02: os sabores voltam numa
+  // linha só, lidos do catálogo (“sabores do momento”), sem nome de sabor fixo nas notas
   const fornada = page.locator('#roll');
   await expect(fornada.locator('.stories .story')).toHaveCount(3);
-  await expect(fornada.locator('.trays, .sabores, .roll__frase')).toHaveCount(0);
+  await expect(fornada.locator('.trays, .roll__frase')).toHaveCount(0);
+  await expect(fornada.locator('.sabores')).toHaveCount(1);
+  expect(await fornada.locator('.sabores__lista li').count()).toBeGreaterThan(0);
+  await expect(fornada.locator('.sabores__link')).toHaveAttribute('href', '/cardapio/#rolls');
+  await expect(fornada.locator('.anatomia')).not.toContainText('Nutella');
   await expect(fornada).not.toContainText('Os sabores mudam');
   await expect(fornada).not.toContainText('já passaram pela fornada');
   await expect(page.locator('#saladas, .prato')).toHaveCount(0);
   const lugares = (await page.locator('#ambientes').innerText()).toLowerCase();
   for (const l of ['jardim', 'salão principal', 'lounge', 'sala privativa']) expect(lugares).toContain(l);
-});
-
-test('Café + Roll: escolher a dupla troca roll, bebida e cor do copo', async ({ page }) => {
-  await page.goto('/');
-  const sec = page.locator('#cafe-roll');
-  await sec.scrollIntoViewIfNeeded();
-  const par = sec.locator('[data-par="matcha"]');
-  await par.click();
-  await expect(par).toHaveAttribute('aria-checked', 'true');
-  await expect(sec.locator('.dupla [data-bebida]')).toHaveText('Matcha Geleia de Morango');
-  await expect(sec.locator('.dupla [data-roll]')).toHaveText('Mood Cheesecake');
-  await expect(sec.locator('[data-foto="matcha"]')).toHaveAttribute('data-ativo', '');
-  expect(await sec.locator('[data-dupla]').evaluate((d) => (d as HTMLElement).style.getPropertyValue('--liq-a'))).toContain('berry');
-  await par.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(sec.locator('[data-par="biscoff"]')).toHaveAttribute('aria-checked', 'true');
-  await expect(sec.locator('.dupla [data-roll]')).toHaveText('Biscoff');
 });
 
 test.describe('abertura da fornada (espiral ilustrativa)', () => {

@@ -9,6 +9,7 @@ import MenuButton from '../components/MenuButton.astro';
 import StickerRoll from '../components/StickerRoll.astro';
 import Faiscas from '../components/Faiscas.astro';
 import Ticker from '../components/Ticker.astro';
+import WhatsApp from '../components/WhatsApp.astro';
 import { ambientes } from '../data/ambientes';
 import { montarCardapio } from '../data/cardapio';
 import { carregarCatalogo } from '../lib/cardapio/catalogo';
@@ -54,8 +55,14 @@ const { faixa } = montarCardapio(await carregarCatalogo());
   </div>
 
   <div class="hero__foot">
-    <a class="btn btn--butter" href="#reservar" data-cta-trigger>Reservar mesa <span aria-hidden="true">→</span></a>
-    <p class="hero__note">{visita.horarios[0].dias}<br />{visita.horarios[0].horas}<br />Segunda: fechado</p>
+    <a class="btn btn--butter" href="#reservar" data-cta-trigger data-origem="abertura">Reservar mesa <span aria-hidden="true">→</span></a>
+    <p class="hero__note"><strong>{visita.bairro}</strong><br />{visita.horarioHero}<br />Segunda: fechado</p>
+  </div>
+  <!-- 2026-12-02: ações secundárias logo abaixo do botão principal — o cardápio (contorno) e o WhatsApp (texto) —, sem
+       competir com “Reservar mesa”; as três cabem na 1ª tela de 360×640 a 430×932 (a colagem cede a altura, hero.css). -->
+  <div class="hero__acoes">
+    <a class="hero__cardapio" href="/cardapio/" data-origem="abertura">Ver cardápio <span aria-hidden="true">→</span></a>
+    <WhatsApp contexto="geral" origem="abertura" class="hero__wa">WhatsApp</WhatsApp>
   </div>
 </header>
 

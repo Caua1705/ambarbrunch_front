@@ -1,19 +1,20 @@
-/* REAÇÕES REAIS (antes “Provou, conta”) · carrossel de vídeos de criadores. Vinho entre o Café + Roll (caramelo) e os ambientes (manteiga).
+/* REAÇÕES REAIS (antes “Provou, conta”) · carrossel de vídeos de criadores. 2026-12-02: logo depois da abertura (prova
+   social no início), em MANTEIGA com papel — o vinho fica com a abertura — e mais compacta: cards menores e só o central toca.
    Referência Zuzzi: três cards à vista — o central maior e inteiro, os vizinhos menores e cortados pela borda da tela —
    os três em movimento. Laço com arraste próprio (scripts/carrossel.js). */
 
 .provou {
-  padding: var(--rhythm-c) 0 calc(var(--rhythm-c) + var(--rhythm-tail));
-  background: var(--wine); color: var(--butter);
+  padding: var(--rhythm-a) 0 calc(var(--s-40) + var(--rhythm-tail));
+  background: var(--butter); color: var(--wine);
   overflow: hidden;
 }
 .provou__spiral {
   position: absolute; z-index: -1;
   width: 440px; left: -230px; top: 90px;
-  fill: none; stroke: var(--berry); stroke-width: 10; stroke-linecap: round; opacity: .55;
+  fill: none; stroke: var(--caramel-lt); stroke-width: 10; stroke-linecap: round; opacity: .7;
 }
 .provou__head { padding: 0 var(--gutter); }
-.provou__lead { margin-top: var(--s-18); max-width: 30ch; font-size: var(--fs-lead); font-weight: 700; color: var(--butter); }
+.provou__lead { margin-top: var(--s-14); max-width: 30ch; font-size: var(--fs-lead); font-weight: 700; color: var(--wine); }
 
 /* Palco em laço (ajuste de 2026-10-18, referência Zuzzi): o central inteiro e maior; um vizinho cortado pela borda de
    cada lado, sempre — sem ponta vazia; respiro de 12 px entre eles. Cada card fica no meio do palco e vai para o seu lugar
@@ -23,7 +24,7 @@
    página segue nativa; o gesto horizontal é do carrossel. */
 .stories--provou {
   --gap: 12px;
-  --card: min(60vw, 280px);
+  --card: min(52vw, 240px);
   --s-centro: 1.04;                 /* lidos também pelo JS (arraste) */
   --s-lado: .86;
   --o-lado: .9;
@@ -31,7 +32,7 @@
   --passo2: calc(var(--passo) + var(--card) * var(--s-lado) + var(--gap));            /* centro → 2º da fila */
   position: relative; display: block;
   height: calc(var(--card) * 16 / 9 * var(--s-centro) + 2 * var(--s-22));
-  margin-top: var(--s-30); padding: 0;
+  margin-top: var(--s-22); padding: 0;
   overflow: visible; scroll-snap-type: none;
   touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
 }
@@ -43,12 +44,12 @@
   translate: -50% -50%;
   transform: translateX(var(--x, 0px)) scale(var(--s, var(--s-lado)));
   opacity: var(--o, 0);
-  box-shadow: var(--ring-media) color-mix(in srgb, var(--cream) 55%, transparent);
+  box-shadow: var(--ring-media) color-mix(in srgb, var(--wine) 22%, transparent);
   transition: transform var(--dur-m) var(--ease), opacity var(--dur-m) var(--ease), box-shadow var(--dur-m) var(--ease);
   -webkit-user-drag: none;
 }
 .stories--provou .story:nth-child(even) { margin-top: 0; }
-.stories--provou .story[data-pos="0"] { --x: 0px; --s: var(--s-centro); --o: 1; z-index: 3; box-shadow: var(--ring-media) var(--butter), var(--shadow-lift); }
+.stories--provou .story[data-pos="0"] { --x: 0px; --s: var(--s-centro); --o: 1; z-index: 3; box-shadow: var(--ring-media) var(--wine), var(--shadow-lift); }
 .stories--provou .story[data-pos="-1"] { --x: calc(-1 * var(--passo)); --o: var(--o-lado); z-index: 2; }
 .stories--provou .story[data-pos="1"] { --x: var(--passo); --o: var(--o-lado); z-index: 2; }
 .stories--provou .story[data-pos="-2"] { --x: calc(-1 * var(--passo2)); z-index: 1; }
@@ -57,7 +58,7 @@
 .stories--provou[data-arrastando] .story, .stories--provou .story[data-salto] { transition: none; }
 .stories--provou[data-unico] .story { --x: 0px; --s: 1; --o: 1; }
 /* o vídeo com som ligado ganha o brilho: dá para ver de onde vem a voz */
-.stories--provou .story[data-som-ligado] { box-shadow: var(--ring-media) var(--butter), var(--glow-ativo), var(--shadow-lift); }
+.stories--provou .story[data-som-ligado] { box-shadow: var(--ring-media) var(--wine), var(--glow-ativo), var(--shadow-lift); }
 /* som nos três à vista, sempre no canto que aparece: o vizinho da direita leva o botão para a esquerda */
 .stories--provou .story[data-pos="1"] .story__som { right: auto; left: 6px; }
 /* horizontal: mesmo tamanho dos verticais; o vídeo inteiro numa janela emoldurada sobre papel creme */
@@ -69,11 +70,11 @@
 /* Pontos: o ativo vira uma pílula manteiga. Alvo de toque de 32 px, desenho de 8 px. */
 .provou__pontos { display: flex; justify-content: center; gap: 2px; margin-top: var(--s-6); }
 .provou__ponto { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.provou__ponto i { display: block; width: 8px; height: 8px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--butter) 40%, transparent); transition: width var(--dur-m) var(--ease), background-color var(--dur-m) var(--ease); }
-.provou__ponto[aria-current="true"] i { width: 26px; background: var(--butter); }
-@media (hover: hover) { .provou__ponto:hover i { background: color-mix(in srgb, var(--butter) 75%, transparent); } }
+.provou__ponto i { display: block; width: 8px; height: 8px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--wine) 30%, transparent); transition: width var(--dur-m) var(--ease), background-color var(--dur-m) var(--ease); }
+.provou__ponto[aria-current="true"] i { width: 26px; background: var(--wine); }
+@media (hover: hover) { .provou__ponto:hover i { background: color-mix(in srgb, var(--wine) 65%, transparent); } }
 
 @media (min-width: 960px) {
-  .stories--provou { --card: 300px; --gap: var(--s-24); }
+  .stories--provou { --card: 270px; --gap: var(--s-24); }
   .provou__head { max-width: var(--container-xl); margin: 0 auto; }
 }

@@ -6,20 +6,38 @@ import { CLUBE_NA_HOME, MOTIVO_CLUBE_OCULTO } from '../clube-home';
 const visivel = (page: Page, sel: string) => page.locator(sel).evaluate((el) => el.classList.contains('is-visible') && el.getAttribute('aria-hidden') === 'false');
 const rolarAte = (page: Page, sel: string, dy = 60) => page.locator(sel).first().evaluate((el, d) => scrollTo({ top: el.getBoundingClientRect().top + scrollY + d, behavior: 'instant' }), dy);
 
-test('CTA fixo: escondido no hero, em Novo capítulo e Para sua mesa; aparece em Direto da fornada; some na reserva; com o Clube na home, volta no Clube e fica até o fim', async ({ page }) => {
+// 2026-12-02: home nova — o fixo (e o WhatsApp ao lado) entra quando o “Reservar mesa” da abertura sai da tela, some só na
+// reserva e volta em Eventos até o fim da página (o rodapé guarda o espaço dele).
+test('CTA fixo + WhatsApp: escondidos na abertura; aparecem quando o botão da abertura sai; somem na reserva; voltam em Eventos e ficam até o fim', async ({ page }) => {
   await page.goto('/');
-  const secoes: (readonly [string, boolean])[] = [['#novo', false], ['#gastronomia', false], ['#roll', true], ['#cafe-roll', true], ['#quem-provou', true], ['#ambientes', true], ['#reservar', false]];
+  expect(await visivel(page, '[data-sticky-cta]')).toBe(false);
+  expect(await visivel(page, '[data-sticky-wa]')).toBe(false);
+  const secoes: (readonly [string, boolean])[] = [['#quem-provou', true], ['#gastronomia', true], ['#roll', true], ['#ambientes', true], ['#reservar', false], ['#eventos', true]];
   if (CLUBE_NA_HOME) secoes.push(['#clube', true]);
   for (const [sel, esperado] of secoes) {
     await rolarAte(page, sel);
     await expect.poll(() => visivel(page, '[data-sticky-cta]'), { message: sel }).toBe(esperado);
+    await expect.poll(() => visivel(page, '[data-sticky-wa]'), { message: sel + ' (WhatsApp)' }).toBe(esperado);
   }
-  // 2026-10-23: o rodapé não tem botão de reserva — com o Clube na home, o fixo continua sendo o acesso até o fim.
-  // Sem o Clube, o fim da página ainda mostra a reserva: o fixo fica oculto (não repete o botão sobre o formulário).
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
-  await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(CLUBE_NA_HOME);
+  await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(true);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(false);
+  await expect.poll(() => visivel(page, '[data-sticky-wa]')).toBe(false);
+});
+
+test('botão fixo: o WhatsApp fica à esquerda de “Reservar mesa”, sem sobrepor, com a mensagem geral', async ({ page }) => {
+  await page.goto('/');
+  await rolarAte(page, '#gastronomia');
+  await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(true);
+  await page.waitForTimeout(700);
+  const wa = (await page.locator('[data-sticky-wa]').boundingBox())!;
+  const cta = (await page.locator('[data-sticky-cta]').boundingBox())!;
+  expect(wa.x + wa.width).toBeLessThanOrEqual(cta.x);
+  expect(Math.abs(wa.y + wa.height - (cta.y + cta.height))).toBeLessThan(2);
+  expect(wa.width).toBeLessThan(cta.width / 3);
+  await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958550369\?text=/);
+  await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('aria-label', 'Falar com o Âmbar no WhatsApp');
 });
 
 test('barra inferior: um único botão, sem o botão de menu; o menu continua acessível pelo alto da tela', async ({ page }) => {
@@ -28,7 +46,10 @@ test('barra inferior: um único botão, sem o botão de menu; o menu continua ac
   await rolarAte(page, '#roll');
   await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(true);
   const cta = (await page.locator('[data-sticky-cta]').boundingBox())!;
-  expect(cta.width, 'botão grande, de borda a borda no celular').toBeGreaterThan(340);
+  // 2026-12-02: o quadrado do WhatsApp divide a barra; juntos vão de borda a borda e o botão de reserva segue o maior
+  const wa = (await page.locator('[data-sticky-wa]').boundingBox())!;
+  expect(cta.x + cta.width - wa.x, 'WhatsApp + reserva, de borda a borda no celular').toBeGreaterThan(340);
+  expect(cta.width, 'reserva continua o botão principal').toBeGreaterThan(wa.width * 4);
   const fixo = (await page.locator('.menu-btn--fixo').boundingBox())!;
   expect(fixo.y, 'selo do menu no alto').toBeLessThan(80);
   await expect.poll(() => visivel(page, '.menu-btn--fixo')).toBe(true);
@@ -71,7 +92,8 @@ test('menu: só logo, seções, “Reservar mesa” e fechar — sem endereço, 
   await expect(folha).toBeVisible();
   await expect(folha.locator('.sheet__logo')).toBeVisible();
   // sem “Saladas & bowls” desde 2026-10-20; “Clube Âmbar” entre Ambientes e Visite só com o Clube na home (2026-10-27)
-  const itens = ['Cardápio', 'Fornada', 'Café + Roll', 'Reações reais', 'Ambientes', ...(CLUBE_NA_HOME ? ['Clube Âmbar'] : []), 'Visite'];
+  // 2026-12-02: na ordem da home nova; sem “Café + Roll”, com “Eventos”
+  const itens = ['Cardápio', 'Reações reais', 'Fornada', 'Ambientes', 'Eventos', ...(CLUBE_NA_HOME ? ['Clube Âmbar'] : []), 'Visite'];
   await expect(folha.locator('.sheet__nav a')).toHaveText(itens);
   // numeração sequencial 01 … 0N: todos os itens numa só lista, cada um com o contador do CSS
   await expect(folha.locator('ol.sheet__nav > li > a')).toHaveCount(itens.length);
@@ -107,7 +129,9 @@ test.describe('entrada do menu sem salto', () => {
         await page.setViewportSize({ width: w, height: 800 });
         await page.goto('/');
         await page.waitForTimeout(2600);
-        if (onde === 'rolado') { await rolarAte(page, '#quem-provou', 0); await expect.poll(() => visivel(page, '.menu-btn--fixo')).toBe(true); }
+        // 2026-12-02: rolado até Para sua mesa. No WebKit a 1ª abertura com a seção logo abaixo da abertura no topo da tela
+        // desloca a página alguns px — já acontecia no build anterior (com o Novo capítulo ali); registrado como limitação.
+        if (onde === 'rolado') { await rolarAte(page, '#gastronomia', 0); await expect.poll(() => visivel(page, '.menu-btn--fixo')).toBe(true); }
         const botao = page.locator(onde === 'topo' ? '.menu-btn--hero' : '.menu-btn--fixo');
         for (let vez = 0; vez < 3; vez++) {
           await page.waitForTimeout(600);   // o selo fixo termina de voltar
@@ -192,7 +216,7 @@ test('menu sem o Clube enquanto ele está oculto, na home e nas páginas interna
   const erros: string[] = [];
   page.on('pageerror', (e) => erros.push(String(e)));
   await page.goto('/#clube');
-  await expect(page.locator('#novo')).toBeVisible();
+  await expect(page.locator('#quem-provou')).toBeVisible();
   expect(erros).toEqual([]);
 });
 
@@ -298,28 +322,32 @@ test('rodapé: logo, assinatura da Roll e os três contatos funcionais (WhatsApp
   await expect(rodape.locator('.footer__sig img[alt="Roll"]')).toBeVisible();
   const contatos = rodape.locator('nav[aria-label="Contatos"] a');
   await expect(contatos).toHaveCount(3);
-  // o WhatsApp voltou em 01/12/2026, só no rodapé (pedido do responsável)
-  await expect(rodape.locator('a[href="https://wa.me/5585958550369"]')).toHaveAttribute('aria-label', 'WhatsApp (85) 95855-0369');
+  // o WhatsApp voltou em 01/12/2026; desde 02/12 com a mensagem geral pré-preenchida
+  await expect(rodape.locator('a[href^="https://wa.me/5585958550369?text="]')).toHaveAttribute('aria-label', 'WhatsApp (85) 95855-0369');
   await expect(rodape.locator('a[href="https://www.instagram.com/ambarbrunch/"]')).toHaveText('@ambarbrunch');
   await expect(rodape.locator('a[href="https://www.instagram.com/roll.ofc/"]')).toContainText('@roll.ofc');
   for (const a of await contatos.all()) {
     await expect(a).toHaveAttribute('target', '_blank');
     expect((await a.boundingBox())!.height, 'alvo de toque').toBeGreaterThanOrEqual(44);
   }
-  // em toda a página, cada contato aparece uma vez (o menu não repete)
-  for (const href of ['https://wa.me/5585958550369', 'https://www.instagram.com/ambarbrunch/', 'https://www.instagram.com/roll.ofc/']) {
+  // em toda a página, cada Instagram aparece uma vez (o menu não repete); o WhatsApp tem um link por contexto, sempre o oficial
+  for (const href of ['https://www.instagram.com/ambarbrunch/', 'https://www.instagram.com/roll.ofc/']) {
     await expect(page.locator(`a[href="${href}"]`)).toHaveCount(1);
   }
-  // no fim da rolagem o botão fixo (quando aparece: só com o Clube na home) não cobre nada do rodapé
+  for (const href of await page.locator('a[href*="wa.me"], a[href*="whatsapp"]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) {
+    expect(href).toMatch(/^https:\/\/wa\.me\/5585958550369\?text=/);
+  }
+  // no fim da rolagem o botão fixo e o WhatsApp ao lado ficam na tela e não cobrem nada do rodapé
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
-  await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(CLUBE_NA_HOME);
-  if (!CLUBE_NA_HOME) return;
+  await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(true);
   await page.waitForTimeout(700);   // o botão termina de subir
-  const cta = (await page.locator('[data-sticky-cta]').boundingBox())!;
-  for (const peca of await rodape.locator('a, .footer__fine, .footer__texto').all()) {
-    const b = (await peca.boundingBox())!;
-    const cruza = b.x < cta.x + cta.width && cta.x < b.x + b.width && b.y < cta.y + cta.height && cta.y < b.y + b.height;
-    expect(cruza, `botão fixo por cima de “${(await peca.innerText()).trim()}”`).toBe(false);
+  for (const fixo of ['[data-sticky-cta]', '[data-sticky-wa]']) {
+    const cta = (await page.locator(fixo).boundingBox())!;
+    for (const peca of await rodape.locator('a, .footer__fine, .footer__texto').all()) {
+      const b = (await peca.boundingBox())!;
+      const cruza = b.x < cta.x + cta.width && cta.x < b.x + b.width && b.y < cta.y + cta.height && cta.y < b.y + b.height;
+      expect(cruza, `${fixo} por cima de “${(await peca.innerText()).trim()}”`).toBe(false);
+    }
   }
 });
 

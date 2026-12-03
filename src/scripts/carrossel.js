@@ -3,7 +3,8 @@
 // - lugar de cada card em relação ao central: 0 central (inteiro, maior), ±1 vizinhos (cortados pelas bordas da tela),
 //   ±2 fora da tela (invisíveis e inert). Em laço: sempre há um vizinho de cada lado, sem ponta vazia. Os lugares de
 //   repouso são CSS (data-pos, já no HTML); o JS só move os cards durante o arraste (--x/--s/--o) e troca data-pos ao soltar;
-// - OS TRÊS À VISTA TOCAM AO MESMO TEMPO, mudos, cada um repetindo o próprio corte (máx. 40 s); quem sai da vista pausa;
+// - SÓ O CENTRAL TOCA (2026-12-02; antes os três à vista tocavam juntos): mudo, repetindo o próprio corte (máx. 40 s);
+//   os vizinhos mostram a capa e só baixam o vídeo quando viram o central — um vídeo decodificando por vez no celular;
 // - ÁUDIO (ajuste de 2026-10-18): a voz é sempre a do CENTRAL — os vizinhos ficam sempre mudos. Tudo começa mudo; o
 //   1º toque no som registra a preferência DA VISITA (`somLigado`, vale para o carrossel, não para um vídeo): a partir
 //   daí, cada card que encaixa no centro assume a voz sozinho (inclusive na volta do laço) e o anterior se cala na hora.
@@ -18,8 +19,8 @@
 //   Toque × arraste: só vale como toque o gesto curto (≤ 10 px e ≤ 600 ms); arraste, rolagem ou toque longo não mexem no som;
 // - movimento reduzido: nada toca sozinho; o toque no central toca só ele (com a voz) e não o para; a troca não anima;
 // - navegação: arraste (dedo ou mouse, com impulso), pontos abaixo do palco e setas do teclado;
-// - desempenho: cada card começa só com a capa (img lazy). Quando a seção chega perto (~1 tela antes), só os três à vista
-//   ganham o <video> (do <template>, preload=metadata); o MP4 baixa ao tocar. Cada card cria o seu <video> uma vez só e
+// - desempenho: cada card começa só com a capa (img lazy). Quando a seção chega perto (~1 tela antes), só o central
+//   ganha o <video> (do <template>, preload=metadata); o MP4 baixa ao tocar. Cada card cria o seu <video> uma vez só e
 //   o reaproveita nas voltas do laço (no máximo um por card, nada recriado).
 import { motionAllowed } from './motion.js';
 
@@ -48,8 +49,6 @@ export function initCarrossel(root) {
 
   /** distância em cards, no laço, de i até o centro c — de −n/2 a n/2 @param {number} i @param {number} [c] */
   const lugar = (i, c = atual) => { const d = (((i - c) % n) + n) % n; return d > n / 2 ? d - n : d; };
-  /** @param {number} i */
-  const aVista = (i) => Math.abs(lugar(i)) <= 1;
   const ativa = () => visivel && !document.hidden;
   /** o único card que pode ter voz agora (ou −1) */
   const audivel = () => (somLigado && !bloqueado && ativa() ? atual : -1);
@@ -107,7 +106,7 @@ export function initCarrossel(root) {
   };
 
   /** @param {number} i */
-  const deveTocar = (i) => ativa() && aVista(i) && (motionAllowed() || pedido === i);
+  const deveTocar = (i) => ativa() && i === atual && (motionAllowed() || pedido === i);
 
   /** @param {number} i */
   const parar = (i) => { const v = videos[i]; if (v) { v.muted = true; if (!v.paused) v.pause(); } estado(i, false); };
@@ -124,7 +123,7 @@ export function initCarrossel(root) {
     });
   };
 
-  /** Os três à vista tocam (só o central com voz, se a preferência estiver ligada); os de fora pausam; fora da tela ou com
+  /** Só o central toca (com voz, se a preferência estiver ligada); os outros pausam e mostram a capa; fora da tela ou com
    *  a aba escondida, tudo pausa e fica mudo. */
   const decidir = () => {
     aplicarSom();
@@ -276,14 +275,16 @@ export function initCarrossel(root) {
       else if (visivel && r < SAI) visivel = false;
       if (visivel !== antes) { if (visivel) bloqueado = false; decidir(); }
     }, { threshold: [0, 0.1, 0.2, SAI, 0.4, ENTRA, 0.75, 1] }).observe(trilho);
-    // perto da tela (~1 tela antes): só os três à vista ganham o <video> (metadados), para o 1º quadro chegar logo
+    // perto da tela (~1 tela antes): só o central ganha o <video> (metadados), para o 1º quadro chegar logo. Desde
+    // 2026-12-02 a seção fica logo abaixo da abertura: o aquecimento espera a 1ª rolagem, para nenhum MP4 disputar
+    // banda com a abertura no carregamento.
     const perto = new IntersectionObserver((es) => {
       if (!es.some((e) => e.isIntersecting)) return;
       perto.disconnect();
       if (!motionAllowed()) return;
-      cards.forEach((_, i) => { if (!aVista(i)) return; const v = video(i); if (v && v.preload === 'none') v.preload = 'metadata'; });
+      const v = video(atual); if (v && v.preload === 'none') v.preload = 'metadata';
     }, { rootMargin: '100% 0px' });
-    perto.observe(trilho);
+    addEventListener('scroll', () => perto.observe(trilho), { once: true, passive: true });
   } else {
     visivel = true;
   }

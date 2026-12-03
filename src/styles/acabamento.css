@@ -6,7 +6,7 @@
    Fibras + manchas de tom em todo creme e manteiga; nas folhas de creme, os rabiscos de padaria por cima.
    O corpo carrega o papel das seções transparentes (Mesa cheia, páginas internas). As escuras já têm o grão (base.css). */
 body { background-image: var(--paper-doodles), var(--paper-fibers); }
-:is(.novo, .climas) { background-image: var(--paper-fibers); }
+:is(.provou, .climas) { background-image: var(--paper-fibers); }
 /* rodapé só com as fibras (2026-10-23): os rabiscos competiam com endereço, horários e contatos */
 .footer { background-image: var(--paper-fibers); }
 
@@ -14,32 +14,32 @@ body { background-image: var(--paper-doodles), var(--paper-fibers); }
    No topo de cada seção que troca de cor, a borda da folha de cima avança 14 px rasgada (na cor dela), dentro do respiro
    da seção. --costura = cor da seção anterior (ordem da home em pages/index.astro). Só na home. */
 .climas, .clube-convite, .footer { position: relative; }
-:is(.roll, .cafe-roll, .provou, .climas, .reserva, .clube-convite, .footer)::after {
+/* 2026-12-02: ordem nova da home — abertura · reações (sem rasgo: a faixa de categorias costura) · mesa · fornada ·
+   ambientes · reserva · eventos · rodapé */
+:is(.roll, .climas, .reserva, .eventos, .clube-convite, .footer)::after {
   content: ""; position: absolute; z-index: var(--z-1); top: -1px; left: 0; right: 0; height: 15px;
   background: var(--costura); pointer-events: none;
   -webkit-mask: var(--mask-torn);
           mask: var(--mask-torn);
 }
 .roll { --costura: var(--cream); }
-.cafe-roll { --costura: var(--cacao); }
-/* Reações reais vem logo depois do Café + Roll desde que Saladas & bowls saiu (2026-10-20): o rasgo é caramelo */
-.provou { --costura: var(--caramel); }
-.climas { --costura: var(--wine); }
+.climas { --costura: var(--cacao); }
 .reserva { --costura: var(--butter); }
-/* Clube Âmbar entre a reserva e o rodapé: rasgo vinho sobre o papel da foto */
-.clube-convite { --costura: var(--wine); }
+.eventos { --costura: var(--wine); }
+/* Clube Âmbar (quando ligado) entre os eventos e o rodapé: rasgo caramelo sobre o papel da foto */
+.clube-convite { --costura: var(--caramel); }
 /* 2026-10-23: o rodapé vem logo depois da foto do Clube (a Visite saiu). A foto não tem uma cor só, então o rasgo
    inverte: a folha creme do rodapé sobe 14 px, rasgada, por cima da base da foto */
 .footer { --costura: var(--cream); }
 .footer::after { top: -14px; scale: 1 -1; }
 /* variações do rasgo, para as costuras não repetirem o mesmo desenho */
-:is(.cafe-roll, .climas, .footer)::after { -webkit-mask-position: -97px 0; mask-position: -97px 0; }
-:is(.provou, .reserva)::after { -webkit-mask-position: -173px 0; mask-position: -173px 0; }
+:is(.eventos, .climas, .footer)::after { -webkit-mask-position: -97px 0; mask-position: -97px 0; }
+:is(.roll, .reserva)::after { -webkit-mask-position: -173px 0; mask-position: -173px 0; }
 .clube-convite::after { -webkit-mask-position: -51px 0; mask-position: -51px 0; }
 /* páginas internas não têm a sequência de cores da home */
 main:not(:has(.clube-convite)) ~ .footer::after { content: none; }
-/* home sem o Clube (PUBLIC_CLUBE_HOME desligado, 2026-10-27): o rodapé vem logo depois da reserva — rasgo vinho comum */
-main:has(.novo):not(:has(.clube-convite)) ~ .footer::after { content: ""; --costura: var(--wine); top: -1px; scale: none; }
+/* home sem o Clube (PUBLIC_CLUBE_HOME desligado, 2026-10-27): o rodapé vem logo depois dos eventos — rasgo caramelo comum */
+main:has(.eventos):not(:has(.clube-convite)) ~ .footer::after { content: ""; --costura: var(--caramel); top: -1px; scale: none; }
 
 /* 3 · Fio de leitura: uma linha de caramelo no topo da tela que cresce com a rolagem (só onde há scroll-timeline) */
 .progresso { display: none; }
@@ -66,12 +66,7 @@ main:has(.novo):not(:has(.clube-convite)) ~ .footer::after { content: ""; --cost
 }
 .polvilho i:nth-child(3n) { background: var(--caramel-lt); }
 
-/* 5 · Detalhes de ponteiro (desktop): links com seta respiram; fotos do quadro “levantam” do papel */
-.novo__link span, .cafe-roll__link span { display: inline-block; transition: translate var(--dur-s) var(--ease-paper); }
-:is(.novo__link, .cafe-roll__link) { transition: text-underline-offset var(--dur-s) var(--ease); }
+/* 5 · Detalhes de ponteiro (desktop): fotos do quadro “levantam” do papel */
 @media (hover: hover) and (pointer: fine) {
-  :is(.novo__link, .cafe-roll__link):hover { text-underline-offset: 8px; }
-  .novo__link:hover span { translate: 0 3px; }
-  .cafe-roll__link:hover span { translate: 0 -3px; }
   .board__item:hover { z-index: var(--z-5); scale: 1.035; box-shadow: var(--shadow-lift); }
 }

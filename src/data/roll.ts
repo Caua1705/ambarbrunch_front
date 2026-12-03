@@ -29,6 +29,7 @@ export const roll = {
     /** roll inteiro, finalizado (arte da Roll sem as anotações): o protagonista logo abaixo do vídeo */
     anatomia: { foto: 'roll/roll-nutella-inteiro.webp', alt: 'Cinnamon roll da Roll finalizado com Nutella cremosa e castanhas', id: 'KIT-ROLL-NUTELLA', autorizado: true },
   },
-  /** notas manuscritas em volta do roll — do próprio material da Roll */
-  notas: ['massa fofinha', 'Nutella cremosa', 'direto da fornada'],
+  /** notas manuscritas em volta do roll — do próprio material da Roll. 2026-12-02: sem nome de sabor (os sabores mudam
+   *  todo mês; os de agora vêm do catálogo, em “Direto da fornada”) */
+  notas: ['massa fofinha', 'cobertura generosa', 'direto da fornada'],
 };

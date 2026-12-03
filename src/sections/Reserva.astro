@@ -6,6 +6,7 @@
 import MegaTitle from '../components/MegaTitle.astro';
 import PageBar from '../components/PageBar.astro';
 import ReservaFlow from '../islands/ReservaFlow';
+import WhatsApp from '../components/WhatsApp.astro';
 import { reservaveis } from '../data/ambientes';
 import { secoes } from '../data/secoes';
 
@@ -21,4 +22,7 @@ const s = secoes.reserva;
 <section class="reserva" id={s.id} aria-labelledby="reserva-titulo" data-reserva data-vivo tabindex="-1">
   <MegaTitle linhas={[...s.linhas]} id="reserva-titulo" tom="light" scribble={s.sub} as={titulo} />
   <ReservaFlow client:visible={{ rootMargin: '400px' }} modo={modo} apiUrl={apiUrl} ambientes={reservaveis.opcoes} privacidadeUrl="/privacidade/" />
+  <!-- 2026-12-02: ajuda para quem trava na reserva — FORA da comanda (a comanda continua sem link externo), com a mensagem
+       de dúvida sobre reservas (data/whatsapp.ts). -->
+  <p class="reserva__ajuda">Precisa de ajuda com a reserva? <WhatsApp contexto="reserva" origem="reserva">Fale com a equipe no WhatsApp</WhatsApp></p>
 </section>

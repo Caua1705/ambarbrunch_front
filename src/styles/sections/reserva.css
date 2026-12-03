@@ -18,6 +18,11 @@
 }
 .reserva .ticket::before { left: 0; }
 .reserva .ticket::after { right: 0; background-image: radial-gradient(circle 9px at 100% 50%, var(--wine) 97%, #0000); background-position: right center; }
+/* ajuda pelo WhatsApp, logo abaixo da comanda (2026-12-02): discreta, na largura da comanda */
+.reserva__ajuda { display: grid; justify-items: center; max-width: 480px; margin: var(--s-22) auto 0; text-align: center; font: var(--t-fine-serif); font-size: var(--fs-nota); color: var(--butter); }
+.reserva__ajuda .wa { color: var(--butter); }
+[data-comanda-sozinha] .reserva__ajuda { margin-top: var(--s-14); }
+
 /* marcador de revisão: com respiro sob a comanda e na mesma largura dela */
 .reserva__pending { max-width: 480px; margin: var(--s-26) auto 0; }
 

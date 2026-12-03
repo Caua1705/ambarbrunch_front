@@ -66,7 +66,7 @@ test('swipe de verdade (arraste e encaixe) e teclado também movem o fio', async
     const x0 = b.x + b.width * 0.8; const y = b.y + b.height / 2;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
     const parciais: number[] = [];
-    for (let k = 1; k <= 12; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - k * 22, y }] }); await page.waitForTimeout(30); parciais.push(await cheio(page)); }
+    for (let k = 1; k <= 12; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - k * 15, y }] }); await page.waitForTimeout(30); parciais.push(await cheio(page)); }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     expect(parciais.some((p) => p > 1 / n + 0.02 && p < 2 / n - 0.02), 'passou por estados parciais').toBe(true);
     await expect.poll(() => cheio(page), { timeout: 4000 }).toBeCloseTo(2 / n, 2);

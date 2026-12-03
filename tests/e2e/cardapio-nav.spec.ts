@@ -192,9 +192,10 @@ test('larguras de celular e tablet, em retrato e paisagem', async ({ page }) => 
   }
 });
 
-test('vindo da home: Ver cardápio de bebidas abre direto em Cafés, com o título visível e a categoria marcada', async ({ page }) => {
+// 2026-12-02: o atalho “Cafés” de Para sua mesa (o link de bebidas do Café + Roll saiu com a seção)
+test('vindo da home: o atalho Cafés abre direto em Cafés, com o título visível e a categoria marcada', async ({ page }) => {
   await page.goto('/');
-  const link = page.locator('#cafe-roll').getByRole('link', { name: 'Ver cardápio de bebidas' });
+  const link = page.locator('#gastronomia .mesa__atalhos').getByRole('link', { name: 'Cafés', exact: true });
   await expect(link).toHaveAttribute('href', '/cardapio/#cafes');
   await link.scrollIntoViewIfNeeded();
   await link.click();

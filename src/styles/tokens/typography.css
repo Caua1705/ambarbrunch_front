@@ -53,11 +53,11 @@
   --fs-small: 13px;
   --fs-fine: 12.5px;
   --fs-micro: 12px;       /* mínimo para texto informativo */
-  --fs-pair: 14px;        /* nome da bebida nos botões de dupla (Café + Roll) */
+  --fs-nota: 15px;       /* notas em serifa itálica: dica dos ambientes, ajuda da reserva, como pedir o orçamento */
+  --fs-cta-longo: 14.5px; /* botão de texto longo no celular (“Solicitar orçamento pelo WhatsApp”) */
   --fs-cal-mes: 20px;     /* nome do mês no calendário da comanda */
   --fs-tagline-s: 22px;   /* tagline menor (polaroide da sala privativa) */
   --fs-menu-fluid: clamp(32px, 10.5vw, 44px);   /* itens da folha do menu: “Saladas & bowls” cabe em 360 px */
-  --fs-mega-split: clamp(90px, 10vw, 160px);    /* mega título em meia coluna no desktop (Café + Roll) */
   --fs-codigo: 28px;      /* código de confirmação do telefone (Clube): dígitos grandes e espaçados */
   /* Clube Âmbar (convite da home e etapa 1 da página /clube, 2026-10-23): mega um pouco menor — a foto é a protagonista */
   --fs-mega-clube: clamp(60px, 18.5vw, 96px);         /* 66 px em 360, 72 em 390 */

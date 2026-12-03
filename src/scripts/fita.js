@@ -35,8 +35,18 @@ export function initFita(fita, trilho) {
     fita.style.setProperty('--p', ((k + f) / (n - 1)).toFixed(4));
   };
   const agendar = () => { if (!raf) raf = requestAnimationFrame(pintar); };
-  trilho.addEventListener('scroll', agendar, { passive: true });
-  window.addEventListener('resize', () => { medirPontos(); agendar(); }, { passive: true });
-  medirPontos();
-  pintar();
+  // medir só quando o trilho chega perto da tela (2026-12-02): medir no carregamento forçava o layout da página inteira
+  // antes da 1ª pintura (tarefa longa no Lighthouse)
+  let medido = false;
+  const comecar = () => {
+    if (medido) return;
+    medido = true;
+    medirPontos();
+    pintar();
+    trilho.addEventListener('scroll', agendar, { passive: true });
+    window.addEventListener('resize', () => { medirPontos(); agendar(); }, { passive: true });
+  };
+  if (!('IntersectionObserver' in window)) { comecar(); return; }
+  const perto = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { perto.disconnect(); comecar(); } }, { rootMargin: '100% 0px' });
+  perto.observe(trilho);
 }

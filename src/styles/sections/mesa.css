@@ -2,23 +2,36 @@
    Palco do quadro: 358 px de largura em 390 px. --u = 1 px do protótipo, pela largura do contêiner. */
 
 .mesa { padding: var(--rhythm-a) var(--gutter) calc(var(--rhythm-a) + var(--rhythm-tail)); overflow: hidden; container-type: inline-size; }
-.board { position: relative; height: calc(660 * var(--u)); margin-top: var(--s-30); --u: calc(100cqi / var(--stage-board-w)); }
+/* 2026-12-02: quadro mais baixo no celular (660 → 500 unidades): as três fotos se sobrepõem mais, mesmas peças e notas */
+.board { position: relative; height: calc(500 * var(--u)); margin-top: var(--s-22); --u: calc(100cqi / var(--stage-board-w)); }
 
-.board__item--a { width: 66%; left: 0; top: 0; rotate: -3deg; }
+.board__item--a { width: 60%; left: 0; top: 0; rotate: -3deg; }
 .board__item--a img { aspect-ratio: 4 / 4.9; }
-.board__item--b { width: 54%; right: 0; top: calc(262 * var(--u)); rotate: 4deg; z-index: var(--z-2); }
+.board__item--b { width: 50%; right: 0; top: calc(196 * var(--u)); rotate: 4deg; z-index: var(--z-2); }
 .board__item--b img { aspect-ratio: 1 / 1.08; }
-.board__item--c { width: 43%; left: 5%; top: calc(420 * var(--u)); rotate: -7deg; z-index: var(--z-3); }
+.board__item--c { width: 38%; left: 6%; top: calc(318 * var(--u)); rotate: -7deg; z-index: var(--z-3); }
 .board__item--c img { aspect-ratio: 3 / 3.7; }
 
-.note--a { right: 0; top: calc(44 * var(--u)); width: 31%; }
-.note--b { left: 0; top: calc(302 * var(--u)); width: 42%; }
-.note--c { right: 2%; top: calc(610 * var(--u)); }
-.arrow--a { right: 10%; top: calc(96 * var(--u)); transform: scaleX(-1); }
-.arrow--b { left: 20%; top: calc(338 * var(--u)); transform: scaleX(-1) rotate(-10deg); }
-.arrow--c { right: 26%; top: calc(560 * var(--u)); }
+.note--a { right: 0; top: calc(40 * var(--u)); width: 31%; }
+.note--b { left: 0; top: calc(270 * var(--u)); width: 42%; }
+.note--c { right: 4%; top: calc(436 * var(--u)); }
+.arrow--a { right: 10%; top: calc(88 * var(--u)); transform: scaleX(-1); }
+.arrow--b { left: 24%; top: calc(292 * var(--u)); transform: scaleX(-1) rotate(-10deg); }
+.arrow--c { right: 30%; top: calc(408 * var(--u)); }
 
 .mesa__pending { margin-top: var(--s-16); }
+
+/* atalhos para as categorias do cardápio: etiquetas de contorno, alvo de 40 px, quebram em duas ou três linhas */
+.mesa__atalhos { margin-top: var(--s-22); }
+.mesa__atalhos ul { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-8); margin: 0; padding: 0; list-style: none; }
+.mesa__atalhos a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--s-14);
+  border: 1.5px solid color-mix(in srgb, var(--wine) 40%, transparent); border-radius: var(--radius-pill);
+  color: var(--wine); font: var(--t-legend); letter-spacing: var(--track-caps); text-transform: uppercase; text-decoration: none;
+  transition: background-color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease);
+}
+.mesa__atalhos a:active { scale: var(--press-scale); }
+@media (hover: hover) { .mesa__atalhos a:hover { border-color: var(--wine); background: color-mix(in srgb, var(--wine) 7%, transparent); } }
 
 /* Tablet: o quadro fica num palco de até 560 px (antes escalava com a tela inteira: 1.300 px de altura em 768) */
 @media (min-width: 600px) and (max-width: 959px) {

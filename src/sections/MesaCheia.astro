@@ -2,6 +2,8 @@
 // 3 · PARA SUA MESA — quadro de cortiça e o caminho para o cardápio completo (markup do v1).
 // As fotos assentam como peças de colagem; as setas se desenham; parallax leve nas fotos.
 // Produto e preço moram só em /cardapio/, que lê o catálogo oficial.
+// 2026-12-02: quadro mais baixo no celular e atalhos para as categorias do cardápio (a variedade em uma olhada, sem virar
+// outro cardápio na home).
 import Foto from '../components/Foto.astro';
 import MegaTitle from '../components/MegaTitle.astro';
 import Seta from '../components/Seta.astro';
@@ -33,5 +35,11 @@ const s = secoes.mesa;
     <Seta variante="c" i={2} />
   </div>
 
-  <a class="btn btn--wine mesa__completo" href="/cardapio/">Ver cardápio completo <span aria-hidden="true">→</span></a>
+  <nav class="mesa__atalhos" aria-label="Categorias do cardápio">
+    <ul>
+      {s.atalhos.map((a) => <li><a href={`/cardapio/#${a.ancora}`} data-origem="para_sua_mesa">{a.texto}</a></li>)}
+    </ul>
+  </nav>
+
+  <a class="btn btn--wine mesa__completo" href="/cardapio/" data-origem="para_sua_mesa">Ver cardápio completo <span aria-hidden="true">→</span></a>
 </section>

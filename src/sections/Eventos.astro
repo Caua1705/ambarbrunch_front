@@ -1,0 +1,27 @@
+---
+// 7 · EVENTOS E CELEBRAÇÕES (2026-12-02) — compacta e comercial, entre a reserva e o rodapé: os tipos de encontro, menus
+// fechados e propostas personalizadas, e UMA ação: “Solicitar orçamento pelo WhatsApp” (mensagem de evento, reconhecida
+// pelo pré-atendimento). Sem preço, capacidade nem exclusividade prometida. Caramelo: o lugar de cor que o Café + Roll deixou.
+import MegaTitle from '../components/MegaTitle.astro';
+import Spiral from '../components/Spiral.astro';
+import Stamp from '../components/Stamp.astro';
+import WhatsApp from '../components/WhatsApp.astro';
+import { eventos as e } from '../data/eventos';
+import { secoes } from '../data/secoes';
+const s = secoes.eventos;
+---
+<section class="eventos" id={s.id} aria-labelledby="eventos-titulo" tabindex="-1">
+  <Spiral class="eventos__spiral" />
+  <div class="eventos__cabeca">
+    <MegaTitle linhas={[...s.linhas]} id="eventos-titulo" tom="wine" scribble={s.sub} />
+    <Stamp class="eventos__carimbo" reveal>{e.carimbo}</Stamp>
+  </div>
+  <div class="eventos__corpo" data-reveal>
+    <p class="eventos__texto">{e.texto}</p>
+    <ul class="eventos__tipos" aria-label="Para que tipo de encontro">
+      {e.tipos.map((t) => <li>{t}</li>)}
+    </ul>
+    <WhatsApp contexto="evento" origem="eventos" variante="botao" class="eventos__cta">{e.cta}</WhatsApp>
+    <p class="eventos__como">{e.como}</p>
+  </div>
+</section>

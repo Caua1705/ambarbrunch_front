@@ -46,14 +46,25 @@ anterior). Nunca no `astro dev` nem no build de revisão. Para ler o texto propo
 
 ### Eventos
 
+Desde 2026-12-02 (reestruturação da home) os nomes seguem o padrão em inglês e todo clique leva `secao` — a seção de
+origem: `abertura`, `reacoes`, `para_sua_mesa`, `fornada`, `ambientes`, `reserva`, `eventos`, `menu`, `botao_fixo`,
+`rodape` (atributo `data-origem` do link; sem ele, a seção onde o link está). Um evento por clique, sem URL, texto do
+link ou dado pessoal.
+
 | Evento | Quando | Parâmetros (só categorias e números) | Marcar como evento-chave? |
 | --- | --- | --- | --- |
-| `reserva_concluida` | API criou a reserva (confirmada ou pendente) | `situacao`, `ambiente` (id), `pessoas`, `dia_semana`, `hora`, `antecedencia_dias` | **Sim (principal)** |
-| `como_chegar` | clique no mapa “Como chegar” do rodapé | `origem` | Sim |
-| `abrir_reserva` | clique em qualquer “Reservar mesa” | `origem` (`hero`, `menu`, `botao_fixo`, `ambiente`, `link`) | Não (funil) |
+| `reservation_confirmed` | **a API criou a reserva** (confirmada ou pendente) — nunca antes da resposta de sucesso | `situacao`, `ambiente` (id), `pessoas`, `dia_semana`, `hora`, `antecedencia_dias`, `secao` (de onde a pessoa veio) | **Sim (principal)** — substitui `reserva_concluida` |
+| `click_event_whatsapp` | “Solicitar orçamento pelo WhatsApp” (Eventos) | `secao`, `contexto` (`evento`) | Sim |
+| `click_whatsapp` | os outros links do WhatsApp (abertura, ajuda da reserva, botão fixo, rodapé) | `secao`, `contexto` (`geral`, `reserva`) | Sim |
+| `click_directions` | mapa “Como chegar” do rodapé | `secao` | Sim — substitui `como_chegar` |
+| `click_reserve` | qualquer “Reservar mesa” (e os cards de ambiente) | `secao` | Não (funil) — substitui `abrir_reserva` |
+| `click_menu` | links para o cardápio | `secao`, `destino` (`cardapio` ou a categoria: `cafes`, `rolls`…) | Não |
+| `begin_reservation` | 1º toque ou foco na comanda (uma vez por página) | `secao` (o botão que trouxe a pessoa, ou `reserva`), `ambiente` | Não (funil) |
+| `select_environment` | card de ambiente (`secao: ambientes`) ou troca de ambiente na comanda (`secao: reserva`) | `secao`, `ambiente` | Não (funil) |
+| `select_datetime` | horário escolhido na comanda | `ambiente`, `pessoas`, `dia_semana`, `hora`, `antecedencia_dias` | Não (funil) |
+| `reservation_error` | reservas fechadas, agenda fora, sem horários, falha nos horários, validação ou envio recusado | `tipo_erro`, `etapa`, `codigo`, `campos` (só os NOMES dos campos) | Não |
 | `adicionar_agenda` | “Adicionar à agenda” na confirmação | — | Não |
-| `abrir_instagram` | clique no Instagram | `perfil` (`ambar`, `roll`) | Não |
-| `page_view` | cada página medida (`/reserva-confirmada/` conta como página de sucesso) | — | Não |
+| `abrir_instagram` | clique no Instagram | `secao`, `perfil` (`ambar`, `roll`) | Não |
 
 Nunca vão: nome, telefone, e-mail, observações, código da reserva. Testado (ver “Testes”).
 
@@ -126,14 +137,19 @@ O DNS de `ambarbrunch.com` está na **Cloudflare** (`shane.ns.cloudflare.com`). 
 | Ambiente | `ambiente` |
 | Dia da semana da visita | `dia_semana` |
 | Horário da visita | `hora` |
-| Origem do clique | `origem` |
+| Seção de origem | `secao` |
+| Contexto do WhatsApp | `contexto` |
+| Destino no cardápio | `destino` |
+| Tipo de erro da reserva | `tipo_erro` |
+| Etapa do erro | `etapa` |
 | Perfil do Instagram | `perfil` |
 
 **Criar métrica personalizada** (escopo Evento, unidade Padrão): `Pessoas na reserva` → `pessoas`;
 `Antecedência (dias)` → `antecedencia_dias`.
 
 **Eventos-chave:** os eventos só aparecem na lista depois de acontecerem uma vez. Para não esperar:
-**Administrador → Eventos-chave → Novo evento-chave** → `reserva_concluida` → Salvar; de novo para `como_chegar`.
+**Administrador → Eventos-chave → Novo evento-chave** → `reservation_confirmed` → Salvar; de novo para `click_event_whatsapp`, `click_whatsapp` e `click_directions`.
+Se `reserva_concluida` e `como_chegar` já estavam marcados, desmarque-os (os nomes mudaram em 2026-12-02).
 
 ### 6. Ligar o GA4 no site
 
@@ -154,10 +170,10 @@ O DNS de `ambarbrunch.com` está na **Cloudflare** (`shane.ns.cloudflare.com`). 
 1. GA4 → **Relatórios → Tempo real**: abra `https://ambarbrunch.com/?utm_source=teste&utm_medium=manual` no celular —
    aparece 1 usuário, origem `teste`.
 2. Com a extensão **Tag Assistant** (https://tagassistant.google.com) conectada ao site, clique em “Reservar mesa” e em
-   “Como chegar” → aparecem `abrir_reserva` e `como_chegar` em **Administrador → DebugView**.
-3. Reserva de teste real (marque e depois cancele pelo painel) → `reserva_concluida` com `situacao`, `ambiente`,
+   “Como chegar” → aparecem `click_reserve` e `click_directions` (com `secao`) em **Administrador → DebugView**.
+3. Reserva de teste real (marque e depois cancele pelo painel) → `reservation_confirmed` com `situacao`, `ambiente`,
    `pessoas`… e **nada** de nome, telefone ou código.
-4. Depois de 24–48 h: **Relatórios → Engajamento → Eventos-chave** mostra `reserva_concluida`.
+4. Depois de 24–48 h: **Relatórios → Engajamento → Eventos-chave** mostra `reservation_confirmed`.
 
 ### 8. Links com origem (atribuição)
 
@@ -201,3 +217,7 @@ confirme que ninguém da equipe usa o painel `/admin` por esse endereço.
   substituído e nenhum envio ao Google): consentimento de anúncios negado, URL sem `?c=`/nome e com `utm_*`,
   `reserva_concluida` com os parâmetros esperados e sem nome/telefone/código, cliques medidos, Clube sem GA4, recusa e
   Global Privacy Control desligando tudo.
+- `tests-reservas/medicao.spec.ts` (2026-12-02): injeta o script de `Medicao.astro` com ID de teste e o `gtag.js`
+  bloqueado — cada CTA da home manda um evento com a `secao` certa; o funil da comanda (`begin_reservation` →
+  `reservation_confirmed` só depois do 201); `reservation_error` nas falhas; nenhum dado pessoal; utm_* até
+  `/reserva-confirmada/`.

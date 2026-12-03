@@ -9,6 +9,7 @@
 import Foto from '../components/Foto.astro';
 import { visita as v } from '../data/visita';
 import { roll } from '../data/roll';
+import { linkWhatsApp } from '../data/whatsapp';
 
 interface Props { minimo?: boolean }
 const { minimo = false } = Astro.props;
@@ -45,7 +46,7 @@ const ICONES = {
         </div>
       </div>
       <!-- minimapa: o desenho da antiga Visite (quadras, ruas, trajeto e pino), recortado em volta do pino -->
-      <a class="footer__mapa" href={v.mapaUrl} rel="noopener" target="_blank" aria-label={`Como chegar: ${v.endereco}, ${v.cidade} (abre o Google Maps)`}>
+      <a class="footer__mapa" href={v.mapaUrl} rel="noopener" target="_blank" data-origem="rodape" aria-label={`Como chegar: ${v.endereco}, ${v.cidade} (abre o Google Maps)`}>
         <svg viewBox="146 0 180 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <rect width="340" height="200" class="mapa__fundo" />
           <path class="mapa__quadra" d="M-10 30h96l14 52H-10zM120 -10h88l-10 70h-92zM228 -10h122v86H214zM-10 112h118l16 98H-10zM146 104h70l8 106h-92zM246 108h104v102H254z" />
@@ -63,7 +64,7 @@ const ICONES = {
 
     <nav class="footer__redes" aria-label="Contatos">
       <ul class="footer__contatos">
-        <li><a href={v.whatsapp.url} rel="noopener" target="_blank" aria-label={`WhatsApp ${v.whatsapp.numero}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.whatsapp} /></svg><span class="footer__rede-curta">WhatsApp</span><span class="footer__rede-longa">{v.whatsapp.numero}</span></a></li>
+        <li><a href={linkWhatsApp('geral')} rel="noopener" target="_blank" data-wa="geral" data-origem="rodape" aria-label={`WhatsApp ${v.whatsapp.numero}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.whatsapp} /></svg><span class="footer__rede-curta">WhatsApp</span><span class="footer__rede-longa">{v.whatsapp.numero}</span></a></li>
         <li><a href={v.instagram.url} rel="noopener" target="_blank" aria-label={`Instagram do Âmbar Café ${v.instagram.handle}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.instagram} /></svg><span>{v.instagram.handle}</span></a></li>
         <li><a href={roll.instagram.url} rel="noopener" target="_blank" aria-label={`Instagram da Roll ${roll.instagram.handle}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.instagram} /></svg><span>{roll.instagram.handle}</span></a></li>
       </ul>

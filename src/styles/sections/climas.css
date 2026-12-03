@@ -2,7 +2,9 @@
    a sala privativa entra como polaroide colada sobre o canto do salão. */
 
 .climas { padding: var(--rhythm-b) var(--gutter) calc(var(--rhythm-b) + var(--rhythm-tail)); background: var(--butter); overflow: hidden; }
+.climas__dica { margin: var(--s-14) 0 0; max-width: 34ch; font: var(--t-fine-serif); font-size: var(--fs-nota); color: var(--wine); }
 .climas__stack { position: relative; margin-top: 28px; padding-bottom: 38%; }
+@media (min-width: 600px) { .climas__dica { max-width: var(--container-l); margin-inline: auto; } }
 /* lounge: bolha no canto superior direito do jardim — longe dos nomes dos outros ambientes */
 .bubble--a { right: -3%; top: -4%; width: 34%; z-index: var(--z-3); rotate: 4deg; }
 .panel img, .climas__privativa img, .bubble img { transition: scale var(--dur-l) var(--ease); }

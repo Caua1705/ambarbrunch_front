@@ -1,13 +1,16 @@
 ---
 // Controles fixos: UM botão grande “Reservar mesa” na base da tela (creme, texto vinho, sombra cacau, espiral e seta no
 // mesmo botão) e o selo do menu no alto, que substitui o do hero quando ele sai da tela. Rodada final: a barra inferior
-// não tem mais o botão de menu. Visibilidade: src/scripts/sticky-cta.js.
+// não tem mais o botão de menu. 2026-12-02: um quadrado com o WhatsApp à esquerda do botão (mensagem geral), menor e sem
+// texto — “Reservar mesa” continua a ação principal. Os dois aparecem e somem juntos: src/scripts/sticky-cta.js.
 import MenuButton from './MenuButton.astro';
 import Spiral from './Spiral.astro';
+import WhatsApp from './WhatsApp.astro';
 interface Props { href?: string; menu?: boolean }
 const { href = '/#reservar', menu = true } = Astro.props;
 ---
 {menu && <MenuButton variante="fixo" />}
-<a class="sticky-cta" href={href} data-sticky-cta aria-hidden="true" tabindex="-1">
+<WhatsApp contexto="geral" origem="botao_fixo" variante="icone" class="sticky-wa" rotulo="Falar com o Âmbar no WhatsApp" data-sticky-wa="" aria-hidden="true" tabindex="-1" />
+<a class="sticky-cta" href={href} data-sticky-cta data-origem="botao_fixo" aria-hidden="true" tabindex="-1">
   <Spiral /><span>Reservar mesa</span><span class="sticky-cta__seta" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5" /></svg></span>
 </a>

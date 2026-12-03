@@ -39,7 +39,7 @@ html { -webkit-tap-highlight-color: transparent; }
 /* seleção de texto nas cores da marca (nada do azul do sistema) */
 ::selection { background: var(--caramel-lt); color: var(--ink); }
 :is(.hero, .roll, .provou, .reserva) ::selection { background: var(--butter); color: var(--wine); }
-:where(button, .btn, summary, label, [role="button"], [role="tab"], [role="radio"], .chip, .stories, .dupla, .sticker) {
+:where(button, .btn, summary, label, [role="button"], [role="tab"], [role="radio"], .chip, .stories, .sticker) {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
 }
 :where(input, textarea, select, [contenteditable]) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }

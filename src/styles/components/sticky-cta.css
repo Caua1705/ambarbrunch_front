@@ -1,11 +1,12 @@
 /* CTA fixo “Reservar mesa”. Origem: .sticky-cta do v1.
+   2026-12-02: o quadrado do WhatsApp fica à esquerda dele (.sticky-wa).
    Rodada final: UM botão grande, sozinho na base da tela (o menu saiu da barra e foi para o alto) — creme, texto vinho,
    sombra cacau, espiral e seta dentro do mesmo botão. Aparece a partir de “Direto da fornada”, some na reserva e fica
    até o fim da página — o rodapé guarda o espaço dele (regra em src/scripts/sticky-cta.js, pela posição das seções). */
 
 .sticky-cta {
   position: fixed; z-index: var(--z-dock);
-  left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
+  left: calc(12px + 62px + 8px); right: 12px; bottom: max(12px, env(safe-area-inset-bottom));   /* à esquerda, o WhatsApp */
   display: flex; align-items: center; gap: var(--s-12);
   min-height: 62px; padding: 0 9px 0 var(--s-14);   /* 9 px = (62 − 2×2 de borda − 40) / 2: o quadrado da seta com o mesmo respiro em cima, embaixo e à direita */
   border: 2px solid var(--wine); border-radius: var(--radius-l);
@@ -37,11 +38,31 @@
 /* Saída mais rápida que a entrada (MOTION.md). */
 .sticky-cta:not(.is-visible) { pointer-events: none; transition-duration: var(--dur-s), var(--dur-s); transition-timing-function: var(--ease-in), linear; }
 
+/* WhatsApp ao lado do botão (2026-12-02): quadrado de 62 px, mesmo papel, borda e sombra, só o ícone. Entra e sai junto
+   com o botão (scripts/sticky-cta.js), um pouco depois dele, para o olho chegar primeiro em “Reservar mesa”. */
+.wa.sticky-wa {
+  position: fixed; z-index: var(--z-dock);
+  left: 12px; bottom: max(12px, env(safe-area-inset-bottom));
+  display: grid; place-items: center; width: 62px; height: 62px;
+  border: 2px solid var(--wine); border-radius: var(--radius-l);
+  background: var(--cream); color: var(--wine);
+  box-shadow: var(--shadow-offset), var(--shadow-float);
+  transform: translateY(150%) rotate(2deg);
+  opacity: 0;
+  transition: transform var(--dur-cta-in) var(--ease), opacity var(--dur-cta-fade), box-shadow var(--dur-xs) var(--ease);
+}
+.wa.sticky-wa svg { width: 28px; height: 28px; stroke-width: 1.8; }
+.sticky-wa.is-visible { transform: none; opacity: 1; transition-delay: var(--dur-press-in); }
+.sticky-wa:active { transform: translate(2px, 2px); box-shadow: var(--shadow-offset-xs), var(--shadow-float); }
+.sticky-wa:not(.is-visible) { pointer-events: none; transition-duration: var(--dur-s), var(--dur-s); transition-timing-function: var(--ease-in), linear; }
+
 /* Tablet: botão de 360 px à direita (antes, uma barra de 676 px) */
 @media (min-width: 600px) and (max-width: 959px) {
   .sticky-cta { left: auto; right: 16px; width: 360px; }
+  .sticky-wa { left: auto; right: calc(16px + 360px + 8px); }
 }
 
 @media (min-width: 960px) {
   .sticky-cta { left: auto; right: 32px; bottom: 28px; width: 340px; }
+  .sticky-wa { left: auto; right: calc(32px + 340px + 8px); bottom: 28px; }
 }

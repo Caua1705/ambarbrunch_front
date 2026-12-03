@@ -2,6 +2,8 @@
 // ligada nesta página (sem ID, política sem a seção aprovada, pessoa que recusou, Global Privacy Control), `gtag` não
 // existe e tudo aqui é nada. Nunca lança erro: medir não pode atrapalhar a reserva.
 // Quando a medição liga e o que nunca vai ao Google: src/components/Medicao.astro e docs/technical/SEO-LOCAL-GA4.md.
+// 2026-12-02: funil da comanda com nomes em inglês (begin_reservation → select_environment → select_datetime →
+// reservation_error / reservation_confirmed). Os cliques fora da comanda são medidos em Medicao.astro.
 
 type Valor = string | number | boolean;
 
@@ -27,18 +29,49 @@ function antecedencia(data: string, fuso: string): number | undefined {
   }
 }
 
+const diaSemana = (data: string) => {
+  const dia = Date.parse(`${data}T12:00:00Z`);
+  return Number.isFinite(dia) ? ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'][new Date(dia).getUTCDay()] : undefined;
+};
+
+/** Seção do último “Reservar mesa” clicado (Medicao.astro), ou 'direto' (link, rolagem até a comanda). */
+const origemDaReserva = () => {
+  try { return (window as unknown as { __ambarOrigemReserva?: string }).__ambarOrigemReserva || 'direto'; } catch { return 'direto'; }
+};
+
+/** 1ª interação com a comanda nesta página (uma vez por carregamento; quem chama guarda o “já medido”). */
+export function medirInicioReserva(ambienteId: string): void {
+  medir('begin_reservation', { secao: origemDaReserva(), ambiente: ambienteId });
+}
+
+/** Ambiente escolhido NA comanda (o card de “Escolha seu lugar” é medido no clique, em Medicao.astro). */
+export function medirAmbiente(ambienteId: string): void {
+  medir('select_environment', { secao: 'reserva', ambiente: ambienteId });
+}
+
+/** Data e horário escolhidos (o horário só existe com a data). */
+export function medirDataHora(r: { ambienteId: string; pessoas: number; data: string; hora: string }, fuso: string): void {
+  medir('select_datetime', { ambiente: r.ambienteId, pessoas: r.pessoas, dia_semana: diaSemana(r.data), hora: r.hora, antecedencia_dias: antecedencia(r.data, fuso) });
+}
+
+/** Erro ou indisponibilidade que a pessoa viu na comanda. `tipo` é uma categoria; `codigo`, o código do backend (nunca texto livre). */
+export function medirErroReserva(tipo: string, etapa: string, extra: { codigo?: string; campos?: string } = {}): void {
+  medir('reservation_error', { tipo_erro: tipo, etapa, codigo: extra.codigo, campos: extra.campos });
+}
+
 /**
- * A conversão principal: reserva criada pela API do site. Só o que descreve a reserva em categorias — situação,
- * ambiente, pessoas, dia da semana, horário e antecedência —, nada que identifique quem reservou.
+ * A conversão principal: reserva criada pela API do site — só depois da resposta de sucesso do backend. Só o que
+ * descreve a reserva em categorias — situação (confirmada ou pendente de aprovação), ambiente, pessoas, dia da semana,
+ * horário e antecedência —, nada que identifique quem reservou.
  */
 export function medirReserva(r: { status: string; ambienteId: string; pessoas: number; data: string; hora: string }, fuso: string): void {
-  const dia = Date.parse(`${r.data}T12:00:00Z`);
-  medir('reserva_concluida', {
+  medir('reservation_confirmed', {
     situacao: r.status,
     ambiente: r.ambienteId,
     pessoas: r.pessoas,
-    dia_semana: Number.isFinite(dia) ? ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'][new Date(dia).getUTCDay()] : undefined,
+    dia_semana: diaSemana(r.data),
     hora: r.hora,
     antecedencia_dias: antecedencia(r.data, fuso),
+    secao: origemDaReserva(),
   });
 }

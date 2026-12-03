@@ -5,20 +5,24 @@ import { initDock } from './sticky-cta.js';
 import { initNavSheet } from './nav-sheet.js';
 import { initStories } from './videos.js';
 import { initVivo } from './vivo.js';
+import { utmDaVisita } from '../lib/medicao/utm';
 
 initMotionPreference();
 initHeroEntrance();
 initHeroDescida();
 initReveal();
 initVivo();
+// utm_* da entrada guardados na sessão: a confirmação da reserva os leva adiante (lib/medicao/utm.ts)
+utmDaVisita();
 
 const sheet = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog.sheet'));
 initNavSheet(sheet);
 initDock({
   cta: document.querySelector('[data-sticky-cta]'),
+  wa: document.querySelector('[data-sticky-wa]'),
+  // 2026-12-02: o fixo entra quando o botão da abertura sai da tela (antes, só a partir de “Direto da fornada”)
   trigger: document.querySelector('[data-cta-trigger]'),
   reserva: document.querySelector('[data-reserva]'),
-  inicio: document.getElementById('roll'),
   menuFixo: document.querySelector('.menu-btn--fixo'),
   heroMenu: document.querySelector('.menu-btn--hero'),
   sheet,
@@ -42,7 +46,7 @@ document.addEventListener('click', (ev) => {
   destino.focus({ preventScroll: true });
 });
 
-// Imagens que só aparecem depois de um toque (duplas do Café + Roll): o lazy do
+// Imagens que só aparecem depois de um toque (seções com [data-antecipar]): o lazy do
 // navegador só as baixaria no toque, e o cartão abria com a foto em branco. Quando a seção chega a ~1 tela de distância,
 // elas passam a “eager” e baixam em segundo plano; seções longe da tela continuam sem custo no carregamento inicial.
 if ('IntersectionObserver' in window) {

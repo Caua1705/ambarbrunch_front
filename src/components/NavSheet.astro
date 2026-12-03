@@ -7,12 +7,13 @@ import { CLUBE_NA_HOME } from '../lib/clube/modo';
 
 interface Props { base?: string }
 const { base = '' } = Astro.props;   // '' na home (âncoras locais), '/' nas páginas internas
+// 2026-12-02: na ordem da home nova; saiu “Café + Roll” (seção removida) e entrou “Eventos”
 const itens = [
   { href: '/cardapio/', texto: 'Cardápio' },
-  { href: `${base}#roll`, texto: 'Fornada' },
-  { href: `${base}#cafe-roll`, texto: 'Café + Roll' },
   { href: `${base}#quem-provou`, texto: 'Reações reais' },
+  { href: `${base}#roll`, texto: 'Fornada' },
   { href: `${base}#ambientes`, texto: 'Ambientes' },
+  { href: `${base}#eventos`, texto: 'Eventos' },
   ...(CLUBE_NA_HOME ? [{ href: `${base}#clube`, texto: 'Clube Âmbar' }] : []),   // só com a seção do Clube na home
   { href: `${base}#visite`, texto: 'Visite' },
 ];
@@ -24,8 +25,8 @@ const itens = [
   </div>
   <nav aria-label="Seções do site">
     <ol class="sheet__nav">
-      {itens.map((i) => <li><a href={i.href}>{i.texto}</a></li>)}
+      {itens.map((i) => <li><a href={i.href} data-origem="menu">{i.texto}</a></li>)}
     </ol>
   </nav>
-  <a class="btn btn--wine btn--block sheet__cta" href={`${base}#reservar`}>Reservar mesa <span aria-hidden="true">→</span></a>
+  <a class="btn btn--wine btn--block sheet__cta" href={`${base}#reservar`} data-origem="menu">Reservar mesa <span aria-hidden="true">→</span></a>
 </dialog>

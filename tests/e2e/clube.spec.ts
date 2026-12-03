@@ -19,7 +19,8 @@ test('home com o Clube oculto (pré-lançamento): sem convite, sem item no menu 
   await page.goto('/');
   await expect(page.locator('#clube, .clube-convite')).toHaveCount(0);
   const ids = await page.locator('main > section').evaluateAll((s) => s.map((e) => e.id));
-  expect(ids.at(-1), 'a reserva fecha a home').toBe('reservar');
+  // 2026-12-02: Eventos fecha a home (antes, a reserva)
+  expect(ids.at(-1), 'Eventos fecha a home').toBe('eventos');
   await expect(page.locator('a[href^="/clube"], a[href*="#clube"]')).toHaveCount(0);
   await expect(page.locator('#menu .sheet__nav a', { hasText: 'Clube' })).toHaveCount(0);
   // a página do Clube não foi apagada: segue acessível pelo endereço direto, em pré-lançamento

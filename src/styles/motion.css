@@ -88,6 +88,8 @@
 .enter .menu-btn--hero { animation: sticker-in var(--dur-m) var(--ease-paper) var(--hero-t-menu) both; }
 .enter .hero__foot .btn { animation: cta-spring var(--hero-t-cta-dur) var(--ease) var(--hero-t-cta) both; }
 .enter .hero__note { animation: fade var(--hero-t-note-dur) linear var(--hero-t-note) both; }
+/* 2026-12-02: as ações secundárias (cardápio e WhatsApp) entram com a nota, depois do “Reservar mesa” */
+.enter .hero__acoes { animation: fade var(--hero-t-note-dur) linear var(--hero-t-note) both; }
 @keyframes label-snap {
   0% { transform: translateY(-22px) rotate(-9deg) scale(1.1); }
   62% { transform: translateY(2px) rotate(1.2deg) scale(.985); }
@@ -147,7 +149,7 @@
 
 /* 3 · Parallax e efeitos ligados ao scroll — só onde há suporte nativo; sem JS de scroll. */
 @supports (animation-timeline: view()) {
-  .roll__spiral, .anatomia__espiral, .novo__spiral { animation: twist linear both; animation-timeline: view(); }
+  .roll__spiral, .anatomia__espiral, .eventos__spiral { animation: twist linear both; animation-timeline: view(); }
   /* fio de leitura (acabamento.css §3) */
   .progresso { animation: progresso linear both; animation-timeline: scroll(root); }
   @keyframes progresso { to { transform: scaleX(1); } }
@@ -208,8 +210,7 @@
 [data-motion="paused"] [data-parallax],
 [data-motion="paused"] .roll__spiral,
 [data-motion="paused"] .anatomia__espiral,
-[data-motion="paused"] .novo__spiral,
-[data-motion="paused"] .dupla__camada { animation: none; }
+[data-motion="paused"] .eventos__spiral { animation: none; }
 
 /* 5 · Movimento reduzido (v1): tudo no estado final, sem loops, sem rolagem suave. */
 @media (prefers-reduced-motion: reduce) {
@@ -225,9 +226,8 @@
   .js .anatomia .anatomia__foto { transform: none; clip-path: none; }
   .js .anatomia .anatomia__selo { scale: 1; }
   .js .anatomia .anatomia__nota { opacity: 1; translate: none; }
-  .dupla__camada { translate: none; }
   /* CTA, doca e folha: só opacidade (a transição é religada de propósito, curta) */
-  .sticky-cta, .menu-btn--fixo { transform: none !important; transition: opacity var(--dur-reduced) linear !important; }
+  .sticky-cta, .sticky-wa, .menu-btn--fixo { transform: none !important; transition: opacity var(--dur-reduced) linear !important; }
   .menu-btn--fixo { rotate: 8deg; }
 }
 

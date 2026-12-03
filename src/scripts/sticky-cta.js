@@ -6,16 +6,19 @@
 //   com o menu aberto, com um campo de texto em foco e durante a rolagem que o menu dispara
 //   para outra seção (não pisca no caminho). 2026-10-23: não some mais no rodapé — o rodapé não tem botão de reserva,
 //   então o fixo é o acesso à reserva até o fim; a base do rodapé guarda o espaço dele (sections/footer.css).
+// 2026-12-02: na home nova (Reações reais logo depois da abertura) a regra é a do botão do hero (`trigger`): o fixo
+//   aparece quando “Reservar mesa” da abertura sai da tela — nunca os dois juntos — e segue até o fim (some na reserva).
+//   O quadrado do WhatsApp (`wa`) aparece e some junto com ele.
 // Selo do menu: aparece quando o selo do hero sai da tela; some com o menu aberto.
 // Sem `inicio` (páginas sem a seção), vale a regra antiga: o CTA aparece quando o botão de reserva do hero (`trigger`) sai.
 
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select';
 
 /**
- * @param {{ cta: HTMLElement | null, inicio?: Element | null, trigger?: Element | null, reserva?: Element | null,
+ * @param {{ cta: HTMLElement | null, wa?: HTMLElement | null, inicio?: Element | null, trigger?: Element | null, reserva?: Element | null,
  *           menuFixo?: HTMLElement | null, heroMenu?: Element | null, sheet?: HTMLDialogElement | null }} opts
  */
-export function initDock({ cta, inicio = null, trigger = null, reserva = null, menuFixo = null, heroMenu = null, sheet = null }) {
+export function initDock({ cta, wa = null, inicio = null, trigger = null, reserva = null, menuFixo = null, heroMenu = null, sheet = null }) {
   if (!cta || !(inicio || trigger) || !('IntersectionObserver' in window)) return;
   const s = { chegou: false, reserva: false, heroMenu: true, typing: false, sheet: false, navegando: false };
 
@@ -26,7 +29,9 @@ export function initDock({ cta, inicio = null, trigger = null, reserva = null, m
     el.tabIndex = show ? 0 : -1;
   };
   const update = () => {
-    setVisible(cta, s.chegou && !s.reserva && !s.typing && !s.sheet && !s.navegando);
+    const mostrar = s.chegou && !s.reserva && !s.typing && !s.sheet && !s.navegando;
+    setVisible(cta, mostrar);
+    if (wa) setVisible(wa, mostrar);
     if (menuFixo) setVisible(menuFixo, !s.heroMenu && !s.sheet);
   };
 

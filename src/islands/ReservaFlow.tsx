@@ -13,7 +13,8 @@ import { criarApiHttp } from '../lib/reservas/http';
 import { mascaraTel, telefoneNacional, uuid } from '../lib/telefone';
 import { FUSO_CAFE, linkGoogleAgenda, type ReservaAgenda } from '../lib/reservas/agenda';
 import { guardarConfirmacao, ROTA_CONFIRMADA } from '../lib/reservas/confirmacao';
-import { medirReserva } from '../lib/medicao/eventos';
+import { medirAmbiente, medirDataHora, medirErroReserva, medirInicioReserva, medirReserva } from '../lib/medicao/eventos';
+import { comUtm } from '../lib/medicao/utm';
 import { dataPermitida, ehSegunda, hojeNoFuso, MSG_SEGUNDA, primeiraDataAberta } from '../lib/reservas/datas';
 import { NOME_MAX, validar, type DadosContato } from '../lib/reservas/validacao';
 import { Calendario } from '../components/reserva/Calendario';
@@ -63,6 +64,10 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
     return null;
   }, [modoPedido, apiUrl]);
   const modo: Modo = api ? api.modo : 'indisponivel';
+  /** Medição (GA4) só na comanda de verdade: API real, fora da demonstração. Sem GA4 ligado, medir() não faz nada. */
+  const real = modo === 'api' && !demo;
+  /** begin_reservation uma vez por carregamento: na 1ª interação com a comanda (toque ou foco) */
+  const iniciou = useRef(false);
   /** Na API real, calendário e horários só existem com a configuração vinda dela (ambientes, janela, dias fechados —
    *  inclusive os dias antes da abertura). Até lá, nada de janela padrão: nenhuma data ou horário é oferecido por conta
    *  própria. `fechado` = a API respondeu que as reservas online estão fechadas (503 reservas_indisponiveis). */
@@ -90,6 +95,8 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
   const [anuncio, setAnuncio] = useState('');
   /** Aviso junto do calendário (toque numa segunda-feira; data salva que deixou de valer por ser segunda). */
   const [avisoData, setAvisoData] = useState('');
+  /** “Continuar” sem horário: o aviso aparece no passo do horário (antes, só o leitor de tela ouvia). */
+  const [avisoHora, setAvisoHora] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const chave = useRef<string>(uuid());
   /** pedido (JSON) para o qual a chave atual foi criada */
@@ -184,6 +191,9 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
     return () => { vivo = false; };
   }, [api, cfgTentativa]);
   useEffect(() => {
+    if (real && (estadoCfg === 'fechado' || estadoCfg === 'erro')) medirErroReserva(estadoCfg === 'fechado' ? 'reservas_fechadas' : 'agenda_indisponivel', 'configuracao');
+  }, [estadoCfg]);
+  useEffect(() => {
     if (estadoCfg !== 'fechado' && estadoCfg !== 'erro') return;
     const conferir = () => { if (document.visibilityState === 'visible') setCfgTentativa((t) => t + 1); };
     document.addEventListener('visibilitychange', conferir);
@@ -216,11 +226,13 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
         const livres = d.horarios.filter((h) => h.disponivel).length;
         setHorarios({ estado: livres ? 'ok' : 'vazio', lista: d.horarios });
         setAnuncio(livres ? `${livres} horários disponíveis.` : 'Sem horários nesta data.');
+        if (!livres && real) medirErroReserva('sem_horarios', 'horarios');
       })
       .catch((e) => {
         if (e?.name === 'AbortError') return;
         if (e instanceof ErroReserva && e.tipo === 'fechado') { setEstadoCfg('fechado'); return; }
         setHorarios({ estado: 'erro', lista: [], msg: e instanceof ErroReserva ? e.message : 'Não foi possível carregar os horários.' });
+        if (real) medirErroReserva('horarios_falha', 'horarios', { codigo: e instanceof ErroReserva ? e.codigo : undefined });
       });
     return () => ctrl.abort();
   }, [api, pronto, data, dataOk, pessoas, ambiente, tentativa, minPessoas, maxPessoas]);
@@ -256,16 +268,28 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
     if (erros[campo]) setErros((e) => { const n = { ...e }; delete n[campo]; return n; });
   };
 
+  const comecar = () => {
+    if (!real || iniciou.current || etapa !== 'escolha') return;
+    iniciou.current = true;
+    medirInicioReserva(ambiente);
+  };
+
   const continuar = (ev: Event) => {
     ev.preventDefault();
     if (!api || !pessoasOk) return;
     if (etapa === 'revisao' || etapa === 'falha') { enviar(); return; }
-    if (!dataOk) { if (data && ehSegunda(data)) setAvisoData(MSG_SEGUNDA); setData(null); setHora(null); setAnuncio(data && ehSegunda(data) ? MSG_SEGUNDA : 'Escolha uma data.'); return; }
-    if (!hora) { setAnuncio('Escolha um horário.'); passo4.current?.scrollIntoView({ block: 'center' }); return; }
+    if (!dataOk) {
+      const msg = data && ehSegunda(data) ? MSG_SEGUNDA : 'Escolha uma data para continuar.';
+      setAvisoData(msg); setData(null); setHora(null); setAnuncio(msg);
+      passo3.current?.scrollIntoView({ block: 'center' });
+      return;
+    }
+    if (!hora) { setAvisoHora(true); setAnuncio('Escolha um horário para continuar.'); passo4.current?.scrollIntoView({ block: 'center' }); return; }
     const e = validar(dados, cfg.exigeEmail);
     setErros(e);
     if (Object.keys(e).length) {
       setAnuncio('Confira os campos destacados.');
+      if (real) medirErroReserva('validacao', 'dados', { campos: Object.keys(e).join(',') });
       requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${px}-${Object.keys(e)[0]}`)?.focus());
       return;
     }
@@ -301,7 +325,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
       // e recarregar a confirmação não envia nada. Se o navegador recusar o armazenamento, a confirmação fica aqui mesmo.
       if (modo === 'api' && !demo && guardarConfirmacao({ ...agendaDe(r), fuso: fusoCafe })) {
         saindo = true;
-        location.replace(ROTA_CONFIRMADA);
+        location.replace(comUtm(ROTA_CONFIRMADA));   // os utm_* da entrada seguem até a confirmação
         return;
       }
       setResultado(r);
@@ -311,6 +335,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
         : 'Pedido de reserva recebido, aguardando a confirmação da equipe.');
     } catch (e) {
       const erro = e instanceof ErroReserva ? e : new ErroReserva('servidor', 'Não foi possível concluir. Tente de novo em instantes.');
+      if (real) medirErroReserva(erro.tipo, 'envio', { codigo: erro.codigo });
       // A chave já foi usada com outros dados: a próxima confirmação leva uma chave nova (a antiga nunca passaria).
       if (erro.codigo === 'idempotencia_conflito') { chave.current = uuid(); chaveDe.current = JSON.stringify(pedido()); }
       // As reservas foram fechadas enquanto a pessoa preenchia: nada foi registrado; a comanda passa ao estado fechado.
@@ -366,7 +391,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
   );
 
   return (
-    <form class="ticket" ref={comanda} data-modo={modo} data-etapa={etapa} onSubmit={continuar} noValidate aria-describedby={nota} aria-busy={etapa === 'enviando'}>
+    <form class="ticket" ref={comanda} data-modo={modo} data-etapa={etapa} onSubmit={continuar} onPointerDown={comecar} onFocusIn={comecar} noValidate aria-describedby={nota} aria-busy={etapa === 'enviando'}>
       <div class="stamp ticket__stamp" data-state={carimbo.estado} aria-hidden="true">{carimbo.texto}</div>
       <p class="ticket__title" ref={topo} tabIndex={-1}>
         {etapa === 'confirmada' ? (modo === 'simulado' ? 'Reserva simulada' : pendente ? 'Pedido recebido' : 'Mesa reservada') : etapa === 'escolha' ? 'Comanda de reserva' : 'Confira sua reserva'}
@@ -388,7 +413,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
             <legend id={`${px}-l1`} data-done={api && ambiente ? '' : undefined}>01 · ambiente</legend>
             <Escolha id={`${px}-l1`} rotulo="Ambiente" valor={ambiente}
               opcoes={cfg.ambientes.map((a) => ({ valor: a.id, texto: a.nome }))}
-              aoEscolher={(v) => { setAmbiente(v); setFalha(''); }} />
+              aoEscolher={(v) => { if (real && v !== ambiente) medirAmbiente(v); setAmbiente(v); setFalha(''); }} />
           </fieldset>
           <fieldset>
             <legend id={`${px}-l2`} data-done={api ? '' : undefined}>02 · pessoas</legend>
@@ -432,12 +457,13 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
             {api && !pronto && <p class="ticket__slots">Carregando a agenda…</p>}
             {api && pronto && !data && !demo?.horarios && <p class="ticket__slots">Escolha uma data para ver os horários.</p>}
             {api && horarios.estado === 'carregando' && !horarios.lista.length && <><div class="chips" aria-hidden="true">{[0, 1, 2, 3].map(() => <span class="chip chip--skeleton" />)}</div><p class="ticket__slots ticket__slots--after">Carregando horários…</p></>}
-            {api && horarios.estado === 'vazio' && <p class="ticket__slots">Sem horários nesta data. Escolha outro dia.</p>}
+            {api && horarios.estado === 'vazio' && <p class="ticket__slots">Sem horários nesta data para este ambiente. Tente outro dia ou outro ambiente.</p>}
+            {avisoHora && !hora && horarios.estado === 'ok' && <p class="ticket__status ticket__status--data" data-tone="error" role="alert">Escolha um horário para continuar.</p>}
             {api && horarios.estado === 'erro' && <p class="ticket__status" data-tone="error" role="alert">{horarios.msg} <button type="button" class="ticket__link" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</button></p>}
             {api && (horarios.estado === 'ok' || (horarios.estado === 'carregando' && horarios.lista.length > 0)) && (
               <Escolha id={`${px}-l4`} rotulo="Horário" valor={hora} ocupado={horarios.estado === 'carregando'}
                 opcoes={horarios.lista.map((h) => ({ valor: h.hora, texto: h.hora, desabilitado: !h.disponivel }))}
-                aoEscolher={(v) => { setHora(v); setFalha(''); }} />
+                aoEscolher={(v) => { setHora(v); setFalha(''); setAvisoHora(false); if (real && data && v !== hora) medirDataHora({ ambienteId: ambiente, pessoas, data, hora: v }, fusoCafe); }} />
             )}
           </fieldset>
           {api && (hora || dadosAbertos.current) && (

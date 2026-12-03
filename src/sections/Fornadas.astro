@@ -16,8 +16,13 @@ import { secoes } from '../data/secoes';
 import { podeMostrar } from '../lib/conteudo';
 import { imagem, video } from '../lib/media';
 import { getImage } from 'astro:assets';
+import { carregarCatalogo } from '../lib/cardapio/catalogo';
+import { API_CARDAPIO } from '../lib/cardapio/fonte';
 
 const s = secoes.fornada;
+// Sabores da vez (2026-12-02): os rolls do catálogo oficial. O HTML sai com os do build; no navegador, perto da tela, a
+// lista é lida de novo da API (scripts/sabores.js) — trocar os sabores no backend aparece aqui sem novo deploy.
+const sabores = (await carregarCatalogo()).categorias.find((c) => c.id === 'cinnamon_rolls')?.itens.map((i) => i.nome) ?? [];
 const videos = roll.videos.filter((v) => podeMostrar(v.autorizado) && video(v.arquivo));
 const anatomia = podeMostrar(roll.fotos.anatomia.autorizado) && imagem(roll.fotos.anatomia.foto) ? roll.fotos.anatomia : undefined;
 // abertura: espiral (vídeo decorativo, volta ao início com esmaecimento). Capa responsiva; o 1º quadro vira o poster do <video>.
@@ -72,6 +77,14 @@ const inicioUrl = inicioMeta ? (await getImage({ src: inicioMeta, width: 450, fo
     </figure>
   )}
 
+  {sabores.length > 0 && (
+    <div class="sabores" data-sabores data-fonte={API_CARDAPIO} data-reveal>
+      <p class="sabores__rotulo">sabores do momento</p>
+      <ul class="sabores__lista" data-sabores-lista>{sabores.map((n) => <li>{n}</li>)}</ul>
+      <a class="sabores__link" href="/cardapio/#rolls" data-origem="fornada">ver os rolls no cardápio <span aria-hidden="true">→</span></a>
+    </div>
+  )}
+
   {videos.length > 0 && (
     <>
       <!-- Divisor = progresso do carrossel: o pontilhado é a trilha e um fio de caramelo a preenche conforme os vídeos
@@ -91,7 +104,9 @@ const inicioUrl = inicioMeta ? (await getImage({ src: inicioMeta, width: 450, fo
 <script>
   import { initEspiral } from '../scripts/espiral.js';
   import { initFita } from '../scripts/fita.js';
+  import { initSabores } from '../scripts/sabores.js';
   const raiz = document.querySelector<HTMLElement>('[data-espiral]');
   if (raiz) initEspiral(raiz);
+  initSabores(document.querySelector<HTMLElement>('[data-sabores]'));
   initFita(document.querySelector<HTMLElement>('[data-fita]'), document.querySelector<HTMLElement>('[data-fita-trilho]'));
 </script>

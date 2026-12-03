@@ -1,7 +1,7 @@
 // “Reações reais” (ajuste de 2026-10-18, referência Zuzzi): palco em laço — o central inteiro e maior, um vizinho cortado
-// em cada borda, sempre; OS TRÊS à vista tocam ao mesmo tempo, mudos; depois do 1º toque no som a voz acompanha o
+// em cada borda, sempre; SÓ O CENTRAL TOCA (2026-12-02: antes os três à vista tocavam juntos), mudo; depois do 1º toque no som a voz acompanha o
 // card central a cada troca (só ele fala; desligar também vale); fora da tela ou com a aba escondida tudo pausa e cala;
-// tocar no vídeo central liga/desliga o som (nunca pausa; swipe e toque longo não contam); movimento reduzido respeitado; cards limpos; vídeos criados só para os três à vista quando a seção chega perto.
+// tocar no vídeo central liga/desliga o som (nunca pausa; swipe e toque longo não contam); movimento reduzido respeitado; cards limpos; só o central cria o seu vídeo (os vizinhos mostram a capa até chegarem ao centro).
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
 type Estado = { i: number; muted: boolean };
@@ -114,32 +114,32 @@ test('teclado: setas trocam o card central', async ({ page }) => {
 test.describe('com movimento', () => {
   test.use({ reducedMotion: 'no-preference' });
 
-  test('os TRÊS à vista tocam ao mesmo tempo, mudos — e andam de verdade; os de fora nem criam vídeo', async ({ page }) => {
+  test('só o central toca, mudo — e anda de verdade; os vizinhos e os de fora nem criam vídeo (só a capa)', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     const tempos = () => page.$$eval('[data-trilho] video', (vs) => vs.map((v) => (v as HTMLVideoElement).currentTime));
     const t0 = await tempos();
     await page.waitForTimeout(1500);
     const t1 = await tempos();
-    expect(t0.length).toBe(3);
-    t1.forEach((t, k) => expect(t - t0[k], `vídeo ${k} em movimento`).toBeGreaterThan(0.8));
-    for (const i of [3, 4]) await expect(card(page, i).locator('video')).toHaveCount(0);
+    expect(t0.length).toBe(1);
+    expect(t1[0] - t0[0], 'central em movimento').toBeGreaterThan(0.8);
+    for (const i of [0, 2, 3, 4]) await expect(card(page, i).locator('video')).toHaveCount(0);
   });
 
-  test('swipe: centraliza o próximo, atualiza os três que tocam, pausa quem saiu — e no laço nunca sobra ponta vazia', async ({ page }) => {
+  test('swipe: centraliza o próximo, só ele toca, pausa quem saiu — e no laço nunca sobra ponta vazia', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     await arrastar(page, -170);
     expect(await ativo(page)).toBe(2);
     await composicao(page, 2);
-    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(1, 2, 3));
-    expect(await card(page, 0).locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(2));
+    expect(await card(page, 1).locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
     // de volta, além do primeiro: o último aparece à esquerda (laço), sem espaço vazio
     await arrastar(page, 170);
     await arrastar(page, 170);
     expect(await ativo(page)).toBe(0);
     await composicao(page, 0);
-    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(0, 1, 4));
+    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(0));
   });
 
   test('swipe curto e lento volta ao lugar; gesto vertical não troca o card', async ({ page }) => {
@@ -171,15 +171,15 @@ test.describe('com movimento', () => {
 
   test('áudio: começa mudo; o 1º toque liga a voz e ela passa SOZINHA ao novo central a cada troca — inclusive na volta do laço', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     await vigiarAudio(page);
     await tocar(page, card(page, 1).locator('[data-som]'));
     await expect(card(page, 1).locator('[data-som]')).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => tocando(page)).toEqual([{ i: 0, muted: true }, { i: 1, muted: false }, { i: 2, muted: true }]);
+    await expect.poll(() => tocando(page)).toEqual([{ i: 1, muted: false }]);
     // swipe para o próximo: o anterior se cala e o novo central assume a voz, sem novo toque
     await arrastar(page, -170);
     expect(await ativo(page)).toBe(2);
-    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual([{ i: 1, muted: true }, { i: 2, muted: false }, { i: 3, muted: true }]);
+    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual([{ i: 2, muted: false }]);
     await expect(card(page, 2).locator('[data-som]')).toHaveAttribute('aria-pressed', 'true');
     // de volta ao anterior
     await arrastar(page, 170);
@@ -190,7 +190,7 @@ test.describe('com movimento', () => {
     await expect.poll(() => comVoz(page), { timeout: 8000 }).toEqual([0]);
     await arrastar(page, 170);
     expect(await ativo(page)).toBe(4);
-    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual([{ i: 0, muted: true }, { i: 3, muted: true }, { i: 4, muted: false }]);
+    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual([{ i: 4, muted: false }]);
     await arrastar(page, -170);
     expect(await ativo(page)).toBe(0);
     await expect.poll(() => comVoz(page), { timeout: 8000 }).toEqual([0]);
@@ -200,19 +200,19 @@ test.describe('com movimento', () => {
     expect(await maxAudiveis(page), 'nunca dois audíveis').toBe(1);
   });
 
-  test('com voz ligada, os três seguem em movimento — inclusive quando um vizinho volta ao início do laço', async ({ page }) => {
+  test('com voz ligada, o central segue em movimento — inclusive quando volta ao início do laço', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     await tocar(page, card(page, 1).locator('[data-som]'));
     await expect.poll(() => comVoz(page)).toEqual([1]);
-    // os dois vizinhos vão para perto do fim, para darem a volta do laço dentro da janela medida (os cortes têm de ~10 a 40 s)
-    for (const i of [0, 2]) {
+    // o central vai para perto do fim, para dar a volta do laço dentro da janela medida (os cortes têm de ~10 a 40 s)
+    for (const i of [1]) {
       await card(page, i).locator('video').evaluate(async (v: HTMLVideoElement) => {
         if (!Number.isFinite(v.duration)) await new Promise((ok) => v.addEventListener('loadedmetadata', ok, { once: true }));
         v.currentTime = Math.max(0, v.duration - 1.5);
       });
     }
-    // por 6 s (os vizinhos dão a volta em ~1,5 s): maior trecho contínuo com algum vídeo à vista parado
+    // por 6 s (o central dá a volta em ~1,5 s): maior trecho contínuo com ele parado
     const parado = await page.evaluate(() => new Promise<number>((ok) => {
       const vs = [...document.querySelectorAll<HTMLVideoElement>('[data-trilho] video')];
       let desde = 0; let pior = 0; const t0 = performance.now();
@@ -229,7 +229,7 @@ test.describe('com movimento', () => {
 
   test('áudio: desligar também é preferência — as próximas trocas seguem mudas até ligar de novo', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     await vigiarAudio(page);
     await tocar(page, card(page, 1).locator('[data-som]'));
     await expect.poll(() => comVoz(page)).toEqual([1]);
@@ -237,9 +237,9 @@ test.describe('com movimento', () => {
     expect(await card(page, 1).locator('video').evaluate((v: HTMLVideoElement) => v.muted), 'cala na hora').toBe(true);
     await expect(card(page, 1).locator('[data-som]')).toHaveAttribute('aria-pressed', 'false');
     await arrastar(page, -170);
-    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(1, 2, 3));
+    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(2));
     await arrastar(page, -170);
-    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(2, 3, 4));
+    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(3));
     await tocar(page, card(page, 3).locator('[data-som]'));
     await expect.poll(() => comVoz(page)).toEqual([3]);
     expect(await maxAudiveis(page)).toBe(1);
@@ -247,7 +247,7 @@ test.describe('com movimento', () => {
 
   test('áudio: som num vizinho traz o card para o centro já com a voz; o anterior se cala no mesmo toque', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     await vigiarAudio(page);
     await tocar(page, card(page, 1).locator('[data-som]'));
     await expect.poll(() => comVoz(page)).toEqual([1]);
@@ -260,7 +260,7 @@ test.describe('com movimento', () => {
 
   test('saída da seção: a voz para na hora e tudo pausa (ambientes, reserva, rodapé); na volta, o central retoma a voz', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     await tocar(page, card(page, 1).locator('[data-som]'));
     await expect.poll(() => comVoz(page)).toEqual([1]);
     for (const sel of ['#ambientes', '#reservar', 'footer.footer']) {
@@ -269,7 +269,7 @@ test.describe('com movimento', () => {
       expect(await semMudo(page), `${sel}: nenhum vídeo com voz`).toBe(0);
     }
     await irAoCarrossel(page);
-    await expect.poll(async () => (await tocando(page)).map((v) => v.i), { timeout: 8000 }).toEqual([0, 1, 2]);
+    await expect.poll(async () => (await tocando(page)).map((v) => v.i), { timeout: 8000 }).toEqual([1]);
     // o navegador pode recusar voz sem um toque: aí o central segue mudo e o botão fica pronto para retomar
     await page.waitForTimeout(400);
     const voz = await comVoz(page);
@@ -284,18 +284,18 @@ test.describe('com movimento', () => {
   test('borda da seção: pequenos movimentos não ligam e desligam (histerese)', async ({ page }) => {
     const mostrar = (fracao: number) => page.locator('[data-trilho]').evaluate((el, f) => { const r = el.getBoundingClientRect(); scrollTo({ top: r.top + scrollY - innerHeight + r.height * f, behavior: 'instant' }); }, fracao);
     await mostrar(1);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
-    for (const f of [0.42, 0.36, 0.45, 0.38]) { await mostrar(f); await page.waitForTimeout(250); expect((await tocando(page)).length, `${f} visível: segue tocando`).toBe(3); }
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
+    for (const f of [0.42, 0.36, 0.45, 0.38]) { await mostrar(f); await page.waitForTimeout(250); expect((await tocando(page)).length, `${f} visível: segue tocando`).toBe(1); }
     await mostrar(0.15);
     await expect.poll(() => tocando(page)).toEqual([]);
     for (const f of [0.38, 0.42, 0.36]) { await mostrar(f); await page.waitForTimeout(250); expect(await tocando(page), `${f} visível: segue parado`).toEqual([]); }
     await mostrar(0.7);
-    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(1));
   });
 
   test('aba escondida: tudo pausa e cala; de volta à aba, retoma', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     await tocar(page, card(page, 1).locator('[data-som]'));
     await expect.poll(() => comVoz(page)).toEqual([1]);
     const aba = (oculta: boolean) => page.evaluate((h) => {
@@ -307,7 +307,7 @@ test.describe('com movimento', () => {
     await expect.poll(() => tocando(page)).toEqual([]);
     expect(await semMudo(page)).toBe(0);
     await aba(false);
-    await expect.poll(async () => (await tocando(page)).map((v) => v.i), { timeout: 8000 }).toEqual([0, 1, 2]);
+    await expect.poll(async () => (await tocando(page)).map((v) => v.i), { timeout: 8000 }).toEqual([1]);
     await page.waitForTimeout(400);
     const voz = await comVoz(page);
     expect(voz.length === 0 || (voz.length === 1 && voz[0] === 1)).toBe(true);
@@ -315,7 +315,7 @@ test.describe('com movimento', () => {
 
   test('toque no vídeo central = SOM: liga e desliga a voz, o vídeo nunca pausa e nada aparece no meio', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     await vigiarAudio(page);
     const superficie = card(page, 1).locator('[data-superficie]');
     const som = card(page, 1).locator('[data-som]');
@@ -325,15 +325,15 @@ test.describe('com movimento', () => {
     await tocar(page, superficie);
     await expect(som).toHaveAttribute('aria-pressed', 'true');
     await expect(som).toHaveAttribute('aria-label', /^Desativar o som/);
-    await expect.poll(() => tocando(page)).toEqual([{ i: 0, muted: true }, { i: 1, muted: false }, { i: 2, muted: true }]);
+    await expect.poll(() => tocando(page)).toEqual([{ i: 1, muted: false }]);
     await tocar(page, superficie);
     await expect(som).toHaveAttribute('aria-pressed', 'false');
     await expect(som).toHaveAttribute('aria-label', /^Ativar o som/);
     expect(await card(page, 1).locator('video').evaluate((v: HTMLVideoElement) => v.muted), 'cala na hora').toBe(true);
-    // continua andando: os três seguem tocando e o tempo do central avança
+    // continua andando: o central segue tocando e o tempo dele avança
     const t0 = await card(page, 1).locator('video').evaluate((v: HTMLVideoElement) => v.currentTime);
     await page.waitForTimeout(800);
-    expect(await tocando(page)).toEqual(mudos(0, 1, 2));
+    expect(await tocando(page)).toEqual(mudos(1));
     expect(await card(page, 1).locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(t0 + 0.4);
     // ligado de novo pelo toque: a voz segue o novo central a cada troca, como com o botão
     await tocar(page, superficie);
@@ -342,13 +342,13 @@ test.describe('com movimento', () => {
     await expect.poll(() => comVoz(page), { timeout: 8000 }).toEqual([2]);
     await expect(card(page, 2).locator('[data-som]')).toHaveAttribute('aria-pressed', 'true');
     await tocar(page, card(page, 2).locator('[data-superficie]'));
-    await expect.poll(() => tocando(page)).toEqual(mudos(1, 2, 3));
+    await expect.poll(() => tocando(page)).toEqual(mudos(2));
     expect(await maxAudiveis(page), 'nunca dois audíveis').toBe(1);
   });
 
   test('swipe × toque: arrastos (curto, longo, vários em laço, vertical) e toque longo não mexem no som', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     const somDe = (i: number) => card(page, i).locator('[data-som]');
     const nenhumaVoz = async () => { expect(await semMudo(page), 'nenhum vídeo com voz').toBe(0); };
     // arraste curto e lento: volta ao lugar e não liga o som
@@ -356,7 +356,7 @@ test.describe('com movimento', () => {
     expect(await ativo(page)).toBe(1);
     await expect(somDe(1)).toHaveAttribute('aria-pressed', 'false');
     await nenhumaVoz();
-    // seis swipes seguidos para a frente (dá a volta inteira no laço de 5) e dois para trás: composição e três tocando
+    // seis swipes seguidos para a frente (dá a volta inteira no laço de 5) e dois para trás: composição e só o central tocando
     const ordem = [2, 3, 4, 0, 1, 2];
     for (const esperado of ordem) {
       await arrastar(page, -170);
@@ -365,7 +365,7 @@ test.describe('com movimento', () => {
     }
     for (const esperado of [1, 0]) { await arrastar(page, 170); expect(await ativo(page)).toBe(esperado); }
     await composicao(page, 0);
-    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(0, 1, 4));
+    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(0));
     await nenhumaVoz();
     // gesto vertical sobre o card central
     const b = await caixa(card(page, 0));
@@ -392,12 +392,12 @@ test.describe('com movimento', () => {
 
   test('toque num vizinho traz o card para o centro', async ({ page }) => {
     await irAoCarrossel(page);
-    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(0, 1, 2));
+    await expect.poll(() => tocando(page), { timeout: 10000 }).toEqual(mudos(1));
     // toca na parte visível do vizinho (entre a borda dele e a da tela)
     const b = await caixa(card(page, 0));
     await page.mouse.click(Math.max(4, (b.x + b.width) / 2), b.y + b.height * 0.7);
     await expect.poll(() => ativo(page), { timeout: 8000 }).toBe(0);
-    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(0, 1, 4));
+    await expect.poll(() => tocando(page), { timeout: 8000 }).toEqual(mudos(0));
   });
 });
 
@@ -434,7 +434,7 @@ test('card horizontal: o vídeo inteiro cabe na janela (sem zoom, sem corte)', a
 
 test.describe('desempenho', () => {
   test.use({ reducedMotion: 'no-preference' });
-  test('nenhum <video> nem MP4 no carregamento; perto da seção, só os três à vista ganham vídeo', async ({ page, browserName }) => {
+  test('nenhum <video> nem MP4 no carregamento; perto da seção, só o central ganha vídeo (um MP4 só)', async ({ page, browserName }) => {
     // o WebKit do Playwright no Windows baixa mídia fora da rede da página (não aparece em page.on('request'))
     const contaRede = browserName !== 'webkit';
     const mp4: string[] = [];
@@ -444,10 +444,10 @@ test.describe('desempenho', () => {
     expect(await page.locator('[data-trilho] video').count()).toBe(0);
     expect(mp4).toEqual([]);
     await irAoCarrossel(page);
-    await expect.poll(async () => (await tocando(page)).length, { timeout: 10000 }).toBe(3);
+    await expect.poll(async () => (await tocando(page)).length, { timeout: 10000 }).toBe(1);
     await page.waitForTimeout(800);
-    expect(await page.locator('[data-trilho] video').count()).toBe(3);
-    if (contaRede) expect(new Set(mp4).size).toBe(3);
+    expect(await page.locator('[data-trilho] video').count()).toBe(1);
+    if (contaRede) expect(new Set(mp4).size).toBe(1);
   });
 });
 

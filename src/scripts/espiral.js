@@ -100,5 +100,6 @@ function initFio(root) {
   }, { rootMargin: '25% 0px' }).observe(svg);
   window.addEventListener('resize', rolar, { passive: true });
   window.addEventListener('ambar:motion', rolar);
-  aplicar();
+  // sem aplicar() aqui: medir no carregamento forçava o layout da página inteira antes da 1ª pintura (2026-12-02);
+  // o 1º aviso do IntersectionObserver já pinta o estado certo
 }

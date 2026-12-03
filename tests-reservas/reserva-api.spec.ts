@@ -178,7 +178,7 @@ test.describe('datas: primeira data 09/11, janela de 60 dias e dias fechados', (
     await abrir(page);
     await page.getByRole('radio', { name: 'Jardim externo' }).click();
     await escolherData(page, DIA_LOTADO);
-    await expect(page.getByText('Sem horários nesta data. Escolha outro dia.')).toBeVisible();
+    await expect(page.getByText('Sem horários nesta data para este ambiente. Tente outro dia ou outro ambiente.')).toBeVisible();
     await page.getByRole('radio', { name: 'Salão principal' }).click();
     await expect(page.getByRole('radiogroup', { name: /horário/i }).getByRole('radio').first()).toBeEnabled();
   });
