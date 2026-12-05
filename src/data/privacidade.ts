@@ -157,6 +157,9 @@ export function secaoMedicao(f: FerramentasLigadas): Secao {
     revisar(`${listaEmpresas.charAt(0).toUpperCase()}${listaEmpresas.slice(1)} ${empresas.length > 1 ? 'são empresas estrangeiras e podem' : 'é uma empresa estrangeira e pode'} tratar esses dados fora do Brasil (transferência internacional, art. 33 da lei).`,
       'conferir nos termos de cada ferramenta (Google Ads Data Processing Terms, Microsoft Products and Services DPA, Meta Data Processing Terms) o mecanismo do art. 33 — cláusulas-padrão da ANPD, Res. CD/ANPD nº 19/2024'),
     'Para mudar ou retirar a sua escolha, use o botão logo abaixo ou “Preferências de cookies”, no rodapé de cada página. A escolha fica guardada só neste navegador por 12 meses; depois, perguntamos de novo. Se o seu navegador enviar o sinal Global Privacy Control, nada disso é carregado.',
+    // 2026-12-05 (backend 0047): a origem da visita vai com a reserva ao sistema do Âmbar — não às ferramentas acima.
+    revisar('De onde você chegou ao site (o link de campanha — utm_ —, o anúncio, a primeira página aberta e o site que indicou, sem o endereço completo) fica guardado só nesta visita, no seu navegador, e segue junto com a reserva para o sistema do Âmbar, para sabermos quais campanhas trazem reservas. Esse dado não é enviado ao Google, à Microsoft nem à Meta. O identificador de clique de anúncio (como gclid ou fbclid) só é guardado com a reserva se você aceitou a publicidade.',
+      'conferir com o responsável: atribuição de reservas a campanhas (legítimo interesse, art. 7º, IX, com o id de clique só sob consentimento de publicidade); sem dado de origem, nada é atribuído'),
     'As páginas do Clube Âmbar e o painel da equipe não são medidos.',
     'Ficam também só no seu navegador a escolha “pausar animações” e a sua escolha de cookies. O que você digita na reserva não fica guardado no navegador.',
   );
