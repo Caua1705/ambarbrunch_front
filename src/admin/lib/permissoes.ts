@@ -3,7 +3,7 @@
 // Três perfis: Proprietário (admin), Gerente (gerente), Atendente (operador). Docs: PERFIS-E-PERMISSOES.md no backend.
 import type { Papel } from './sessao';
 
-export type Modulo = 'visao-geral' | 'reservas' | 'atendimento' | 'clube' | 'financeiro' | 'estoque' | 'equipe';
+export type Modulo = 'visao-geral' | 'reservas' | 'atendimento' | 'clube' | 'financeiro' | 'estoque' | 'equipe' | 'marketing';
 // Não há mais área Clientes (02/11/2026): quem é o contato aparece na ficha da conversa, no Atendimento. As permissões
 // clientes.visualizar e clientes.editar continuam no backend (e-mail completo na ficha, cadastros duplicados).
 export type Area = Modulo | 'configuracoes';
@@ -29,6 +29,9 @@ const MODULOS: Record<Area, Papel[]> = {
   financeiro: GERENCIA,
   estoque: GERENCIA,
   equipe: GERENCIA,
+  // Marketing (05/12/2026, backend 0046): Gerente vê números e lista mascarada; contato, exportação, públicos e campanhas,
+  // só o Proprietário (marketing.* em app/modulos/usuarios/permissoes.py).
+  marketing: GERENCIA,
   configuracoes: GERENCIA,
 };
 
@@ -78,6 +81,11 @@ const ACOES = {
   // sem vídeo num defeito técnico; tarefas do modelo e reenvio do vídeo ao WhatsApp, só o Proprietário.
   'abertura.consultar': GERENCIA,
   'abertura.configurar': ADMIN,
+  'marketing.ver_contato': ADMIN,
+  'marketing.exportar': ADMIN,
+  'marketing.permissoes': ADMIN,
+  'marketing.campanhas': ADMIN,
+  'marketing.importar': ADMIN,
 } satisfies Record<string, Papel[]>;
 
 export type Acao = keyof typeof ACOES;

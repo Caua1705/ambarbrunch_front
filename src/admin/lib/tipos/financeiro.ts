@@ -646,8 +646,61 @@ export interface PeriodoVendas extends SomaVendas {
 
 export type MeioPdv = 'credito' | 'debito' | 'pix' | 'outro';
 
+// Faturamento consolidado (backend 0045, financeiro/faturamento.apurar): Presencial (Eyemobile) + Delivery (Rapidex Roll,
+// com retirada). A MESMA regra da Visão Geral, do Financeiro e da Júlia. Grupo sem dado completo: faturamento null (com o
+// conhecido em faturamento_conhecido e os dias em dias_faltando); grupo sem fonte configurada: configurado false ("—").
+export type CanalFaturamento = 'todos' | 'presencial' | 'delivery';
+export type GrupoFaturamento = 'presencial' | 'delivery';
+export interface BlocoFaturamento {
+  faturamento: Dec | null;
+  faturamento_conhecido?: Dec;
+  vendas: number | null;
+  ticket_medio: Dec | null;
+  disponivel: boolean;
+  configurado: boolean;
+  dias_faltando: Data[];
+}
+export interface SomaFaturamento {
+  faturamento: Dec;
+  vendas: number;
+  ticket_medio: Dec | null;
+  completo: boolean;
+  faturamento_confirmado: Dec | null;
+  presencial?: BlocoFaturamento;
+  delivery?: BlocoFaturamento;
+}
+export type SituacaoFonte = 'nao_configurada' | 'nunca_sincronizada' | 'indisponivel' | 'desatualizada' | 'atualizada';
+export interface FonteFaturamento {
+  fonte: 'eyemobile' | 'rapidex';
+  nome: string;
+  grupo: GrupoFaturamento;
+  configurada: boolean;
+  em_escopo: boolean;
+  situacao: SituacaoFonte;
+  texto: string;
+  ultimo_sucesso_em: Instante | null;
+  falhas_seguidas: number;
+}
+export interface FaturamentoConsolidado {
+  de: Data;
+  ate: Data;
+  canal: CanalFaturamento;
+  agrupar: AgrupamentoVendas;
+  apurado_em: Instante;
+  totais: SomaFaturamento & { taxa_entrega: Dec; taxa_servico: Dec };
+  canais: Partial<Record<'salao' | 'delivery' | 'retirada', { faturamento: Dec; vendas: number; ticket_medio: Dec | null }>>;
+  periodos: (SomaFaturamento & { inicio: Data; primeiro_dia: Data; ultimo_dia: Data })[];
+  fontes: FonteFaturamento[];
+  completo: boolean;
+  em_andamento: boolean;
+  faltando: { fonte: string; nome: string; dias: Data[] }[];
+  definicoes: Record<string, string>;
+  outras_receitas?: { qtd: number; valor: Dec };
+  receita_consolidada?: Dec;
+}
+
 export type RelatorioVendas =
-  | { disponivel: false; de: Data; ate: Data; agrupar: AgrupamentoVendas; motivo: string }
+  | { disponivel: false; de: Data; ate: Data; agrupar: AgrupamentoVendas; motivo: string; consolidado?: FaturamentoConsolidado }
   | {
       disponivel: true;
       de: Data;
@@ -660,6 +713,8 @@ export type RelatorioVendas =
       /** Ausente em backend anterior à conferência (tratar como pendente). */
       conferencia?: ConferenciaVendas;
       observacao: string;
+      /** Ausente em backend anterior à 0045 (só Eyemobile). */
+      consolidado?: FaturamentoConsolidado;
     };
 
 // Outras receitas, taxas e contas fixas (entradas) ----------------------------------------------------------------------

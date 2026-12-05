@@ -13,8 +13,11 @@ import { Cartao, Segmentado, Indicador, Aviso, Situacao } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import { GraficoBarras, Legenda } from '../../ui/graficos';
-import type { AgrupamentoVendas, PeriodoVendas, RelatorioVendas } from '../../lib/tipos/financeiro';
+import type { AgrupamentoVendas, CanalFaturamento, PeriodoVendas, RelatorioVendas } from '../../lib/tipos/financeiro';
 import { MEIO } from './comum';
+import { FaturamentoConsolidadoBloco } from './Faturamento';
+
+const CANAIS: CanalFaturamento[] = ['todos', 'presencial', 'delivery'];
 
 type Periodo = '7dias' | 'mes' | 'mes_anterior' | '90dias' | '12meses' | 'personalizado';
 const PERIODOS: { valor: Periodo; rotulo: string }[] = [
@@ -58,11 +61,14 @@ export function Vendas(_: { contexto: ContextoPainel }) {
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
   const [agrupar, setAgrupar] = useState<AgrupamentoVendas>(inicialAgrupar && AGRUPAR.includes(inicialAgrupar) ? inicialAgrupar : 'dia');
-  useEffect(() => gravarParams({ agrupar: agrupar === 'dia' ? null : agrupar }), [agrupar]);
-  useEffect(() => () => gravarParams({ agrupar: null }), []);
+  // Canal (0045): filtra o faturamento consolidado — Presencial (Eyemobile) ou Delivery (Rapidex, com retirada).
+  const inicialCanal = lerParam('canal') as CanalFaturamento | null;
+  const [canal, setCanal] = useState<CanalFaturamento>(inicialCanal && CANAIS.includes(inicialCanal) ? inicialCanal : 'todos');
+  useEffect(() => gravarParams({ agrupar: agrupar === 'dia' ? null : agrupar, canal: canal === 'todos' ? null : canal }), [agrupar, canal]);
+  useEffect(() => () => gravarParams({ agrupar: null, canal: null }), []);
 
   const [d1, d2] = intervalo(periodo, de, ate);
-  const consulta = useConsulta(`financeiro/vendas:${d1}:${d2}:${agrupar}`, () => financeiro.vendas(d1, d2, agrupar));
+  const consulta = useConsulta(`financeiro/vendas:${d1}:${d2}:${agrupar}:${canal}`, () => financeiro.vendas(d1, d2, agrupar, canal));
 
   const mudarPeriodo = (p: Periodo) => {
     setPeriodo(p);
@@ -84,13 +90,19 @@ export function Vendas(_: { contexto: ContextoPainel }) {
           </>
         )}
         <Segmentado<AgrupamentoVendas> rotulo="Agrupar por" valor={agrupar} aoMudar={setAgrupar} opcoes={[{ valor: 'dia', rotulo: 'Dia' }, { valor: 'semana', rotulo: 'Semana' }, { valor: 'mes', rotulo: 'Mês' }]} />
+        <Segmentado<CanalFaturamento> rotulo="Canal" valor={canal} aoMudar={setCanal} opcoes={[{ valor: 'todos', rotulo: 'Todos' }, { valor: 'presencial', rotulo: 'Presencial' }, { valor: 'delivery', rotulo: 'Delivery' }]} />
       </div>
       <Dados consulta={consulta} recurso="O relatório de vendas" esqueleto={<Esqueleto linhas={8} altura={28} />}>
-        {(r: RelatorioVendas) => (r.disponivel ? <Relatorio r={r} /> : (
-          <Cartao>
-            <Vazio icone={<Store aria-hidden="true" />} titulo="Vendas indisponíveis">{r.motivo}</Vazio>
-          </Cartao>
-        ))}
+        {(r: RelatorioVendas) => (
+          <>
+            {r.consolidado && <Cartao titulo="Faturamento" descricao="Presencial (Eyemobile) + Delivery (Rapidex, com retirada)"><FaturamentoConsolidadoBloco c={r.consolidado} /></Cartao>}
+            {canal === 'delivery' ? null : r.disponivel ? <Relatorio r={r} /> : (
+              <Cartao>
+                <Vazio icone={<Store aria-hidden="true" />} titulo="Vendas indisponíveis">{r.motivo}</Vazio>
+              </Cartao>
+            )}
+          </>
+        )}
       </Dados>
     </>
   );

@@ -14,6 +14,7 @@ const ROTAS = [
   ['/admin/clube', 'clube.astro'],
   ['/admin/financeiro', 'financeiro.astro'],
   ['/admin/estoque', 'estoque.astro'],
+  ['/admin/marketing', 'marketing.astro'],
   ['/admin/equipe', 'equipe.astro'],
   // Única página do painel com câmera liberada (middleware.ts).
   ['/admin/equipe/cadastro-facial', 'cadastro-facial.astro'],

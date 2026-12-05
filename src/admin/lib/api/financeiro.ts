@@ -5,7 +5,7 @@ import type { Pagina } from '../tipos/comum';
 import type {
   Categoria, ContaBancaria, ConciliacaoMes, DespesaEntrada, DespesaSaida, DespesasPorCategoria, Fechamento, FilaRevisao,
   Importacao, ListaContas, ListaLancamentos, MapeamentoCsv, MesEvolucao, MovimentoBancario, PagamentoEntrada, ParcelaSaida,
-  Recorrencia, ResultadoMes, ResumoFinanceiro, NivelConciliacao, Repasses, Apuracao, MovimentoDetalhe, AgrupamentoVendas,
+  Recorrencia, ResultadoMes, ResumoFinanceiro, NivelConciliacao, Repasses, Apuracao, MovimentoDetalhe, AgrupamentoVendas, CanalFaturamento,
   RelatorioVendas, OutraReceitaEntrada, OutraReceitaSaida, OutraReceitaAlteracao, OpcoesReceita, TaxaPagamento, TaxaEntrada, RecorrenciaEntrada, Participacao,
   SimulacaoParticipacao, EstadoContaMes, DocumentoRevisao, CorrecaoDocumento, ResolucaoDocumento, AnexoDespesa,
   CategoriaEntrada, CategoriaAlteracao, CandidataRevisao, DespesaCandidata, FornecedorCadastro, FornecedorDetalhe,
@@ -134,7 +134,9 @@ export const financeiro = {
   taxas: () => pedir<TaxaPagamento[]>('financeiro/taxas-pagamento'),
   registrarTaxa: (t: TaxaEntrada) => pedir<TaxaEntrada>('financeiro/taxas-pagamento', { metodo: 'POST', corpo: t }),
   // Relatórios
-  vendas: (de: string, ate: string, agrupar: AgrupamentoVendas) => pedir<RelatorioVendas>('financeiro/relatorios/vendas', { query: { de, ate, agrupar } }),
+  /** `canal`: filtra só o consolidado (Presencial/Delivery); o detalhe do PDV vem sempre. */
+  vendas: (de: string, ate: string, agrupar: AgrupamentoVendas, canal: CanalFaturamento = 'todos') =>
+    pedir<RelatorioVendas>('financeiro/relatorios/vendas', { query: canal === 'todos' ? { de, ate, agrupar } : { de, ate, agrupar, canal } }),
   evolucao: (meses = 12) => pedir<MesEvolucao[]>('financeiro/relatorios/evolucao', { query: { meses } }),
   resultado: (mes: string) => pedir<ResultadoMes>('financeiro/relatorios/resultado', { query: { mes } }),
   // base 'pagamentos': só o efetivamente pago no período (data real do pagamento); sem base: competência.

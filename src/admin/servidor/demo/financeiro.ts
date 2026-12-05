@@ -702,7 +702,7 @@ function semRetirada(r: ResultadoMes, papel: Papel): ResultadoMes {
 }
 
 /** relatorios/vendas: os mesmos campos de resultado.vendas_por_periodo (date_trunc: semana começa na segunda). */
-function vendasPorPeriodo(de: string, ate: string, agrupar: AgrupamentoVendas) {
+function vendasPorPeriodo(de: string, ate: string, agrupar: AgrupamentoVendas, canal = 'todos') {
   const inicioDe = (d: string) => {
     if (agrupar === 'mes') return `${mesDe(d)}-01`;
     if (agrupar === 'semana') return dia(-((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7), d);
@@ -724,8 +724,28 @@ function vendasPorPeriodo(de: string, ate: string, agrupar: AgrupamentoVendas) {
   const t = todas.reduce((s2, v) => s2 + v.total, 0) * 1.08;
   const n = todas.reduce((s2, v) => s2 + v.vendas, 0);
   const meio = (m: string, f: number) => ({ meio: m, pagamentos: Math.round(n * f), valor: d2(t * f) });
+  // Consolidado (0045) como a produção hoje: só a Eyemobile; o Rapidex (Delivery) sem integração configurada → "—".
+  const sem = { faturamento: null, vendas: null, ticket_medio: null, disponivel: false, configurado: false, dias_faltando: [] };
+  const grupo = (s: ReturnType<typeof soma>) => ({ faturamento: s.faturamento_pdv, vendas: s.vendas, ticket_medio: s.ticket_medio_venda, disponivel: true, configurado: true, dias_faltando: [] });
+  const bloco = (s: ReturnType<typeof soma>) => canal === 'delivery'
+    ? { faturamento: '0.00', vendas: 0, ticket_medio: null, completo: true, faturamento_confirmado: '0.00', delivery: sem }
+    : { faturamento: s.faturamento_pdv, vendas: s.vendas, ticket_medio: s.ticket_medio_venda, completo: true, faturamento_confirmado: s.faturamento_pdv, presencial: grupo(s), ...(canal === 'todos' ? { delivery: sem } : {}) };
+  const tt = soma(todas);
+  const consolidado = {
+    de, ate, canal, agrupar, apurado_em: new Date().toISOString(),
+    totais: { ...bloco(tt), taxa_entrega: '0.00', taxa_servico: tt.taxa_servico },
+    canais: canal === 'delivery' ? {} : { salao: { faturamento: tt.faturamento_pdv, vendas: tt.vendas, ticket_medio: tt.ticket_medio_venda } },
+    periodos: periodos.map((p) => ({ inicio: p.inicio, primeiro_dia: p.primeiro_dia, ultimo_dia: p.ultimo_dia, ...bloco(p as unknown as ReturnType<typeof soma>) })),
+    fontes: [
+      { fonte: 'eyemobile', nome: 'Eyemobile', grupo: 'presencial', configurada: true, em_escopo: true, situacao: 'atualizada', texto: 'atualizada', ultimo_sucesso_em: new Date(Date.now() - 18 * 60_000).toISOString(), falhas_seguidas: 0 },
+      { fonte: 'rapidex', nome: 'Rapidex', grupo: 'delivery', configurada: false, em_escopo: false, situacao: 'nao_configurada', texto: 'integração não configurada', ultimo_sucesso_em: null, falhas_seguidas: 0 },
+    ],
+    completo: true, em_andamento: false, faltando: [],
+    definicoes: { faturamento: 'Faturamento = valor integral pago pelo cliente: Eyemobile (vendas concluídas, com taxa de serviço) + Rapidex (pedidos pagos e concluídos, com taxa de entrega). Taxas do Mercado Pago não são descontadas.' },
+    ...(canal === 'todos' ? { outras_receitas: { qtd: 0, valor: '0.00' }, receita_consolidada: tt.faturamento_pdv } : {}),
+  };
   return {
-    disponivel: true, de, ate, agrupar, periodos, totais: soma(todas),
+    disponivel: true, de, ate, agrupar, periodos, totais: soma(todas), consolidado,
     por_meio: todas.length ? [meio('credito', 0.45), meio('debito', 0.26), meio('pix', 0.24), meio('outro', 0.05)] : [],
     sincronizacao: { ultimo_sucesso_em: new Date(Date.now() - 18 * 60_000).toISOString(), falhas_seguidas: 0, atrasada: false },
     conferencia: { situacao: 'conferido', dias_divergentes: [], dias_conferidos: grupos.size, dias_sem_conferencia: [], ultima_em: new Date(Date.now() - 20 * 60_000).toISOString() },
@@ -1536,7 +1556,9 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     if (!['dia', 'semana', 'mes'].includes(agrupar)) throw new ErroDemo(422, 'regra_violada', 'Agrupe por dia, semana ou mes.');
     const dias = (new Date(`${ate}T12:00Z`).getTime() - new Date(`${de}T12:00Z`).getTime()) / 86400_000;
     if (!de || !ate || dias < 0 || dias > 400) throw new ErroDemo(422, 'periodo_invalido', 'Período de até 400 dias.');
-    return vendasPorPeriodo(de, ate, agrupar);
+    const canal = query.get('canal') ?? 'todos';
+    if (!['todos', 'presencial', 'delivery'].includes(canal)) throw new ErroDemo(422, 'regra_violada', 'Canal deve ser todos, presencial ou delivery.');
+    return vendasPorPeriodo(de, ate, agrupar, canal);
   }],
   ['GET', R('financeiro/relatorios/despesas-por-categoria'), GERENCIA, ({ query, papel }) => {
     montar();

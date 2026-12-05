@@ -36,6 +36,7 @@ import { Dados, Esqueleto, Falha, Vazio } from '../../ui/estados';
 import { GraficoBarras, Legenda, Ranking } from '../../ui/graficos';
 import type { Lancamento, NivelQualidade, RelatorioVendas } from '../../lib/tipos/financeiro';
 import { statusBase } from '../reservas/comum';
+import { temDelivery, valorGrupo } from '../financeiro/Faturamento';
 import { OPCOES, MAX_DIAS, periodoDe, anterior, mesDoPeriodo, agrupamento, baldes, inicioBalde, janelaGrafico, dias, type TipoPeriodo, type Periodo } from './periodo';
 
 const QUALIDADE: Record<NivelQualidade, { rotulo: string; tom: 'ok' | 'atencao' | 'perigo' | 'apagado' }> = {
@@ -142,6 +143,11 @@ function Executiva({ produtos }: { produtos: boolean }) {
   const emConferencia = divergentes.length > 0 ? <Situacao tom="atencao">Em conferência</Situacao> : null;
   const res = resultado.dados;
   const naPeriodo = rotuloPeriodo(p);
+  // 0045: com o delivery (Rapidex) na apuração, o indicador é o FATURAMENTO consolidado (Presencial + Delivery), da
+  // mesma regra do Financeiro e da Júlia; sem ele, continua o Faturamento PDV de sempre.
+  const cons = vendas.dados?.consolidado;
+  const consAnt = vendasAnt.dados?.consolidado;
+  const comDelivery = temDelivery(cons);
   // Só cai para "formas de pagamento" quando não há análise por produto. Erro de API aparece no cartão, com nova tentativa.
   const semProdutos = !produtos || maisVendidos.erro?.tipo === 'nao_implantado' || (maisVendidos.dados?.length === 0 && !!v?.por_meio.length);
 
@@ -174,6 +180,19 @@ function Executiva({ produtos }: { produtos: boolean }) {
       )}
 
       <section class="indicadores" aria-label="Indicadores do período">
+        {comDelivery && cons ? (
+          <Indicador
+            rotulo="Faturamento"
+            carregando={vendas.carregando}
+            valor={moeda(cons.totais.faturamento)}
+            rodape={rodape(
+              !cons.totais.completo ? <Situacao tom="atencao">Parcial</Situacao> : emConferencia,
+              <span>Presencial {valorGrupo(cons.totais.presencial)} · Delivery {valorGrupo(cons.totais.delivery)}</span>,
+              variacao(num(cons.totais.faturamento), consAnt ? num(consAnt.totais.faturamento) : null),
+            )}
+            href={vendas.erro ? undefined : '/admin/financeiro?aba=relatorios&relatorio=vendas'}
+          />
+        ) : (
         <Indicador
           rotulo="Faturamento PDV"
           carregando={vendas.carregando}
@@ -185,6 +204,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
           }
           href={vendas.erro ? undefined : '/admin/financeiro?aba=relatorios&relatorio=vendas'}
         />
+        )}
         <Indicador
           rotulo="Despesas"
           carregando={categoriasPagas.carregando}

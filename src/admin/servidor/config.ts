@@ -35,7 +35,7 @@ export const clubeConvites = () => PAINEL_CLUBE_CONVITES === true;
 /** Chave do servidor do painel junto ao backend (AMBAR_PAINEL_CHAVE). Sem ela, o login segue sem o IP de quem entra. */
 export const chavePainel = (): string | null => PAINEL_API_CHAVE?.trim() || null;
 
-const TODOS_OS_MODULOS: Modulo[] = ['visao-geral', 'reservas', 'atendimento', 'clube', 'financeiro', 'estoque', 'equipe'];
+const TODOS_OS_MODULOS: Modulo[] = ['visao-geral', 'reservas', 'atendimento', 'clube', 'financeiro', 'estoque', 'equipe', 'marketing'];
 
 /**
  * Liberação controlada: PAINEL_MODULOS=visao-geral,reservas mostra e libera só esses módulos — no menu, nas páginas e
@@ -63,6 +63,7 @@ export function moduloDaRota(caminho: string): Modulo | 'arquivos' | null {
   // checklist de abertura (Modo Operação e consulta em Equipe)
   if (raiz === 'abertura') return 'equipe';
   if (raiz === 'visao-geral') return 'visao-geral';
+  if (raiz === 'marketing') return 'marketing';
   if (raiz === 'julia') return 'financeiro';
   // documentos (notas e comprovantes) servem o Financeiro e o Estoque
   if (raiz === 'arquivos') return 'arquivos';
