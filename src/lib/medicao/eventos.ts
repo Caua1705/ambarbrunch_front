@@ -39,6 +39,16 @@ const diaSemana = (data: string) => {
   return Number.isFinite(dia) ? ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'][new Date(dia).getUTCDay()] : undefined;
 };
 
+const MEDIDAS = 'ambar:conversoes';
+const jaMedida = (codigo: string): boolean => {
+  try {
+    const lista = JSON.parse(sessionStorage.getItem(MEDIDAS) || '[]') as string[];
+    if (lista.includes(codigo)) return true;
+    sessionStorage.setItem(MEDIDAS, JSON.stringify([...lista, codigo].slice(-20)));
+  } catch { /* sem armazenamento: mede (o backend já não duplica a reserva) */ }
+  return false;
+};
+
 /** Seção do último “Reservar mesa” clicado (Medicao.astro), ou 'direto' (link, rolagem até a comanda). */
 const origemDaReserva = () => {
   try { return (window as unknown as { __ambarOrigemReserva?: string }).__ambarOrigemReserva || 'direto'; } catch { return 'direto'; }
@@ -76,7 +86,10 @@ export function medirErroReserva(tipo: string, etapa: string, extra: { codigo?: 
  * Devolve uma promessa que se cumpre quando o GA4 confirma o envio (no máximo ~0,9 s; na hora, sem ferramenta aceita):
  * a comanda espera por ela antes de trocar de página, para a conversão não se perder na navegação.
  */
-export function medirReserva(r: { status: string; ambienteId: string; pessoas: number; data: string; hora: string }, fuso: string): Promise<void> {
+export function medirReserva(r: { codigo?: string; status: string; ambienteId: string; pessoas: number; data: string; hora: string }, fuso: string): Promise<void> {
+  // Uma conversão por reserva: a repetição do mesmo envio (mesma chave → o backend devolve a MESMA reserva) não mede de
+  // novo. O código só serve de chave local na sessão; nunca vai às ferramentas.
+  if (r.codigo && jaMedida(r.codigo)) return Promise.resolve();
   const params = semVazios({
     situacao: r.status,
     ambiente: r.ambienteId,

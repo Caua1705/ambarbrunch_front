@@ -143,3 +143,15 @@ Pixel antes de decidir.
 `npm run build:reservas-api` → `npx playwright test -c playwright.reservas.config.ts --workers=1
 tests-reservas/medicao.spec.ts tests-reservas/seo-e-medicao.spec.ts`. As bibliotecas do Google, da Microsoft e da Meta
 são trocadas por gravadores locais (nada sai da máquina) e a API de reservas é falsa (nada é reservado).
+
+## Origem da reserva para o backend (2026-12-05)
+
+Separado das ferramentas: `lib/medicao/utm.ts` (`registrarOrigem`, chamado em toda página por `scripts/site.js`) guarda
+na sessão do navegador a 1ª origem da visita — `utm_*`, `utm_id`/`campaign_id`/`adset_id`/`ad_id` (parâmetros dinâmicos
+dos anúncios), ids de clique, o **caminho** da página de entrada e o **domínio** de quem indicou (o próprio site não conta).
+A comanda manda isso no `POST /reservas` como `atribuicao` (backend 0047, `reservas_atribuicao`) — nunca ao GA4,
+Clarity ou Meta. Ids de clique (gclid, fbclid, gbraid, wbraid, msclkid) só vão com o consentimento de **publicidade**; o
+backend os descarta sem ele. Sem dado, nada é inventado (a reserva fica “sem_dado” no painel de Marketing).
+
+`reservation_confirmed` / `Schedule`: uma vez por reserva — o código devolvido pelo backend fica numa lista da sessão
+(`ambar:conversoes`), e a mesma reserva devolvida de novo (repetição com a mesma chave) não mede outra vez.

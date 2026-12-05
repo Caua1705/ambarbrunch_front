@@ -393,3 +393,60 @@ test.describe('funil da comanda (API falsa: nada é reservado de verdade)', () =
     expect(pedidos).toEqual([]);
   });
 });
+
+// 2026-12-05 (backend 0047): a origem da visita vai ao BACKEND junto da reserva — nunca às ferramentas. Ids de clique só
+// com o consentimento de publicidade; página de entrada só o caminho; o próprio site não é “quem indicou”.
+test.describe('origem da visita na reserva (backend)', () => {
+  const ANUNCIO = '/reservar/?utm_source=facebook&utm_medium=paid_social&utm_campaign=dezembro&campaign_id=120200001&adset_id=120200002&ad_id=120200003&fbclid=IwAR0_abc-1&nome=Maria';
+
+  async function reservar(page: Page, escolha: { analise: boolean; publicidade: boolean }, url: string) {
+    await relogio(page);
+    const reg = await apiFalsa(page, {});
+    const m = await medindo(page, { escolha });
+    await page.goto(url);
+    await preencher(page);
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Confirmar reserva' }).click();
+    await expect(page).toHaveURL(/\/reserva-confirmada\//);
+    expect(reg.envios).toHaveLength(1);
+    return { corpo: reg.envios[0].corpo as Record<string, unknown>, ...m };
+  }
+
+  test('anúncio com publicidade aceita: UTMs, ids de campanha e o id de clique chegam ao backend, e só a ele', async ({ page }) => {
+    const { corpo, eventos, terceiros } = await reservar(page, { analise: true, publicidade: true }, ANUNCIO);
+    expect(corpo.atribuicao).toMatchObject({
+      utmSource: 'facebook', utmMedium: 'paid_social', utmCampaign: 'dezembro',
+      campanhaId: '120200001', conjuntoId: '120200002', anuncioId: '120200003',
+      fbclid: 'IwAR0_abc-1', consentimentoMedicao: true, paginaEntrada: '/reservar/',
+    });
+    expect(corpo.atribuicao).not.toHaveProperty('referenciador');
+    expect(JSON.stringify(corpo.atribuicao)).not.toMatch(/maria/i);   // a query inteira nunca vai
+    // as ferramentas não recebem a origem para o backend (nem o id de clique, nem os ids de anúncio)
+    expect(JSON.stringify([eventos.todos, terceiros])).not.toMatch(/IwAR0_abc-1|120200003|paginaEntrada/);
+  });
+
+  test('sem consentimento de publicidade: nenhum id de clique sai do navegador; a reserva vai igual', async ({ page }) => {
+    const { corpo } = await reservar(page, { analise: true, publicidade: false }, ANUNCIO);
+    expect(corpo.atribuicao).toMatchObject({ utmSource: 'facebook', consentimentoMedicao: false, anuncioId: '120200003' });
+    expect(corpo.atribuicao).not.toHaveProperty('fbclid');
+  });
+
+  test('visita direta, sem campanha: só a página de entrada; nada inventado', async ({ page }) => {
+    const { corpo } = await reservar(page, { analise: false, publicidade: false }, '/reservar/');
+    expect(corpo.atribuicao).toEqual({ consentimentoMedicao: false, paginaEntrada: '/reservar/', primeiroAcessoEm: expect.any(String) });
+  });
+
+  test('a mesma reserva devolvida de novo pelo backend não vira 2ª conversão', async ({ page }) => {
+    await relogio(page);
+    await apiFalsa(page, {});
+    const { eventos } = await medindo(page);
+    await page.addInitScript(() => { try { sessionStorage.setItem('ambar:conversoes', JSON.stringify(['AMB-7Q2K'])); } catch { /* */ } });
+    await page.goto('/reservar/');
+    await preencher(page);
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Confirmar reserva' }).click();
+    await expect(page).toHaveURL(/\/reserva-confirmada\//);
+    await page.waitForTimeout(500);
+    expect(nomes(eventos)).not.toContain('reservation_confirmed');
+  });
+});

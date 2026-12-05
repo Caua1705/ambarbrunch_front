@@ -1,6 +1,7 @@
 // Contrato entre o site e a API de reservas do Âmbar (backend giardini_back, pacote app/).
 // Fonte: docs/auditoria-ambar/arquitetura/CONTRATO-API-RESERVAS.md, no repositório do backend.
 // Mudou o contrato? Ajustar AQUI (tipos) e em http.ts (rotas e mapeamento) — a interface da ilha não muda.
+import type { AtribuicaoReserva } from '../medicao/utm';
 
 /** Data local no formato AAAA-MM-DD e hora HH:MM, no fuso do restaurante (a confirmar). */
 export type DataISO = string;
@@ -36,6 +37,8 @@ export interface NovaReserva {
   observacoes?: string;
   consentimentoPrivacidade: true;
   origem: 'site';
+  /** origem da visita (opcional; backend 0047): só vai ao backend, nunca às ferramentas de medição */
+  atribuicao?: AtribuicaoReserva;
 }
 
 /** Convite OPCIONAL ao Clube Âmbar: só aparece depois da reserva registrada; aceitar só abre a página do Clube. */

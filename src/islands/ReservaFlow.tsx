@@ -14,7 +14,7 @@ import { mascaraTel, telefoneNacional, uuid } from '../lib/telefone';
 import { FUSO_CAFE, linkGoogleAgenda, type ReservaAgenda } from '../lib/reservas/agenda';
 import { guardarConfirmacao, ROTA_CONFIRMADA } from '../lib/reservas/confirmacao';
 import { medirAmbiente, medirData, medirDataHora, medirErroReserva, medirInicioReserva, medirReserva } from '../lib/medicao/eventos';
-import { comUtm } from '../lib/medicao/utm';
+import { atribuicaoDaVisita, comUtm } from '../lib/medicao/utm';
 import { dataPermitida, ehSegunda, hojeNoFuso, MSG_SEGUNDA, primeiraDataAberta } from '../lib/reservas/datas';
 import { NOME_MAX, validar, type DadosContato } from '../lib/reservas/validacao';
 import { Calendario } from '../components/reserva/Calendario';
@@ -315,7 +315,8 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
     setAnuncio('Enviando a reserva…');
     let saindo = false;
     try {
-      const r = await api.criar(pedido(), chave.current);
+      // a origem da visita vai junto, fora da assinatura do pedido (não troca a chave de idempotência)
+      const r = await api.criar({ ...pedido(), atribuicao: atribuicaoDaVisita() }, chave.current);
       // a próxima reserva (outra mesa, outro dia) nasce com chave nova
       chaveDe.current = '';
       // conversão (sem dados pessoais; lib/medicao/eventos.ts) — só aqui, depois da resposta de sucesso da API; nunca lança

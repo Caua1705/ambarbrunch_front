@@ -5,7 +5,7 @@ import { initDock } from './sticky-cta.js';
 import { initNavSheet } from './nav-sheet.js';
 import { initStories } from './videos.js';
 import { initVivo } from './vivo.js';
-import { utmDaVisita } from '../lib/medicao/utm';
+import { registrarOrigem, utmDaVisita } from '../lib/medicao/utm';
 
 initMotionPreference();
 initHeroEntrance();
@@ -14,6 +14,8 @@ initReveal();
 initVivo();
 // utm_* da entrada guardados na sessão: a confirmação da reserva os leva adiante (lib/medicao/utm.ts)
 utmDaVisita();
+// origem da visita (1ª da sessão) para o backend, junto da reserva — nunca às ferramentas (lib/medicao/utm.ts)
+registrarOrigem();
 
 const sheet = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog.sheet'));
 initNavSheet(sheet);
