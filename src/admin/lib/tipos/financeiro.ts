@@ -213,6 +213,15 @@ export interface DespesaSaida {
   historico?: { em: Instante; acao: string; ator: string | null; ator_tipo: string; dados: unknown }[];
   /** 0039: o agrupamento em que a despesa está (só organização). */
   agrupamento?: { id: Uuid; titulo: string; quantidade: number; total: Dec } | null;
+  /** 0049: o que a recorrência previu para a competência (null: lançada com o valor real). Backend antigo não manda. */
+  valor_previsto?: Dec | null;
+  /** 0049: o valor, quando já é o real (confirmado, quitado ou lançado à mão); null = ainda previsto. */
+  valor_confirmado?: Dec | null;
+  /** 0049: o que já abateu as parcelas (sem juros/encargos) e o que falta. */
+  valor_pago?: Dec;
+  saldo?: Dec;
+  valor_confirmado_em?: Instante | null;
+  valor_confirmado_por?: string | null;
 }
 
 /** 0034: item do detalhamento (total = base + acréscimos − descontos). */
@@ -240,6 +249,8 @@ export interface DespesaCorrecao {
   aplicar_proximas?: boolean;
   /** 0043: omitido = não muda; '' apaga. */
   observacoes?: string;
+  /** 0049: o valor (o novo, se mudar junto) passa a ser o real desta competência. */
+  confirmar_valor?: boolean;
 }
 export interface DespesaEntrada {
   itens?: ItemDetalhe[] | null;
@@ -335,6 +346,8 @@ export interface Recorrencia {
   ativo: boolean;
   versao: number;
   proximas: { competencia: Data; vencimento: Data }[];
+  /** Só na resposta da alteração: competências em aberto já ajustadas/confirmadas que mantiveram valor e itens. */
+  preservadas?: { despesa_id: Uuid; competencia: Data; valor: Dec; motivo: string }[];
 }
 
 /** Conta gerada pela recorrência, na prévia da exclusão (GET /recorrencias/{id}/exclusao). */

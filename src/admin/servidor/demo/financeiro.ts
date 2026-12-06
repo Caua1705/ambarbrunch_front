@@ -14,7 +14,7 @@ import type {
   MovimentoBancario, NivelConciliacao, ContaPagar, Lancamento, MesEvolucao, ResultadoMes, Qualidade,
   NivelQualidade, ItemFechamento, EstadoConciliacao, EstadoContaMes, FormaPagamento, TaxaPagamento, MeioPdv,
   AgrupamentoVendas, PeriodoVendas, SimulacaoParticipacao, MovimentoBancario as Mov, TipoDocumento,
-  ContaPagadoraCadastro, Pendencia, Responsavel, Tratamento, MovimentoAcerto,
+  ContaPagadoraCadastro, Pendencia, Responsavel, Tratamento, MovimentoAcerto, ItemDetalhe,
 } from '../../lib/tipos/financeiro';
 import type { RadarInsight, VisaoGeral } from '../../lib/tipos/visao-geral';
 
@@ -153,7 +153,7 @@ function fornecedor(nome: string, documento: string | null = null): Fornecedor {
   return f;
 }
 
-function novaDespesa(o: { descricao: string; valor: number; competencia: string; categoria: string; fornecedor?: Fornecedor | null; origem: string; status?: Despesa['status']; motivos?: string[]; recorrencia_id?: string | null; valor_a_confirmar?: boolean; parcelas: { vencimento: string; valor: number; paga_em?: string | null; forma?: FormaPagamento; parcial?: number }[]; arquivo_id?: string | null; compra_id?: string | null }): Despesa {
+function novaDespesa(o: { descricao: string; valor: number; competencia: string; categoria: string; fornecedor?: Fornecedor | null; origem: string; status?: Despesa['status']; motivos?: string[]; recorrencia_id?: string | null; valor_previsto?: number; valor_a_confirmar?: boolean; parcelas: { vencimento: string; valor: number; paga_em?: string | null; forma?: FormaPagamento; parcial?: number }[]; arquivo_id?: string | null; compra_id?: string | null }): Despesa {
   const parcelas: ParcelaSaida[] = o.parcelas.map((p, i) => {
     const pagamentos: PagamentoSaida[] = [];
     const pago = p.paga_em ? (p.parcial ?? p.valor) : 0;
@@ -165,7 +165,7 @@ function novaDespesa(o: { descricao: string; valor: number; competencia: string;
     fornecedor: o.fornecedor ? { id: o.fornecedor.id, nome: o.fornecedor.nome, documento: o.fornecedor.documento ? `${o.fornecedor.documento.slice(0, 2)}.***.***/****-${o.fornecedor.documento.slice(-2)}` : null } : null,
     origem: o.origem, status: o.status ?? 'confirmada', motivos_revisao: o.motivos ?? [], valor_a_confirmar: o.valor_a_confirmar ?? false, compra_id: o.compra_id ?? null, recorrencia_id: o.recorrencia_id ?? null,
     arquivo_id: o.arquivo_id ?? null, versao: 1, criado_por: o.origem === 'julia' ? 'Júlia (grupo da equipe)' : 'Gabriela (demo)', criado_em: instante(o.competencia, '09:30'), confirmado_em: o.status === 'em_revisao' ? null : instante(o.competencia, '09:31'),
-    cancelado_em: null, cancelado_motivo: null, parcelas, rateio: [], historico: [{ em: instante(o.competencia, '09:30'), acao: 'criar', ator: o.origem === 'julia' ? 'Júlia' : 'Gabriela (demo)', ator_tipo: o.origem === 'julia' ? 'integracao' : 'usuario', dados: null }],
+    cancelado_em: null, cancelado_motivo: null, parcelas, rateio: [], valor_previsto: o.valor_previsto !== undefined ? d2(o.valor_previsto) : null, historico: [{ em: instante(o.competencia, '09:30'), acao: 'criar', ator: o.origem === 'julia' ? 'Júlia' : 'Gabriela (demo)', ator_tipo: o.origem === 'julia' ? 'integracao' : 'usuario', dados: null }],
   };
   E.despesas.push(d);
   return d;
@@ -230,7 +230,7 @@ function montar() {
       const valor = Number(r.valor_previsto) * variacao;
       const futuro = venc > hoje;
       const paga = !futuro && !(m === 0 && r.categoria_codigo === 'energia') && !(m === 0 && r.categoria_codigo === 'servicos_terceiros' && venc < hoje);
-      novaDespesa({ descricao: `${r.descricao} — ${mes.split('-').reverse().join('/')}`, valor: paga || !r.valor_variavel ? valor : Number(r.valor_previsto), competencia: venc, categoria: r.categoria_codigo, fornecedor: E.fornecedores.find((f) => f.id === r.fornecedor!.id), origem: 'recorrencia', recorrencia_id: r.id, valor_a_confirmar: r.valor_variavel && !paga, parcelas: [{ vencimento: venc, valor: paga || !r.valor_variavel ? valor : Number(r.valor_previsto), paga_em: paga ? venc : null, forma: r.categoria_codigo === 'folha' ? 'transferencia' : r.categoria_codigo === 'aluguel' ? 'boleto' : 'pix' }] });
+      novaDespesa({ descricao: `${r.descricao} — ${mes.split('-').reverse().join('/')}`, valor: paga || !r.valor_variavel ? valor : Number(r.valor_previsto), competencia: venc, categoria: r.categoria_codigo, fornecedor: E.fornecedores.find((f) => f.id === r.fornecedor!.id), origem: 'recorrencia', recorrencia_id: r.id, valor_previsto: Number(r.valor_previsto), valor_a_confirmar: r.valor_variavel && !paga, parcelas: [{ vencimento: venc, valor: paga || !r.valor_variavel ? valor : Number(r.valor_previsto), paga_em: paga ? venc : null, forma: r.categoria_codigo === 'folha' ? 'transferencia' : r.categoria_codigo === 'aluguel' ? 'boleto' : 'pix' }] });
     }
     // Compras de insumos e despesas avulsas do mês
     const sups = [fornecedor('Atacadão Fortaleza', '75315333000109'), fornecedor('Laticínios Serra Azul', '33444555000166'), fornecedor('Hortifruti Mucuripe', '44555666000177'), fornecedor('Café Pilão Distribuidora', '55666777000188')];
@@ -867,6 +867,29 @@ function saidaAgrupamento(g: AgrupamentoDemo, detalhe: boolean) {
 const conferirVersao = (atual: number, enviada: unknown) => {
   if (typeof enviada === 'number' && enviada !== atual) throw new ErroDemo(409, 'conflito_versao', 'Alguém alterou isto antes de você.', { versao: atual });
 };
+/** 0034/06-12: itens como o backend (total = base + acréscimos − descontos; ajuste exige o motivo). */
+function itensDemo(lista: ItemDetalhe[] | null | undefined): ItemDetalhe[] {
+  return (lista ?? []).map((i, n) => {
+    const aj = [...(i.acrescimos ?? []), ...(i.descontos ?? [])];
+    if (!i.descricao?.trim()) throw new ErroDemo(422, 'regra_violada', `Item ${n + 1}: informe a descrição.`, { itens: 'Descrição.' });
+    if (aj.some((a) => !a.descricao?.trim())) throw new ErroDemo(422, 'ajuste_sem_motivo', `Item ${n + 1} (${i.descricao}): informe o motivo de cada acréscimo e desconto.`, { itens: 'Motivo.' });
+    const soma = (l?: { valor: string }[]) => (l ?? []).reduce((t, a) => t + Number(a.valor), 0);
+    const total = Number(i.valor_base) + soma(i.acrescimos) - soma(i.descontos);
+    if (total < 0) throw new ErroDemo(422, 'regra_violada', `Item ${n + 1} (${i.descricao}): total negativo.`, { itens: 'Total negativo.' });
+    return { descricao: i.descricao.trim(), valor_base: d2(Number(i.valor_base)), observacao: i.observacao ?? null, acrescimos: i.acrescimos ?? [], descontos: i.descontos ?? [], total: d2(total) };
+  });
+}
+const somaItens = (l: ItemDetalhe[]) => l.reduce((t, i) => t + Number(i.total), 0);
+/** 0049: previsto × confirmado × pago × saldo, como o backend (contas.valores). */
+function valoresDemo(d: Despesa) {
+  const vivas = d.parcelas.filter((p) => p.situacao !== 'cancelada');
+  const pago = vivas.reduce((t, p) => t + Number(p.valor_pago), 0);
+  const quitada = vivas.length > 0 && vivas.every((p) => p.situacao === 'paga');
+  const confirmado = !!d.valor_confirmado_em || quitada || (!d.recorrencia_id && !d.valor_a_confirmar);
+  const previsto = d.valor_previsto ?? (d.recorrencia_id && !confirmado && pago === 0 ? d.valor : null);
+  return { valor_previsto: previsto, valor_confirmado: confirmado ? d.valor : null, valor_pago: d2(pago), saldo: d2(d.status === 'cancelada' ? 0 : Math.max(Number(d.valor) - pago, 0)), valor_confirmado_em: d.valor_confirmado_em ?? null, valor_confirmado_por: d.valor_confirmado_em ? (d.valor_confirmado_por ?? 'Usuário (demo)') : null };
+}
+
 function recalcularParcela(p: ParcelaSaida) {
   const pago = p.pagamentos.filter((x) => !x.estornado_em).reduce((s, x) => s + Number(x.valor) - Number(x.encargos ?? 0), 0);
   p.valor_pago = d2(pago);
@@ -882,11 +905,12 @@ function pagarParcela(parcelaId: string, valor: number, pago_em: string, forma: 
   // 0042: `valor` = o que saiu; só `valor − encargos` quita a conta. Acima do saldo sem encargos: recusado.
   if (encargos < 0 || encargos >= valor) throw new ErroDemo(422, 'encargos_invalidos', 'Os juros e encargos precisam ser menores que o valor pago.');
   const principal = valor - encargos;
-  if (d.valor_a_confirmar) {
+  if (d.valor_a_confirmar && !d.itens?.length) {
     // Conta variável: o valor real paga e fixa a conta do mês (a recorrência não muda).
     p.valor = d2(principal);
     d.valor = d2(principal);
     d.valor_a_confirmar = false;
+    d.valor_confirmado_em = agora();
   } else if (principal > Number(p.saldo) + 0.005) throw new ErroDemo(422, 'pagamento_excede_saldo', `O pagamento passa do saldo da parcela (R$ ${p.saldo}). Se a diferença for juros, multa ou encargos, informe-a separadamente.`);
   const pg: PagamentoSaida = { id: id(), valor: d2(valor), encargos: d2(encargos), pago_em, forma, identificador_transacao: ident, arquivo_id: null, origem, conciliacao: 'manual', registrado_por: 'Usuário (demo)', criado_em: agora(), estornado_em: null, estorno_motivo: null };
   p.pagamentos.push(pg);
@@ -1080,8 +1104,10 @@ export const ROTAS_FINANCEIRO: Rota[] = [
   ['POST', R('financeiro/despesas'), GERENCIA, async ({ corpo, query }) => {
     montar();
     const un = unidadeDa(query);
-    const e = await corpo<{ descricao?: string; valor?: string; competencia?: string; categoria?: string; fornecedor?: { id?: string | null; nome?: string | null; documento?: string | null } | null; arquivo_id?: string | null; parcelas?: { vencimento: string; valor: string }[] | null; pagamento?: { pago_em: string; forma: FormaPagamento; arquivo_id?: string | null; conta_pagadora_id?: string | null } | null; responsavel?: 'conjunto' | 'ambar' | 'roll' | null; observacoes?: string | null }>();
+    const e = await corpo<{ descricao?: string; valor?: string; competencia?: string; categoria?: string; fornecedor?: { id?: string | null; nome?: string | null; documento?: string | null } | null; arquivo_id?: string | null; parcelas?: { vencimento: string; valor: string }[] | null; pagamento?: { pago_em: string; forma: FormaPagamento; arquivo_id?: string | null; conta_pagadora_id?: string | null } | null; responsavel?: 'conjunto' | 'ambar' | 'roll' | null; observacoes?: string | null; itens?: ItemDetalhe[] | null }>();
     if (!e.descricao || !e.valor || Number(e.valor) <= 0 || !e.categoria) throw new ErroDemo(422, 'regra_violada', 'Preencha descrição, valor e categoria.');
+    const itensNovos = itensDemo(e.itens);
+    if (itensNovos.length && Math.abs(somaItens(itensNovos) - Number(e.valor)) > 0.005) throw new ErroDemo(422, 'detalhamento_diverge', `O detalhamento soma ${d2(somaItens(itensNovos))} e o valor é ${e.valor}.`, { itens: 'Soma diferente do valor.' });
     // 0033: sem data, a demonstração usa a do pagamento/vencimento (só o simulador; o backend guarda sem data).
     const competencia: string = e.competencia || (e.pagamento?.pago_em ?? e.parcelas?.[0]?.vencimento ?? hojeFortaleza());
     exigirCategoria(e.categoria, un);
@@ -1097,6 +1123,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     d.criado_em = agora();
     d.unidade_negocio_id = UNIDADES[un];
     d.observacoes = obsDemo(e.observacoes);
+    d.itens = itensNovos;
     if (e.pagamento?.conta_pagadora_id) { montarPagadores(); for (const pg of pagamentosVivos(d)) definirPagadorDemo(pg.id, e.pagamento.conta_pagadora_id, true); }
     PAG.responsavel.set(d.id, e.responsavel ?? CONFIG.responsavel_padrao);
     return resposta(201, d);
@@ -1105,12 +1132,16 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     const d = achaDespesa(params[0]);
     const g = AGR.find((x) => x.despesas.some((y) => y.despesa_id === d.id));
     const a = g ? saidaAgrupamento(g, false) : null;
-    return { ...d, agrupamento: a ? { id: a.id, titulo: a.titulo, quantidade: a.quantidade, total: a.total } : null };
+    return { ...d, ...valoresDemo(d), agrupamento: a ? { id: a.id, titulo: a.titulo, quantidade: a.quantidade, total: a.total } : null };
   }],
   ['PATCH', R(`financeiro/despesas/${UUID}`), GERENCIA, async ({ params, corpo }) => {
     const d = achaDespesa(params[0]);
-    const c = await corpo<{ versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string }>();
+    const c = await corpo<{ versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string; itens?: ItemDetalhe[] | null; confirmar_valor?: boolean }>();
     conferirVersao(d.versao, c.versao);
+    // 0034/0049: com detalhamento o valor é a soma dos itens; confirmar o valor marca o real da competência.
+    const novosItens = c.itens ? itensDemo(c.itens) : null;
+    if (novosItens?.length) c.valor = d2(somaItens(novosItens));
+    else if (c.valor && Number(c.valor) !== Number(d.valor) && d.itens?.length && !novosItens) throw new ErroDemo(422, 'valor_pelo_detalhamento', 'Esta despesa tem detalhamento: ajuste os itens (o total acompanha a soma) ou remova o detalhamento.', { valor: 'Pelos itens.' });
     // Como o backend: motivo só na correção financeira (valor de despesa com pagamento); descrição, categoria e
     // observações mudam sem motivo.
     const comPagamento = d.parcelas.some((p) => p.pagamentos.some((x) => !x.estornado_em));
@@ -1128,9 +1159,12 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     }
     if (c.competencia) d.competencia = c.competencia;
     if (c.categoria) { d.categoria_codigo = c.categoria; d.grupo = grupoDe(c.categoria); d.motivos_revisao = d.motivos_revisao.filter((m) => m !== 'categoria_a_classificar'); }
+    if (novosItens) d.itens = novosItens;
+    const valorMudou = antes.valor !== d.valor;
+    if (c.confirmar_valor) { d.valor_confirmado_em = agora(); d.valor_a_confirmar = false; } else if (valorMudou) d.valor_confirmado_em = null;
     d.versao++;
     d.historico.push({ em: agora(), acao: 'corrigir', ator: 'Usuário (demo)', ator_tipo: 'usuario', dados: { antes, motivo: c.motivo } });
-    return d;
+    return { ...d, ...valoresDemo(d) };
   }],
   ['POST', R(`financeiro/despesas/${UUID}/confirmar`), GERENCIA, async ({ params, corpo }) => {
     const d = achaDespesa(params[0]);

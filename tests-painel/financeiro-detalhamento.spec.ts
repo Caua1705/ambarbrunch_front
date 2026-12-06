@@ -1,0 +1,83 @@
+// Detalhamento por competência (pedido do dono 06/12/2026) na demonstração (backend falso, nada real é lançado): uma
+// despesa agrupada com itens — ajustar valores, incluir item, desconto com o motivo, total e saldo recalculados,
+// pagamento parcial e confirmação do valor real. Previsto × confirmado da recorrência: provado no backend real
+// (tests/test_financeiro_detalhamento_competencia.py).
+import { test, expect, type Page } from '@playwright/test';
+import { DEMO, entrarDemo } from './apoio';
+
+let erros: string[] = [];
+test.beforeEach(async ({ page }) => {
+  erros = [];
+  page.on('pageerror', (e) => erros.push(e.message));
+  await entrarDemo(page, 'gerente');
+});
+test.afterEach(() => expect(erros).toEqual([]));
+
+async function novaFolha(page: Page, nome: string) {
+  await page.goto(`${DEMO}/admin/financeiro`);
+  await page.getByRole('button', { name: 'Nova despesa' }).click();
+  const gaveta = page.getByRole('dialog', { name: 'Nova despesa' });
+  await gaveta.getByLabel('Descrição', { exact: true }).fill(nome);
+  await gaveta.getByLabel('Categoria').selectOption({ label: 'Folha' });
+  await gaveta.getByLabel('Adicionar detalhamento').check();
+  for (const [n, [pessoa, valor]] of [['Ana', '3.000,00'], ['Bruno', '2.500,00'], ['Carla', '2.221,00']].entries()) {
+    if (n > 0) await gaveta.getByRole('button', { name: 'Adicionar item' }).click();
+    await gaveta.getByLabel(`Descrição do item ${n + 1}`).fill(pessoa);
+    await gaveta.getByLabel(`Valor base de ${pessoa}`).fill(valor);
+  }
+  await expect(gaveta.getByLabel('Valor', { exact: true })).toHaveValue('7.721,00');
+  await gaveta.getByRole('group', { name: 'Situação do pagamento' }).getByRole('button', { name: 'A pagar' }).click();
+  await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
+  await expect(gaveta).toHaveCount(0);
+  return page.getByRole('dialog', { name: nome });
+}
+
+test('ajustar itens da competência: desconto com motivo, item novo, total e saldo recalculados, pagamento parcial', async ({ page }) => {
+  const nome = `Folha teste ${Date.now()}`;
+  const detalhe = await novaFolha(page, nome);
+  const valores = detalhe.getByRole('region', { name: 'Valores da competência' });
+  await expect(valores).toContainText('7.721,00');
+
+  await detalhe.getByRole('button', { name: 'Ajustar itens' }).click();
+  const form = detalhe.getByRole('form', { name: 'Ajustar itens' });
+  await form.getByLabel('Valor base de Bruno').fill('2.400,00');
+  await form.locator('.fin-item').filter({ has: page.getByLabel('Valor base de Ana') }).getByRole('button', { name: 'Desconto' }).click();
+  await form.getByLabel('Valor do desconto de Ana').fill('100,00');
+  // Sem o motivo: recusado antes de ir ao backend.
+  await form.getByRole('button', { name: 'Salvar ajustes' }).click();
+  await expect(form.getByText('Ana: informe o motivo de cada acréscimo e desconto.')).toBeVisible();
+  await form.getByLabel('Motivo do desconto de Ana').fill('Falta em 02/12');
+  await form.getByRole('button', { name: 'Adicionar item' }).click();
+  await form.getByLabel('Descrição do item 4').fill('Davi');
+  await form.getByLabel('Valor base de Davi').fill('1.800,00');
+  await expect(form.locator('.fin-valores')).toContainText('9.321,00');
+  await form.getByRole('button', { name: 'Salvar ajustes' }).click();
+  await expect(form).toHaveCount(0);
+
+  // Uma despesa só: o detalhamento mostra o desconto com o motivo; total e saldo acompanham.
+  await expect(detalhe.getByText('− Falta em 02/12')).toBeVisible();
+  await expect(valores).toContainText('9.321,00');
+  await expect(detalhe.getByText('Davi')).toBeVisible();
+
+  // Pagamento parcial a partir da gaveta.
+  await detalhe.getByRole('button', { name: 'Pagar' }).click();
+  const pagar = page.getByRole('dialog', { name: 'Registrar pagamento' });
+  await pagar.getByLabel('Valor pago').fill('4.000,00');
+  await pagar.getByRole('button', { name: 'Registrar pagamento parcial' }).click();
+  await expect(pagar).toHaveCount(0);
+  await expect(valores.locator('div').filter({ hasText: /^Pago/ })).toContainText('4.000,00');
+  await expect(valores.locator('div').filter({ hasText: /^Saldo/ })).toContainText('5.321,00');
+});
+
+test('conta recorrente a confirmar: confirmar o valor real antes de pagar', async ({ page }) => {
+  await page.goto(`${DEMO}/admin/financeiro?aba=contas`);
+  await page.getByLabel('Buscar conta a pagar').fill('Energia elétrica');
+  await page.getByText(/^Energia elétrica/).first().click();
+  const detalhe = page.getByRole('dialog', { name: /^Energia elétrica/ });
+  const valores = detalhe.getByRole('region', { name: 'Valores da competência' });
+  await expect(valores).toContainText('a confirmar');
+  await detalhe.getByRole('button', { name: 'Confirmar valor' }).click();
+  await page.getByRole('dialog', { name: /como o valor real/ }).getByRole('button', { name: 'Confirmar valor' }).click();
+  await expect(valores).not.toContainText('a confirmar');
+  await expect(detalhe.getByRole('button', { name: 'Confirmar valor' })).toHaveCount(0);
+});

@@ -39,6 +39,8 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
   const [motivo, setMotivo] = useState('');
   const [confirmo, setConfirmo] = useState(false);
   const [proximas, setProximas] = useState<'esta' | 'proximas'>('esta');
+  // 0049: confirmar o valor real da competência (conta recorrente ou de valor variável ainda a confirmar).
+  const [confirmarValor, setConfirmarValor] = useState(false);
   const cats = useCategorias();
   const [descricao, setDescricao] = useState('');
   const [observacoes, setObservacoes] = useState('');
@@ -95,6 +97,7 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
     setMotivo('');
     setConfirmo(false);
     setProximas('esta');
+    setConfirmarValor(false);
     setModo('automatico');
     setItens(paraForm(ed?.itens));
     setDetAtivo(!!ed?.itens?.length);
@@ -213,6 +216,7 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
     if (JSON.stringify(novos) !== antes) c.itens = novos;
     if (sensivel) { c.confirmar = true; c.motivo = motivo.trim(); }
     if (d.recorrencia_id && proximas === 'proximas') c.aplicar_proximas = true;
+    if (confirmarValor) c.confirmar_valor = true;
     if (Object.keys(c).length === 1) return aoFechar();
     setEnviando(true);
     setErro(null);
@@ -291,6 +295,12 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
         )}
         {ed?.recorrencia_id && (
           <Segmentado<'esta' | 'proximas'> rotulo="Aplicar a mudança" valor={proximas} aoMudar={setProximas} opcoes={[{ valor: 'esta', rotulo: 'Somente esta competência' }, { valor: 'proximas', rotulo: 'Esta e as próximas' }]} />
+        )}
+        {ed && (ed.recorrencia_id || ed.valor_a_confirmar) && ed.valor_confirmado === null && (
+          <label class="marcar">
+            <input type="checkbox" checked={confirmarValor} onChange={(e) => setConfirmarValor(e.currentTarget.checked)} />
+            <span>Confirmar este valor como o real da competência <span class="fraco">(hoje é previsto{ed.valor_previsto ? `: ${moeda(ed.valor_previsto)}` : ''})</span></span>
+          </label>
         )}
         {sensivel && (
           <div class="pilha pilha--p">

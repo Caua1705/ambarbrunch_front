@@ -3,19 +3,20 @@
 // cancelar — sempre a MESMA despesa. Anexos: GET …/despesas/{id}/documentos (§5.5), um por arquivo, com o papel de cada.
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Check, Pencil, X, Undo2, Info, Banknote, Building2, CalendarRange } from 'lucide-preact';
+import { Check, Pencil, X, Undo2, Info, Banknote, Building2, CalendarRange, ListChecks } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
 import { ErroApi } from '../../lib/api/cliente';
 import { moeda, dataCurta, dataHora, paraDecimal, num, hojeISO, somarMeses, plural } from '../../lib/formato';
 import { Gaveta, type PedidoConfirmacao } from '../../ui/camadas';
-import { Botao, Campo, Aviso, Etiqueta, Situacao } from '../../ui/base';
+import { Botao, Campo, Aviso, Etiqueta, Situacao, Segmentado } from '../../ui/base';
 import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, Esqueleto } from '../../ui/estados';
-import type { DespesaSaida, Responsavel } from '../../lib/tipos/financeiro';
+import type { DespesaSaida, DespesaCorrecao, Responsavel } from '../../lib/tipos/financeiro';
 import { ORIGEM, MOTIVO_REVISAO, FORMAS, useCategorias, useNomeCategoria, OpcoesCategoria, atualizarFinanceiro, avisar, avisarFalha, usePermissao, useUnidades, useContasPagadoras, rotuloConta, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 import { Anexos } from './Anexos';
 import { Pagar, type ContaParaPagar } from './Pagar';
+import { EditorItens, paraForm, paraApi, totalItens, deCentavos, type ItemForm } from './Detalhamento';
 
 const brl = (v: string) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -25,7 +26,7 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
   const nome = useNomeCategoria();
   const { unidades } = useUnidades();
   const lancar = usePermissao('financeiro.lancar');
-  const [editando, setEditando] = useState<false | 'dados' | 'unidade' | 'parcelar'>(false);
+  const [editando, setEditando] = useState<false | 'dados' | 'unidade' | 'parcelar' | 'itens'>(false);
   const [categoria, setCategoria] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [pagar, setPagar] = useState<ContaParaPagar | null>(null);
@@ -75,6 +76,8 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
               <MudarUnidade d={d} aoTerminar={(movida) => (movida ? aoFechar() : setEditando(false))} />
             ) : editando === 'parcelar' ? (
               <Parcelar d={d} aoTerminar={() => setEditando(false)} />
+            ) : editando === 'itens' ? (
+              <AjustarItens d={d} aoTerminar={() => setEditando(false)} />
             ) : editando ? (
               <Correcao d={d} aoTerminar={() => setEditando(false)} />
             ) : (
@@ -115,6 +118,27 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                 )}
                 {d.cancelado_em && <Aviso tom="info">Cancelada em {dataHora(d.cancelado_em)}{d.cancelado_motivo ? ` — ${d.cancelado_motivo}` : ''}.</Aviso>}
 
+                {comValores(d) && (
+                  <section class="pilha pilha--p" aria-label="Valores da competência">
+                    <div class="fin-valores">
+                      <div><span>Previsto</span><strong class="num">{d.valor_previsto ? moeda(d.valor_previsto) : '—'}</strong></div>
+                      <div><span>Confirmado</span><strong class="num">{d.valor_confirmado ? moeda(d.valor_confirmado) : '—'}</strong>{!d.valor_confirmado && <small>a confirmar</small>}</div>
+                      <div><span>Pago</span><strong class="num">{moeda(d.valor_pago!)}</strong></div>
+                      <div><span>Saldo</span><strong class="num">{moeda(d.saldo!)}</strong></div>
+                    </div>
+                    {d.valor_previsto && d.valor_confirmado && Number(d.valor_previsto) !== Number(d.valor_confirmado) && (
+                      <p class="fraco" style={{ margin: 0 }}>Diferença para o previsto: {moeda((Number(d.valor_confirmado) - Number(d.valor_previsto)).toFixed(2))} (ajustes desta competência; a conta recorrente não muda).</p>
+                    )}
+                    {lancar && d.status !== 'cancelada' && !d.valor_confirmado && (
+                      <div class="linha" style={{ justifyContent: 'flex-end' }}>
+                        <Botao tamanho="p" icone={<Check aria-hidden="true" />} onClick={() => confirmar({ titulo: `Confirmar ${moeda(d.valor)} como o valor real?`, texto: (d.itens?.length ?? 0) > 0 ? 'Confira o detalhamento antes: o valor confirmado é a soma dos itens desta competência. A conta recorrente e os próximos meses não mudam.' : 'O valor desta competência deixa de ser previsto. A conta recorrente e os próximos meses não mudam.', confirmar: 'Confirmar valor', acao: async () => { await financeiro.corrigirDespesa(d.id, { versao: d.versao, confirmar_valor: true }); atualizarFinanceiro(); }, sucesso: 'Valor confirmado.' })}>
+                          Confirmar valor
+                        </Botao>
+                      </div>
+                    )}
+                  </section>
+                )}
+
                 <dl class="definicoes">
                   <dt>Valor</dt>
                   <dd class="num forte">{moeda(d.valor)}</dd>
@@ -141,12 +165,19 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
 
                 {(d.itens?.length ?? 0) > 0 && (
                   <section class="pilha pilha--p">
-                    <h3 class="secao-titulo">Detalhamento</h3>
+                    <div class="linha linha--entre">
+                      <h3 class="secao-titulo">Detalhamento</h3>
+                      {lancar && d.status !== 'cancelada' && <Botao tamanho="p" variante="fantasma" icone={<ListChecks aria-hidden="true" />} onClick={() => setEditando('itens')}>Ajustar itens</Botao>}
+                    </div>
                     <dl class="definicoes">
                       {d.itens!.map((i, n) => (
                         <Fragment key={n}>
-                          <dt>{i.descricao}{i.observacao ? <span class="sub">{i.observacao}</span> : null}</dt>
-                          <dd class="num">{moeda(i.total ?? i.valor_base)}</dd>
+                          <dt>
+                            {i.descricao}
+                            {i.observacao ? <span class="sub">{i.observacao}</span> : null}
+                            {[...(i.acrescimos ?? []).map((a) => `+ ${a.descricao} ${moeda(a.valor)}`), ...(i.descontos ?? []).map((a) => `− ${a.descricao} ${moeda(a.valor)}`)].map((t) => <span key={t} class="sub">{t}</span>)}
+                          </dt>
+                          <dd class="num">{moeda(i.total ?? i.valor_base)}{(i.acrescimos?.length || i.descontos?.length) ? <span class="sub">base {moeda(i.valor_base)}</span> : null}</dd>
                         </Fragment>
                       ))}
                     </dl>
@@ -185,7 +216,7 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                       <div class="linha linha--entre fraco">
                         <span>{p.situacao === 'paga' ? 'Paga' : p.situacao === 'cancelada' ? 'Cancelada' : num(p.valor_pago) ? `Pago ${moeda(p.valor_pago)} · falta ${moeda(p.saldo)}` : 'Em aberto'}</span>
                         {lancar && p.situacao === 'aberta' && d.status !== 'cancelada' && (
-                          <Botao tamanho="p" icone={<Banknote aria-hidden="true" />} onClick={() => setPagar({ parcela_id: p.id, descricao: d.descricao, fornecedor: d.fornecedor?.nome, vencimento: p.vencimento, valor: p.valor, valor_pago: p.valor_pago, saldo: p.saldo, valor_a_confirmar: d.valor_a_confirmar })}>
+                          <Botao tamanho="p" icone={<Banknote aria-hidden="true" />} onClick={() => setPagar({ parcela_id: p.id, descricao: d.descricao, fornecedor: d.fornecedor?.nome, vencimento: p.vencimento, valor: p.valor, valor_pago: p.valor_pago, saldo: p.saldo, valor_a_confirmar: d.valor_a_confirmar && !(d.itens?.length) })}>
                             Pagar
                           </Botao>
                         )}
@@ -357,6 +388,7 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<ErroApi | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const detalhada = (d.itens?.length ?? 0) > 0;
 
   async function salvar(e: Event) {
     e.preventDefault();
@@ -396,8 +428,10 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
         <Campo rotulo="Descrição" class="inteiro" erro={erro?.campos.descricao}>
           {(id) => <input id={id} class="entrada" maxLength={300} value={descricao} onInput={(e) => setDescricao(e.currentTarget.value)} />}
         </Campo>
-        <Campo rotulo="Valor" erro={erro?.campos.valor}>
-          {(id, dsc) => <EntradaMoeda id={id} descr={dsc} valor={valor} aoMudar={setValor} invalido={!!erro?.campos.valor} />}
+        <Campo rotulo="Valor" erro={erro?.campos.valor} ajuda={detalhada ? 'Soma do detalhamento: mude pelos itens (Ajustar itens).' : undefined}>
+          {(id, dsc) => (detalhada
+            ? <input id={id} class="entrada num" aria-describedby={dsc} readOnly value={valor} />
+            : <EntradaMoeda id={id} descr={dsc} valor={valor} aoMudar={setValor} invalido={!!erro?.campos.valor} />)}
         </Campo>
         <Campo rotulo="Competência" ajuda="Mês a que a despesa pertence.">
           {(id, dsc) => <input id={id} type="date" class="entrada" aria-describedby={dsc} value={competencia} onChange={(e) => setCompetencia(e.currentTarget.value)} />}
@@ -420,6 +454,91 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
       <div class="linha" style={{ justifyContent: 'flex-end' }}>
         <Botao onClick={aoTerminar} disabled={enviando}>Voltar</Botao>
         <Botao variante="primario" type="submit" carregando={enviando}>Salvar correção</Botao>
+      </div>
+    </form>
+  );
+}
+
+/** Despesa recorrente ou detalhada: mostra previsto × confirmado × pago × saldo (backend 0049; o antigo não manda). */
+function comValores(d: DespesaSaida): boolean {
+  return d.valor_pago !== undefined && d.saldo !== undefined && (!!d.recorrencia_id || (d.itens?.length ?? 0) > 0 || d.valor_a_confirmar);
+}
+
+/** Ajuste da competência (06/12): editar valores, incluir/remover itens, acréscimos e descontos com o motivo. O total e a
+ * parcela acompanham a soma; o previsto (e a conta recorrente) não mudam, salvo "Esta e as próximas". Pode confirmar o
+ * valor real junto. Com pagamento, mudar o total é correção financeira (motivo + confirmação). */
+function AjustarItens({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }) {
+  const [itens, setItens] = useState<ItemForm[]>(() => paraForm(d.itens));
+  const [confirmarValor, setConfirmarValor] = useState(!!d.valor_confirmado_em);
+  const [proximas, setProximas] = useState<'esta' | 'proximas'>('esta');
+  const [motivo, setMotivo] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const total = totalItens(itens);
+  const emCentavos = (v?: string | null) => Math.round(Number(v ?? 0) * 100);
+  const atual = emCentavos(d.valor);
+  const pago = emCentavos(d.valor_pago);
+  const sensivel = pago > 0 && total !== atual;
+  const previsto = d.valor_previsto ? emCentavos(d.valor_previsto) : null;
+
+  async function salvar(e: Event) {
+    e.preventDefault();
+    const api = paraApi(itens);
+    if (api.erro) return setErro(api.erro);
+    if (itens.length === 0) return setErro('Mantenha pelo menos um item. Para tirar o detalhamento, use Editar na lista de Contas a pagar.');
+    if (total <= 0) return setErro('O total do detalhamento precisa ser maior que zero.');
+    if (total < pago) return setErro(`O novo total não pode ser menor que o já pago (${moeda(deCentavos(pago))}).`);
+    if (sensivel && motivo.trim().length < 5) return setErro('Conta com pagamento: explique o motivo da mudança do total (5 caracteres ou mais).');
+    const c: DespesaCorrecao = { versao: d.versao };
+    if (JSON.stringify(api.itens) !== JSON.stringify(paraApi(paraForm(d.itens)).itens)) c.itens = api.itens;
+    if (confirmarValor && (!d.valor_confirmado_em || c.itens)) c.confirmar_valor = true;
+    if (sensivel) { c.confirmar = true; c.motivo = motivo.trim(); }
+    if (d.recorrencia_id && proximas === 'proximas' && c.itens) c.aplicar_proximas = true;
+    if (Object.keys(c).length === 1) return aoTerminar();
+    setEnviando(true);
+    setErro(null);
+    try {
+      await financeiro.corrigirDespesa(d.id, c);
+      atualizarFinanceiro();
+      avisar(c.confirmar_valor ? 'Detalhamento salvo e valor confirmado.' : 'Detalhamento salvo.', 'ok');
+      aoTerminar();
+    } catch (err) {
+      const x = err instanceof ErroApi ? err : new ErroApi('servidor', 'Não foi possível salvar.');
+      if (x.tipo === 'conflito') atualizarFinanceiro();
+      setErro(x.message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <form class="pilha" onSubmit={salvar} noValidate aria-label="Ajustar itens">
+      <h3 class="secao-titulo">Ajustar itens desta competência</h3>
+      <p class="fraco">Mude valores, inclua ou remova itens e lance acréscimos e descontos com o motivo. O total e a conta a pagar acompanham a soma; o que já foi pago não muda.</p>
+      {erro && <Aviso tom="perigo" icone={<Info aria-hidden="true" />}>{erro}</Aviso>}
+      <EditorItens itens={itens} aoMudar={setItens} />
+      <div class="fin-valores">
+        {previsto !== null && <div><span>Previsto</span><strong class="num">{moeda(deCentavos(previsto))}</strong></div>}
+        <div><span>Novo total</span><strong class="num">{moeda(deCentavos(total))}</strong>{previsto !== null && total !== previsto && <small>{total > previsto ? '+' : '−'}{moeda(deCentavos(Math.abs(total - previsto)))}</small>}</div>
+        <div><span>Pago</span><strong class="num">{moeda(deCentavos(pago))}</strong></div>
+        <div><span>Saldo</span><strong class="num">{moeda(deCentavos(Math.max(total - pago, 0)))}</strong></div>
+      </div>
+      <label class="marcar">
+        <input type="checkbox" checked={confirmarValor} onChange={(e) => setConfirmarValor(e.currentTarget.checked)} />
+        <span>Confirmar {moeda(deCentavos(total))} como o valor real desta competência</span>
+      </label>
+      {d.recorrencia_id && (
+        <Segmentado<'esta' | 'proximas'> rotulo="Aplicar a mudança" valor={proximas} aoMudar={setProximas} opcoes={[{ valor: 'esta', rotulo: 'Somente esta competência' }, { valor: 'proximas', rotulo: 'Esta e as próximas' }]} />
+      )}
+      {d.recorrencia_id && proximas === 'proximas' && <p class="fraco" style={{ margin: 0 }}>Os itens (sem acréscimos e descontos) viram a nova previsão da conta recorrente a partir do mês seguinte. Meses já ajustados ou confirmados ficam como estão.</p>}
+      {sensivel && (
+        <Campo rotulo="Motivo da correção">
+          {(id) => <input id={id} class="entrada" maxLength={300} value={motivo} onInput={(e) => setMotivo(e.currentTarget.value)} placeholder="Ex.: folha fechada com as faltas do mês" />}
+        </Campo>
+      )}
+      <div class="linha" style={{ justifyContent: 'flex-end' }}>
+        <Botao onClick={aoTerminar} disabled={enviando}>Voltar</Botao>
+        <Botao variante="primario" type="submit" carregando={enviando}>Salvar ajustes</Botao>
       </div>
     </form>
   );

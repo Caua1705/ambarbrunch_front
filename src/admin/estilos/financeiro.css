@@ -592,3 +592,12 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Detalhamento na gaveta da despesa (06/12): observação, acréscimos e descontos de cada item em linhas próprias, no
+   mesmo tom das sublinhas da tabela. */
+.definicoes .sub {
+  display: block;
+  font-size: var(--t-xs);
+  color: var(--texto-3);
+  margin-top: 1px;
+}

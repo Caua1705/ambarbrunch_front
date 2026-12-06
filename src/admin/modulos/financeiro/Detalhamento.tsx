@@ -40,9 +40,11 @@ export function paraApi(itens: ItemForm[]): { itens: ItemDetalhe[]; erro: string
     if (!i.descricao.trim()) return { itens: [], erro: `Item ${n + 1}: informe a descrição.` };
     const base = centavos(i.base);
     if (base === null || base < 0) return { itens: [], erro: `${i.descricao}: valor base inválido.` };
-    const aj = (l: AjusteForm[], nome: string) => l.map((a) => ({ descricao: a.descricao.trim() || nome, valor: deCentavos(centavos(a.valor) ?? 0) }));
-    const acrescimos = aj(i.acrescimos, 'Acréscimo');
-    const descontos = aj(i.descontos, 'Desconto');
+    // 06/12: acréscimo e desconto sempre com o motivo (falta, comissão, adiantamento…), como o backend exige.
+    if ([...i.acrescimos, ...i.descontos].some((a) => !a.descricao.trim())) return { itens: [], erro: `${i.descricao}: informe o motivo de cada acréscimo e desconto.` };
+    const aj = (l: AjusteForm[]) => l.map((a) => ({ descricao: a.descricao.trim(), valor: deCentavos(centavos(a.valor) ?? 0) }));
+    const acrescimos = aj(i.acrescimos);
+    const descontos = aj(i.descontos);
     if ([...acrescimos, ...descontos].some((a) => Number(a.valor) <= 0)) return { itens: [], erro: `${i.descricao}: acréscimo e desconto maiores que zero.` };
     if (totalItem(i) < 0) return { itens: [], erro: `${i.descricao}: total negativo.` };
     saida.push({ descricao: i.descricao.trim(), valor_base: deCentavos(base), observacao: i.observacao.trim() || null, acrescimos, descontos });
@@ -69,8 +71,8 @@ export function EditorItens({ itens, aoMudar, semAjustes = false }: { itens: Ite
           {!semAjustes && (['acrescimos', 'descontos'] as const).map((tipo) => i[tipo].map((a, k) => (
             <div key={`${tipo}${k}`} class="fin-item__linha fin-item__ajuste">
               <span class="fraco" aria-hidden="true">{tipo === 'acrescimos' ? '+' : '−'}</span>
-              <input class="entrada" aria-label={tipo === 'acrescimos' ? 'Descrição do acréscimo' : 'Descrição do desconto'} placeholder={tipo === 'acrescimos' ? 'Comissão, bônus, extra…' : 'Desconto'} maxLength={120} value={a.descricao} onInput={(e) => ajuste(n, tipo, k, { descricao: e.currentTarget.value })} />
-              <input class="entrada num fin-item__valor" aria-label="Valor" inputMode="decimal" placeholder="0,00" value={a.valor} onInput={(e) => ajuste(n, tipo, k, { valor: e.currentTarget.value })} />
+              <input class="entrada" aria-label={tipo === 'acrescimos' ? `Motivo do acréscimo de ${i.descricao || `item ${n + 1}`}` : `Motivo do desconto de ${i.descricao || `item ${n + 1}`}`} placeholder={tipo === 'acrescimos' ? 'Motivo: comissão, bônus, hora extra…' : 'Motivo: falta, adiantamento…'} maxLength={120} value={a.descricao} onInput={(e) => ajuste(n, tipo, k, { descricao: e.currentTarget.value })} />
+              <input class="entrada num fin-item__valor" aria-label={tipo === 'acrescimos' ? `Valor do acréscimo de ${i.descricao || `item ${n + 1}`}` : `Valor do desconto de ${i.descricao || `item ${n + 1}`}`} inputMode="decimal" placeholder="0,00" value={a.valor} onInput={(e) => ajuste(n, tipo, k, { valor: e.currentTarget.value })} />
               <Botao tamanho="p" variante="fantasma" so_icone aria-label="Remover" icone={<Trash2 aria-hidden="true" />} onClick={() => ajuste(n, tipo, k, null)} />
             </div>
           )))}

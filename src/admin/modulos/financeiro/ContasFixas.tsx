@@ -147,8 +147,10 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
         const novaCategoria = categoria && categoria !== r.categoria_codigo ? { categoria } : {};
         // Só vai quando muda: assim não apaga a observação escrita numa conta específica do mês.
         const novasObs = observacoes.trim() !== (r.observacoes ?? '') ? { observacoes: observacoes.trim() } : {};
-        await financeiro.alterarRecorrencia(r.id, { versao: r.versao, aplicar_a_partir_de: `${aPartir}-01`, descricao: descricao.trim(), valor_previsto: v, dia_vencimento: dia, valor_variavel: variavel, itens: base.itens, vencimento_dia_util: diaUtil, vencimento_mes_seguinte: mesSeguinte, ...novaCategoria, ...novasObs });
-        avisar(`Conta recorrente alterada a partir de ${mesAno(`${aPartir}-01`).toLowerCase()}.`, 'ok');
+        const alterada = await financeiro.alterarRecorrencia(r.id, { versao: r.versao, aplicar_a_partir_de: `${aPartir}-01`, descricao: descricao.trim(), valor_previsto: v, dia_vencimento: dia, valor_variavel: variavel, itens: base.itens, vencimento_dia_util: diaUtil, vencimento_mes_seguinte: mesSeguinte, ...novaCategoria, ...novasObs });
+        // 06/12: meses em aberto já ajustados ou com o valor confirmado mantêm o valor e o detalhamento deles.
+        const mantidos = (alterada.preservadas ?? []).map((p) => mesAno(p.competencia).toLowerCase());
+        avisar(`Conta recorrente alterada a partir de ${mesAno(`${aPartir}-01`).toLowerCase()}.${mantidos.length ? ` ${mantidos.length > 1 ? 'Mantidas como estavam (já ajustadas ou confirmadas no mês)' : 'Mantida como estava (já ajustada ou confirmada no mês)'}: ${mantidos.join(', ')}.` : ''}`, 'ok');
       } else {
         await financeiro.criarRecorrencia({
           descricao: descricao.trim(), observacoes: observacoes.trim() || null, categoria, valor_previsto: v, valor_variavel: variavel, dia_vencimento: dia, intervalo_meses: intervalo,
@@ -171,7 +173,7 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
     <Gaveta aberta={!!alvo} aoFechar={aoFechar} titulo={r ? 'Alterar conta recorrente' : 'Nova conta recorrente'} subtitulo={r?.descricao}
       rodape={<><Botao onClick={aoFechar} disabled={ocupado}>Cancelar</Botao><Botao variante="primario" type="submit" form="form-recorrencia" carregando={ocupado}>Salvar</Botao></>}>
       <form id="form-recorrencia" class="pilha" onSubmit={salvar} noValidate>
-        {r && <Aviso tom="info" icone={<Info aria-hidden="true" />}>A mudança vale a partir do mês escolhido. Contas já pagas não mudam.</Aviso>}
+        {r && <Aviso tom="info" icone={<Info aria-hidden="true" />}>Muda a previsão a partir do mês escolhido. Contas já pagas não mudam; contas do mês já ajustadas ou com o valor confirmado mantêm o valor e o detalhamento delas.</Aviso>}
         {erro && <Aviso tom="perigo" icone={<Info aria-hidden="true" />}>{erro}</Aviso>}
         <Campo rotulo="Descrição">{(id) => <input id={id} class="entrada" maxLength={300} placeholder="Ex.: Aluguel da loja" value={descricao} onInput={(e) => setDescricao(e.currentTarget.value)} data-autofoco />}</Campo>
         <Campo rotulo="Categoria" ajuda={r ? 'Mudar a categoria vale para a conta recorrente e para as próximas contas ainda em aberto; as pagas não mudam.' : undefined}>
