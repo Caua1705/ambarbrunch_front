@@ -114,10 +114,16 @@ http.createServer(async (req, res) => {
   }
   if (url.pathname === '/admin/reservas/operacao' && cenario) return json(res, 200, cenario);
   if (url.pathname === '/admin/reservas/ambientes' && cenario) return json(res, 200, AMBIENTES);
-  if (url.pathname === '/admin/reservas/operacao') {
-    return json(res, 200, [{ id: '22222222-2222-4222-8222-222222222222', codigo: 'AMB-T1', unidade: 'ambar_cafe', ambiente_id: '33333333-3333-4333-8333-333333333333', ambiente: 'Jardim', data: url.searchParams.get('data') ?? hoje, hora: '23:30:00', duracao_min: 120, pessoas: 4, status: 'confirmada', status_reserva: 'confirmada', comparecimento: 'nao_registrado', comparecimento_registrado_em: null, comparecimento_registrado_por: null, canal: 'site', contato_nome: 'Cliente Real de Teste', contato_telefone_e164: '+5585999990000', contato_email: null, observacoes: null, importada_de: null, cancelada_em: null, motivo_cancelamento: null, fechada_em: null, criado_em: new Date().toISOString(), inicio: new Date().toISOString(), fim: new Date(Date.now() + 7200_000).toISOString(), minutos_de_atraso: null, atrasada: false, mensagens: {} }]);
+  // A mesma reserva de teste no dia (operação) e na lista (a página Reservas lê o mês por GET /admin/reservas).
+  const reservaTeste = (data) => ({ id: '22222222-2222-4222-8222-222222222222', codigo: 'AMB-T1', unidade: 'ambar_cafe', ambiente_id: '33333333-3333-4333-8333-333333333333', ambiente: 'Jardim', data, hora: '23:30:00', duracao_min: 120, pessoas: 4, status: 'confirmada', status_reserva: 'confirmada', comparecimento: 'nao_registrado', comparecimento_registrado_em: null, comparecimento_registrado_por: null, canal: 'site', contato_nome: 'Cliente Real de Teste', contato_telefone_e164: '+5585999990000', contato_email: null, observacoes: null, importada_de: null, cancelada_em: null, motivo_cancelamento: null, fechada_em: null, criado_em: new Date().toISOString(), inicio: new Date().toISOString(), fim: new Date(Date.now() + 7200_000).toISOString(), minutos_de_atraso: null, atrasada: false, mensagens: {} });
+  if (url.pathname === '/admin/reservas/operacao') return json(res, 200, [reservaTeste(url.searchParams.get('data') ?? hoje)]);
+  if (url.pathname === '/admin/reservas') {
+    const q = url.searchParams;
+    const status = q.getAll('status');
+    const noPeriodo = (!q.get('data_de') || q.get('data_de') <= hoje) && (!q.get('data_ate') || hoje <= q.get('data_ate'));
+    const itens = noPeriodo && (!status.length || status.includes('confirmada')) && !q.get('busca') ? [reservaTeste(hoje)] : [];
+    return json(res, 200, { total: itens.length, itens });
   }
-  if (url.pathname === '/admin/reservas') return json(res, 200, { total: 0, itens: [] });
   if (url.pathname === '/admin/reservas/ambientes') return json(res, 200, []);
   // Como a produção hoje: tudo o que não está publicado responde 404 do FastAPI.
   return json(res, 404, { detail: 'Not Found' });

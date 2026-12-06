@@ -61,7 +61,8 @@ test('B4: cada aba fica na unidade que mostra — trocar a unidade em outra aba 
   await a.bringToFront();
   await expect(a.locator('[data-unidade]')).toHaveValue('ambar_cafe');
   const pedido = a.waitForRequest((r) => r.url().includes('/admin/api/reservas'));
-  await a.getByRole('button', { name: 'Atualizar agora' }).click();
+  // Uma consulta nova na aba A (o botão "Atualizar agora" saiu de Reservas em 11/11; navegar no calendário consulta).
+  await a.getByRole('button', { name: /^Próxim[oa] (mês|semana|dia)$/ }).click();
   expect((await pedido).headers()['x-painel-unidade']).toBe('ambar_cafe');
   await expect.poll(() => consultada(a)).toBe('ambar_cafe');
 });

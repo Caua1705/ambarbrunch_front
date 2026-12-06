@@ -36,7 +36,8 @@ test('abas do Gerente (sem Repasses); Movimentações em Receitas | Despesas, se
   await expect(page.locator('.indicador')).toHaveCount(0);
   // Sem a faixa dos cinco indicadores e sem o botão Filtros.
   await expect(page.getByLabel('Totais do período')).toHaveCount(0);
-  for (const t of ['Vendas do PDV (Eyemobile)', 'Despesas confirmadas', 'Pagamentos realizados', 'A pagar em aberto']) await expect(page.getByText(t, { exact: true })).toHaveCount(0);
+  // (O resumo compacto do cartão — "Pagamentos realizados · Total pago", 11/11 — não é a faixa de indicadores.)
+  for (const t of ['Vendas do PDV (Eyemobile)', 'Despesas confirmadas', 'A pagar em aberto']) await expect(page.getByText(t, { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Filtros/ })).toHaveCount(0);
   // 0039: a terceira visão organiza despesas já lançadas (agrupamentos), sem somar de novo.
   // 17/11: agrupamentos ficam dentro de Despesas (sem terceira visão), pelo botão discreto Agrupar despesas.
@@ -48,6 +49,8 @@ test('abas do Gerente (sem Repasses); Movimentações em Receitas | Despesas, se
   await expect(page.getByRole('button', { name: 'Nova despesa' })).toHaveClass(/btn--p/);
   for (const coluna of ['Data', 'Descrição', 'Categoria', 'Valor', 'Pagador', 'Responsável', 'Situação']) await expect(despesas(page).getByRole('columnheader', { name: coluna })).toBeVisible();
   await expect(despesas(page).getByRole('columnheader', { name: 'Origem' })).toHaveCount(0);
+  await expect(page.locator('.fin-totais')).toContainText('Pagamentos realizados');
+  await expect(page.locator('.fin-totais')).toContainText('Total pago');
 });
 
 test('endereços antigos caem na aba e na parte novas', async ({ page }) => {
@@ -112,15 +115,16 @@ test('Movimentações: Receitas (PDV por dia + outras) e Despesas são consultas
 });
 
 // Produção em 08/11/2026: as despesas da Júlia têm data de set/out (a do comprovante) e "Este mês" ficava vazio e
-// zerado, sem dizer que havia registros antes. O vazio aponta o mais recente e leva até ele.
+// zerado, sem dizer que havia registros antes. O vazio aponta o mais recente e leva até ele. Desde eb7f3b3 a visão
+// Despesas lista os PAGAMENTOS realizados: o lançamento antigo é o pagamento do comprovante.
 test('Movimentações: período vazio aponta o lançamento mais recente antes dele e leva até lá', async ({ page }) => {
   const iso = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(d);
   const hoje = iso(new Date());
   const ultimo = iso(new Date(Date.now() - 40 * 86_400_000)); // sempre antes do dia 1º do mês atual
   const inicio = `${ultimo.slice(0, 7)}-01`;
   const item = {
-    tipo: 'despesa', id: 'd-antiga', data: ultimo, descricao: 'Comprovante antigo da Júlia', valor: '289.00', sinal: -1,
-    categoria: 'a_classificar', origem: 'julia', fornecedor_id: null, fornecedor: null, status: 'em_revisao', tem_comprovante: true,
+    tipo: 'pagamento', id: 'p-antigo', data: ultimo, descricao: 'Comprovante antigo da Júlia', valor: '289.00', sinal: -1,
+    categoria: 'a_classificar', origem: 'julia', fornecedor_id: null, fornecedor: null, status: 'confirmado', tem_comprovante: true,
     compra_id: null, despesa_id: 'd-antiga', detalhes: { motivos_revisao: ['categoria_a_classificar'], valor_a_confirmar: false, versao: 1 },
   };
   const pedidos: string[] = [];
@@ -130,7 +134,7 @@ test('Movimentações: período vazio aponta o lançamento mais recente antes de
     const ate = u.searchParams.get('ate')!;
     pedidos.push(`${de}..${ate}`);
     const tem = de <= ultimo && ultimo <= ate;
-    return rota.fulfill({ json: { total: tem ? 1 : 0, itens: tem ? [item] : [], totais: { receita_pdv: '0', outras_receitas: '0', despesas_confirmadas: '0', despesas_em_revisao: tem ? '289.00' : '0', pagamentos: '0' } } });
+    return rota.fulfill({ json: { total: tem ? 1 : 0, itens: tem ? [item] : [], totais: { receita_pdv: '0', outras_receitas: '0', despesas_confirmadas: '0', despesas_em_revisao: '0', pagamentos: tem ? '289.00' : '0' } } });
   });
 
   await page.goto(`${DEMO}/admin/financeiro`);
@@ -141,7 +145,9 @@ test('Movimentações: período vazio aponta o lançamento mais recente antes de
   expect(pedidos).toContain(`${inicio}..${hoje}`);
 });
 
-test('Nova despesa já paga: Conjunto por padrão, aparece uma vez em Despesas como Paga e não vira conta em aberto', async ({ page }) => {
+// 17/11 (dono): a interface só diz ÂMBAR, ROLL e ÂMBARXROLL — o responsável "conjunto" e a conta conjunta (Stone, a
+// padrão) aparecem os dois como ÂMBARXROLL.
+test('Nova despesa já paga: ÂMBARXROLL por padrão, aparece uma vez em Despesas como Paga e não vira conta em aberto', async ({ page }) => {
   const nome = `Despesa paga ${Date.now()}`;
   await page.goto(`${DEMO}/admin/financeiro`);
   await page.getByRole('button', { name: 'Nova despesa' }).click();
@@ -158,9 +164,8 @@ test('Nova despesa já paga: Conjunto por padrão, aparece uma vez em Despesas c
   await page.getByLabel('Buscar movimentação').fill(nome);
   const linha = despesas(page).getByRole('row', { name: new RegExp(nome) });
   await expect(linha).toHaveCount(1);                          // a despesa, sem o pagamento repetido
-  await expect(linha).toContainText('Conjunto');
+  await expect(linha).toContainText(/ÂMBARXROLL.*ÂMBARXROLL/); // responsável e a conta padrão (Stone) como pagador
   await expect(linha).toContainText('Paga');
-  await expect(linha).toContainText('ÂmbarRoll — Empresa');    // a conta padrão (Stone) como pagador
 
   await aba(page, /^Contas a pagar/).click();
   await page.getByLabel('Buscar conta a pagar').fill(nome);
@@ -288,8 +293,8 @@ test('Contas a pagar: parcelada e recorrente pela mesma aba, sem o botão Contas
 
   await aba(page, /^Contas recorrentes/).click();
   await expect(page.getByText('Aluguel da loja')).toBeVisible();
-  await page.getByRole('button', { name: 'Tipo da conta a pagar' }).click();
-  await page.getByRole('menuitem', { name: /^Recorrente/ }).click();
+  // Na aba das recorrentes o botão já é o da recorrente (sem o menu de tipo).
+  await page.getByRole('button', { name: 'Conta recorrente', exact: true }).click();
   const rec = page.getByRole('dialog', { name: 'Nova conta recorrente' });
   await expect(rec.getByLabel('Responsável')).toHaveValue('');
   await rec.getByRole('button', { name: 'Cancelar' }).click();
@@ -418,24 +423,44 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   // 17/11: Repasses é a última aba.
   const abas = page.getByRole('tablist', { name: 'Seções' }).getByRole('tab');
   for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Pendências/, /^Repasses/].entries()) await expect(abas.nth(i)).toHaveText(nome);
-  for (const t of ['Conjunto → Âmbar', 'Conjunto → Roll']) await expect(page.getByRole('heading', { name: t })).toBeVisible();
-  // Sem regra/operação definida: pendente, nunca um saldo inventado.
-  await expect(page.getByText('Pendente de identificação')).toHaveCount(2);
+  // 17/11 (9739e74): Repasses ÂMBAR × ROLL pagamento a pagamento, valores prontos do backend
+  // (GET /repasses/historicos, que a demonstração não simula: a resposta vem daqui).
+  const item = (descricao: string, empresa: 'ambar' | 'roll' | null, valor: string, a_receber: string, pendencia: string | null = null) => ({
+    descricao, categoria: 'operacional', valor_original: valor, pagador_empresa: empresa, pagador_conta: null, pagador_natureza: 'empresarial',
+    responsavel: 'conjunto', percentual_ressarcimento: a_receber === '0.00' ? '0' : '0.5', valor_a_receber: a_receber,
+    devedor: empresa === 'ambar' ? 'roll' : empresa === 'roll' ? 'ambar' : null, pendencia, origem: 'lancamento',
+    data_pagamento: '2026-11-20', despesa_id: `d-${descricao}`, pagamento_id: `p-${descricao}`,
+  });
+  const gas = item('Gás do mês', 'ambar', '300.00', '150.00');
+  const semPagador = item('Compra sem pagador', null, '80.00', '0.00', 'sem_pagador');
+  await page.route('**/admin/api/financeiro/repasses/historicos**', (rota) => rota.fulfill({ json: {
+    disponivel: true, de: null, ate: null, rateio: { ambar: '0.5', roll: '0.5', configurado: true }, inicio_divisao: '2026-10-26',
+    empresas: { ambar: { a_receber: '150.00', pago: '300.00', quantidade: 1, itens: [gas] }, roll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] }, conjunta: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] } },
+    total_a_receber: '150.00', saldo: { devedor: 'roll', credor: 'ambar', valor: '150.00' }, pagamentos: 2,
+    pendencias: { sem_pagador: { quantidade: 1, valor: '80.00', itens: [semPagador] }, antes_da_divisao: { quantidade: 0, valor: '0', itens: [] }, conjunta_pagou_de_um_lado: { quantidade: 0, valor: '0', itens: [] } },
+  } }));
+  await page.reload();
+  await expect(page.getByText('ÂMBAR a receber')).toBeVisible();
+  await expect(page.getByText('ROLL a receber')).toBeVisible();
+  await expect(page.getByText('R$ 150,00').first()).toBeVisible();
+  // Sem pagador identificado: fica para conferir, fora do cálculo (nunca um saldo inventado).
+  await expect(page.getByRole('heading', { name: /Sem pagador identificado/ })).toBeVisible();
   await page.getByRole('button', { name: 'Ver cálculo' }).first().click();
-  await expect(page.getByRole('dialog', { name: /Cálculo · Conjunto → Âmbar/ })).toBeVisible();
+  const calculo = page.getByRole('dialog', { name: /Cálculo · ÂMBAR a receber/ });
+  await expect(calculo.getByRole('table', { name: 'Cálculo do que ÂMBAR tem a receber' })).toContainText('Gás do mês');
   await page.keyboard.press('Escape');
 
   await page.goto(`${DEMO}/admin/configuracoes?secao=financeiro&cadastro=contas`);
-  // Três grupos, cada um com os seus pagadores; a empresa conjunta (Stone) é a padrão.
-  for (const g of ['Âmbar', 'Roll', 'Conjunto']) await expect(page.getByRole('heading', { name: new RegExp(`^${g} ·`) })).toBeVisible();
-  const conjunto = page.getByRole('table', { name: 'Pagadores do grupo Conjunto' });
+  // Três grupos (17/11: ÂMBAR, ROLL e ÂMBARXROLL), cada um com os seus pagadores; a empresa conjunta (Stone) é a padrão.
+  for (const g of [/^ÂMBAR ·/, /^ROLL ·/, /^ÂMBARXROLL$/]) await expect(page.getByRole('heading', { name: g })).toBeVisible();
+  const conjunto = page.getByRole('table', { name: 'Pagadores do grupo ÂMBARXROLL' });
   await expect(conjunto.getByRole('row', { name: /ÂmbarRoll — Empresa/ })).toContainText('padrão');
-  await expect(page.getByRole('table', { name: 'Pagadores do grupo Âmbar' }).getByRole('row', { name: /Giardini — Antiga/ })).toContainText('Santander');
+  await expect(page.getByRole('table', { name: 'Pagadores do grupo ÂMBAR' }).getByRole('row', { name: /Giardini — Antiga/ })).toContainText('Santander');
   await expect(page.locator('.config-cadastros')).not.toContainText(/\d{3}\.\d{3}\.\d{3}-\d{2}/); // CPF nunca inteiro
   await expect(page.getByLabel('Responsável padrão das despesas novas')).toHaveValue('conjunto');
   await page.getByRole('button', { name: 'Nova conta' }).click();
   const form = page.getByRole('dialog', { name: 'Nova conta' });
-  await expect(form.getByLabel('Grupo').locator('option')).toHaveText(['Âmbar', 'Roll', 'Conjunto (Master)']);
+  await expect(form.getByLabel('Grupo').locator('option')).toHaveText(['ÂMBAR', 'ROLL', 'ÂMBARXROLL (conta conjunta)']);
   await expect(form.getByLabel('Tipo de conta')).toHaveValue('pessoal');
   await form.getByLabel('Grupo').selectOption('conjunta');
   await expect(form.getByLabel('Tipo de conta')).toHaveValue('empresarial');
