@@ -12,13 +12,24 @@ import { Gaveta, type PedidoConfirmacao } from '../../ui/camadas';
 import { Botao, Campo, Aviso, Etiqueta, Situacao, Segmentado } from '../../ui/base';
 import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, Esqueleto } from '../../ui/estados';
-import type { DespesaSaida, DespesaCorrecao, Responsavel } from '../../lib/tipos/financeiro';
+import type { DespesaSaida, DespesaCorrecao, Responsavel, ItemDetalhe } from '../../lib/tipos/financeiro';
 import { ORIGEM, MOTIVO_REVISAO, FORMAS, useCategorias, useNomeCategoria, OpcoesCategoria, atualizarFinanceiro, avisar, avisarFalha, usePermissao, useUnidades, useContasPagadoras, rotuloConta, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 import { Anexos } from './Anexos';
 import { Pagar, type ContaParaPagar } from './Pagar';
 import { EditorItens, paraForm, paraApi, totalItens, deCentavos, type ItemForm } from './Detalhamento';
 
 const brl = (v: string) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** 0050: o que aconteceu com o pagamento desta pessoa (do backend). */
+function situacaoPessoa(i: ItemDetalhe): string {
+  switch (i.situacao) {
+    case 'pago': return `Pago ${moeda(i.pago!)}`;
+    case 'pago_agrupado': return 'Pago no pagamento agrupado';
+    case 'parcial': return `Pago ${moeda(i.pago!)} · falta ${moeda(i.saldo!)}`;
+    case 'agrupado': return 'Pagamento agrupado parcial (sem divisão por pessoa)';
+    default: return 'A pagar';
+  }
+}
 
 export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null; aoFechar: () => void; confirmar: (p: PedidoConfirmacao) => void }) {
   const consulta = useConsulta(id ? `financeiro/despesa:${id}` : null, () => financeiro.despesa(id!));
@@ -37,6 +48,18 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
 
   const d = consulta.dados;
   const semCategoria = d && (d.categoria_codigo === 'a_classificar' || d.motivos_revisao.includes('categoria_a_classificar'));
+  // 0050: conta detalhada de parcela única em aberto → o Pagar pergunta quem foi pago (ou todos, agrupado).
+  const vivas = d?.parcelas.filter((p) => p.situacao !== 'cancelada') ?? [];
+  const unica = vivas.length === 1 && vivas[0].situacao === 'aberta' ? vivas[0] : null;
+  const pagosVivos = unica?.pagamentos.filter((pg) => !pg.estornado_em) ?? [];
+  const porPessoa = !!d?.itens?.some((i) => i.id && i.situacao);
+  const contaDaGaveta: ContaParaPagar | null = d && unica && porPessoa ? {
+    parcela_id: unica.id, descricao: d.descricao, fornecedor: d.fornecedor?.nome, vencimento: unica.vencimento, valor: unica.valor,
+    valor_pago: unica.valor_pago, saldo: unica.saldo, valor_a_confirmar: false,
+    pessoas: d.itens!.filter((i) => i.id).map((i) => ({ id: i.id!, descricao: i.descricao, saldo: i.saldo ?? null })),
+    comAgrupado: pagosVivos.some((pg) => !pg.item_id), comPorPessoa: pagosVivos.some((pg) => !!pg.item_id),
+  } : null;
+  const pagarPessoa = !!(lancar && d?.status !== 'cancelada' && contaDaGaveta && !contaDaGaveta.comAgrupado);
 
   async function confirmarDespesa() {
     if (!d) return;
@@ -177,7 +200,13 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                             {i.observacao ? <span class="sub">{i.observacao}</span> : null}
                             {[...(i.acrescimos ?? []).map((a) => `+ ${a.descricao} ${moeda(a.valor)}`), ...(i.descontos ?? []).map((a) => `− ${a.descricao} ${moeda(a.valor)}`)].map((t) => <span key={t} class="sub">{t}</span>)}
                           </dt>
-                          <dd class="num">{moeda(i.total ?? i.valor_base)}{(i.acrescimos?.length || i.descontos?.length) ? <span class="sub">base {moeda(i.valor_base)}</span> : null}</dd>
+                          <dd class="num">
+                            {moeda(i.total ?? i.valor_base)}{(i.acrescimos?.length || i.descontos?.length) ? <span class="sub">base {moeda(i.valor_base)}</span> : null}
+                            {i.situacao && <span class="sub" data-situacao={i.situacao}>{situacaoPessoa(i)}</span>}
+                            {pagarPessoa && i.id && i.saldo !== null && Number(i.saldo ?? 0) > 0 && (
+                              <Botao tamanho="p" variante="fantasma" icone={<Banknote aria-hidden="true" />} aria-label={`Pagar ${i.descricao}`} onClick={() => setPagar({ ...contaDaGaveta!, pessoa: i.id })}>Pagar</Botao>
+                            )}
+                          </dd>
                         </Fragment>
                       ))}
                     </dl>
@@ -216,7 +245,7 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                       <div class="linha linha--entre fraco">
                         <span>{p.situacao === 'paga' ? 'Paga' : p.situacao === 'cancelada' ? 'Cancelada' : num(p.valor_pago) ? `Pago ${moeda(p.valor_pago)} · falta ${moeda(p.saldo)}` : 'Em aberto'}</span>
                         {lancar && p.situacao === 'aberta' && d.status !== 'cancelada' && (
-                          <Botao tamanho="p" icone={<Banknote aria-hidden="true" />} onClick={() => setPagar({ parcela_id: p.id, descricao: d.descricao, fornecedor: d.fornecedor?.nome, vencimento: p.vencimento, valor: p.valor, valor_pago: p.valor_pago, saldo: p.saldo, valor_a_confirmar: d.valor_a_confirmar && !(d.itens?.length) })}>
+                          <Botao tamanho="p" icone={<Banknote aria-hidden="true" />} onClick={() => setPagar(contaDaGaveta && contaDaGaveta.parcela_id === p.id ? contaDaGaveta : { parcela_id: p.id, descricao: d.descricao, fornecedor: d.fornecedor?.nome, vencimento: p.vencimento, valor: p.valor, valor_pago: p.valor_pago, saldo: p.saldo, valor_a_confirmar: d.valor_a_confirmar && !(d.itens?.length) })}>
                             Pagar
                           </Botao>
                         )}
@@ -224,7 +253,9 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                       {p.pagamentos.map((pg) => (
                         <div key={pg.id} class="linha linha--entre fin-pagamento">
                           <span>
+                            {pg.item_id && <span class="forte">{d.itens?.find((i) => i.id === pg.item_id)?.descricao ?? 'Pessoa'} · </span>}
                             {pg.estornado_em ? <s>{moeda(pg.valor)}</s> : <span class="num">{moeda(pg.valor)}</span>} em {dataCurta(pg.pago_em)} · {FORMAS.find((f) => f.valor === pg.forma)?.rotulo ?? pg.forma}
+                            {pg.arquivo_id && <span class="fraco"> · com comprovante</span>}
                             {Number(pg.encargos ?? 0) > 0 && <span class="fraco"> · {moeda(Number(pg.valor) - Number(pg.encargos))} da conta + <span class="num">{moeda(pg.encargos!)}</span> de juros/encargos</span>}
                             <span class="fraco"> · {ORIGEM[pg.origem] ?? pg.origem}{pg.conciliacao === 'automatica' ? ' (conciliado automaticamente)' : ''}</span>
                             {pg.estornado_em && <span class="fraco"> · estornado: {pg.estorno_motivo}</span>}

@@ -7,7 +7,9 @@ import { Botao } from '../../ui/base';
 import type { ItemDetalhe } from '../../lib/tipos/financeiro';
 
 export interface AjusteForm { descricao: string; valor: string }
-export interface ItemForm { descricao: string; base: string; observacao: string; acrescimos: AjusteForm[]; descontos: AjusteForm[] }
+/** `id`: item que já existe (0050: volta ao backend para ser atualizado no lugar); `pago`: centavos já pagos a esta
+ *  pessoa — não sai do detalhamento nem fica com total abaixo disso. */
+export interface ItemForm { id?: string; pago?: number; descricao: string; base: string; observacao: string; acrescimos: AjusteForm[]; descontos: AjusteForm[] }
 export type ModoTotal = 'automatico' | 'informado';
 
 const brl = (v: string | number) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -27,6 +29,7 @@ export const totalItens = (itens: ItemForm[]) => itens.reduce((s, i) => s + tota
 /** Itens vindos do backend → formulário. */
 export function paraForm(itens: ItemDetalhe[] | undefined | null): ItemForm[] {
   return (itens ?? []).map((i) => ({
+    id: i.id, pago: i.pago ? Math.round(Number(i.pago) * 100) : 0,
     descricao: i.descricao, base: brl(i.valor_base), observacao: i.observacao ?? '',
     acrescimos: (i.acrescimos ?? []).map((a) => ({ descricao: a.descricao, valor: brl(a.valor) })),
     descontos: (i.descontos ?? []).map((a) => ({ descricao: a.descricao, valor: brl(a.valor) })),
@@ -47,7 +50,8 @@ export function paraApi(itens: ItemForm[]): { itens: ItemDetalhe[]; erro: string
     const descontos = aj(i.descontos);
     if ([...acrescimos, ...descontos].some((a) => Number(a.valor) <= 0)) return { itens: [], erro: `${i.descricao}: acréscimo e desconto maiores que zero.` };
     if (totalItem(i) < 0) return { itens: [], erro: `${i.descricao}: total negativo.` };
-    saida.push({ descricao: i.descricao.trim(), valor_base: deCentavos(base), observacao: i.observacao.trim() || null, acrescimos, descontos });
+    if (i.pago && totalItem(i) < i.pago) return { itens: [], erro: `${i.descricao}: o total fica abaixo do que já foi pago para esta pessoa (${moeda(deCentavos(i.pago))}). Estorne o pagamento antes.` };
+    saida.push({ ...(i.id ? { id: i.id } : {}), descricao: i.descricao.trim(), valor_base: deCentavos(base), observacao: i.observacao.trim() || null, acrescimos, descontos });
   }
   return { itens: saida, erro: null };
 }
@@ -66,8 +70,9 @@ export function EditorItens({ itens, aoMudar, semAjustes = false }: { itens: Ite
           <div class="fin-item__linha">
             <input class="entrada" aria-label={`Descrição do item ${n + 1}`} placeholder="Descrição ou nome" maxLength={200} value={i.descricao} onInput={(e) => mudar(n, { descricao: e.currentTarget.value })} />
             <input class="entrada num fin-item__valor" aria-label={`Valor base de ${i.descricao || `item ${n + 1}`}`} inputMode="decimal" placeholder="0,00" value={i.base} onInput={(e) => mudar(n, { base: e.currentTarget.value })} />
-            <Botao tamanho="p" variante="fantasma" so_icone aria-label={`Remover ${i.descricao || `item ${n + 1}`}`} icone={<Trash2 aria-hidden="true" />} onClick={() => aoMudar(itens.filter((_, k) => k !== n))} />
+            <Botao tamanho="p" variante="fantasma" so_icone aria-label={i.pago ? `${i.descricao} já recebeu: não sai do detalhamento` : `Remover ${i.descricao || `item ${n + 1}`}`} title={i.pago ? 'Já recebeu: não sai do detalhamento' : undefined} disabled={!!i.pago} icone={<Trash2 aria-hidden="true" />} onClick={() => aoMudar(itens.filter((_, k) => k !== n))} />
           </div>
+          {!!i.pago && <span class="fraco fin-item__pago">Já recebeu {moeda(deCentavos(i.pago))}</span>}
           {!semAjustes && (['acrescimos', 'descontos'] as const).map((tipo) => i[tipo].map((a, k) => (
             <div key={`${tipo}${k}`} class="fin-item__linha fin-item__ajuste">
               <span class="fraco" aria-hidden="true">{tipo === 'acrescimos' ? '+' : '−'}</span>

@@ -868,15 +868,44 @@ const conferirVersao = (atual: number, enviada: unknown) => {
   if (typeof enviada === 'number' && enviada !== atual) throw new ErroDemo(409, 'conflito_versao', 'Alguém alterou isto antes de você.', { versao: atual });
 };
 /** 0034/06-12: itens como o backend (total = base + acréscimos − descontos; ajuste exige o motivo). */
-function itensDemo(lista: ItemDetalhe[] | null | undefined): ItemDetalhe[] {
+function itensDemo(lista: ItemDetalhe[] | null | undefined, atual?: Despesa): ItemDetalhe[] {
+  // 0050: item com id é o mesmo item (os pagamentos por pessoa seguem ligados); quem já recebeu não sai.
+  const pagos = atual ? pagosPorItem(atual) : new Map<string, number>();
+  const ids = new Set((lista ?? []).map((i) => i.id).filter(Boolean));
+  const presos = (atual?.itens ?? []).filter((i) => i.id && !ids.has(i.id) && atual!.parcelas.some((p) => p.pagamentos.some((pg) => pg.item_id === i.id)));
+  if (presos.length) throw new ErroDemo(409, 'item_com_pagamento', `${presos.map((i) => i.descricao).join(', ')}: já tem pagamento registrado e não pode sair do detalhamento.`);
   return (lista ?? []).map((i, n) => {
+    if (i.id && !atual?.itens?.some((x) => x.id === i.id)) throw new ErroDemo(422, 'item_invalido', `Item ${n + 1}: não é desta despesa.`);
     const aj = [...(i.acrescimos ?? []), ...(i.descontos ?? [])];
     if (!i.descricao?.trim()) throw new ErroDemo(422, 'regra_violada', `Item ${n + 1}: informe a descrição.`, { itens: 'Descrição.' });
     if (aj.some((a) => !a.descricao?.trim())) throw new ErroDemo(422, 'ajuste_sem_motivo', `Item ${n + 1} (${i.descricao}): informe o motivo de cada acréscimo e desconto.`, { itens: 'Motivo.' });
     const soma = (l?: { valor: string }[]) => (l ?? []).reduce((t, a) => t + Number(a.valor), 0);
     const total = Number(i.valor_base) + soma(i.acrescimos) - soma(i.descontos);
     if (total < 0) throw new ErroDemo(422, 'regra_violada', `Item ${n + 1} (${i.descricao}): total negativo.`, { itens: 'Total negativo.' });
-    return { descricao: i.descricao.trim(), valor_base: d2(Number(i.valor_base)), observacao: i.observacao ?? null, acrescimos: i.acrescimos ?? [], descontos: i.descontos ?? [], total: d2(total) };
+    if (i.id && total < (pagos.get(i.id) ?? 0) - 0.005) throw new ErroDemo(422, 'item_abaixo_do_pago', `${i.descricao}: o novo total fica abaixo do que já foi pago para ele. Estorne o pagamento antes.`);
+    return { id: i.id ?? id(), descricao: i.descricao.trim(), valor_base: d2(Number(i.valor_base)), observacao: i.observacao ?? null, acrescimos: i.acrescimos ?? [], descontos: i.descontos ?? [], total: d2(total) };
+  });
+}
+/** 0050: pago por pessoa (pagamentos vivos, sem encargos). */
+function pagosPorItem(d: Despesa): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const p of d.parcelas) for (const pg of p.pagamentos) if (pg.item_id && !pg.estornado_em) m.set(pg.item_id, (m.get(pg.item_id) ?? 0) + Number(pg.valor) - Number(pg.encargos ?? 0));
+  return m;
+}
+/** 0050: situação de cada pessoa, como o backend (detalhamento.situacao_dos_itens). */
+function itensComSituacao(d: Despesa): ItemDetalhe[] | undefined {
+  if (!d.itens?.length) return d.itens;
+  for (const i of d.itens) i.id ??= id();      // itens semeados sem id ganham um (fixo daqui em diante)
+  const vivos = d.parcelas.flatMap((p) => p.pagamentos).filter((pg) => !pg.estornado_em);
+  const vivas = d.parcelas.filter((p) => p.situacao !== 'cancelada');
+  const quitada = vivas.length > 0 && vivas.every((p) => p.situacao === 'paga');
+  const agrupado = vivos.some((pg) => !pg.item_id);
+  const pagos = pagosPorItem(d);
+  return d.itens.map((i) => {
+    const pago = pagos.get(i.id!) ?? 0;
+    const total = Number(i.total);
+    const [situacao, saldo] = pago >= total - 0.005 ? ['pago', 0] as const : quitada ? ['pago_agrupado', 0] as const : agrupado ? ['agrupado', null] as const : [pago > 0 ? 'parcial' : 'pendente', total - pago] as const;
+    return { ...i, pago: d2(pago), saldo: saldo === null ? null : d2(saldo), situacao, pagamentos: vivos.filter((pg) => pg.item_id === i.id).map((pg) => ({ id: pg.id, valor: pg.valor, encargos: pg.encargos ?? '0.00', pago_em: pg.pago_em, forma: pg.forma, arquivo_id: pg.arquivo_id, identificador_transacao: pg.identificador_transacao })) };
   });
 }
 const somaItens = (l: ItemDetalhe[]) => l.reduce((t, i) => t + Number(i.total), 0);
@@ -896,7 +925,7 @@ function recalcularParcela(p: ParcelaSaida) {
   p.saldo = d2(Math.max(0, Number(p.valor) - pago));
   p.situacao = Number(p.saldo) < 0.005 ? 'paga' : 'aberta';
 }
-function pagarParcela(parcelaId: string, valor: number, pago_em: string, forma: FormaPagamento, origem: string, ident: string | null = null, encargos = 0) {
+function pagarParcela(parcelaId: string, valor: number, pago_em: string, forma: FormaPagamento, origem: string, ident: string | null = null, encargos = 0, itemId: string | null = null) {
   const d = E.despesas.find((x) => x.parcelas.some((p) => p.id === parcelaId));
   if (!d) throw new ErroDemo(404, 'nao_encontrado', 'Conta não encontrada.');
   const p = d.parcelas.find((x) => x.id === parcelaId)!;
@@ -905,6 +934,19 @@ function pagarParcela(parcelaId: string, valor: number, pago_em: string, forma: 
   // 0042: `valor` = o que saiu; só `valor − encargos` quita a conta. Acima do saldo sem encargos: recusado.
   if (encargos < 0 || encargos >= valor) throw new ErroDemo(422, 'encargos_invalidos', 'Os juros e encargos precisam ser menores que o valor pago.');
   const principal = valor - encargos;
+  // 0050: por pessoa × agrupado, como o backend (contas._conferir_pessoa): ninguém recebe duas vezes.
+  if (d.itens?.length) {
+    const vivos = d.parcelas.flatMap((x) => x.pagamentos).filter((pg) => !pg.estornado_em);
+    if (itemId) {
+      const item = d.itens.find((i) => i.id === itemId);
+      if (!item) throw new ErroDemo(422, 'item_invalido', 'Esta pessoa não está no detalhamento desta conta.');
+      if (vivos.some((pg) => !pg.item_id)) throw new ErroDemo(409, 'pessoa_com_agrupado', 'Esta conta já tem pagamento agrupado (sem dizer quem recebeu): os próximos pagamentos seguem agrupados, ou estorne o agrupado e registre por pessoa.');
+      const falta = Number(item.total) - (pagosPorItem(d).get(itemId) ?? 0);
+      if (principal > falta + 0.005) throw new ErroDemo(422, 'pagamento_excede_item', `${item.descricao}: o pagamento (R$ ${d2(principal)}) passa do que falta para esta pessoa (R$ ${d2(falta)}).`);
+    } else if (vivos.some((pg) => pg.item_id) && Math.abs(principal - Number(p.saldo)) > 0.005) {
+      throw new ErroDemo(422, 'agrupado_parcial_com_pessoas', `Esta conta já tem pagamentos por pessoa: registre o próximo também por pessoa, ou um pagamento agrupado que quite todo o restante (R$ ${p.saldo}).`);
+    }
+  } else if (itemId) throw new ErroDemo(422, 'item_invalido', 'Esta despesa não tem detalhamento.');
   if (d.valor_a_confirmar && !d.itens?.length) {
     // Conta variável: o valor real paga e fixa a conta do mês (a recorrência não muda).
     p.valor = d2(principal);
@@ -912,7 +954,7 @@ function pagarParcela(parcelaId: string, valor: number, pago_em: string, forma: 
     d.valor_a_confirmar = false;
     d.valor_confirmado_em = agora();
   } else if (principal > Number(p.saldo) + 0.005) throw new ErroDemo(422, 'pagamento_excede_saldo', `O pagamento passa do saldo da parcela (R$ ${p.saldo}). Se a diferença for juros, multa ou encargos, informe-a separadamente.`);
-  const pg: PagamentoSaida = { id: id(), valor: d2(valor), encargos: d2(encargos), pago_em, forma, identificador_transacao: ident, arquivo_id: null, origem, conciliacao: 'manual', registrado_por: 'Usuário (demo)', criado_em: agora(), estornado_em: null, estorno_motivo: null };
+  const pg: PagamentoSaida = { id: id(), valor: d2(valor), encargos: d2(encargos), pago_em, forma, identificador_transacao: ident, arquivo_id: null, origem, conciliacao: 'manual', registrado_por: 'Usuário (demo)', criado_em: agora(), estornado_em: null, estorno_motivo: null, item_id: itemId };
   p.pagamentos.push(pg);
   recalcularParcela(p);
   d.historico.push({ em: agora(), acao: 'pagar', ator: 'Usuário (demo)', ator_tipo: 'usuario', dados: { valor: pg.valor } });
@@ -1132,14 +1174,14 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     const d = achaDespesa(params[0]);
     const g = AGR.find((x) => x.despesas.some((y) => y.despesa_id === d.id));
     const a = g ? saidaAgrupamento(g, false) : null;
-    return { ...d, ...valoresDemo(d), agrupamento: a ? { id: a.id, titulo: a.titulo, quantidade: a.quantidade, total: a.total } : null };
+    return { ...d, itens: itensComSituacao(d), ...valoresDemo(d), agrupamento: a ? { id: a.id, titulo: a.titulo, quantidade: a.quantidade, total: a.total } : null };
   }],
   ['PATCH', R(`financeiro/despesas/${UUID}`), GERENCIA, async ({ params, corpo }) => {
     const d = achaDespesa(params[0]);
     const c = await corpo<{ versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string; itens?: ItemDetalhe[] | null; confirmar_valor?: boolean }>();
     conferirVersao(d.versao, c.versao);
     // 0034/0049: com detalhamento o valor é a soma dos itens; confirmar o valor marca o real da competência.
-    const novosItens = c.itens ? itensDemo(c.itens) : null;
+    const novosItens = c.itens ? itensDemo(c.itens, d) : null;
     if (novosItens?.length) c.valor = d2(somaItens(novosItens));
     else if (c.valor && Number(c.valor) !== Number(d.valor) && d.itens?.length && !novosItens) throw new ErroDemo(422, 'valor_pelo_detalhamento', 'Esta despesa tem detalhamento: ajuste os itens (o total acompanha a soma) ou remova o detalhamento.', { valor: 'Pelos itens.' });
     // Como o backend: motivo só na correção financeira (valor de despesa com pagamento); descrição, categoria e
@@ -1164,7 +1206,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     if (c.confirmar_valor) { d.valor_confirmado_em = agora(); d.valor_a_confirmar = false; } else if (valorMudou) d.valor_confirmado_em = null;
     d.versao++;
     d.historico.push({ em: agora(), acao: 'corrigir', ator: 'Usuário (demo)', ator_tipo: 'usuario', dados: { antes, motivo: c.motivo } });
-    return { ...d, ...valoresDemo(d) };
+    return { ...d, itens: itensComSituacao(d), ...valoresDemo(d) };
   }],
   ['POST', R(`financeiro/despesas/${UUID}/confirmar`), GERENCIA, async ({ params, corpo }) => {
     const d = achaDespesa(params[0]);
@@ -1395,11 +1437,11 @@ export const ROTAS_FINANCEIRO: Rota[] = [
   }],
   ['POST', R(`financeiro/parcelas/${UUID}/pagamentos`), GERENCIA, async ({ params, corpo }) => {
     montar();
-    const e = await corpo<{ pago_em: string; forma: FormaPagamento; valor: string; encargos?: string | null; identificador_transacao?: string | null; arquivo_id?: string | null; conta_pagadora_id?: string | null }>();
+    const e = await corpo<{ pago_em: string; forma: FormaPagamento; valor: string; encargos?: string | null; identificador_transacao?: string | null; arquivo_id?: string | null; conta_pagadora_id?: string | null; item_id?: string | null }>();
     if (!e.valor || Number(e.valor) <= 0) throw new ErroDemo(422, 'regra_violada', 'Informe o valor.');
     if (e.pago_em > hojeFortaleza()) throw new ErroDemo(422, 'data_futura', 'A data do pagamento não pode ser no futuro.');
     exigirArquivoLivre([e.arquivo_id], E.despesas.find((d) => d.parcelas.some((p) => p.id === params[0]))?.id);
-    const { p, pg } = pagarParcela(params[0], Number(e.valor), e.pago_em, e.forma, 'painel', e.identificador_transacao ?? null, Number(e.encargos ?? 0));
+    const { p, pg } = pagarParcela(params[0], Number(e.valor), e.pago_em, e.forma, 'painel', e.identificador_transacao ?? null, Number(e.encargos ?? 0), e.item_id ?? null);
     pg.arquivo_id = e.arquivo_id ?? null;
     if (e.conta_pagadora_id) { montarPagadores(); definirPagadorDemo(pg.id, e.conta_pagadora_id, true); }
     return resposta(201, p);

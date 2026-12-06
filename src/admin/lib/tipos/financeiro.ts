@@ -158,6 +158,8 @@ export interface PagamentoSaida {
   criado_em: Instante;
   estornado_em: Instante | null;
   estorno_motivo: string | null;
+  /** 0050: item do detalhamento (pessoa) pago; null/ausente = pagamento agrupado. */
+  item_id?: Uuid | null;
 }
 
 /** POST /despesas/{id}/parcelar (17/11): `pago_em` preenchido = a parcela já foi paga nessa data. */
@@ -225,7 +227,12 @@ export interface DespesaSaida {
 }
 
 /** 0034: item do detalhamento (total = base + acréscimos − descontos). */
+/** 0050: situação de quem recebeu. `agrupado` = há pagamento agrupado parcial (sem divisão: saldo da pessoa
+ *  indeterminado); `pago_agrupado` = quitado pelo pagamento agrupado do restante. */
+export type SituacaoItem = 'pendente' | 'parcial' | 'pago' | 'pago_agrupado' | 'agrupado';
 export interface ItemDetalhe {
+  /** 0050: id do item (leitura; na edição volta para o item ser atualizado no lugar). Sem id = item novo. */
+  id?: Uuid;
   descricao: string;
   valor_base: Dec;
   observacao?: string | null;
@@ -233,6 +240,11 @@ export interface ItemDetalhe {
   descontos?: { descricao: string; valor: Dec }[];
   /** Só na leitura. */
   total?: Dec;
+  /** 0050 (só leitura): pago para esta pessoa, o que falta e os pagamentos dela. Backend antigo: ausentes. */
+  pago?: Dec;
+  saldo?: Dec | null;
+  situacao?: SituacaoItem;
+  pagamentos?: { id: Uuid; valor: Dec; encargos: Dec; pago_em: Data; forma: FormaPagamento; arquivo_id: Uuid | null; identificador_transacao: string | null }[];
 }
 /** 0034: edição genérica (PATCH /despesas/{id}). */
 export interface DespesaCorrecao {
@@ -282,6 +294,8 @@ export interface PagamentoEntrada {
   arquivo_id?: Uuid | null;
   /** 0029: conta que pagou (o painel sugere a conta padrão). */
   conta_pagadora_id?: Uuid | null;
+  /** 0050: a pessoa (item do detalhamento) paga; sem ela, pagamento agrupado. */
+  item_id?: Uuid | null;
 }
 
 export type GrupoCategoria = 'compras_estoque' | 'pessoal' | 'ocupacao' | 'operacional' | 'marketing' | 'impostos' | 'financeiro' | 'investimento' | 'retirada' | 'repasse' | 'pendente';

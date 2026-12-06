@@ -60,7 +60,7 @@ test('ajustar itens da competência: desconto com motivo, item novo, total e sal
   await expect(detalhe.getByText('Davi')).toBeVisible();
 
   // Pagamento parcial a partir da gaveta.
-  await detalhe.getByRole('button', { name: 'Pagar' }).click();
+  await detalhe.getByRole('button', { name: 'Pagar', exact: true }).click();
   const pagar = page.getByRole('dialog', { name: 'Registrar pagamento' });
   await pagar.getByLabel('Valor pago').fill('4.000,00');
   await pagar.getByRole('button', { name: 'Registrar pagamento parcial' }).click();
@@ -80,4 +80,47 @@ test('conta recorrente a confirmar: confirmar o valor real antes de pagar', asyn
   await page.getByRole('dialog', { name: /como o valor real/ }).getByRole('button', { name: 'Confirmar valor' }).click();
   await expect(valores).not.toContainText('a confirmar');
   await expect(detalhe.getByRole('button', { name: 'Confirmar valor' })).toHaveCount(0);
+});
+
+test('pagamento por pessoa na mesma folha: quem recebeu, saldo de cada um, sem tirar quem já recebeu; o resto num agrupado', async ({ page }) => {
+  const nome = `Folha por pessoa ${Date.now()}`;
+  const detalhe = await novaFolha(page, nome);
+  const pessoa = (n: string) => detalhe.locator('dd').filter({ has: page.getByRole('button', { name: `Pagar ${n}` }) });
+
+  // Ana recebe tudo, com o identificador do PIX.
+  await detalhe.getByRole('button', { name: 'Pagar Ana' }).click();
+  let pagar = page.getByRole('dialog', { name: 'Registrar pagamento' });
+  await expect(pagar.getByLabel('Quem foi pago')).toHaveValue(/.+/);
+  await expect(pagar.getByLabel('Valor pago')).toHaveValue('3.000,00');
+  await pagar.getByLabel('Identificador da transação').fill('E2E-ANA-DEMO');
+  await pagar.getByRole('button', { name: 'Registrar pagamento', exact: true }).click();
+  await expect(pagar).toHaveCount(0);
+  await expect(detalhe.getByText('Pago R$ 3.000,00', { exact: true })).toBeVisible();
+  await expect(detalhe.getByRole('button', { name: 'Pagar Ana' })).toHaveCount(0);
+  await expect(detalhe.locator('.fin-pagamento').filter({ hasText: 'Ana ·' })).toHaveCount(1);
+
+  // Bruno recebe uma parte.
+  await detalhe.getByRole('button', { name: 'Pagar Bruno' }).click();
+  pagar = page.getByRole('dialog', { name: 'Registrar pagamento' });
+  await pagar.getByLabel('Valor pago').fill('1.000,00');
+  await pagar.getByRole('button', { name: 'Registrar pagamento parcial' }).click();
+  await expect(pagar).toHaveCount(0);
+  await expect(pessoa('Bruno')).toContainText('Pago R$ 1.000,00 · falta R$ 1.500,00');
+
+  // Ajustar itens: quem já recebeu não sai (o botão de remover fica desligado).
+  await detalhe.getByRole('button', { name: 'Ajustar itens' }).click();
+  const form = detalhe.getByRole('form', { name: 'Ajustar itens' });
+  await expect(form.getByRole('button', { name: 'Ana já recebeu: não sai do detalhamento' })).toBeDisabled();
+  await expect(form.getByText('Já recebeu R$ 3.000,00')).toBeVisible();
+  await form.getByRole('button', { name: 'Voltar' }).click();
+
+  // O restante (Bruno e Carla) numa transferência só.
+  await detalhe.getByRole('button', { name: 'Pagar', exact: true }).click();
+  pagar = page.getByRole('dialog', { name: 'Registrar pagamento' });
+  await expect(pagar.getByLabel('Quem foi pago')).toHaveValue('');
+  await expect(pagar.getByLabel('Valor pago')).toHaveValue('3.721,00');
+  await pagar.getByRole('button', { name: 'Registrar pagamento', exact: true }).click();
+  await expect(pagar).toHaveCount(0);
+  await expect(detalhe.getByText('Pago no pagamento agrupado')).toHaveCount(2);
+  await expect(detalhe.getByRole('region', { name: 'Valores da competência' }).locator('div').filter({ hasText: /^Saldo/ })).toContainText('0,00');
 });

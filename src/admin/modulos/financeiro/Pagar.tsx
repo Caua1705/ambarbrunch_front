@@ -2,6 +2,8 @@
 // Conta fixa de valor variável: paga-se o valor REAL do mês; a conta fixa (recorrência) não muda.
 // Juros/multa/encargos (0042): a pessoa informa SEPARADO o valor da conta quitado e os encargos; vai `valor` = total
 // que saiu e `encargos`. Valor acima do saldo sem encargos continua bloqueado (aqui e no backend): nada é presumido.
+// Despesa com detalhamento (0050): "Quem foi pago" — uma pessoa (o pagamento fica ligado ao item) ou todos, num pagamento
+// agrupado (uma transferência só). O backend recusa pagar alguém duas vezes; aqui só se adianta o aviso.
 import { useEffect, useState } from 'preact/hooks';
 import { Check, Info } from 'lucide-preact';
 import { financeiro } from '../../lib/api/financeiro';
@@ -22,8 +24,18 @@ export interface ContaParaPagar {
   valor_pago: string;
   saldo: string;
   valor_a_confirmar: boolean;
+  /** 0050: pessoas do detalhamento (conta detalhada de parcela única). Ausente = sem escolha de pessoa. */
+  pessoas?: { id: string; descricao: string; saldo: string | null }[];
+  /** A pessoa já escolhida (botão "Pagar" da linha dela). */
+  pessoa?: string;
+  /** Há pagamento agrupado vivo (sem divisão): pagar por pessoa fica bloqueado. */
+  comAgrupado?: boolean;
+  /** Há pagamentos por pessoa: o agrupado só quita o restante. */
+  comPorPessoa?: boolean;
 }
 
+/** O menor de dois valores em texto (o que falta para a pessoa nunca passa do saldo da conta). */
+const minimo = (a: string | null, b: string) => (a === null ? b : Number(a) < Number(b) ? a : b);
 const brl = (v: string | null) => (v === null ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 export function Pagar({ conta, aoFechar }: { conta: ContaParaPagar | null; aoFechar: () => void }) {
@@ -41,11 +53,15 @@ export function Pagar({ conta, aoFechar }: { conta: ContaParaPagar | null; aoFec
   // 0029: quem pagou. Começa na conta padrão (a empresarial do Âmbar); conta pessoal só quando foi assim.
   const contas = useContasPagadoras();
   const [pagador, setPagador] = useState('');
+  const [pessoa, setPessoa] = useState('');
+  const escolhida = conta?.pessoas?.find((p) => p.id === pessoa) ?? null;
 
   useEffect(() => {
     if (!conta) return;
     setPagador(contas.dados?.padrao_id ?? '');
-    setValor(conta.valor_a_confirmar ? '' : brl(conta.saldo));
+    const inicial = conta.pessoas?.find((p) => p.id === conta.pessoa);
+    setPessoa(inicial?.id ?? '');
+    setValor(conta.valor_a_confirmar ? '' : brl(inicial ? minimo(inicial.saldo, conta.saldo) : conta.saldo));
     setComEncargos(false);
     setEncargos('');
     setData(hojeISO());
@@ -53,7 +69,7 @@ export function Pagar({ conta, aoFechar }: { conta: ContaParaPagar | null; aoFec
     setIdent('');
     setArquivo(null);
     setErro(null);
-  }, [conta?.parcela_id]);
+  }, [conta]);
   useEffect(() => {
     if (conta && contas.dados?.padrao_id) setPagador((atual) => atual || contas.dados!.padrao_id!);
   }, [conta?.parcela_id, contas.dados?.padrao_id]);
@@ -61,7 +77,9 @@ export function Pagar({ conta, aoFechar }: { conta: ContaParaPagar | null; aoFec
   if (!conta) return <Gaveta aberta={false} aoFechar={aoFechar} titulo="">{null}</Gaveta>;
   const v = paraDecimal(valor);
   const enc = comEncargos ? paraDecimal(encargos) : null;
-  const saldo = num(conta.saldo) ?? 0;
+  // Com uma pessoa escolhida, o "em aberto" é o que falta para ela.
+  const saldo = escolhida ? Number(minimo(escolhida.saldo, conta.saldo)) : num(conta.saldo) ?? 0;
+  const agrupadoParcial = !escolhida && !!conta.comPorPessoa;
   const parcial = !conta.valor_a_confirmar && v !== null && Number(v) < saldo - 0.004;
   const acima = !conta.valor_a_confirmar && v !== null && Number(v) > saldo + 0.004;
   const excedente = acima ? Number(v) - saldo : 0;
@@ -92,6 +110,7 @@ export function Pagar({ conta, aoFechar }: { conta: ContaParaPagar | null; aoFec
   async function pagar(e: Event) {
     e.preventDefault();
     if (!v || Number(v) <= 0) return setErro(new ErroApi('validacao', 'Informe o valor pago.', 0, null, { valor: 'Informe o valor pago.' }));
+    if (agrupadoParcial && parcial) return setErro(new ErroApi('validacao', `Esta conta já tem pagamentos por pessoa: escolha quem foi pago, ou registre um pagamento de todos que quite o restante (${moeda(conta!.saldo)}).`, 0, null, { valor: 'Escolha a pessoa ou quite o restante.' }));
     if (acima) {
       const msg = comEncargos
         ? `O valor da conta quitado passa do saldo (${moeda(conta!.saldo)}). Informe só o valor da conta; o resto vai em juros/encargos.`
@@ -106,9 +125,10 @@ export function Pagar({ conta, aoFechar }: { conta: ContaParaPagar | null; aoFec
       await financeiro.pagar(conta!.parcela_id, {
         pago_em: data, forma, valor: comJuros ? total!.toFixed(2) : v, encargos: comJuros ? enc : null,
         identificador_transacao: ident.trim() || null, arquivo_id: arquivo?.id ?? null, conta_pagadora_id: pagador || null,
+        ...(escolhida ? { item_id: escolhida.id } : {}),
       });
       atualizarFinanceiro();
-      avisar(comJuros ? `Pagamento de ${moeda(total)} registrado (${moeda(enc)} de juros/encargos).` : parcial ? 'Pagamento parcial registrado.' : 'Pagamento registrado.', 'ok');
+      avisar(escolhida ? `Pagamento de ${escolhida.descricao} registrado.` : comJuros ? `Pagamento de ${moeda(total)} registrado (${moeda(enc)} de juros/encargos).` : parcial ? 'Pagamento parcial registrado.' : 'Pagamento registrado.', 'ok');
       aoFechar();
     } catch (err) {
       const x = err instanceof ErroApi ? err : new ErroApi('servidor', 'Não foi possível registrar.');
@@ -139,7 +159,7 @@ export function Pagar({ conta, aoFechar }: { conta: ContaParaPagar | null; aoFec
         <div class="fin-valores">
           <div><span>{conta.valor_a_confirmar ? 'Previsto' : 'Valor da conta'}</span><strong class="num">{moeda(conta.valor)}</strong></div>
           <div><span>Já pago</span><strong class="num">{moeda(conta.valor_pago)}</strong></div>
-          <div><span>Em aberto</span><strong class="num">{conta.valor_a_confirmar ? '—' : moeda(conta.saldo)}</strong></div>
+          <div><span>{escolhida ? `Falta para ${escolhida.descricao}` : 'Em aberto'}</span><strong class="num">{conta.valor_a_confirmar ? '—' : moeda(saldo.toFixed(2))}</strong></div>
           <div><span>Vencimento</span><strong>{dataCurta(conta.vencimento, { ano: true })}</strong></div>
         </div>
         {conta.valor_a_confirmar && (
@@ -148,6 +168,16 @@ export function Pagar({ conta, aoFechar }: { conta: ContaParaPagar | null; aoFec
           </Aviso>
         )}
         {erro && <Aviso tom="perigo" icone={<Info aria-hidden="true" />}>{erro.message}</Aviso>}
+        {conta.pessoas && (
+          <Campo rotulo="Quem foi pago" ajuda={conta.comAgrupado ? 'Já há um pagamento agrupado (sem dizer quem recebeu): os próximos seguem agrupados. Para registrar por pessoa, estorne o agrupado.' : conta.comPorPessoa && !escolhida ? `Todos: um pagamento só que quita o restante (${moeda(conta.saldo)}).` : undefined}>
+            {(id, d) => (
+              <select id={id} class="selecao" aria-describedby={d} value={pessoa} onChange={(e) => { const p = conta.pessoas!.find((x) => x.id === e.currentTarget.value); setPessoa(p?.id ?? ''); setValor(brl(p ? minimo(p.saldo, conta.saldo) : conta.saldo)); setErro(null); }}>
+                <option value="">Todos — pagamento agrupado (uma transferência)</option>
+                {!conta.comAgrupado && conta.pessoas!.filter((p) => p.saldo !== null && Number(p.saldo) > 0).map((p) => <option key={p.id} value={p.id}>{p.descricao} — falta {moeda(p.saldo)}</option>)}
+              </select>
+            )}
+          </Campo>
+        )}
         <div class="grade-campos">
           <Campo
             rotulo={comEncargos ? (conta.valor_a_confirmar ? 'Valor real da conta' : 'Valor da conta quitado') : conta.valor_a_confirmar ? 'Valor real pago' : 'Valor pago'}
@@ -183,7 +213,7 @@ export function Pagar({ conta, aoFechar }: { conta: ContaParaPagar | null; aoFec
             {(id, d) => <input id={id} class="entrada" autocomplete="off" aria-describedby={d} value={ident} maxLength={120} onInput={(e) => setIdent(e.currentTarget.value)} />}
           </Campo>
         </div>
-        {parcial && <p class="campo__ajuda" style={{ color: 'var(--atencao)' }}>Pagamento parcial: ficam {moeda(saldo - Number(v))} em aberto nesta conta.</p>}
+        {parcial && <p class="campo__ajuda" style={{ color: 'var(--atencao)' }}>Pagamento parcial: ficam {moeda(saldo - Number(v))} em aberto {escolhida ? `para ${escolhida.descricao}` : 'nesta conta'}.</p>}
         {acima && !comEncargos && (
           <Aviso tom="atencao" icone={<Info aria-hidden="true" />}>
             <span>O valor passa do saldo da conta em <strong class="num">{moeda(excedente)}</strong>. Se a diferença foi juros, multa ou encargos, separe-a: a conta fica quitada por {moeda(conta.saldo)} e o pagamento registra o total.</span>{' '}
