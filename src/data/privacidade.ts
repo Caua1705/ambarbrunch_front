@@ -22,9 +22,13 @@ type Texto = string | Revisar | Pendente;
 export interface Secao { id: string; titulo: string; itens: Texto[] }
 
 export const privacidade = {
-  // aprovada pelo responsável pela GIARDIN CAFE BISTRO E BAR LTDA em 29/10/2026 (registro dele, não parecer jurídico)
-  aprovada: true,
-  versao: 'Versão 2026-11-v1' as string | Pendente,
+  // 2026-11-v1 aprovada pelo responsável pela GIARDIN CAFE BISTRO E BAR LTDA em 29/10/2026 (registro dele, não parecer
+  // jurídico). 2026-12-v1 (06/12/2026): origem da visita guardada com a reserva (backend 0047, src/lib/medicao/utm.ts) —
+  // AGUARDA a aprovação do responsável. Aprovado o texto: `aprovada: true` aqui, publicar o site e, no mesmo momento,
+  // `app.cli aprovar-privacidade --unidade ambar_cafe --versao 2026-12-v1` (a versão que vai em cada aceite).
+  // Não publicar o site com a atribuição antes disso.
+  aprovada: false,
+  versao: 'Versão 2026-12-v1' as string | Pendente,
   secoes: [
     {
       id: 'controlador', titulo: 'Quem é o responsável pelos seus dados',
@@ -42,6 +46,9 @@ export const privacidade = {
       itens: [
         'Para registrar uma reserva pelo site, pedimos nome e telefone (WhatsApp); o e-mail, quando você informa; e, se você quiser, observações. Também guardamos o ambiente, a data, o horário e o número de pessoas.',
         'Guardamos o registro do seu aceite: data e hora, a versão deste texto e códigos derivados do endereço IP e do navegador. O IP e o navegador não ficam guardados em claro.',
+        // 06/12/2026 (backend 0047, reservas_atribuicao): o que src/lib/medicao/utm.ts guarda na aba e manda com a reserva.
+        revisar('Junto com a reserva, guardamos de onde veio a sua visita ao site: a página por onde você entrou, o site que indicou o nosso (só o domínio, sem o endereço completo), o momento da chegada e, se você veio por um link de campanha ou anúncio, os parâmetros desse link (utm_ e os códigos da campanha, do conjunto e do anúncio). O identificador de clique de anúncio (como gclid ou fbclid) só é enviado com a reserva se você aceitou a publicidade no aviso de cookies; sem esse aceite, ele não é enviado. Esses dados não vão ao Google, à Microsoft nem à Meta.',
+          'atribuição de reservas a canais e campanhas, mudança de 06/12/2026: conferir e aprovar o texto (versão 2026-12-v1)'),
         'Escreva nas observações só o necessário para a sua visita (por exemplo, uma restrição alimentar ou cadeirinha).',
       ],
     },
@@ -50,6 +57,7 @@ export const privacidade = {
       itens: [
         'Para registrar, confirmar, alterar ou cancelar a reserva e preparar o atendimento no café.',
         'Para falar com você sobre essa reserva.',
+        'Para saber quais canais e campanhas trazem reservas, com a origem da visita guardada junto da reserva.',
         'Pelo WhatsApp oficial do Âmbar, você recebe mensagens só sobre a sua reserva: o aviso de que ela foi registrada e lembretes antes do horário. O lembrete da véspera traz os botões “confirmar presença” e “cancelar reserva”; o lembrete mais próximo leva a localização do café. Se responder a essas mensagens, a resposta fica registrada para a equipe atender.',
         'A equipe do café recebe, num grupo interno de WhatsApp, um aviso curto de cada reserva nova e, todo dia às 6h, a agenda das reservas do dia. Esses avisos levam primeiro nome, data, horário, ambiente, número de pessoas e, se houver, o começo das observações. Alterações e cancelamentos de reservas não geram aviso no grupo.',
         'O telefone não vai nesses avisos. A equipe só o vê no grupo quando a mensagem para você não puder ser entregue e for preciso falar com você diretamente, ou quando você escrever para o WhatsApp oficial do Âmbar: aí o aviso leva seu primeiro nome, seu telefone e o começo da sua mensagem, para a equipe responder.',
@@ -64,6 +72,8 @@ export const privacidade = {
           'dado sensível; base proposta: proteção da vida e da incolumidade física. Alternativa: consentimento específico e destacado (art. 11, I), que exigiria mudar o formulário'),
         revisar('O registro do seu aceite e as proteções contra uso abusivo do sistema servem para comprovar o aceite e manter o serviço seguro (art. 7º, VI e IX).',
           'bases propostas: exercício regular de direitos (prova do aceite) e legítimo interesse (segurança)'),
+        revisar('Guardar de onde veio a visita serve para avaliarmos quais canais e campanhas do Âmbar trazem reservas (art. 7º, IX — legítimo interesse). O identificador de clique de anúncio só é usado com o seu consentimento para publicidade (art. 7º, I), que você pode retirar quando quiser.',
+          'bases propostas (06/12/2026): legítimo interesse para a origem da visita — dado mínimo, sem perfil da pessoa e sem envio a terceiros (avaliação do art. 10); consentimento para o id de clique, como nas ferramentas de publicidade'),
         revisar('Quando você escreve para o WhatsApp oficial do Âmbar, usamos a mensagem para responder ao seu pedido (art. 7º, V, quando é sobre uma reserva; art. 7º, IX, nos demais casos).',
           'bases propostas: execução de contrato ou legítimo interesse, conforme o assunto'),
         revisar('A caixa marcada no formulário registra que você conhece esta política. Ela não é uma autorização para promoções.',
@@ -98,6 +108,7 @@ export const privacidade = {
         'O sistema não apaga nem anonimiza dados automaticamente, e não há um prazo fixo de exclusão.',
         'Guardamos o histórico das reservas e os dados de contato de quem reservou (nome, telefone, e-mail e observações) enquanto forem necessários para as finalidades descritas nesta política — registrar e atender as reservas e falar com você sobre elas — ou para cumprir uma obrigação legal.',
         'O registro do seu aceite fica guardado junto da reserva, para comprovar que você conheceu esta política.',
+        'A origem da visita fica guardada junto da reserva, pelo mesmo tempo que ela.',
         'As mensagens trocadas pelo WhatsApp sobre a reserva ficam registradas no sistema para a equipe atender, e os avisos ao grupo da equipe ficam no histórico desse grupo.',
         revisar('Você pode pedir a eliminação dos seus dados pelo canal de privacidade. Atendemos o pedido nos casos previstos na lei, guardando apenas o que for necessário para cumprir uma obrigação legal ou exercer direitos (Lei 13.709/2018, arts. 16 e 18).',
           'decisão do controlador (29/10/2026): sem exclusão automática; eliminação a pedido do titular, quando a lei exigir'),
@@ -115,7 +126,7 @@ export const privacidade = {
       id: 'cookies', titulo: 'Cookies e armazenamento no navegador',
       itens: [
         'Este site não usa cookies de rastreamento nem ferramentas de publicidade.',
-        'A única preferência guardada é a escolha “pausar animações”, que fica só no seu navegador. O que você digita na reserva não fica guardado no navegador.',
+        'No seu navegador ficam só a escolha “pausar animações” e, durante a visita, de onde você chegou ao site — guardado na própria aba e apagado quando você a fecha. O que você digita na reserva não fica guardado no navegador.',
       ],
     },
   ] satisfies Secao[],
@@ -133,7 +144,8 @@ export const privacidade = {
 // URLs sem parâmetros no GA4 (só utm_*), máscara do Clarity nos dados da reserva, Meta sem autoConfig, GPC respeitado.
 export const medicao = {
   aprovada: false,
-  versao: 'Versão 2026-12-v1',
+  // v2 (06/12/2026): a origem da visita saiu daqui para "Dados da reserva" da política (que virou 2026-12-v1).
+  versao: 'Versão 2026-12-v2',
 };
 
 export interface FerramentasLigadas { ga4: boolean; clarity: boolean; meta: boolean }
@@ -157,11 +169,10 @@ export function secaoMedicao(f: FerramentasLigadas): Secao {
     revisar(`${listaEmpresas.charAt(0).toUpperCase()}${listaEmpresas.slice(1)} ${empresas.length > 1 ? 'são empresas estrangeiras e podem' : 'é uma empresa estrangeira e pode'} tratar esses dados fora do Brasil (transferência internacional, art. 33 da lei).`,
       'conferir nos termos de cada ferramenta (Google Ads Data Processing Terms, Microsoft Products and Services DPA, Meta Data Processing Terms) o mecanismo do art. 33 — cláusulas-padrão da ANPD, Res. CD/ANPD nº 19/2024'),
     'Para mudar ou retirar a sua escolha, use o botão logo abaixo ou “Preferências de cookies”, no rodapé de cada página. A escolha fica guardada só neste navegador por 12 meses; depois, perguntamos de novo. Se o seu navegador enviar o sinal Global Privacy Control, nada disso é carregado.',
-    // 2026-12-05 (backend 0047): a origem da visita vai com a reserva ao sistema do Âmbar — não às ferramentas acima.
-    revisar('De onde você chegou ao site (o link de campanha — utm_ —, o anúncio, a primeira página aberta e o site que indicou, sem o endereço completo) fica guardado só nesta visita, no seu navegador, e segue junto com a reserva para o sistema do Âmbar, para sabermos quais campanhas trazem reservas. Esse dado não é enviado ao Google, à Microsoft nem à Meta. O identificador de clique de anúncio (como gclid ou fbclid) só é guardado com a reserva se você aceitou a publicidade.',
-      'conferir com o responsável: atribuição de reservas a campanhas (legítimo interesse, art. 7º, IX, com o id de clique só sob consentimento de publicidade); sem dado de origem, nada é atribuído'),
+    // A origem da visita que segue com a reserva está em "Dados da reserva" (06/12/2026); o aceite de publicidade daqui é
+    // o que libera o envio do identificador de clique com ela.
     'As páginas do Clube Âmbar e o painel da equipe não são medidos.',
-    'Ficam também só no seu navegador a escolha “pausar animações” e a sua escolha de cookies. O que você digita na reserva não fica guardado no navegador.',
+    'Ficam também só no seu navegador a escolha “pausar animações”, a sua escolha de cookies e, durante a visita, de onde você chegou ao site (guardado na própria aba e apagado quando você a fecha). O que você digita na reserva não fica guardado no navegador.',
   );
   return { id: 'cookies', titulo: 'Cookies, medição e publicidade', itens };
 }
