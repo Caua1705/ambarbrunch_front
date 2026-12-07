@@ -1,6 +1,10 @@
-// Atendimento (demonstração): central única — estados da caixa, conversa com mídia e linha do tempo única, assistente
-// ligado/desligado, assumir, ficha do contato, nova conversa com template, cardápio, campanhas, base de conhecimento e
-// cadastros duplicados (estes dois em Configurações) e o fim da página Clientes (redireciona para cá).
+// Atendimento (demonstração): central única — abas da caixa, conversa com mídia e linha do tempo única, assistente
+// ligado/desligado, responder assume, "Enviar template" fora da janela, base de conhecimento e cadastros duplicados (em
+// Configurações) e o fim da página Clientes (redireciona para cá).
+// Saíram da tela por decisão do dono, e os testes conferem que continuam fora: Nova conversa, Cardápio e Campanhas
+// (83fe0d2, 11/11/2026); Assumir, Encerrar, Ficha do contato e o menu "…" (6a741bb, 30/11/2026, modelo do Rapidex). As
+// regras por trás (campanha só para número de teste, consentimento, gerência) seguem testadas no backend
+// (tests/test_atendimento_central.py).
 import { test, expect, type Page } from '@playwright/test';
 import { ATENDENTE_CONVERSAS } from '../src/admin/lib/permissoes';
 import { DEMO, entrarDemo, post, semRolagemHorizontal } from './apoio';
@@ -17,24 +21,24 @@ async function abrirAtendimento(page: Page, papel: 'admin' | 'gerente' | 'operad
 }
 const conversa = (page: Page, nome: RegExp) => page.getByRole('list', { name: 'Conversas' }).getByRole('button', { name: nome });
 
-test('conversa com o assistente: responder assume, ligar o assistente de novo e encerrar', async ({ page }) => {
+test('conversa com o assistente: responder assume e desliga o assistente; ligar de novo devolve a conversa a ele', async ({ page }) => {
   await abrirAtendimento(page);
   await conversa(page, /Marcos Sales/).click();
-  // com o assistente (ou encerrada numa rodada anterior da demonstração): ninguém é dono, qualquer um assume ou responde
-  await expect(page.getByRole('switch', { name: /Assistente/ })).toBeVisible();
+  // com o assistente: ninguém é dono; sem botão "Assumir" (30/11), a nota avisa que responder assume
+  const chave = page.getByRole('switch', { name: /Assistente/ });
+  await expect(chave).toBeVisible();
+  await expect(page.getByText('Ao responder, você assume a conversa e o assistente para de responder nela.')).toBeVisible();
   await page.getByRole('textbox', { name: 'Resposta' }).fill('Oi, Marcos! Aqui é a equipe do Âmbar.');
   await page.getByRole('button', { name: 'Enviar resposta' }).click();
   await expect(page.locator('.mensagens')).toContainText('Aqui é a equipe do Âmbar');
-  // responder desligou o assistente nesta conversa
-  const chave = page.getByRole('switch', { name: /Assistente/ });
+  // responder desligou o assistente nesta conversa e ela passou a ser de quem respondeu
   await expect(chave).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.conversa__estado')).toHaveText('Com você');
+  await expect(page.getByText(/^Pode responder até /)).toBeVisible();
   await chave.click();
   await page.getByRole('dialog', { name: 'Ligar o assistente nesta conversa?' }).getByRole('button', { name: 'Ligar assistente' }).click();
   await expect(page.getByText('Assistente ligado nesta conversa.')).toBeVisible();
   await expect(chave).toHaveAttribute('aria-checked', 'true');
-  await page.getByRole('button', { name: 'Encerrar conversa' }).click();
-  await page.getByRole('dialog', { name: 'Encerrar esta conversa?' }).getByRole('button', { name: 'Encerrar' }).click();
-  await expect(page.getByText('Conversa encerrada.')).toBeVisible();
 });
 
 test('conversa de outra pessoa: só "Assumir no lugar" libera a resposta', async ({ page }) => {
@@ -51,11 +55,14 @@ test('conversa de outra pessoa: só "Assumir no lugar" libera a resposta', async
   await expect(page.getByText('Conversa transferida para você.')).toBeVisible();
 });
 
-test('caixa: filtro Esperando com contador, não respondidas e o estado de cada conversa', async ({ page }) => {
+test('caixa: abas Todas e Não respondidas (com contador), links antigos e o estado de cada conversa', async ({ page }) => {
   await abrirAtendimento(page);
   const filtros = page.getByRole('group', { name: 'Filtrar conversas' });
-  for (const f of ['Todas', 'Esperando', 'Assistente', 'Equipe', 'Encerradas']) await expect(filtros.getByRole('button', { name: new RegExp(`^${f}`) })).toBeVisible();
-  await filtros.getByRole('button', { name: /^Esperando/ }).click();
+  // duas abas, como no Rapidex (30/11/2026)
+  await expect(filtros.getByRole('button')).toHaveText([/^Todas/, /^Não respondidas/]);
+  const naoRespondidas = filtros.getByRole('button', { name: /^Não respondidas/ });
+  await expect(naoRespondidas.locator('.contador')).toHaveText(/^\d+$/);
+  await naoRespondidas.click();
   await expect(page).toHaveURL(/filtro=esperando/);
   const renata = conversa(page, /Renata Holanda/);
   await expect(renata).toBeVisible();
@@ -64,9 +71,11 @@ test('caixa: filtro Esperando com contador, não respondidas e o estado de cada 
   await expect(conversa(page, /Marcos Sales/)).toHaveCount(0);
   // a configuração da demonstração tem o assistente e o envio ligados: nenhum aviso de configuração
   await expect(page.getByText('Assistente virtual desligado')).toHaveCount(0);
-  // link antigo do sino (filtro=aguardando) cai no mesmo filtro
+  // link antigo do sino (filtro=aguardando) cai em Não respondidas; filtro que saiu (encerradas) volta para Todas
   await page.goto(`${DEMO}/admin/atendimento?filtro=aguardando`);
-  await expect(page.getByRole('group', { name: 'Filtrar conversas' }).getByRole('button', { name: /^Esperando/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Filtrar conversas' }).getByRole('button', { name: /^Não respondidas/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto(`${DEMO}/admin/atendimento?filtro=encerradas`);
+  await expect(page.getByRole('group', { name: 'Filtrar conversas' }).getByRole('button', { name: /^Todas/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('linha do tempo: imagem, documento, campanha e mensagens de reserva na mesma conversa', async ({ page }) => {
@@ -105,43 +114,27 @@ test('ponte da mídia: imagem abre no painel; documento HTML do cliente desce co
   expect((await ri.body()).subarray(1, 4).toString()).toBe('PNG');
 });
 
-test('ficha do contato: reservas com link, consentimentos e o selo de cadastro ambíguo', async ({ page }) => {
+test('cabeçalho da conversa no modelo do Rapidex: nome, telefone que liga e estado; só o interruptor do assistente', async ({ page }) => {
   await abrirAtendimento(page, 'gerente');
   await conversa(page, /Mariana Albuquerque/).click();
-  await page.getByRole('button', { name: 'Ficha do contato' }).click();
-  const ficha = page.getByRole('dialog', { name: /Mariana Albuquerque/ });
-  await expect(ficha.getByRole('heading', { name: 'Próximas reservas' })).toBeVisible();
-  await expect(ficha.getByText('mariana@exemplo.invalid')).toBeVisible();
-  await expect(ficha.getByText('Marketing por WhatsApp')).toBeVisible();
-  await expect(ficha.locator('a[href^="/admin/reservas?data="]').first()).toBeVisible();
-  await ficha.getByRole('button', { name: 'Fechar' }).click();
-  await conversa(page, /Teixeira/).click();
-  await page.getByRole('button', { name: 'Ficha do contato' }).click();
-  await expect(page.getByRole('dialog').getByText('Cadastro ambíguo: 2 cadastros com este telefone.')).toBeVisible();
+  const topo = page.locator('.conversa__topo');
+  await expect(topo.getByRole('heading', { name: 'Mariana Albuquerque' })).toBeVisible();
+  await expect(topo.getByRole('link', { name: /^\(\d{2}\) \d{4,5}-\d{4}$/ })).toHaveAttribute('href', /^tel:\+55\d{10,11}$/);
+  await expect(topo.locator('.conversa__estado')).not.toBeEmpty();
+  await expect(topo.getByRole('switch', { name: /Assistente/ })).toHaveCount(1);
+  // 30/11/2026 (pedido do responsável): sem Ficha do contato, Assumir, Encerrar nem o menu "…"
+  for (const nome of ['Ficha do contato', 'Assumir conversa', 'Encerrar conversa', 'Mais ações da conversa']) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
 });
 
-test('nova conversa: contato achado na busca com template; número sem WhatsApp nunca aparece como enviado', async ({ page }) => {
+test('mensagem que não saiu nunca aparece como enviada; sem "Nova conversa" na caixa (11/11)', async ({ page }) => {
   await abrirAtendimento(page);
-  await page.getByRole('button', { name: 'Nova conversa' }).click();
-  const g = page.getByRole('dialog', { name: 'Nova conversa' });
-  await g.getByRole('searchbox', { name: 'Buscar contato ou digitar telefone' }).fill('Rafael');
-  await g.getByRole('list', { name: 'Contatos encontrados' }).getByRole('button', { name: /Rafael Holanda/ }).click();
-  await g.getByLabel('Template').selectOption('boas_vindas_ambar');
-  await g.getByLabel('Nome').fill('Rafael');
-  await expect(g.getByRole('group', { name: 'Prévia da mensagem' })).toContainText('Olá, Rafael! Aqui é o Âmbar Café.');
-  await g.getByRole('button', { name: 'Enviar' }).click();
-  await expect(page.getByText('Mensagem enviada.')).toBeVisible();
-  await expect(page.locator('.conversa__quem h3')).toHaveText('Rafael Holanda');
-  await expect(page.locator('.mensagens')).toContainText('Olá, Rafael!');
-
-  await page.getByRole('button', { name: 'Nova conversa' }).click();
-  await g.getByRole('searchbox', { name: 'Buscar contato ou digitar telefone' }).fill('85 98888-9999');
-  await g.getByRole('button', { name: /Usar o número/ }).click();
-  await g.getByLabel('Template').selectOption('boas_vindas_ambar');
-  await g.getByLabel('Nome', { exact: true }).fill('Teste');
-  await g.getByRole('button', { name: 'Enviar' }).click();
-  await expect(page.getByText(/A mensagem não saiu: Número sem WhatsApp/)).toBeVisible();
-  await expect(page.getByText('Mensagem enviada.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Nova conversa' })).toHaveCount(0);
+  // número sem WhatsApp: a resposta do assistente voltou com falha da Meta
+  await conversa(page, /\(85\) 99123-0004/).click();
+  const falha = page.locator('.mensagens .msg--saida', { hasText: 'Aceitamos pets no Jardim' });
+  await expect(falha).toHaveClass(/msg--falha/);
+  await expect(falha.locator('.msg__falha')).toContainText(/^\s*Falhou/);
+  await expect(falha.locator('.msg__meta')).not.toContainText(/Enviada|Entregue|Lida|Enviando/);
 });
 
 test('conversa vencida: "Enviar template" mostra a retomada aprovada, confirma com um clique e não repete', async ({ page }) => {
@@ -175,11 +168,11 @@ test('conversa vencida: "Enviar template" mostra a retomada aprovada, confirma c
 });
 
 test('Proprietário e Gerente também veem a retomada em "Enviar template"', async ({ page }) => {
+  // sem o menu "…" (30/11): "Enviar template" fica no aviso da caixa de resposta, na conversa fora da janela de 24 h
   for (const papel of ['admin', 'gerente'] as const) {
     await abrirAtendimento(page, papel);
-    await conversa(page, /Marcos Sales/).click();
-    await page.getByRole('button', { name: 'Mais ações da conversa' }).click();
-    await page.getByRole('menuitem', { name: 'Enviar template' }).click();
+    await conversa(page, /Tiago Moura/).click();
+    await page.locator('.conversa__resposta').getByRole('button', { name: 'Enviar template' }).click();
     const g = page.getByRole('dialog', { name: 'Enviar template' });
     await expect(g.getByRole('group', { name: 'Prévia da mensagem' })).toContainText('Podemos continuar seu atendimento por aqui?');
     await expect(g.getByRole('button', { name: 'Confirmar envio' })).toBeEnabled();
@@ -187,22 +180,13 @@ test('Proprietário e Gerente também veem a retomada em "Enviar template"', asy
   }
 });
 
-test('cardápio e capacidades: PDF vigente, catálogo com busca e só a gerência troca o PDF', async ({ page }) => {
+test('Atendente: caixa enxuta, só a leitura da base de conhecimento; sem Cardápio nem Campanhas (11/11)', async ({ page }) => {
   await abrirAtendimento(page, 'operador');
-  await page.getByRole('button', { name: 'Cardápio', exact: true }).click();
-  const g = page.getByRole('dialog', { name: 'Cardápio e capacidades' });
-  await expect(g.getByText('Versão 2026-11-03.1')).toBeVisible();
-  await expect(g.getByRole('link', { name: 'Abrir o PDF vigente' })).toBeVisible();
-  await expect(g.getByRole('button', { name: 'Nova versão' })).toHaveCount(0);
-  await g.getByLabel('Buscar no catálogo').fill('brie');
-  await expect(g.getByText('Brie e geleia')).toBeVisible();
-  await expect(g.getByText('Cappuccino')).toHaveCount(0);
-  await expect(g.getByText('Jardim externo', { exact: true })).toBeVisible();
-  await expect(g.getByText('Sala privativa', { exact: true })).toBeVisible();
-
-  await abrirAtendimento(page, 'gerente');
-  await page.getByRole('button', { name: 'Cardápio', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Cardápio e capacidades' }).getByRole('button', { name: 'Nova versão' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Base de conhecimento' })).toBeVisible();
+  for (const nome of ['Cardápio', 'Campanhas', 'Nova conversa']) await expect(page.getByRole('button', { name: nome, exact: true })).toHaveCount(0);
+  // a gerência das campanhas e da base continua fechada para o Atendente na API
+  expect((await page.request.get(`${DEMO}/admin/api/atendimento/campanhas`)).status()).toBe(403);
+  expect((await post(page.request, `${DEMO}/admin/api/atendimento/cardapio/pdf`, {}, { 'X-Painel': '1', Origin: DEMO })).status()).toBe(403);
 });
 
 async function abrirConfiguracoes(page: Page) {
@@ -210,45 +194,21 @@ async function abrirConfiguracoes(page: Page) {
   await page.goto(`${DEMO}/admin/configuracoes?secao=atendimento`);
 }
 
-test('sem menu "Mais": Campanhas é um botão discreto da gerência; a Base e os Duplicados saíram do Atendimento', async ({ page }) => {
+test('Gerência: caixa enxuta — busca, abas e lista; Nova conversa, Cardápio, Campanhas, Base e Duplicados fora do Atendimento', async ({ page }) => {
   await abrirAtendimento(page, 'gerente');
-  await expect(page.getByRole('button', { name: 'Mais opções do Atendimento' })).toHaveCount(0);
-  const campanhas = page.getByRole('button', { name: 'Campanhas', exact: true });
-  await expect(campanhas).toBeVisible();
-  // dentro da coluna: o botão não pode sair cortado
-  expect(await campanhas.evaluate((b) => { const p = b.parentElement!; return p.scrollWidth <= p.clientWidth; })).toBe(true);
-  await expect(page.getByRole('button', { name: 'Base de conhecimento' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Cadastros duplicados' })).toHaveCount(0);
-  // o que fica: nova conversa, cardápio, busca, filtros de estado e a lista de conversas
-  await expect(page.getByRole('button', { name: 'Nova conversa' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Cardápio', exact: true })).toBeVisible();
+  // 11/11/2026: sem Nova conversa, Cardápio e Campanhas; a Base e os Duplicados ficam em Configurações
+  for (const nome of ['Mais opções do Atendimento', 'Nova conversa', 'Cardápio', 'Campanhas', 'Base de conhecimento', 'Cadastros duplicados']) {
+    await expect(page.getByRole('button', { name: nome, exact: true }), nome).toHaveCount(0);
+  }
   await expect(page.getByRole('searchbox', { name: 'Buscar conversa' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Filtrar conversas' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Conversas' })).toBeVisible();
+  // a busca filtra a caixa pelo nome
+  await page.getByRole('searchbox', { name: 'Buscar conversa' }).fill('Renata');
+  await expect(conversa(page, /Renata Holanda/)).toBeVisible();
+  await expect(conversa(page, /Marcos Sales/)).toHaveCount(0);
 });
 
-test('Gerente: campanha de teste — rascunho com bloqueio, confirmação e envio em lotes', async ({ page }) => {
-  await abrirAtendimento(page, 'gerente');
-  await page.getByRole('button', { name: 'Campanhas', exact: true }).click();
-  const g = page.getByRole('dialog', { name: 'Campanhas' });
-  await expect(g.getByText('Teste do template de boas-vindas')).toBeVisible();
-  await g.getByRole('button', { name: 'Nova campanha' }).click();
-  const n = page.getByRole('dialog', { name: 'Nova campanha' });
-  await n.getByLabel('Nome da campanha').fill('Teste de novembro');
-  await n.getByLabel('Template').selectOption('boas_vindas_ambar');
-  await n.getByLabel('Nome', { exact: true }).fill('Cliente');
-  await expect(n.getByRole('checkbox', { name: /Campanha de teste/ })).toBeChecked();
-  await n.getByLabel('Destinatários').fill('85 99123-0001\n85 97777-1234;Ana');
-  await n.getByRole('button', { name: 'Criar rascunho' }).click();
-  await expect(page.getByText(/Rascunho criado/)).toBeVisible();
-  const d = page.getByRole('dialog', { name: 'Campanhas' });
-  await expect(d.getByRole('list', { name: 'Destinatários' })).toContainText('não é número de teste');
-  await d.getByRole('button', { name: 'Enviar', exact: true }).click();
-  const confirmar = page.getByRole('dialog', { name: /Enviar a campanha de TESTE/ });
-  await expect(confirmar).toContainText('só para os números de teste');
-  await confirmar.getByRole('button', { name: 'Enviar teste' }).click();
-  await expect(page.getByText(/Envio concluído: 1 enviada/)).toBeVisible();
-});
 
 test('base de conhecimento em Configurações: a gerência cadastra com fonte; o Atendente só lê, no Atendimento', async ({ page }) => {
   test.skip(!ATENDENTE_CONVERSAS, 'Conversas fora do tablet do Atendente (dono, 15/11/2026)');

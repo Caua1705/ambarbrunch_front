@@ -1,6 +1,10 @@
-// Eventos no Atendimento (demonstração): etiqueta "Evento" e prioridade na caixa, visão compacta das oportunidades, ficha
-// na lateral da conversa (faixa + gaveta no tablet e no celular), edição dos dados, status comercial só com a gerência,
-// registro manual sem duplicar (409), handoff (assumir e responder com o assistente desligado), erros e o backend antigo.
+// Eventos no Atendimento (demonstração): etiqueta "Evento" e prioridade na caixa, visão compacta das oportunidades (aberta
+// pelo aviso do sino, /admin/atendimento?eventos=1), ficha na lateral da conversa (faixa + gaveta no tablet e no celular),
+// edição dos dados, status comercial só com a gerência, registro sem duplicar (409), handoff (responder assume, com o
+// assistente desligado), erros e o backend antigo.
+// Saíram da tela por decisão do dono: o atalho "Eventos" acima da lista e o "Registrar evento" (83fe0d2, 11/11/2026); o
+// menu "…", o botão Assumir e a linha do motivo no cabeçalho (6a741bb, 30/11/2026). O registro manual que ficou na tela é o
+// "Registrar novo evento" da ficha, depois de um evento concluído.
 // A demonstração imita app/modulos/atendimento/eventos.py (mesmas regras e códigos de erro do contrato §7).
 import { test, expect, type Page } from '@playwright/test';
 import { ATENDENTE_CONVERSAS } from '../src/admin/lib/permissoes';
@@ -30,11 +34,9 @@ test('caixa: etiqueta Evento, atalho com os que aguardam contato e visão compac
   await expect(item(page, /Bruno Arrais/).locator('.etiqueta', { hasText: 'Evento' })).not.toHaveClass(/etiqueta--atencao/);
   await expect(item(page, /Marcos Sales/).locator('.etiqueta', { hasText: 'Evento' })).toHaveCount(0);
 
-  const atalho = page.getByRole('button', { name: /^Eventos/ });
-  await expect(atalho).toHaveClass(/pilula--atencao/);
-  await expect(atalho.locator('.contador')).toContainText('1');
-  await atalho.click();
-  await expect(page).toHaveURL(/eventos=1/);
+  // sem atalho acima da lista (11/11): a visão compacta abre pelo aviso do sino
+  await expect(page.getByRole('button', { name: /^Eventos/ })).toHaveCount(0);
+  await page.goto(`${DEMO}/admin/atendimento?eventos=1`);
   const gaveta = page.getByRole('dialog', { name: 'Eventos' });
   await expect(gaveta.getByLabel('Eventos por status')).toContainText('1 aguardando contato');
   const lista = gaveta.getByRole('list', { name: 'Eventos' });
@@ -61,10 +63,6 @@ test('caixa: etiqueta Evento, atalho com os que aguardam contato e visão compac
   await expect(f).toContainText('Aguardando contato');
   for (const t of ['Aniversário', '19h', '~20', 'Jardim', 'bolo próprio', 'Pelo assistente']) await expect(f).toContainText(t);
   await expect(page.locator('.conversa__quem .etiqueta', { hasText: 'Evento' })).toBeVisible();
-  await expect(page.locator('.conversa__motivo')).toContainText('o assistente passou os detalhes para a equipe');
-  // link do sino
-  await page.goto(`${DEMO}/admin/atendimento?eventos=1`);
-  await expect(page.getByRole('dialog', { name: 'Eventos' })).toBeVisible();
 });
 
 test('Atendente: corrige os dados, não muda o status comercial; assume e responde com o assistente desligado', async ({ page }) => {
@@ -95,9 +93,8 @@ test('Atendente: corrige os dados, não muda o status comercial; assume e respon
   await expect(f.getByText('Informe de 1 a 2.000 pessoas.')).toBeVisible();
   await f.getByRole('button', { name: 'Cancelar' }).click();
 
-  // handoff: assumir e responder normalmente; o assistente continua desligado e o status comercial não muda sozinho
-  await page.getByRole('button', { name: 'Assumir', exact: true }).click();
-  await expect(page.getByText('Você assumiu a conversa.')).toBeVisible();
+  // handoff: responder assume (sem botão Assumir desde 30/11); o assistente fica desligado e o status comercial não muda sozinho
+  await expect(page.getByText('Ao responder, você assume a conversa e o assistente para de responder nela.')).toBeVisible();
   await page.getByRole('textbox', { name: 'Resposta' }).fill('Oi, Larissa! Aqui é a equipe. Vamos combinar o seu aniversário.');
   await page.getByRole('button', { name: 'Enviar resposta' }).click();
   await expect(page.locator('.mensagens')).toContainText('Vamos combinar o seu aniversário');
@@ -154,37 +151,37 @@ test('Gerência: status comercial, responsável e perda com motivo; evento novo 
   expect(todos[0].telefone_e164).toBe(c.telefone_e164);
 });
 
-test('registro manual numa conversa sem evento: menu "…", etiqueta na caixa e nada de segundo registro', async ({ page }) => {
+test('conversa sem evento: sem ficha nem "Registrar evento"; o evento registrado no sistema aparece na caixa e não duplica', async ({ page }) => {
   await abrir(page, 'operador');
   await item(page, /Tiago Moura/).click();
   await expect(ficha(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mais ações da conversa' }).click();
-  await page.getByRole('menuitem', { name: 'Registrar evento' }).click();
-  const nova = page.getByRole('dialog', { name: 'Registrar evento' });
-  await nova.getByRole('combobox', { name: /Tipo de evento/ }).selectOption('aniversario');
-  await nova.getByLabel(/Data pretendida/).fill('2026-12-12');
-  await nova.getByRole('textbox', { name: /Horário/ }).fill('à tarde');
-  await nova.getByRole('combobox', { name: /Ambiente/ }).selectOption('sala_privativa');
-  await nova.getByRole('textbox', { name: /Necessidades/ }).fill('cadeirão para bebê');
-  await nova.getByRole('button', { name: 'Registrar evento' }).click();
-  await expect(page.getByText('Evento registrado nesta conversa.')).toBeVisible();
-  const f = ficha(page);
-  for (const t of ['Aniversário', 'sáb 12/12/2026', 'à tarde', 'Sala Privativa', 'cadeirão para bebê', 'Falta: pessoas']) await expect(f).toContainText(t);
-  await expect(item(page, /Tiago Moura/).locator('.etiqueta', { hasText: 'Evento' })).toBeVisible();
-  await page.getByRole('button', { name: 'Mais ações da conversa' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Registrar evento' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  // evento ligado ao contato certo
+  // 11/11 e 30/11: sem "Registrar evento" nem menu "…" na conversa
+  await expect(page.getByRole('button', { name: 'Mais ações da conversa' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Registrar evento' })).toHaveCount(0);
+  await expect(item(page, /Tiago Moura/).locator('.etiqueta', { hasText: 'Evento' })).toHaveCount(0);
+
+  // registrado pelo sistema (rota usada pelo "Registrar novo evento" da ficha): ligado ao contato certo
   const c = await conversaDe(page, 'Tiago');
+  const r = await page.request.post(`${DEMO}/admin/api/atendimento/conversas/${c.id}/evento`, { headers: escrever, data: { tipo: 'aniversario', data_pretendida: '2026-12-12', horario: 'à tarde', ambiente_codigo: 'sala_privativa', necessidades: 'cadeirão para bebê' } });
+  expect(r.ok()).toBe(true);
   const ev = (await (await page.request.get(`${DEMO}/admin/api/atendimento/conversas/${c.id}`)).json()).evento;
   expect(ev).toMatchObject({ conversa_id: c.id, telefone_e164: c.telefone_e164, nome_contato: 'Tiago Moura', origem: 'equipe', status: 'novo_interesse' });
   expect(ev.responsavel_id).toBeNull();
+  // a tela mostra a etiqueta na caixa e a ficha com os dados
+  await page.reload();
+  await expect(item(page, /Tiago Moura/).locator('.etiqueta', { hasText: 'Evento' })).toBeVisible();
+  await item(page, /Tiago Moura/).click();
+  for (const t of ['Aniversário', 'sáb 12/12/2026', 'à tarde', 'Sala Privativa', 'cadeirão para bebê', 'Falta: pessoas']) await expect(ficha(page)).toContainText(t);
+  // nada de segundo registro com um aberto
+  const de_novo = await page.request.post(`${DEMO}/admin/api/atendimento/conversas/${c.id}/evento`, { headers: escrever, data: { tipo: 'outro' } });
+  expect(de_novo.status()).toBe(409);
+  expect((await de_novo.json()).codigo).toBe('evento_aberto_na_conversa');
 });
 
 test('erros: lista de eventos e opções indisponíveis, ambiente que não existe, e backend sem eventos (anterior à 0023)', async ({ page }) => {
   await abrir(page, 'gerente');
   await page.route('**/admin/api/atendimento/eventos?*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
-  await page.getByRole('button', { name: /^Eventos/ }).click();
+  await page.goto(`${DEMO}/admin/atendimento?eventos=1`);
   const gaveta = page.getByRole('dialog', { name: 'Eventos' });
   await expect(gaveta.getByText('Não foi possível carregar')).toBeVisible();
   await expect(gaveta.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
@@ -218,22 +215,21 @@ test('erros: lista de eventos e opções indisponíveis, ambiente que não exist
   await f.getByRole('button', { name: 'Cancelar' }).click();
   await page.unroute('**/admin/api/atendimento/eventos/*');
 
-  // backend antigo: o resumo não tem `eventos` → nenhum atalho, etiqueta, ficha ou "Registrar evento"
+  // backend antigo: o resumo não tem `eventos` → nenhuma visão de eventos (nem pelo link do sino), etiqueta ou ficha
   await page.route('**/admin/api/atendimento/resumo', async (r) => {
     const resp = await r.fetch();
     const corpo = await resp.json();
     delete corpo.eventos;
     await r.fulfill({ response: resp, json: corpo });
   });
-  await page.goto(`${DEMO}/admin/atendimento`);
+  await page.goto(`${DEMO}/admin/atendimento?eventos=1`);
   await expect(item(page, /Larissa Pontes/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Eventos/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Eventos' })).toHaveCount(0);
   await expect(page.locator('.conversa-item .etiqueta', { hasText: 'Evento' })).toHaveCount(0);
   await item(page, /Larissa Pontes/).click();
   await expect(page.getByRole('textbox', { name: 'Resposta' })).toBeVisible();
   await expect(ficha(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mais ações da conversa' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Registrar evento' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Ficha do evento/ })).toHaveCount(0);
 });
 
 for (const [nome, viewport] of [['tablet', { width: 1024, height: 768 }], ['celular', { width: 390, height: 844 }]] as const) {
@@ -253,10 +249,11 @@ for (const [nome, viewport] of [['tablet', { width: 1024, height: 768 }], ['celu
     expect(await semRolagemHorizontal(page)).toBe(true);
     await gaveta.getByRole('button', { name: 'Fechar' }).click();
     await expect(gaveta).toHaveCount(0);
-    // no celular a conversa ocupa a tela: volta para a lista, onde fica o atalho
+    // no celular a conversa ocupa a tela: volta para a lista; a visão dos eventos (link do sino) também cabe
     const voltar = page.getByRole('button', { name: 'Voltar para a lista' });
     if (await voltar.isVisible()) await voltar.click();
-    await page.getByRole('button', { name: /^Eventos/ }).click();
+    await expect(page.getByRole('list', { name: 'Conversas' })).toBeVisible();
+    await page.goto(`${DEMO}/admin/atendimento?eventos=1`);
     await expect(page.getByRole('dialog', { name: 'Eventos' }).getByRole('list', { name: 'Eventos' })).toBeVisible();
     expect(await semRolagemHorizontal(page)).toBe(true);
   });
