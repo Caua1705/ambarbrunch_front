@@ -71,7 +71,9 @@ test('insumos: três abas, situações reais, item nunca contado sem zero e avis
   await expect(page.locator('body')).not.toContainText('usuario:');
 });
 
-test('cadastro (0028): em sequência; quantidade, custo inicial e ideal num POST só; parecidos avisam; kg vira gramas', async ({ page }) => {
+// 11/11/2026 (83fe0d2, dono): o cadastro não tem quantidade nem custo inicial — não cria movimentação nem despesa; a
+// quantidade vem das entradas e contagens e o custo, das compras conferidas.
+test('cadastro (0028): em sequência; mínimo e ideal num POST só, sem quantidade nem custo inicial; parecidos avisam; kg vira gramas', async ({ page }) => {
   await page.goto(`${DEMO}/admin/estoque`);
   await page.getByRole('button', { name: 'Novo insumo' }).click();
   const novo = page.getByRole('dialog', { name: 'Novo insumo' });
@@ -85,8 +87,8 @@ test('cadastro (0028): em sequência; quantidade, custo inicial e ideal num POST
   // Insumo que parece o mesmo: só aviso (nunca bloqueia nem mescla).
   await expect(novo.locator('[data-teste="semelhantes"]')).toContainText('Açúcar refinado');
   await expect(novo.getByLabel('Unidade', { exact: true })).toHaveValue('kg');
-  await novo.getByLabel('Quantidade inicial (kg)').fill('2,5');
-  await novo.getByLabel('Custo unitário inicial (R$/kg)').fill('12,00');
+  await expect(novo.getByLabel(/Quantidade inicial/)).toHaveCount(0);
+  await expect(novo.getByLabel(/Custo unitário inicial/)).toHaveCount(0);
   await expect(novo).toContainText('Abaixo dele, o insumo aparece como baixo.');
   await expect(novo.getByLabel('Estoque ideal (kg)')).toBeEnabled();
   await expect(novo).not.toContainText('Ainda não é salvo pelo sistema');
@@ -98,7 +100,7 @@ test('cadastro (0028): em sequência; quantidade, custo inicial e ideal num POST
   await novo.getByRole('button', { name: 'Cadastrar' }).click();
   await expect(novo.locator('.aviso').first()).toContainText('O ideal não pode ser menor que o mínimo');
   await novo.getByLabel('Estoque ideal (kg)').fill('4');
-  // Uma chamada só: cadastro + abertura (+ custo) na mesma transação; nenhum POST /ajustes depois.
+  // Uma chamada só, o cadastro; nenhum POST /ajustes depois (o cadastro não mexe no saldo).
   const chamadas: string[] = [];
   page.on('request', (r) => r.method() === 'POST' && /\/estoque\/(insumos|ajustes)$/.test(new URL(r.url()).pathname) && chamadas.push(`${new URL(r.url()).pathname.split('/').pop()} ${r.postData()}`));
   await novo.getByRole('button', { name: 'Cadastrar' }).click();
@@ -115,20 +117,21 @@ test('cadastro (0028): em sequência; quantidade, custo inicial e ideal num POST
   await feitos.getByRole('button', { name: /Açúcar mascavo/ }).click();
 
   const insumo = page.getByRole('dialog', { name: 'Açúcar mascavo' });
-  await expect(insumo.locator('.insumo-saldo')).toContainText('2,5 kg');
-  await expect(insumo.locator('.insumo-saldo')).toContainText('Normal');
-  await expect(insumo.locator('.movimento').first()).toContainText('Contagem inicial');
-  await expect(insumo.locator('.movimento').first()).toContainText('Custo inicial informado');
-  await expect(insumo.locator('.definicoes')).toContainText('R$ 12,00/kg');
+  // sem quantidade no cadastro: nada de saldo inventado nem movimentação
+  await expect(insumo.locator('.insumo-saldo__valor')).toHaveText('—');
+  await expect(insumo.getByText('Nenhuma movimentação ainda.')).toBeVisible();
+  await expect(insumo.locator('.movimento')).toHaveCount(0);
   await expect(insumo.locator('.definicoes')).toContainText('Estoque ideal4 kg');
   const lista = await (await page.request.get(`${DEMO}/admin/api/estoque/insumos?limite=200`)).json();
   const criado = lista.itens.find((i: { nome: string }) => i.nome === 'Açúcar mascavo');
   expect(criado).toMatchObject({ unidade_base: 'g', estoque_minimo: expect.stringMatching(/^1000(\.0+)?$/), estoque_ideal: expect.stringMatching(/^4000(\.0+)?$/) });
-  expect(Number(criado.saldo)).toBe(2500);
-  expect(Number(criado.custo_medio)).toBeCloseTo(0.012, 6);
+  expect(Number(criado.saldo)).toBe(0);
+  expect(Number(criado.custo_medio ?? 0)).toBe(0);
   expect(chamadas.filter((c) => c.startsWith('ajustes'))).toHaveLength(0);
   const primeiro = JSON.parse(chamadas.find((c) => c.includes('Açúcar mascavo'))!.slice('insumos '.length));
-  expect(primeiro).toMatchObject({ quantidade_inicial: '2500', custo_unitario_inicial: '0.012000', estoque_ideal: '4000' });
+  expect(primeiro).toMatchObject({ unidade_base: 'g', estoque_minimo: '1000', estoque_ideal: '4000' });
+  expect(primeiro).not.toHaveProperty('quantidade_inicial');
+  expect(primeiro).not.toHaveProperty('custo_unitario_inicial');
 
   // Editar: apagar o ideal manda null (0028: null limpa) — e o detalhe volta a "Não definido".
   await insumo.getByRole('button', { name: 'Editar cadastro' }).click();
@@ -137,7 +140,7 @@ test('cadastro (0028): em sequência; quantidade, custo inicial e ideal num POST
   await expect(insumo.locator('.definicoes')).toContainText('Estoque idealNão definido');
 });
 
-test('backend anterior (sem 0028): ideal desligado e identificado, quantidade inicial pela conferência logo depois', async ({ page }) => {
+test('backend anterior (sem 0028): ideal desligado e identificado; cadastro sem conferência automática; seletor acha pelo nome', async ({ page }) => {
   // Simula o backend publicado antes da 0028: sem a chave estoque_ideal e sem a rota /insumos/opcoes.
   await page.route('**/admin/api/estoque/insumos?*', async (r) => {
     const l = await (await r.fetch()).json();
@@ -163,13 +166,18 @@ test('backend anterior (sem 0028): ideal desligado e identificado, quantidade in
   await expect(novo.getByLabel('Estoque ideal (kg)')).toBeDisabled();
   await expect(novo).toContainText('Ainda não é salvo pelo sistema');
   await expect(novo.getByLabel(/Custo unitário inicial/)).toHaveCount(0);
+  await expect(novo.getByLabel(/Quantidade inicial/)).toHaveCount(0);
   await novo.getByLabel('Nome').fill('Farinha de arroz');
-  await novo.getByLabel('Quantidade inicial (kg)').fill('1,5');
   await novo.getByLabel('Estoque mínimo (kg)').fill('0,5');
-  const ajuste = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/estoque/ajustes'));
+  // o cadastro não cria conferência nem ajuste depois (11/11): só o POST do insumo, sem o ideal que o backend não guarda
+  const ajustes: string[] = [];
+  page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/estoque/ajustes') && ajustes.push(r.url()));
+  const cadastro = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/estoque/insumos'));
   await novo.getByRole('button', { name: 'Cadastrar' }).click();
-  expect((await ajuste).postDataJSON()).toMatchObject({ quantidade: '1500', motivo: 'contagem_fisica' });
+  expect((await cadastro).postDataJSON()).toMatchObject({ nome: 'Farinha de arroz', unidade_base: 'g', estoque_minimo: '500' });
+  expect((await cadastro).postDataJSON()).not.toHaveProperty('estoque_ideal');
   await expect(novo.getByRole('region', { name: 'Cadastrados agora' })).toContainText('Farinha de arroz');
+  expect(ajustes).toHaveLength(0);
   await novo.getByRole('button', { name: 'Concluir' }).click();
   // O seletor cai na listagem de insumos (sem /opcoes) e continua achando pelo nome.
   await page.goto(`${DEMO}/admin/estoque?aba=fichas`);
