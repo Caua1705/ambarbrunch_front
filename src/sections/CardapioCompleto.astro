@@ -10,7 +10,9 @@ import { imagem } from '../lib/media';
 
 interface Props { cardapio: Cardapio }
 const { cardapio } = Astro.props;
-const PDF = '/cardapio/cardapio-ambar.pdf';
+// O arquivo do site é o padrão. Com PUBLIC_CARDAPIO_PDF_URL (ex.: https://api.ambarbrunch.com/cardapio/pdf), o botão abre o PDF
+// vigente trocado no painel em Configurações, sem deploy. O endereço antigo (/cardapio/cardapio-ambar.pdf) continua no ar.
+const PDF = import.meta.env.PUBLIC_CARDAPIO_PDF_URL || '/cardapio/cardapio-ambar.pdf';
 const grupos = [
   { id: 'comer', rotulo: 'pra comer', categorias: cardapio.comer },
   { id: 'beber', rotulo: 'pra beber', categorias: cardapio.beber },

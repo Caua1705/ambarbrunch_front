@@ -25,7 +25,6 @@ import type { ConversaResumo, EstadoConversa } from '../../lib/tipos/atendimento
 import { ESTADO } from './comum';
 import { Conversa } from './Conversa';
 import { NovaConversa, type DestinoInicial } from './NovaConversa';
-import { Cardapio } from './Cardapio';
 import { Campanhas } from './Campanhas';
 import { Conhecimento } from './Conhecimento';
 import { Oportunidades } from './Evento';
@@ -33,7 +32,7 @@ import { Oportunidades } from './Evento';
 // Duas abas, como no Rapidex (30/11/2026): Todas | Não respondidas (esperando a equipe, com o contador). Os estados do
 // backend não mudam.
 type Filtro = 'todas' | 'esperando';
-type Gestao = 'cardapio' | 'campanhas' | 'conhecimento' | null;
+type Gestao = 'campanhas' | 'conhecimento' | null;
 const FILTROS: { valor: Filtro; rotulo: string }[] = [
   { valor: 'todas', rotulo: 'Todas' },
   { valor: 'esperando', rotulo: 'Não respondidas' },
@@ -160,7 +159,6 @@ export default function Atendimento({ contexto }: { contexto: ContextoPainel }) 
       <NovaConversa aberta={nova !== null} inicial={nova ?? {}} aoFechar={() => setNova(null)} aoAbrirConversa={abrirConversa} />
       {comEventos && <Oportunidades aberta={verEventos} aoFechar={() => setVerEventos(false)} aoAbrirConversa={abrirConversa} />}
       <Falhas aberta={verFalhas} aoFechar={() => setVerFalhas(false)} aoAbrir={(id) => { setVerFalhas(false); setAberta(id); }} />
-      <Cardapio aberta={gestao === 'cardapio'} aoFechar={() => setGestao(null)} podeEditar={pode(papel, 'atendimento.conhecimento')} />
       {veCampanhas
         ? <Campanhas aberta={gestao === 'campanhas'} aoFechar={() => setGestao(null)} aoAbrirConversa={(id) => { setGestao(null); setAberta(id); }} confirmar={confirmar} />
         : <Conhecimento aberta={gestao === 'conhecimento'} aoFechar={() => setGestao(null)} podeEditar={false} confirmar={confirmar} />}

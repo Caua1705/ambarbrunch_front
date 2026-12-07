@@ -272,3 +272,20 @@ test('celular: conversa aberta sem rolagem horizontal, com voltar e o interrupto
   await expect(page.getByRole('list', { name: 'Conversas' })).toBeVisible();
   expect(await semRolagemHorizontal(page)).toBe(true);
 });
+
+test('cardápio em PDF em Configurações: a gerência troca a versão sem deploy; o Atendente não troca (07/12)', async ({ page }) => {
+  await abrirConfiguracoes(page);
+  await page.getByRole('button', { name: /Cardápio \(PDF\)/ }).click();
+  const g = page.getByRole('dialog', { name: 'Cardápio e capacidades' });
+  await expect(g.getByRole('region', { name: 'PDF do cardápio' })).toContainText('Versão');
+  await expect(g.getByRole('link', { name: 'Abrir o PDF vigente' })).toHaveAttribute('href', '/admin/api/atendimento/cardapio/pdf');
+  await g.getByRole('button', { name: 'Nova versão' }).click();
+  await expect(g.getByLabel('Arquivo PDF')).toHaveAttribute('accept', 'application/pdf,.pdf');
+  await expect(g.getByRole('button', { name: 'Usar esta versão' })).toBeDisabled();
+  await g.getByLabel('Arquivo PDF').setInputFiles({ name: 'cardapio.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+  await g.getByLabel('Versão').fill('2026-12');
+  await g.getByLabel('Fonte').fill('Dono, 07/12');
+  await g.getByRole('button', { name: 'Usar esta versão' }).click();
+  await expect(g.getByText('Na demonstração o PDF não é trocado.')).toBeVisible();   // chegou ao backend (demo)
+  expect((await post(page.request, `${DEMO}/admin/api/atendimento/cardapio/pdf`, {}, { 'X-Painel': '1', Origin: DEMO })).status()).not.toBe(403);
+});

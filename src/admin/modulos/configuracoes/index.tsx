@@ -5,7 +5,7 @@
 // autorizados e auditoria do ponto, só para quem tem ponto.dispositivos ou auditoria.visualizar: Ponto.tsx). Só o que tem
 // contrato no backend: contas novas e senhas só pela CLI, integrações sem rota de configuração — sem formulário de mentira.
 import { useEffect, useState } from 'preact/hooks';
-import { Sun, Moon, Monitor, LogOut, ShieldCheck, Pencil, CalendarCog, UserRound, Users, Wallet, ChevronRight, MessagesSquare, BookOpen, UsersRound, Tablet } from 'lucide-preact';
+import { Sun, Moon, Monitor, LogOut, ShieldCheck, Pencil, CalendarCog, UserRound, Users, Wallet, ChevronRight, MessagesSquare, BookOpen, UsersRound, Tablet, FileText } from 'lucide-preact';
 import type { ContextoPainel, Papel } from '../../lib/sessao';
 import { NOME_PAPEL } from '../../lib/sessao';
 import { pode, podeVer } from '../../lib/permissoes';
@@ -22,6 +22,7 @@ import { CadastrosFinanceiro } from './CadastrosFinanceiro';
 import { ConfiguracoesPonto, vePonto } from './Ponto';
 import { Conhecimento } from '../atendimento/Conhecimento';
 import { Duplicidades } from '../atendimento/Duplicidades';
+import { Cardapio } from '../atendimento/Cardapio';
 import { Tabela } from '../../ui/tabela';
 import type { AmbienteConfig, PoliticaReserva } from '../../lib/tipos/reservas';
 
@@ -35,7 +36,7 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
   const veAtendimento = podeVer(usuario.papel, 'atendimento') && contexto.modulos.includes('atendimento');
   const veDuplicidades = pode(usuario.papel, 'clientes.visualizar');
   const vePontoAqui = podeVer(usuario.papel, 'equipe') && contexto.modulos.includes('equipe') && vePonto(usuario.papel);
-  const [gaveta, setGaveta] = useState<'conhecimento' | 'duplicidades' | null>(null);
+  const [gaveta, setGaveta] = useState<'conhecimento' | 'duplicidades' | 'cardapio' | null>(null);
   const { confirmar, elemento: dialogo } = useConfirmacao();
   const secoes: { id: Secao; rotulo: string; icone: typeof UserRound }[] = [
     { id: 'conta', rotulo: 'Conta e aparência', icone: UserRound },
@@ -158,6 +159,13 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
                 <span class="lista__fim"><ChevronRight aria-hidden="true" /></span>
               </button>
             </li>
+            <li>
+              <button type="button" class="lista__item" onClick={() => setGaveta('cardapio')}>
+                <span class="lista__icone"><FileText aria-hidden="true" /></span>
+                <span class="lista__texto"><strong>Cardápio (PDF)</strong><span>Trocar o PDF sem deploy; a versão anterior fica guardada</span></span>
+                <span class="lista__fim"><ChevronRight aria-hidden="true" /></span>
+              </button>
+            </li>
             {veDuplicidades && (
               <li>
                 <button type="button" class="lista__item" onClick={() => setGaveta('duplicidades')}>
@@ -179,6 +187,7 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
       {dialogo}
       {veAtendimento && (
         <>
+          <Cardapio aberta={gaveta === 'cardapio'} aoFechar={() => setGaveta(null)} podeEditar={pode(usuario.papel, 'atendimento.conhecimento')} />
           <Conhecimento aberta={gaveta === 'conhecimento'} aoFechar={() => setGaveta(null)} podeEditar={pode(usuario.papel, 'atendimento.conhecimento')} confirmar={confirmar} />
           {veDuplicidades && <Duplicidades aberta={gaveta === 'duplicidades'} aoFechar={() => setGaveta(null)} podeVincular={pode(usuario.papel, 'clientes.editar')} confirmar={confirmar} />}
         </>

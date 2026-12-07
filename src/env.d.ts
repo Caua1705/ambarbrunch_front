@@ -14,6 +14,9 @@ interface ImportMetaEnv {
   readonly PUBLIC_CLUBE_API_URL?: string;
   /** "1" = mostra o Clube na home e no menu (lib/clube/modo.ts). Desligado por padrão até o lançamento do Clube. */
   readonly PUBLIC_CLUBE_HOME?: string;
+  /** Endereço do PDF do cardápio no botão "Abrir o PDF" de /cardapio/. Vazio: o arquivo do site. Com
+   *  https://api.ambarbrunch.com/cardapio/pdf, vale o PDF trocado no painel (Configurações), sem deploy. */
+  readonly PUBLIC_CARDAPIO_PDF_URL?: string;
   /** URL base da API do quiosque de ponto (/ponto). Vazia: usa PUBLIC_RESERVAS_API_URL. */
   readonly PUBLIC_PONTO_API_URL?: string;
   /** ID de medição do GA4 (G-XXXXXXXXXX). Público por natureza; só liga com a seção de medição da política aprovada
