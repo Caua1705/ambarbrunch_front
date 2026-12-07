@@ -1,4 +1,4 @@
-// Gaveta "Buscar reserva": consulta o backend em todas as datas, sem depender do dia aberto na agenda. Demonstração e respostas
+// Gaveta "Buscar reserva" (aberta pelo botão "Buscar" do cabeçalho desde 11/11): consulta o backend em todas as datas, sem depender do dia aberto na agenda. Demonstração e respostas
 // simuladas; as regras da busca (acento, formato do telefone, Atendente, outra unidade) têm teste no backend.
 import { test, expect, type Page } from '@playwright/test';
 import { DEMO, entrarDemo } from './apoio';
@@ -6,7 +6,7 @@ import { DEMO, entrarDemo } from './apoio';
 async function abrir(page: Page, papel: 'gerente' | 'operador' = 'gerente') {
   await entrarDemo(page, papel);
   await page.goto(`${DEMO}/admin/reservas`);
-  await page.getByRole('button', { name: 'Buscar reserva' }).click();
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   return page.getByRole('dialog', { name: 'Buscar reserva' });
 }
 const campo = (g: ReturnType<Page['getByRole']>) => g.getByRole('searchbox', { name: 'Buscar em todas as reservas' });
@@ -34,7 +34,7 @@ test('procura no backend, em todas as datas: acha reserva fora do dia aberto e a
 
   // Fechar e reabrir volta ao mesmo resultado.
   await page.getByRole('dialog', { name: alvo.contato_nome }).getByRole('button', { name: 'Fechar' }).click();
-  await page.getByRole('button', { name: 'Buscar reserva' }).click();
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   await expect(campo(page.getByRole('dialog', { name: 'Buscar reserva' }))).toHaveValue(alvo.contato_nome);
 });
 
@@ -79,17 +79,23 @@ test('muitos resultados: "Mostrar mais" pede ao backend a página seguinte', asy
   await expect(g.getByRole('button', { name: 'Mostrar mais' })).toHaveCount(0);
 });
 
-test('Atendente: nome e código, na própria janela, sem telefone', async ({ page }) => {
-  const g = await abrir(page, 'operador');
-  await expect(g.getByText('De hoje até 14 dias à frente')).toBeVisible();
-  await expect(campo(g)).toHaveAttribute('placeholder', 'Nome ou código');
+// Desde 12/11/2026 (6cda3cd) o Atendente vive no Modo Operação, sem a gaveta de busca do painel: a regra da busca dele
+// (nome e código, só na própria janela, sem telefone) segue valendo na API, que é o que se confere aqui.
+test('Atendente: sem a gaveta do painel; na API, busca por nome e código, sem telefone', async ({ page }) => {
+  await entrarDemo(page, 'operador');
+  await page.goto(`${DEMO}/admin/reservas`);
+  await page.waitForURL(`${DEMO}/admin/operacao`);
+  await expect(page.getByRole('button', { name: 'Buscar', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Buscar reserva' })).toHaveCount(0);
 
   const lista = await (await page.request.get(`${DEMO}/admin/api/reservas?limite=200`)).json();
   const alvo = lista.itens[0];
-  await campo(g).fill(alvo.contato_nome);
-  const item = g.getByRole('list', { name: 'Resultado da busca' }).getByRole('button').first();
-  await expect(item).toContainText(alvo.contato_nome);
-  await expect(item).not.toContainText('+55');
+  const porNome = await (await page.request.get(`${DEMO}/admin/api/reservas?busca=${encodeURIComponent(alvo.contato_nome)}`)).json();
+  expect(porNome.itens.length).toBeGreaterThan(0);
+  expect(porNome.itens[0].contato_nome).toBe(alvo.contato_nome);
+  expect(porNome.itens.every((r: { contato_telefone_e164: string | null }) => r.contato_telefone_e164 === null)).toBe(true);
+  const porCodigo = await (await page.request.get(`${DEMO}/admin/api/reservas?busca=${encodeURIComponent(alvo.codigo)}`)).json();
+  expect(porCodigo.itens.map((r: { id: string }) => r.id)).toContain(alvo.id);
 
   const gerencia = await page.request.get(`${DEMO}/admin/api/reservas?busca=99999`);
   expect((await gerencia.json()).total).toBe(0);

@@ -213,8 +213,11 @@ test('POST recusado com 403 criacao_manual_desativada: mesma mensagem e botão d
 
 test('Atendente não consulta a disponibilidade da equipe nem vê Nova reserva', async ({ page }) => {
   await entrarDemo(page, 'operador');
+  // desde 12/11/2026 o Atendente vive no Modo Operação: as Reservas dele são a agenda do tablet
   await page.goto(`${DEMO}/admin/reservas`);
-  await expect(page.getByRole('button', { name: 'Buscar reserva' })).toBeVisible();
+  await page.waitForURL(`${DEMO}/admin/operacao`);
+  await page.getByRole('navigation', { name: 'Seções do Modo Operação' }).getByRole('button', { name: 'Reservas' }).click();
+  await expect(page.locator('.op-reserva').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nova reserva' })).toHaveCount(0);
   const r = await page.request.get(`${DEMO}/admin/api/reservas/disponibilidade?ambiente_id=x&data=${AMANHA}&pessoas=2`);
   expect(r.status()).toBe(403);

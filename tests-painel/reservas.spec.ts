@@ -1,10 +1,22 @@
 // Fluxo da gerente nas Reservas (demonstração): ver o dia, aprovar, abrir o detalhe, filtrar e criar.
+// Desde 11/11/2026 (dono) a tela abre no Calendário mensal com hoje escolhido; o dia (lista, resumo, filtros e o "Por
+// ambiente") se abre pelo "Abrir o dia" — o caminho que a gerente faz, e que cada teste percorre aqui.
 import { test, expect } from '@playwright/test';
 import { DEMO, entrarDemo } from './apoio';
+
+/** Data em Fortaleza daqui a `n` dias, pulando a segunda-feira (fechado às segundas). */
+function diaAberto(n: number) {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+  const d = new Date(Date.parse(`${hoje}T12:00:00Z`) + n * 86_400_000);
+  if (d.getUTCDay() === 1) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
 
 test.beforeEach(async ({ page }) => {
   await entrarDemo(page, 'gerente');
   await page.goto(`${DEMO}/admin/reservas`);
+  await expect(page.getByRole('group', { name: /^Reservas de / })).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir o dia' }).click();
   await expect(page.getByRole('heading', { name: /^Hoje, / })).toBeVisible();
 });
 
@@ -62,8 +74,8 @@ test('nova reserva: valida os campos e cria com um horário disponível', async 
   await g.getByRole('button', { name: 'Criar reserva' }).click();
   await expect(g.getByText('Escolha um horário disponível.')).toBeVisible();
   await g.getByLabel('Pessoas').fill('3');
-  await g.getByRole('group', { name: 'Salão', exact: true }).getByRole('radio').first().waitFor();
-  await g.getByLabel('Data').fill(new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10));
+  // dois dias à frente (ou três, se cair na segunda, quando o Âmbar fecha): não depende da hora em que o teste roda
+  await g.getByLabel('Data').fill(diaAberto(2));
   const livre = g.getByRole('group', { name: 'Salão', exact: true }).getByRole('radio').and(page.locator(':enabled')).first();
   await livre.waitFor();
   await livre.click();
@@ -82,12 +94,14 @@ test('tema escuro persiste depois de recarregar', async ({ page, isMobile }) => 
   expect(await page.evaluate(() => document.documentElement.dataset.tema)).toBe(tema);
 });
 
-test('Mês e Por ambiente', async ({ page }) => {
-  await page.getByRole('group', { name: 'Período' }).getByRole('button', { name: 'Mês' }).click();
+test('Ver mês volta ao calendário; Por ambiente fica dentro do dia aberto', async ({ page }) => {
+  await page.getByRole('button', { name: 'Ver mês' }).click();
   await expect(page.getByRole('button', { name: 'Próximo mês' })).toBeVisible();
   await expect(page.getByRole('group', { name: /^Reservas de / })).toBeVisible();
-  await page.getByRole('group', { name: 'Visualização' }).getByRole('button', { name: 'Por ambiente' }).click();
-  await expect(page.getByRole('region', { name: /^Salão: / })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Ver o dia por' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Abrir o dia' }).click();
+  await page.getByRole('group', { name: 'Ver o dia por' }).getByRole('button', { name: 'Por ambiente' }).click();
+  await expect(page.getByRole('region', { name: /^Salão: .* neste dia$/ })).toBeVisible();
 });
 
 test('detalhe: cancelar reserva confirmada com motivo opcional', async ({ page }) => {
