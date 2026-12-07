@@ -355,16 +355,16 @@ test('rodapé: logo, assinatura da Roll e os três contatos funcionais (WhatsApp
 });
 
 for (const largura of [360, 390]) {
-  test(`rodapé em ${largura} px: espaço do botão fixo só na home; nas páginas internas termina logo após os créditos`, async ({ page }) => {
+  test(`rodapé em ${largura} px: espaço do botão fixo onde ele existe; em /reservar/ termina logo após os créditos`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 800 });
     const vao = () => page.locator('footer.footer').evaluate((f) => f.getBoundingClientRect().bottom - f.querySelector('.footer__fine')!.getBoundingClientRect().bottom);
     // /clube tem só o fechamento mínimo (sem footer.footer) — coberto em clube.spec.ts
-    for (const url of ['/reservar/', '/privacidade/']) {
+    await page.goto('/reservar/');
+    expect(await vao(), '/reservar/: respiro após os créditos').toBeLessThanOrEqual(40);
+    for (const url of ['/', '/privacidade/', '/cardapio/']) {
       await page.goto(url);
-      expect(await vao(), `${url}: respiro após os créditos`).toBeLessThanOrEqual(40);
+      expect(await vao(), `${url}: guarda o espaço do botão fixo`).toBeGreaterThanOrEqual(80);
     }
-    await page.goto('/');
-    expect(await vao(), 'home: guarda o espaço do botão fixo').toBeGreaterThanOrEqual(80);
   });
 
   test(`rodapé compacto em ${largura} px: endereço e horário à esquerda, minimapa à direita, contatos numa fileira com ícone`, async ({ page }) => {
@@ -385,3 +385,18 @@ for (const largura of [360, 390]) {
     expect(estouro).toBe(0);
   });
 }
+
+test('páginas internas sem comanda (cardápio, eventos, privacidade): botão fixo desde o início, levando a /reservar/; /reservar/ sem o fixo', async ({ page }) => {
+  for (const url of ['/cardapio/', '/eventos/', '/privacidade/']) {
+    await page.goto(url);
+    await expect.poll(() => visivel(page, '[data-sticky-cta]'), { message: url }).toBe(true);
+    await expect(page.locator('[data-sticky-cta]'), url).toHaveAttribute('href', '/reservar/');
+    await expect(page.locator('#menu .sheet__cta'), url).toHaveAttribute('href', '/reservar/');
+  }
+  await expect(page.locator('main a[href="/reservar/"]', { hasText: 'Reservar mesa' })).toHaveCount(0);
+  await page.goto('/cardapio/');
+  await expect(page.locator('main a[href="/reservar/"]', { hasText: 'Reservar mesa' })).toHaveCount(1);
+  await page.goto('/reservar/');
+  await page.waitForTimeout(400);
+  expect(await visivel(page, '[data-sticky-cta]')).toBe(false);
+});

@@ -187,3 +187,17 @@ async function escolherHorario(page: Page) {
   }
   await page.locator('[aria-labelledby="rf-l4"] [role="radio"]:not([disabled])').first().click();
 }
+
+test('modo simulado: no máximo de pessoas o “+” some e o grupo maior ganha o caminho do WhatsApp', async ({ page }) => {
+  await irParaComanda(page, SIM);
+  await expect(page.locator('[data-grupo-maior]')).toHaveCount(0);
+  const mais = page.getByRole('button', { name: 'Mais uma pessoa' });
+  const contador = page.locator('#reservar output');
+  for (let i = 0; i < 20 && Number(await contador.innerText()) < 12; i++) await mais.click();
+  await expect(contador).toHaveText('12');
+  const aviso = page.locator('[data-grupo-maior]');
+  await expect(aviso).toContainText('Mais de 12 pessoas?');
+  await expect(aviso.locator('a')).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958550369\?text=/);
+  await page.getByRole('button', { name: 'Menos uma pessoa' }).click();
+  await expect(aviso).toHaveCount(0);
+});

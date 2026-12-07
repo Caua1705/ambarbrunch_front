@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { lerConfirmacao, type Confirmacao } from '../lib/reservas/confirmacao';
 import { linkGoogleAgenda } from '../lib/reservas/agenda';
+import { visita } from '../data/visita';
 
 const dataLonga = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -43,6 +44,7 @@ export default function ReservaConfirmada() {
       <p class="ticket__status" role="status">
         {pendente ? 'Recebemos seu pedido. A reserva só vale depois de aprovada pela equipe do Âmbar.' : 'Tudo certo! Sua reserva está registrada.'}
       </p>
+      {pendente && <p class="ticket__slots" data-aviso-whatsapp="">A resposta da equipe chega pelo WhatsApp do número informado.</p>}
       <dl class="ticket__review">
         <div><dt>Ambiente</dt><dd>{c?.ambienteNome ?? ' '}</dd></div>
         <div><dt>Pessoas</dt><dd>{c?.pessoas ?? ' '}</dd></div>
@@ -53,6 +55,7 @@ export default function ReservaConfirmada() {
         {/* um botão só: abre o Google Agenda (numa aba, ou no app se o aparelho associar) com o evento preenchido; nada é
             baixado. Sem href até os dados chegarem: um toque nesse instante não abre nada. */}
         <a class="btn btn--wine btn--block" href={c ? linkGoogleAgenda(c, c.fuso) : undefined} target="_blank" rel="noopener">Adicionar à agenda</a>
+        <a class="ticket__link" href={visita.mapaUrl} target="_blank" rel="noopener">Como chegar · {visita.endereco}</a>
         <a class="ticket__link" href="/">Voltar ao início</a>
       </div>
     </article>

@@ -7,7 +7,7 @@ import MenuButton from './MenuButton.astro';
 import Spiral from './Spiral.astro';
 import WhatsApp from './WhatsApp.astro';
 interface Props { href?: string; menu?: boolean }
-const { href = '/#reservar', menu = true } = Astro.props;
+const { href = '/reservar/', menu = true } = Astro.props;
 ---
 {menu && <MenuButton variante="fixo" />}
 <WhatsApp contexto="geral" origem="botao_fixo" variante="icone" class="sticky-wa" rotulo="Falar com o Âmbar no WhatsApp" data-sticky-wa="" aria-hidden="true" tabindex="-1" />

@@ -11,6 +11,8 @@
 //   O quadrado do WhatsApp (`wa`) aparece e some junto com ele.
 // Selo do menu: aparece quando o selo do hero sai da tela; some com o menu aberto.
 // Sem `inicio` (páginas sem a seção), vale a regra antiga: o CTA aparece quando o botão de reserva do hero (`trigger`) sai.
+// 2026-12-07: página sem abertura nem `inicio` (cardápio, eventos, privacidade) mostra o fixo desde o início — antes
+//   ele nunca aparecia nelas, e o cardápio ficava sem nenhum caminho para a reserva.
 
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select';
 
@@ -19,8 +21,9 @@ const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="butt
  *           menuFixo?: HTMLElement | null, heroMenu?: Element | null, sheet?: HTMLDialogElement | null }} opts
  */
 export function initDock({ cta, wa = null, inicio = null, trigger = null, reserva = null, menuFixo = null, heroMenu = null, sheet = null }) {
-  if (!cta || !(inicio || trigger) || !('IntersectionObserver' in window)) return;
-  const s = { chegou: false, reserva: false, heroMenu: true, typing: false, sheet: false, navegando: false };
+  if (!cta || !('IntersectionObserver' in window)) return;
+  // /reservar/ (a comanda é a página) continua sem o fixo, como antes
+  const s = { chegou: !(inicio || trigger) && !reserva, reserva: false, heroMenu: true, typing: false, sheet: false, navegando: false };
 
   /** @param {HTMLElement} el @param {boolean} show */
   const setVisible = (el, show) => {

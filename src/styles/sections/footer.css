@@ -6,7 +6,9 @@
    nada fica embaixo do botão (62 px de altura, a 12 px da base no celular/tablet e a 28 px à direita no desktop).
    2026-10-23: esse espaço só onde o botão existe — a home (o hero com [data-hero] liga o botão, scripts/sticky-cta.js). Nas
    páginas internas o botão nunca aparece e os 92 px viravam vazio: lá o rodapé termina com o respiro normal. Sem
-   suporte a :has, a regra é ignorada e o espaço fica (nunca cobre os créditos). */
+   suporte a :has, a regra é ignorada e o espaço fica (nunca cobre os créditos).
+   2026-12-07: o botão fixo passou a existir nas páginas internas sem comanda (cardápio, eventos, privacidade); só
+   /reservar/ (a comanda é a página, sem o fixo) termina com o respiro normal. */
 
 .footer {
   --focus-ring: var(--wine);
@@ -14,7 +16,7 @@
   padding: var(--s-34) var(--gutter) var(--livre-dock);
   background: var(--cream); text-align: center;
 }
-body:not(:has([data-hero])) .footer { padding-bottom: max(var(--s-30), env(safe-area-inset-bottom)); }
+body:not(:has([data-hero])):has([data-reserva]) .footer { padding-bottom: max(var(--s-30), env(safe-area-inset-bottom)); }
 
 /* fechamento mínimo (página /clube, Footer `minimo`): uma linha sobre o picote tracejado da comanda, sem marca, endereço,
    mapa nem contatos; termina com o respiro da base, sem espaço reservado (a página não tem o botão fixo) */

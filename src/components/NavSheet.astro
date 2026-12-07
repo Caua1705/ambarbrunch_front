@@ -28,5 +28,5 @@ const itens = [
       {itens.map((i) => <li><a href={i.href} data-origem="menu">{i.texto}</a></li>)}
     </ol>
   </nav>
-  <a class="btn btn--wine btn--block sheet__cta" href={`${base}#reservar`} data-origem="menu">Reservar mesa <span aria-hidden="true">→</span></a>
+  <a class="btn btn--wine btn--block sheet__cta" href={base ? '/reservar/' : '#reservar'} data-origem="menu">Reservar mesa <span aria-hidden="true">→</span></a>
 </dialog>

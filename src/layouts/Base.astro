@@ -106,11 +106,11 @@ const fontes = `${fontesTardias ? iniciais : completas}
   <slot name="head" />
 </head>
 <body>
-  {!enxuta && <a class="skip-link" href={home ? '#reservar' : '/#reservar'}>Pular para a reserva</a>}
+  {!enxuta && <a class="skip-link" href={home ? '#reservar' : '/reservar/'}>Pular para a reserva</a>}
   {!enxuta && <div class="progresso" aria-hidden="true"></div>}
   <slot />
   {medir && <Consentimento />}
-  {!enxuta && <Dock href={home ? '#reservar' : '/#reservar'} />}
+  {!enxuta && <Dock href={home ? '#reservar' : '/reservar/'} />}
   {!enxuta && <NavSheet base={home ? '' : '/'} />}
   <script>import '../scripts/site.js';</script>
   {fontesTardias && (<>

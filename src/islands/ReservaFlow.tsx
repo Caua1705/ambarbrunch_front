@@ -17,6 +17,7 @@ import { medirAmbiente, medirData, medirDataHora, medirErroReserva, medirInicioR
 import { atribuicaoDaVisita, comUtm } from '../lib/medicao/utm';
 import { dataPermitida, ehSegunda, hojeNoFuso, MSG_SEGUNDA, primeiraDataAberta } from '../lib/reservas/datas';
 import { NOME_MAX, validar, type DadosContato } from '../lib/reservas/validacao';
+import { linkWhatsApp } from '../data/whatsapp';
 import { Calendario } from '../components/reserva/Calendario';
 import { Escolha } from '../components/reserva/Escolha';
 
@@ -434,6 +435,8 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
                 }}>+</button>
             </div>
             {api && minPessoas > 1 && pessoas <= minPessoas && <p class="ticket__slots ticket__slots--after">{nomeAmbiente}: reservas a partir de {minPessoas} pessoas.</p>}
+            {/* 2026-12-07: no máximo, o grupo maior tem para onde ir (antes o “+” sumia sem explicar) */}
+            {api && noMaximo && <p class="ticket__slots ticket__slots--after" data-grupo-maior="">Mais de {maxPessoas} pessoas? <a href={linkWhatsApp('reserva')} target="_blank" rel="noopener" data-wa="reserva" data-marca="ambar" data-origem="reserva_grupo">Fale com a gente no WhatsApp</a>.</p>}
           </fieldset>
           <fieldset ref={passo3}>
             <legend id={`${px}-l3`} data-done={api && data ? '' : undefined}>03 · data</legend>
