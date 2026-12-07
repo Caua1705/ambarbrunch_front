@@ -79,6 +79,18 @@ test('escolher um dia no mês, abrir o dia e voltar com "Ver mês" para o mesmo 
   await expect(page).not.toHaveURL(/vista=/);
 });
 
+test('link com data e reserva ("Abrir no painel" do Modo Operação) abre o mês da reserva com o dia dela e o detalhe', async ({ page }) => {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+  const lista = await (await page.request.get(`${DEMO}/admin/api/reservas?limite=200`)).json();
+  const alvo = lista.itens.find((r: { data: string }) => r.data !== hoje);
+  await page.goto(`${DEMO}/admin/reservas?data=${alvo.data}&reserva=${alvo.id}`);
+  await expect(page.getByRole('dialog', { name: alvo.contato_nome })).toBeVisible();
+  const escolhido = page.locator('.cal-mes__dia[aria-pressed="true"]');
+  await expect(escolhido).toHaveCount(1);
+  await expect(escolhido.locator('.cal-mes__num')).toHaveText(String(Number(alvo.data.slice(8, 10))));
+  if (alvo.data.slice(0, 7) !== hoje.slice(0, 7)) await expect(page.locator('.cal-mes__dia--hoje')).toHaveCount(0);
+});
+
 test('Lista: períodos próprios, na URL, e Calendário volta ao mês', async ({ page }) => {
   await page.goto(`${DEMO}/admin/reservas`);
   await visualizacao(page).getByRole('button', { name: 'Lista' }).click();

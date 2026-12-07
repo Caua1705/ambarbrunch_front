@@ -59,8 +59,10 @@ export default function Reservas({ contexto }: { contexto: ContextoPainel }) {
   const [apresentacao, setApresentacao] = useState<Apresentacao>(lerApresentacao);
   const [modo, setModo] = useState<Modo>(() => (lerParam('modo') === 'lista' ? 'lista' : 'calendario'));
   const [periodoLista, setPeriodoLista] = useState<PeriodoLista>(() => lerPeriodoLista(lerParam('lista')));
-  const [mes, setMes] = useState(() => inicioMes(ehData(lerParam('mes')) ? lerParam('mes')! : hoje));
-  const [diaMes, setDiaMes] = useState<string | null>(() => (ehData(lerParam('dia')) ? lerParam('dia') : hoje));
+  // Link com ?data= (o "Abrir no painel" do Modo Operação, links antigos): o mês abre naquela data, com o dia escolhido.
+  const dataDoLink = ehData(lerParam('data')) ? limitar(lerParam('data')!) : null;
+  const [mes, setMes] = useState(() => inicioMes(ehData(lerParam('mes')) ? lerParam('mes')! : dataDoLink ?? hoje));
+  const [diaMes, setDiaMes] = useState<string | null>(() => (ehData(lerParam('dia')) ? lerParam('dia') : dataDoLink ?? hoje));
   const [filtro, setFiltro] = useState<FiltroStatus>('todas');
   const [ambiente, setAmbiente] = useState('');
   const [busca, setBusca] = useState('');
