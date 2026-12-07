@@ -23,11 +23,11 @@ export interface Secao { id: string; titulo: string; itens: Texto[] }
 
 export const privacidade = {
   // 2026-11-v1 aprovada pelo responsável pela GIARDIN CAFE BISTRO E BAR LTDA em 29/10/2026 (registro dele, não parecer
-  // jurídico). 2026-12-v1 (06/12/2026): origem da visita guardada com a reserva (backend 0047, src/lib/medicao/utm.ts) —
-  // AGUARDA a aprovação do responsável. Aprovado o texto: `aprovada: true` aqui, publicar o site e, no mesmo momento,
+  // jurídico). 2026-12-v1 (origem da visita guardada com a reserva, backend 0047, src/lib/medicao/utm.ts) aprovada pelo
+  // responsável em 06/12/2026 para publicação; no mesmo momento da publicação do site:
   // `app.cli aprovar-privacidade --unidade ambar_cafe --versao 2026-12-v1` (a versão que vai em cada aceite).
-  // Não publicar o site com a atribuição antes disso.
-  aprovada: false,
+  // A seção de medição (abaixo) segue NÃO aprovada: GA4, Clarity e Pixel continuam fora do site.
+  aprovada: true,
   versao: 'Versão 2026-12-v1' as string | Pendente,
   secoes: [
     {
