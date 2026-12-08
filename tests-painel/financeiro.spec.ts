@@ -104,12 +104,13 @@ test('Movimentações: Receitas (PDV por dia + outras) e Despesas são consultas
   await visao(page).getByRole('button', { name: 'Receitas' }).click();
   await r;
   await expect(page).toHaveURL(/vista=receitas/);
-  const linhaPdv = receitas(page).getByRole('row', { name: /Vendas do PDV/ }).first();
+  const linhaPdv = receitas(page).getByRole('row', { name: /Vendas PDV/ }).first();
   await expect(linhaPdv).toBeVisible();
-  await expect(receitas(page).getByRole('row', { name: /Vendas do PDV/ })).not.toHaveCount(0);
+  await expect(receitas(page).getByRole('row', { name: /Vendas PDV/ })).not.toHaveCount(0);
   await linhaPdv.click();
   const dia = page.getByRole('dialog', { name: /^Vendas de / });
-  await expect(dia.getByText('Receita líquida')).toBeVisible();
+  await expect(dia.getByText('Faturamento (como na Eyemobile)')).toBeVisible();
+  await expect(dia.getByText(/^Receita líquida/)).toBeVisible();
   await expect(dia.getByText(/Venda não é dinheiro já recebido no banco/)).toBeVisible();
   await dia.getByRole('button', { name: 'Fechar' }).click();
 });

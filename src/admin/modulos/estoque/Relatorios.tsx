@@ -110,7 +110,7 @@ function Produtos() {
   return (
     <Cartao titulo={<span class="linha"><TrendingUp size={16} aria-hidden="true" /> Mais vendidos</span>} descricao="Últimos 30 dias · margem realizada (custo do dia de cada venda) e a preço de hoje. Contribuição = receita − ingredientes: não é lucro." justo acoes={<Segmentado rotulo="Ordenar por" valor={ord} aoMudar={setOrd} opcoes={[{ valor: 'receita', rotulo: 'Receita' }, { valor: 'quantidade', rotulo: 'Qtd.' }, { valor: 'contribuicao', rotulo: 'Contribuição' }, { valor: 'margem', rotulo: 'Margem' }]} />}>
       <Dados consulta={c} recurso="A análise de produtos" esqueleto={<EsqueletoTabela linhas={5} />}>
-        {(l) => <Tabela rotulo="Produtos mais vendidos" colunas={colunas} linhas={l.slice(0, 10)} chave={(p) => p.eye_product_id} vazio={<Vazio compacto titulo="Sem vendas no período">As vendas chegam do PDV (Eyemobile).</Vazio>} />}
+        {(l) => <Tabela rotulo="Produtos mais vendidos" colunas={colunas} linhas={l.slice(0, 10)} chave={(p) => p.eye_product_id ?? p.chave ?? p.produto} vazio={<Vazio compacto titulo="Sem vendas no período">As vendas chegam do PDV (Eyemobile).</Vazio>} />}
       </Dados>
     </Cartao>
   );

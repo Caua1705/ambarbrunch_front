@@ -98,7 +98,9 @@ export const estoque = {
   resolverCancelamento: (id: string, versao: number, decisao: DecisaoCancelamento, observacao?: string) =>
     pedir<CancelamentoEstoque>(`estoque/cancelamentos/${id}/resolver`, { metodo: 'POST', corpo: { versao, decisao, ...(observacao ? { observacao } : {}) } }),
   // Análises (estoque.visualizar)
-  produtos: (de: string, ate: string, ordenar: 'receita' | 'quantidade' | 'contribuicao' | 'margem' = 'receita') => pedir<ProdutoAnalise[]>('estoque/analises/produtos', { query: { de, ate, ordenar } }),
+  // consolidado (0055): também os itens do Rapidex (delivery e retirada), cada um com a sua `fonte` (ranking da Visão Geral).
+  produtos: (de: string, ate: string, ordenar: 'receita' | 'quantidade' | 'contribuicao' | 'margem' = 'receita', consolidado = false) =>
+    pedir<ProdutoAnalise[]>('estoque/analises/produtos', { query: { de, ate, ordenar, ...(consolidado ? { consolidado: true } : {}) } }),
   cmv: (mes: string) => pedir<CmvAnalise>('estoque/analises/cmv', { query: { mes } }),
   cardapio: (de: string, ate: string, q: { grupo?: string; minimo_vendas?: number } = {}) => pedir<Cardapio>('estoque/analises/cardapio', { query: { de, ate, ...q } }),
   fornecedores: (de: string, ate: string, insumo_id?: string) => pedir<FornecedoresAnalise>('estoque/analises/fornecedores', { query: { de, ate, insumo_id } }),

@@ -7,15 +7,19 @@
 //    (com a taxa de serviço); a receita líquida (sem a taxa) aparece com esse nome, nunca como se fossem o mesmo número
 //    (divergência de 14/11/2026: Eyemobile R$ 1.318,90 × "Receita" R$ 1.199,00 = taxa de serviço de 10%).
 //  - Conferência Eyemobile × banco (`conferencia` no mesmo relatório): dia que não bateu deixa os números de vendas
-//    "Em conferência" em vez de confirmados.
+//    "Em conferência" em vez de confirmados. 08/12/2026: sem faixa amarela fixa; uma linha discreta abre o detalhe (dia,
+//    Eyemobile × sistema, diferença e motivo). Consumo de funcionário/cortesia (forma que não totaliza) já fica fora do
+//    faturamento no backend (0055) e não gera divergência.
 //  - Despesas (17/11): pela DATA REAL DO PAGAMENTO. Indicador e "por categoria": GET
 //    /financeiro/relatorios/despesas-por-categoria?base=pagamentos; o gráfico distribui os MESMOS pagamentos por data com
 //    GET /financeiro/lancamentos?grupo=despesas (só soma para desenhar; o total do indicador é o do backend). Compra
 //    parcelada entra parcela a parcela. A competência (gerencial) continua no Resultado e em Relatórios.
 //  - Resultado gerencial: GET /financeiro/relatorios/resultado?mes= — o backend apura por mês civil; em outro período o
 //    indicador diz isso em vez de inventar um resultado.
-//  - Produtos mais vendidos: GET /estoque/analises/produtos (vendas da Eyemobile por produto). Sem eles, as vendas por
-//    forma de pagamento do próprio relatório de vendas.
+//  - Produtos mais vendidos: GET /estoque/analises/produtos?consolidado=true — Eyemobile (presencial) + itens do Rapidex
+//    (delivery e retirada), só vendas que faturam. Sem vínculo confiável entre os dois cadastros, cada produto fica com a
+//    sua fonte (nome parecido nunca junta). Sem eles, as vendas por forma de pagamento do próprio relatório de vendas.
+//  - Gráfico Receitas × despesas: o FATURAMENTO da regra única (consolidado, com taxa), o mesmo do indicador.
 //
 // Estados: sem a loja do PDV ligada, o backend responde `disponivel: false` e a tela mostra "—", nunca zero, sem faixa de
 // aviso. Falha de API é outra coisa: fica no próprio indicador ou cartão, com "Tentar de novo", e nunca vira "sem vendas".
@@ -30,8 +34,8 @@ import { financeiro } from '../../lib/api/financeiro';
 import { estoque } from '../../lib/api/estoque';
 import { moeda, num, hojeISO, dataLonga, dataCurta, inteiro, plural, relativo, mesAno, mesCurto, decimal } from '../../lib/formato';
 import { lerParam, gravarParams } from '../../lib/rotas';
-import { Raiz } from '../../ui/camadas';
-import { Indicador, Cartao, Segmentado, Variacao, Situacao, Aviso } from '../../ui/base';
+import { Raiz, Dialogo } from '../../ui/camadas';
+import { Indicador, Cartao, Segmentado, Variacao, Situacao, Aviso, Botao } from '../../ui/base';
 import { Dados, Esqueleto, Falha, Vazio } from '../../ui/estados';
 import { GraficoBarras, Legenda, Ranking } from '../../ui/graficos';
 import type { Lancamento, NivelQualidade, RelatorioVendas } from '../../lib/tipos/financeiro';
@@ -135,12 +139,13 @@ function Executiva({ produtos }: { produtos: boolean }) {
   const resultado = useConsulta(mes ? `financeiro/relatorios/resultado:${mes}` : null, () => financeiro.resultado(mes!));
   const vendasGrafico = useConsulta(`financeiro/relatorios/vendas:${janela.de}:${janela.ate}:${agrupar}`, () => financeiro.vendas(janela.de, janela.ate, agrupar));
   const despesasGrafico = useConsulta(`financeiro/lancamentos?grafico:${janela.de}:${janela.ate}`, () => despesasDoPeriodo(janela.de, janela.ate));
-  const maisVendidos = useConsulta(produtos ? `estoque/analises/produtos:${p.de}:${p.ate}` : null, () => estoque.produtos(p.de, p.ate, 'quantidade'));
+  const maisVendidos = useConsulta(produtos ? `estoque/analises/produtos:consolidado:${p.de}:${p.ate}` : null, () => estoque.produtos(p.de, p.ate, 'quantidade', true));
 
   const v = vendas.dados?.disponivel ? vendas.dados : null;
   const va = vendasAnt.dados?.disponivel ? vendasAnt.dados : null;
   const divergentes = v?.conferencia?.situacao === 'divergente' ? v.conferencia.dias_divergentes : [];
   const emConferencia = divergentes.length > 0 ? <Situacao tom="atencao">Em conferência</Situacao> : null;
+  const [verConferencia, setVerConferencia] = useState(false);
   const res = resultado.dados;
   const naPeriodo = rotuloPeriodo(p);
   // 0045: com o delivery (Rapidex) na apuração, o indicador é o FATURAMENTO consolidado (Presencial + Delivery), da
@@ -174,10 +179,27 @@ function Executiva({ produtos }: { produtos: boolean }) {
       )}
 
       {divergentes.length > 0 && (
-        <Aviso tom="atencao">
-          <strong>Vendas em conferência.</strong> A Eyemobile e o sistema não bateram em {divergentes.map((d) => `${dataCurta(d.dia)} (diferença ${moeda(d.diferenca)})`).join(', ')}. Faturamento e ticket deste período aguardam a conferência.
-        </Aviso>
+        <p class="suave pequeno" role="status" style={{ margin: 0 }}>
+          Vendas em conferência em {plural(divergentes.length, 'dia', 'dias')}.{' '}
+          <button type="button" class="link" onClick={() => setVerConferencia(true)}>Ver detalhe</button>
+        </p>
       )}
+      <Dialogo
+        aberto={verConferencia}
+        aoFechar={() => setVerConferencia(false)}
+        titulo="Vendas em conferência"
+        acoes={<Botao onClick={() => setVerConferencia(false)}>Fechar</Botao>}
+      >
+        <p class="suave">Dias em que o faturamento do sistema não bateu com o da Eyemobile na última conferência. Faturamento e ticket desses dias ficam marcados até a próxima conferência.</p>
+        <ul class="pilha pilha--p" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          {divergentes.map((d) => (
+            <li key={`${d.dia}:${d.loja}`}>
+              <strong>{dataCurta(d.dia, { ano: true })}</strong>: Eyemobile {moeda(d.faturamento_pdv)} · sistema {moeda(d.faturamento_interno)} · diferença {moeda(d.diferenca)}
+              {d.motivos?.length ? <div class="suave pequeno">{d.motivos.join('; ')}</div> : null}
+            </li>
+          ))}
+        </ul>
+      </Dialogo>
 
       <section class="indicadores" aria-label="Indicadores do período">
         {comDelivery && cons ? (
@@ -240,7 +262,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
         />
       </section>
 
-      <Cartao titulo="Receitas × despesas" descricao={`${agrupar === 'dia' ? 'Por dia' : agrupar === 'semana' ? 'Por semana' : 'Por mês'}${janela.ampliada ? ' · últimos 7 dias' : ''}`} acoes={<Legenda series={[{ nome: 'Receita líquida', cor: COR_RECEITA }, { nome: 'Despesas', cor: COR_DESPESA }]} />}>
+      <Cartao titulo="Receitas × despesas" descricao={`${agrupar === 'dia' ? 'Por dia' : agrupar === 'semana' ? 'Por semana' : 'Por mês'}${janela.ampliada ? ' · últimos 7 dias' : ''}`} acoes={<Legenda series={[{ nome: 'Faturamento', cor: COR_RECEITA }, { nome: 'Despesas', cor: COR_DESPESA }]} />}>
         <Dados consulta={despesasGrafico} recurso="O gráfico" esqueleto={<Esqueleto linhas={6} altura={28} />} compacto>
           {(desp) =>
             vendasGrafico.erro && !vendasGrafico.dados ? <Falha erro={vendasGrafico.erro} aoTentar={vendasGrafico.recarregar} compacto recurso="O relatório de vendas" />
@@ -252,7 +274,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
 
       <div class="colunas-iguais">
         {!semProdutos ? (
-          <Cartao titulo="Produtos mais vendidos" descricao={`Top 5 por quantidade, ${naPeriodo}`}>
+          <Cartao titulo="Produtos mais vendidos" descricao={`Top 5 por quantidade, presencial e delivery, ${naPeriodo}`}>
             <Dados consulta={maisVendidos} recurso="A análise de produtos" esqueleto={<Esqueleto linhas={5} />} compacto>
               {(lista) =>
                 lista.length ? (
@@ -262,10 +284,10 @@ function Executiva({ produtos }: { produtos: boolean }) {
                       .slice()
                       .sort((a, b) => (num(b.quantidade) ?? 0) - (num(a.quantidade) ?? 0))
                       .slice(0, 5)
-                      .map((x) => ({ nome: x.produto, valor: num(x.quantidade) ?? 0, texto: `${decimal(x.quantidade, 0)} un.`, detalhe: moeda(x.receita_liquida) }))}
+                      .map((x) => ({ nome: x.produto, valor: num(x.quantidade) ?? 0, texto: `${decimal(x.quantidade, 0)} un.`, detalhe: x.fonte === 'rapidex' ? `${moeda(x.receita_liquida)} · Delivery` : moeda(x.receita_liquida) }))}
                   />
                 ) : (
-                  <Vazio compacto titulo="Sem vendas por produto no período">Os produtos aparecem quando houver vendas sincronizadas da Eyemobile.</Vazio>
+                  <Vazio compacto titulo="Sem vendas por produto no período">Os produtos aparecem quando houver vendas sincronizadas da Eyemobile ou do Rapidex.</Vazio>
                 )
               }
             </Dados>
@@ -310,13 +332,15 @@ function rotuloBalde(iso: string, agrupar: 'dia' | 'semana' | 'mes') {
 function GraficoEvolucao({ de, ate, agrupar, vendas, despesas, completo }: { de: string; ate: string; agrupar: 'dia' | 'semana' | 'mes'; vendas: RelatorioVendas | null; despesas: Lancamento[]; completo: boolean }) {
   const eixo = baldes(de, ate, agrupar);
   const receita = new Map<string, number>();
-  if (vendas?.disponivel) for (const pv of vendas.periodos) receita.set(pv.inicio, num(pv.receita_liquida) ?? 0);
+  // 08/12/2026: a regra única — faturamento consolidado (Presencial + Delivery, com taxa), o mesmo do indicador.
+  if (vendas?.consolidado) for (const pv of vendas.consolidado.periodos) receita.set(pv.inicio, num(pv.faturamento) ?? 0);
+  else if (vendas?.disponivel) for (const pv of vendas.periodos) receita.set(pv.inicio, num(pv.faturamento_pdv) ?? 0);
   const gasto = new Map<string, number>();
   for (const d of despesas) {
     const b = inicioBalde(d.data, agrupar);
     gasto.set(b, (gasto.get(b) ?? 0) + (num(d.valor) ?? 0));
   }
-  const semVendas = !vendas?.disponivel;
+  const semVendas = !vendas?.disponivel && !vendas?.consolidado;
   if (semVendas && gasto.size === 0) return <Vazio compacto titulo="Sem dados no período">Vendas sincronizadas e despesas pagas aparecem aqui.</Vazio>;
   return (
     <div class="pilha pilha--p">
@@ -327,7 +351,7 @@ function GraficoEvolucao({ de, ate, agrupar, vendas, despesas, completo }: { de:
         altura={260}
         series={[
           // Dia sem linha no relatório de vendas: sem venda registrada (0); sem a loja ligada, sem dado (null).
-          { nome: 'Receita líquida', cor: COR_RECEITA, valores: eixo.map((b) => (semVendas ? null : receita.get(b) ?? 0)) },
+          { nome: 'Faturamento', cor: COR_RECEITA, valores: eixo.map((b) => (semVendas ? null : receita.get(b) ?? 0)) },
           { nome: 'Despesas', cor: COR_DESPESA, valores: eixo.map((b) => gasto.get(b) ?? 0) },
         ]}
       />

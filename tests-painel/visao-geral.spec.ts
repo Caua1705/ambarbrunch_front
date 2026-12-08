@@ -50,7 +50,7 @@ test('receitas × despesas: receita verde e despesa vermelha nas barras, na lege
   const VERDE = 'rgb(47, 107, 70)';
   const VERMELHO = 'rgb(192, 71, 59)';
   // legenda: nome + cor (não depende só da cor)
-  await expect(cartao.locator('.legenda')).toContainText('Receita');
+  await expect(cartao.locator('.legenda')).toContainText('Faturamento');
   await expect(cartao.locator('.legenda')).toContainText('Despesas');
   expect(await cartao.locator('.legenda i').nth(0).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(VERDE);
   expect(await cartao.locator('.legenda i').nth(1).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(VERMELHO);
@@ -63,7 +63,7 @@ test('receitas × despesas: receita verde e despesa vermelha nas barras, na lege
   await page.mouse.move(caixa.x + caixa.width * 0.9, caixa.y + caixa.height * 0.5);
   const dica = cartao.locator('.grafico__dica');
   await expect(dica).toBeVisible();
-  await expect(dica.locator('.grafico__dica-serie')).toHaveText(['Receita líquida', 'Despesas']);
+  await expect(dica.locator('.grafico__dica-serie')).toHaveText(['Faturamento', 'Despesas']);
   expect(await dica.locator('.grafico__dica-serie i').nth(0).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(VERDE);
   expect(await dica.locator('.grafico__dica-serie i').nth(1).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(VERMELHO);
   // a marca continua vinho

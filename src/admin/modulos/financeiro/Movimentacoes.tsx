@@ -173,6 +173,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
       {vista === 'aportes' ? <Aportes {...periodoAportes(periodo, de, ate)} busca={buscaAtiva} confirmar={confirmar} editar={setAporteEditar} /> : <Lista
         vista={vista} periodo={periodo} de={de} ate={ate} busca={buscaAtiva} empresa={empresa} lancar={lancar} confirmar={confirmar}
         abrirDespesa={setDespesa} abrirReceita={abrirReceita} abrirDia={setDia} editarDespesa={setEditar}
+        abrirRapidex={(d) => setProdutos([d, d])}
         irPara={(d, a) => { setDe(d); setAte(a); setPeriodo('personalizado'); }}
         agrupamentos={agrupamentos} abertos={abertos} alternarGrupo={(id) => setAbertos((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
         gerenciarGrupo={setGerenciar}
@@ -256,15 +257,18 @@ function Lista(p: {
   vista: Exclude<VistaMovimentacoes, 'aportes'>; periodo: Periodo; de: string; ate: string; busca: string; empresa: Empresa; lancar: boolean;
   confirmar: (p: PedidoConfirmacao) => void; abrirDespesa: (id: string) => void; abrirReceita: (id: string) => void;
   abrirDia: (l: Lancamento) => void; irPara: (de: string, ate: string) => void; editarDespesa: (id: string) => void;
+  abrirRapidex: (dia: string) => void;
   agrupamentos: Consulta<Agrupamento[]>; abertos: Set<string>; alternarGrupo: (id: string) => void; gerenciarGrupo: (id: string) => void;
 }) {
   const { vista, lancar, confirmar, abrirDespesa, abrirReceita, abrirDia, editarDespesa, abertos, alternarGrupo, gerenciarGrupo } = p;
+  // 0055: Todas · Recebidas · A receber (com saldo). Só em Receitas.
+  const [situacao, setSituacao] = useState<'' | 'recebidas' | 'a_receber'>('');
   const cats = useCadastroCategorias();
   const opReceita = useConsulta('financeiro/outras-receitas/opcoes', () => financeiro.opcoesReceita());
   const [d1, d2] = intervalo(p.periodo, p.de, p.ate);
   const livre = p.periodo === 'todo' || p.periodo === 'sem_data';
   const q = { ...(livre ? {} : { de: d1, ate: d2 }), ...(p.periodo === 'sem_data' ? { sem_data: true } : {}), grupo: vista, busca: p.busca || undefined,
-    ...(vista === 'despesas' && p.empresa ? { lado: p.empresa } : {}) };
+    ...(vista === 'despesas' && p.empresa ? { lado: p.empresa } : {}), ...(vista === 'receitas' && situacao ? { situacao_receita: situacao } : {}) };
   const lista = useConsulta(`financeiro/lancamentos?${JSON.stringify(q)}`, () => financeiro.lancamentos({ ...q, limite: 200 }));
   // Período vazio: o lançamento mais recente ANTES dele (até um ano), para o vazio dizer onde estão os registros.
   const qAntes = { ...q, de: somarDias(d1, -366), ate: somarDias(d1, -1) };
@@ -327,19 +331,19 @@ function Lista(p: {
       id: 'descricao', titulo: 'Descrição', ordenar: (l) => l.descricao,
       celula: (l) => (
         <>
-          <span class="principal-celula">{l.tipo === 'venda_dia' ? 'Vendas do PDV' : l.descricao}</span>
+          <span class="principal-celula">{l.tipo === 'venda_dia' ? (l.origem === 'rapidex' ? 'Vendas Rapidex' : 'Vendas PDV') : l.descricao}</span>
           <span class="sub">
             <span class="fin-so-celular">{dataCurta(l.data)} · </span>
             {l.tipo === 'venda_dia'
-              ? `Eyemobile · ${plural(l.detalhes.vendas ?? 0, 'venda', 'vendas')}`
-              : [l.detalhes.recebido_em ? `recebida em ${dataCurta(l.detalhes.recebido_em as string)}` : 'a receber', l.detalhes.operacional === false ? 'fora do faturamento' : null].filter(Boolean).join(' · ')}
+              ? (l.origem === 'rapidex' ? `Rapidex (delivery e retirada) · ${plural(l.detalhes.vendas ?? 0, 'pedido', 'pedidos')}` : `Eyemobile (presencial) · ${plural(l.detalhes.vendas ?? 0, 'venda', 'vendas')}`)
+              : [situacaoReceita(l), l.detalhes.competencia && l.detalhes.competencia !== l.data ? `competência ${dataCurta(l.detalhes.competencia as string)}` : null, l.detalhes.operacional === false ? 'fora do faturamento' : null].filter(Boolean).join(' · ')}
           </span>
         </>
       ),
     },
     { id: 'categoria', titulo: 'Categoria', prioridade: 'media', celula: (l) => (l.tipo === 'venda_dia' ? <span class="fraco">Vendas</span> : (opReceita.dados?.categorias.find((c) => c.codigo === l.categoria)?.nome ?? l.categoria ?? '—')) },
     { id: 'valor', titulo: 'Valor', numero: true, ordenar: (l) => Number(l.valor), celula: (l) => <span class="num forte" style={{ whiteSpace: 'nowrap', color: 'var(--ok)' }}>+ {moeda(l.valor)}</span> },
-    { id: 'situacao', titulo: 'Situação', prioridade: 'media', celula: (l) => <SituacaoLancamento status={l.status} tipo={l.tipo} /> },
+    { id: 'situacao', titulo: 'Situação', prioridade: 'media', celula: (l) => (aReceber(l) ? <Situacao tom="atencao">{num(l.detalhes.recebido as string) ? 'Recebida em parte' : 'A receber'}</Situacao> : <SituacaoLancamento status={l.status} tipo={l.tipo} />) },
     acoes,
   ], [opReceita.dados, lancar]);
 
@@ -450,9 +454,19 @@ function Lista(p: {
         <div class="fin-totais">
           <div><span>{vista === 'despesas' ? 'Pagamentos realizados' : 'Recebimentos'}</span><strong class="num">{(lista.dados.totais.quantidade ?? lista.dados.total) + extras.length}</strong></div>
           <div><span>{vista === 'despesas' ? 'Total pago' : 'Total recebido'}</span><strong class="num">{moeda(mais(lista.dados.totais.valor, extraValor))}</strong></div>
-          {vista === 'receitas' && num(lista.dados.totais.receitas_a_receber ?? null) ? (
-            <div><span>A receber</span><strong class="num">{moeda(lista.dados.totais.receitas_a_receber)}</strong></div>
-          ) : null}
+          {vista === 'receitas' && (
+            <div><span>Total a receber</span><strong class="num">{moeda(lista.dados.totais.receitas_a_receber ?? '0')}</strong></div>
+          )}
+        </div>
+      )}
+      {vista === 'receitas' && (
+        <div style={{ padding: '0 20px 8px' }}>
+          <Segmentado<'' | 'recebidas' | 'a_receber'>
+            rotulo="Situação das receitas"
+            valor={situacao}
+            aoMudar={setSituacao}
+            opcoes={[{ valor: '', rotulo: 'Todas' }, { valor: 'recebidas', rotulo: 'Recebidas' }, { valor: 'a_receber', rotulo: 'A receber' }]}
+          />
         </div>
       )}
       <Dados consulta={lista} recurso="As movimentações" esqueleto={<EsqueletoTabela />}>
@@ -473,7 +487,8 @@ function Lista(p: {
                 linhas={r.itens.filter((l) => TIPOS_DA_VISTA.receitas.includes(l.tipo))}
                 chave={(l) => `${l.tipo}:${l.id}`}
                 aoAbrir={(l) => {
-                  if (l.tipo === 'venda_dia') abrirDia(l);
+                  if (l.tipo === 'venda_dia' && l.origem === 'rapidex') p.abrirRapidex(l.data);
+                  else if (l.tipo === 'venda_dia') abrirDia(l);
                   else if (l.tipo === 'outra_receita') void abrirReceita(l.id);
                 }}
                 destaque={(l) => l.status === 'em_revisao'}
@@ -559,6 +574,16 @@ function Aportes({ de, ate, busca, confirmar, editar }: { de?: string; ate?: str
   );
 }
 
+/** Receita confirmada com saldo a receber (0055: total ou só o restante depois de um sinal). */
+const aReceber = (l: Lancamento) => l.tipo === 'outra_receita' && l.status === 'confirmada' && (num(l.detalhes.saldo as string) ?? (l.detalhes.recebido_em ? 0 : 1)) > 0;
+
+function situacaoReceita(l: Lancamento): string {
+  const d = l.detalhes as Record<string, string | number | null | undefined>;
+  if (d.recebido_em) return `recebida em ${dataCurta(d.recebido_em as string)}`;
+  if (num(d.recebido as string)) return `recebido ${moeda(d.recebido as string)} · falta ${moeda(d.saldo as string)}`;
+  return 'a receber';
+}
+
 /** Detalhe de um dia de vendas: só o que a Eyemobile informa. Venda não é dinheiro já recebido no banco. */
 function VendasDoDia({ dia, aoFechar }: { dia: Lancamento | null; aoFechar: () => void }) {
   const relatorio = useConsulta(dia ? `financeiro/vendas-dia:${dia.data}` : null, () => financeiro.vendas(dia!.data, dia!.data, 'dia'));
@@ -571,11 +596,11 @@ function VendasDoDia({ dia, aoFechar }: { dia: Lancamento | null; aoFechar: () =
       <div class="pilha">
         <dl class="definicoes">
           {linha('Vendas', d.vendas, false)}
-          {linha('Total vendido', d.total_vendido)}
+          {linha('Faturamento (como na Eyemobile)', dia.valor)}
+          {linha('Taxa de serviço (no faturamento)', d.taxa_servico)}
           {linha('Descontos', d.descontos)}
           {linha('Devoluções', d.devolucoes)}
-          {linha('Receita líquida', dia.valor)}
-          {linha('Taxa de serviço (fora da receita)', d.taxa_servico)}
+          {linha('Receita líquida (sem a taxa, menos devoluções)', d.receita_liquida)}
           {linha('Recebido no PDV', d.recebido_pdv)}
         </dl>
         <section class="pilha pilha--p">
@@ -588,7 +613,7 @@ function VendasDoDia({ dia, aoFechar }: { dia: Lancamento | null; aoFechar: () =
             ) : <p class="fraco">A Eyemobile não informou as formas de pagamento deste dia.</p>)}
           </Dados>
         </section>
-        <p class="fraco">Valores registrados no PDV. Venda não é dinheiro já recebido no banco: o cartão cai depois, com a taxa da adquirente.</p>
+        <p class="fraco">Valores registrados no PDV. Consumo de funcionário e cortesia (formas que não totalizam na Eyemobile) ficam fora do faturamento. Venda não é dinheiro já recebido no banco: o cartão cai depois, com a taxa da adquirente.</p>
       </div>
     </Gaveta>
   );

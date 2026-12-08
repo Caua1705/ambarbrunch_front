@@ -78,7 +78,9 @@ export interface Lancamento {
   /**
    * Varia com o tipo (consultas.py): venda_dia {vendas, taxa_servico, total_vendido, descontos, recebido_pdv};
    * despesa {motivos_revisao, valor_a_confirmar, versao}; pagamento {forma, parcela_id, parcela, conciliacao};
-   * outra_receita {recebido_em, forma_recebimento, origem, observacao, versao, operacional}.
+   * outra_receita {recebido_em, forma_recebimento, origem, observacao, versao, operacional, competencia, recebido, saldo,
+   * recebimentos, ultimo_recebimento_em}. 0055: venda_dia vem por fonte (origem eyemobile = "Vendas PDV", rapidex =
+   * "Vendas Rapidex"); valor = FATURAMENTO da regra única (com taxa); receita_liquida fica no detalhe.
    */
   detalhes: Record<string, unknown> & {
     vendas?: number;
@@ -102,6 +104,8 @@ export interface ListaLancamentos {
   itens: Lancamento[];
   /** `outras_receitas`: só as operacionais. `entradas_fora_da_receita` (empréstimo, aporte…) e `receitas_a_receber` vêm à parte. */
   totais: { quantidade?: number; valor?: Dec; receita_pdv: Dec; outras_receitas: Dec; despesas_confirmadas: Dec; despesas_em_revisao: Dec; pagamentos: Dec; entradas_fora_da_receita?: Dec; receitas_a_receber?: Dec;
+    /** 0055: faturamento do Rapidex no período e quantas receitas têm saldo a receber. */
+    receita_rapidex?: Dec; quantidade_a_receber?: number;
     /** 17/11: pago por conta PESSOAL de sócio (não saiu da conta da empresa) e sem pagador identificado. */
     pagamentos_conta_pessoal?: Dec; pagamentos_sem_pagador?: Dec };
 }
@@ -658,7 +662,8 @@ export interface SomaVendas {
 /** Conferência Eyemobile × banco (vendas/conferencia.py): `divergente` = números EM CONFERÊNCIA. */
 export interface ConferenciaVendas {
   situacao: 'conferido' | 'divergente' | 'pendente';
-  dias_divergentes: { dia: Data; loja: string; faturamento_pdv: Dec; faturamento_interno: Dec; diferenca: Dec; conferido_em: string | null }[];
+  /** `motivos` (0055): o porquê de cada alerta, em português; ausente em backend anterior. */
+  dias_divergentes: { dia: Data; loja: string; faturamento_pdv: Dec; faturamento_interno: Dec; diferenca: Dec; conferido_em: string | null; motivos?: string[] }[];
   dias_conferidos: number;
   dias_sem_conferencia: Data[];
   ultima_em: string | null;
@@ -776,6 +781,18 @@ export interface OutraReceitaAlteracao extends Partial<Omit<OutraReceitaEntrada,
   marcar_pendente?: boolean;
 }
 
+export interface RecebimentoReceita {
+  id: Uuid;
+  valor: Dec;
+  recebido_em: Data;
+  forma_recebimento: string | null;
+  observacao: string | null;
+  criado_por: string | null;
+  criado_em: Instante;
+  cancelado_em: Instante | null;
+  cancelado_motivo: string | null;
+}
+
 export interface OutraReceitaSaida {
   operacao?: 'ambar' | 'roll' | 'ambarxroll' | null;
   id: Uuid;
@@ -784,7 +801,12 @@ export interface OutraReceitaSaida {
   /** 0033: pode vir null (lançamento sem data); dataCurta mostra "—". */
   competencia: Data;
   recebido_em: Data | null;
-  situacao_recebimento?: 'recebida' | 'pendente';
+  /** 0055: `parcial` = parte recebida (sinal), saldo ainda a receber. */
+  situacao_recebimento?: 'recebida' | 'parcial' | 'pendente';
+  recebido?: Dec;
+  saldo?: Dec;
+  /** Recebimentos parciais, com os cancelados (histórico). */
+  recebimentos?: RecebimentoReceita[];
   categoria?: string;
   operacional?: boolean;
   forma_recebimento?: string | null;

@@ -60,8 +60,17 @@ test('Receitas: a receita a receber aparece marcada e o topo separa recebido de 
   await gaveta.getByRole('group', { name: 'Situação do recebimento' }).getByRole('button', { name: 'A receber' }).click();
   await gaveta.getByRole('button', { name: 'Lançar receita' }).click();
   await expect(receitas(page).getByRole('row', { name: /Evento a receber — teste/ })).toContainText('a receber');
-  await expect(page.locator('.fin-totais')).toContainText('A receber');
+  await expect(page.locator('.fin-totais')).toContainText('Total a receber');
   await expect(page.locator('.fin-totais')).toContainText('800,00');
+  // 0055: filtro Todas · Recebidas · A receber, na mesma tabela.
+  const filtro = page.getByRole('group', { name: 'Situação das receitas' });
+  const pedidoAReceber = page.waitForRequest((r) => /financeiro\/lancamentos\?/.test(r.url()) && new URL(r.url()).searchParams.get('situacao_receita') === 'a_receber');
+  await filtro.getByRole('button', { name: 'A receber' }).click();
+  await pedidoAReceber;
+  await expect(receitas(page).getByRole('row', { name: /Evento a receber — teste/ })).toBeVisible();
+  await expect(receitas(page).getByRole('row', { name: /Vendas PDV/ })).toHaveCount(0);
+  await filtro.getByRole('button', { name: 'Recebidas' }).click();
+  await expect(receitas(page).getByRole('row', { name: /Evento a receber — teste/ })).toHaveCount(0);
 });
 
 test('Celular: Movimentações sem "pessoal", só as três empresas e sem rolagem horizontal', async ({ page }) => {

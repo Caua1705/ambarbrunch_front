@@ -65,7 +65,7 @@ export const financeiro = {
   resumo: () => pedir<ResumoFinanceiro>('financeiro/resumo'),
   revisao: async (semCategoria = false) =>
     normalizarFila(await pedir<Partial<FilaRevisao>>('financeiro/revisao', { query: { limite: 100, sem_categoria: semCategoria || undefined } })),
-  lancamentos: (q: { de?: string; ate?: string; sem_data?: boolean; tipo?: string; categoria?: string; origem?: string; status?: string; busca?: string; recebimento?: 'recebida' | 'pendente'; pagador?: string; lado?: string; grupo?: 'receitas' | 'despesas'; limite?: number; deslocamento?: number }) =>
+  lancamentos: (q: { de?: string; ate?: string; sem_data?: boolean; tipo?: string; categoria?: string; origem?: string; status?: string; busca?: string; recebimento?: 'recebida' | 'pendente'; pagador?: string; lado?: string; grupo?: 'receitas' | 'despesas'; situacao_receita?: 'recebidas' | 'a_receber'; limite?: number; deslocamento?: number }) =>
     pedir<ListaLancamentos>('financeiro/lancamentos', { query: { limite: 100, ...q } }),
   /** Só as categorias VÁLIDAS na unidade do topo (a ponte manda ?unidade=): o que os seletores oferecem. */
   categorias: async () => lista<Categoria>(await pedir<Categoria[]>('financeiro/categorias')),
@@ -120,6 +120,11 @@ export const financeiro = {
   // Correção com versão e motivo (409 versao_desatualizada, receita_conciliada, possivel_venda_pdv, receita_parecida).
   alterarOutraReceita: (id: string, r: OutraReceitaAlteracao) => pedir<OutraReceitaSaida>(`financeiro/outras-receitas/${id}`, { metodo: 'PATCH', corpo: r }),
   criarOutraReceita: (r: OutraReceitaEntrada, chave = novaChave()) => pedir<OutraReceitaSaida>('financeiro/outras-receitas', { metodo: 'POST', corpo: r, idempotencia: chave }),
+  // 0055: recebimento parcial (sinal de evento etc.); a receita é uma só, o saldo cai a cada recebimento.
+  registrarRecebimento: (id: string, r: { versao: number; valor: string; recebido_em: string; forma_recebimento?: string | null; observacao?: string | null }) =>
+    pedir<OutraReceitaSaida>(`financeiro/outras-receitas/${id}/recebimentos`, { metodo: 'POST', corpo: r }),
+  cancelarRecebimento: (id: string, recebimentoId: string, motivo: string) =>
+    pedir<OutraReceitaSaida>(`financeiro/outras-receitas/${id}/recebimentos/${recebimentoId}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
   cancelarOutraReceita: (id: string, motivo: string) => pedir<{ id: string; status: OutraReceitaSaida['status'] }>(`financeiro/outras-receitas/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
   // Contas fixas (recorrências) e taxas do cartão/PIX: financeiro.lancar no backend (gerente e proprietário).
   /** Pausar (true) ou retomar (false) uma conta recorrente. */

@@ -4,14 +4,16 @@
 // PATCH /admin/financeiro/outras-receitas/{id}. Valor igual a uma venda do PDV no mesmo dia, ou a uma receita já
 // lançada (ou a um pedido do Rapidex), volta 409 (possivel_venda_pdv / possivel_pedido_rapidex / receita_parecida): a tela mostra o aviso e só grava se a pessoa confirmar
 // que é outro dinheiro. Empréstimo, aporte e transferência ficam registrados, mas fora do faturamento.
+// 0055 (08/12/2026): recebimento em partes (sinal + restante de um evento) na própria receita — uma receita só, com o
+// saldo e o histórico dos recebimentos (POST …/recebimentos, cancelar com motivo). A competência continua a do evento.
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Check, Info, AlertTriangle } from 'lucide-preact';
 import { financeiro } from '../../lib/api/financeiro';
 import { ErroApi, novaChave } from '../../lib/api/cliente';
 import { useConsulta } from '../../lib/consulta';
-import { hojeISO, paraDecimal, moeda } from '../../lib/formato';
-import type { OutraReceitaSaida } from '../../lib/tipos/financeiro';
-import { Gaveta } from '../../ui/camadas';
+import { hojeISO, paraDecimal, moeda, num, dataCurta } from '../../lib/formato';
+import type { OutraReceitaSaida, RecebimentoReceita } from '../../lib/tipos/financeiro';
+import { Gaveta, useConfirmacao } from '../../ui/camadas';
 import { Botao, Campo, Aviso, Segmentado } from '../../ui/base';
 import { EntradaMoeda } from '../../ui/entradas';
 import { atualizarFinanceiro, avisar } from './comum';
@@ -36,11 +38,14 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
   const [erro, setErro] = useState<ErroApi | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const chave = useRef(novaChave());
+  // Receita aberta, atualizada a cada recebimento (a versão muda: a correção usa sempre a de agora).
+  const [atual, setAtual] = useState<OutraReceitaSaida | null>(null);
 
   // Antes de a gaveta aparecer (layout effect): com useEffect, o que se digitasse logo ao abrir era apagado em seguida.
   useLayoutEffect(() => {
     if (!aberta) return;
     const r = editar;
+    setAtual(r ?? null);
     setDescricao(r?.descricao ?? '');
     setValor(r ? r.valor : '');
     setCompetencia(r?.competencia ?? '');
@@ -59,6 +64,7 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
   }, [aberta, editar]);
 
   const cat = opcoes.dados?.categorias.find((c) => c.codigo === categoria);
+  const vivos = (atual?.recebimentos ?? []).filter((x) => !x.cancelado_em);
   const duplicidade = !!erro?.codigo && DUPLICIDADE.includes(erro.codigo);
 
   async function enviar(e: Event) {
@@ -67,7 +73,7 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
     const es: Record<string, string> = {};
     if (!descricao.trim()) es.descricao = 'Descreva a receita (ex.: Locação do salão em 12/11).';
     if (!v || Number(v) <= 0) es.valor = 'Informe o valor.';
-    if (recebida === 'sim' && !recebidoEm) es.recebido_em = 'Informe quando foi recebida.';
+    if (recebida === 'sim' && !recebidoEm && !vivos.length) es.recebido_em = 'Informe quando foi recebida.';
     if (editar && motivo.trim().length < 3) es.motivo = 'Diga por que está corrigindo.';
     if (duplicidade && !ciente) es.ciente = 'Confirme que é outro dinheiro, ou cancele.';
     setErros(es);
@@ -83,8 +89,9 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
       if (editar) {
         const { recebido_em, ...resto } = campos;
         await financeiro.alterarOutraReceita(editar.id, {
-          ...resto, versao: editar.versao ?? 1, motivo: motivo.trim(),
-          ...(recebido_em ? { recebido_em } : { marcar_pendente: true }),
+          ...resto, versao: atual?.versao ?? editar.versao ?? 1, motivo: motivo.trim(),
+          // Com recebimentos registrados a data é a deles: a correção não mexe nela.
+          ...(vivos.length ? {} : recebido_em ? { recebido_em } : { marcar_pendente: true }),
         });
         avisar('Receita corrigida.', 'ok');
       } else {
@@ -161,14 +168,18 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
             )}
           </Campo>
         </div>
-        <Segmentado<'sim' | 'nao'>
-          rotulo="Situação do recebimento"
-          valor={recebida}
-          aoMudar={setRecebida}
-          opcoes={[{ valor: 'sim', rotulo: 'Recebida' }, { valor: 'nao', rotulo: 'A receber' }]}
-        />
+        {vivos.length ? (
+          <p class="suave pequeno" style={{ margin: 0 }}>Recebimento em partes: registre ou desfaça em “Recebimentos”, abaixo.</p>
+        ) : (
+          <Segmentado<'sim' | 'nao'>
+            rotulo="Situação do recebimento"
+            valor={recebida}
+            aoMudar={setRecebida}
+            opcoes={[{ valor: 'sim', rotulo: 'Recebida' }, { valor: 'nao', rotulo: 'A receber' }]}
+          />
+        )}
         <div class="grade-campos">
-          {recebida === 'sim' && (
+          {recebida === 'sim' && !vivos.length && (
             <Campo rotulo="Recebida em" erro={erros.recebido_em}>
               {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={recebidoEm} onChange={(e) => setRecebidoEm(e.currentTarget.value)} />}
             </Campo>
@@ -194,6 +205,93 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
           )}
         </div>
       </form>
+      {atual && atual.status === 'confirmada' && atual.saldo !== undefined && (
+        <Recebimentos receita={atual} formas={opcoes.dados?.formas ?? []} aoMudar={(r) => { setAtual(r); atualizarFinanceiro(); }} />
+      )}
     </Gaveta>
+  );
+}
+
+/** Recebimentos da receita (0055): o recebido, o saldo, o histórico (cancelado fica riscado, com o motivo) e o registro
+ * de mais um recebimento — o restante de um evento, por exemplo. Nunca cria outra receita. */
+function Recebimentos({ receita, formas, aoMudar }: { receita: OutraReceitaSaida; formas: { codigo: string; nome: string }[]; aoMudar: (r: OutraReceitaSaida) => void }) {
+  const saldo = num(receita.saldo ?? '0') ?? 0;
+  const [valor, setValor] = useState('');
+  const [data, setData] = useState(hojeISO());
+  const [forma, setForma] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const { confirmar, elemento } = useConfirmacao();
+  const nomeForma = (c: string | null) => formas.find((f) => f.codigo === c)?.nome ?? c ?? '';
+
+  async function registrar() {
+    const v = paraDecimal(valor || String(receita.saldo ?? ''));
+    if (!v || Number(v) <= 0) return setErro('Informe o valor recebido.');
+    if (Number(v) > saldo) return setErro(`O valor passa do que falta receber (${moeda(receita.saldo ?? '0')}).`);
+    if (!data) return setErro('Informe a data do recebimento.');
+    setErro(null);
+    setEnviando(true);
+    try {
+      const r = await financeiro.registrarRecebimento(receita.id, { versao: receita.versao ?? 1, valor: v, recebido_em: data, forma_recebimento: forma || null });
+      setValor('');
+      avisar(num(r.saldo ?? '0') ? `Recebimento registrado. Falta ${moeda(r.saldo ?? '0')}.` : 'Recebimento registrado. Receita quitada.', 'ok');
+      aoMudar(r);
+    } catch (err) {
+      setErro(err instanceof ErroApi ? err.message : 'Não foi possível registrar. Tente de novo.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const desfazer = (x: RecebimentoReceita) => confirmar({
+    titulo: 'Desfazer este recebimento?',
+    texto: `${moeda(x.valor)} de ${dataCurta(x.recebido_em, { ano: true })}. O valor volta para “a receber” e o registro fica no histórico com o motivo.`,
+    confirmar: 'Desfazer recebimento', perigo: true,
+    motivo: { rotulo: 'Motivo' },
+    acao: async (m) => aoMudar(await financeiro.cancelarRecebimento(receita.id, x.id, m)),
+    sucesso: 'Recebimento desfeito.',
+  });
+
+  return (
+    <section class="pilha pilha--p" style={{ marginTop: '16px' }} aria-label="Recebimentos">
+      <h3 class="secao-titulo">Recebimentos</h3>
+      <p style={{ margin: 0 }}>Recebido {moeda(receita.recebido ?? '0')} de {moeda(receita.valor)} · <strong>falta {moeda(receita.saldo ?? '0')}</strong></p>
+      {(receita.recebimentos ?? []).length > 0 && (
+        <ul class="pilha pilha--p" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          {(receita.recebimentos ?? []).map((x) => (
+            <li key={x.id} class="linha" style={{ justifyContent: 'space-between', gap: '8px' }}>
+              <span style={x.cancelado_em ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>
+                {dataCurta(x.recebido_em, { ano: true })} · <span class="num">{moeda(x.valor)}</span>{x.forma_recebimento ? ` · ${nomeForma(x.forma_recebimento)}` : ''}
+                {x.cancelado_em && <span class="suave pequeno"> (desfeito: {x.cancelado_motivo})</span>}
+              </span>
+              {!x.cancelado_em && <Botao tamanho="p" variante="fantasma" onClick={() => desfazer(x)}>Desfazer</Botao>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {saldo > 0 && (
+        <div class="grade-campos">
+          <Campo rotulo="Valor recebido" ajuda={`Vazio = o que falta (${moeda(receita.saldo ?? '0')}).`}>
+            {(id, d) => <EntradaMoeda id={id} descr={d} valor={valor} aoMudar={setValor} invalido={!!erro} />}
+          </Campo>
+          <Campo rotulo="Recebido em">
+            {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={data} onChange={(e) => setData(e.currentTarget.value)} />}
+          </Campo>
+          <Campo rotulo="Forma" opcional>
+            {(id, d) => (
+              <select id={id} class="selecao" aria-describedby={d} value={forma} onChange={(e) => setForma(e.currentTarget.value)}>
+                <option value="">—</option>
+                {formas.map((f) => <option key={f.codigo} value={f.codigo}>{f.nome}</option>)}
+              </select>
+            )}
+          </Campo>
+          <div class="inteiro">
+            {erro && <p class="campo__erro" role="alert">{erro}</p>}
+            <Botao onClick={registrar} carregando={enviando}>Registrar recebimento</Botao>
+          </div>
+        </div>
+      )}
+      {elemento}
+    </section>
   );
 }

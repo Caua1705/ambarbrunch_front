@@ -426,7 +426,11 @@ export interface FichaDetalhe extends FichaSalva {
 }
 
 export interface ProdutoAnalise {
-  eye_product_id: string;
+  /** null nos itens do Rapidex (consolidado=true): sem vínculo confiável com o produto da Eyemobile. */
+  eye_product_id: string | null;
+  /** Ausente em backend anterior à 0055 (só Eyemobile). */
+  fonte?: 'eyemobile' | 'rapidex';
+  chave?: string;
   produto: string;
   grupo: string | null;
   quantidade: Dec;
