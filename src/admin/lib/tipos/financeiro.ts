@@ -1079,6 +1079,9 @@ export interface ConfiguracaoFinanceira {
   /** 0032: regras dos repasses (null = não definida → pendência). */
   operacao_vendas_pdv?: 'ambar' | 'roll' | null;
   rateio_conjunto_ambar?: Dec | null;
+  /** 0053: de quem é a receita do Rapidex e em qual conta cai (informativo; não cria repasse). */
+  rapidex_titular?: EmpresaPagadora | null;
+  rapidex_conta_id?: Uuid | null;
   /** 0 = ainda sem configuração gravada (vale o padrão inicial, conjunto). */
   versao: number;
   atualizado_por: string | null;
@@ -1300,7 +1303,7 @@ export interface Ressarcimentos {
   total_a_receber: Dec;
   saldo?: { devedor: 'ambar' | 'roll' | null; credor: 'ambar' | 'roll' | null; valor: Dec };
   pagamentos?: number;
-  pendencias?: Record<'sem_pagador' | 'antes_da_divisao' | 'conjunta_pagou_de_um_lado', PendenciaRessarcimento>;
+  pendencias?: Partial<Record<'sem_pagador' | 'antes_da_divisao' | 'conjunta_pagou_de_um_lado', PendenciaRessarcimento>>;
 }
 
 /** 0039: agrupamento organizacional de despesas existentes (o total é calculado; nunca somar de novo). */
@@ -1423,4 +1426,166 @@ export interface ConciliacaoRecente {
   situacao: 'aberta' | 'paga';
   conta_pagadora: string | null;
   criado_em: Instante;
+}
+
+// --- 0053: dinheiro entre empresas e sócios (api_entre_empresas.py) -------------------------------------------------
+
+/** Conta como o backend devolve nas listas curtas (sem titular nem documento). */
+export type ContaCurta = Pick<ContaPagadora, 'id' | 'apelido' | 'parte' | 'natureza' | 'instituicao' | 'conta'> | null;
+
+/** Baixa (pagamento parcial/integral) ou ajuste manual entre duas empresas. */
+export interface LancamentoRepasse {
+  id: Uuid;
+  tipo: 'pagamento' | 'ajuste';
+  devedor: EmpresaPagadora;
+  credor: EmpresaPagadora;
+  valor: Dec;
+  data: Data;
+  descricao: string;
+  /** Ajuste ligado a um pagamento: SUBSTITUI o automático daquele pagamento. */
+  pagamento_id: Uuid | null;
+  conta_origem: ContaCurta;
+  conta_destino: ContaCurta;
+  arquivo_id: Uuid | null;
+  criado_por: string | null;
+  criado_em: Instante;
+  cancelado_em: Instante | null;
+}
+
+export interface SentidoRepasse { devedor: EmpresaPagadora; credor: EmpresaPagadora; automatico: Dec; ajustes: Dec; bruto: Dec; pago: Dec }
+export interface ParRepasse { empresas: [EmpresaPagadora, EmpresaPagadora]; sentidos: SentidoRepasse[]; devedor: EmpresaPagadora | null; credor: EmpresaPagadora | null; saldo: Dec }
+export interface EmpresaRepasse { a_receber_bruto: Dec; a_pagar_bruto: Dec; recebido: Dec; pago: Dec; saldo_liquido: Dec; despesas_pagas: Dec }
+
+export interface SaldosEntreEmpresas {
+  de: Data | null;
+  ate: Data | null;
+  rateio: { ambar: Dec; roll: Dec; configurado: boolean };
+  inicio_divisao: Data;
+  empresas: Record<EmpresaPagadora, EmpresaRepasse>;
+  pares: ParRepasse[];
+  lancamentos: LancamentoRepasse[];
+  acertos_antigos: { id: Uuid; devedor: EmpresaPagadora; credor: EmpresaPagadora; valor: Dec; data: Data; descricao: string }[];
+  substituidos: (ItemRessarcimento & { ajuste_id: Uuid; ajuste_valor: Dec; ajuste_devedor: EmpresaPagadora; ajuste_credor: EmpresaPagadora })[];
+  pendencias: Ressarcimentos['pendencias'];
+  calculo: Ressarcimentos;
+}
+
+export interface LancamentoRepasseEntrada {
+  tipo: 'pagamento' | 'ajuste';
+  devedor: EmpresaPagadora;
+  credor: EmpresaPagadora;
+  valor: string;
+  data: Data;
+  descricao: string;
+  pagamento_id?: Uuid | null;
+  conta_origem_id?: Uuid | null;
+  conta_destino_id?: Uuid | null;
+  arquivo_id?: Uuid | null;
+}
+
+export interface DevolucaoAporte { id: Uuid; valor: Dec; data: Data; descricao: string | null; arquivo_id: Uuid | null; cancelado_em: Instante | null; conta_origem: ContaCurta; conta_destino: ContaCurta }
+export interface Aporte {
+  id: Uuid;
+  data: Data;
+  valor: Dec;
+  descricao: string;
+  origem_tipo: 'empresa' | 'socio';
+  origem_empresa: EmpresaPagadora | null;
+  /** Empresa (código) ou o nome do sócio. */
+  origem_nome: string;
+  origem_conta: ContaCurta;
+  destino_empresa: EmpresaPagadora;
+  destino_conta: ContaCurta;
+  reembolsavel: boolean;
+  vencimento: Data | null;
+  devolvido: Dec;
+  saldo: Dec;
+  situacao: 'a_devolver' | 'parcial' | 'devolvido' | 'nao_reembolsavel' | 'cancelado';
+  arquivo_id: Uuid | null;
+  criado_por: string | null;
+  criado_em: Instante;
+  cancelado_em: Instante | null;
+  cancelado_motivo: string | null;
+  devolucoes: DevolucaoAporte[];
+}
+export interface ListaAportes { itens: Aporte[]; totais: { aportado: Dec; reembolsavel: Dec; devolvido: Dec; a_devolver: Dec } }
+export interface AporteEntrada {
+  data: Data;
+  valor: string;
+  origem_tipo: 'empresa' | 'socio';
+  origem_empresa?: EmpresaPagadora | null;
+  origem_conta_id?: Uuid | null;
+  origem_nome?: string | null;
+  destino_empresa: EmpresaPagadora;
+  destino_conta_id?: Uuid | null;
+  reembolsavel: boolean;
+  vencimento?: Data | null;
+  descricao: string;
+  arquivo_id?: Uuid | null;
+}
+
+export interface PontaMovimento { empresa: EmpresaPagadora | null; conta: ContaCurta; natureza: NaturezaConta | null; socio?: string | null }
+export type TipoMovimento = 'despesa_paga' | 'aporte' | 'devolucao_aporte' | 'repasse' | 'reembolso_socio' | 'transferencia';
+export interface MovimentoFinanceiro {
+  tipo: TipoMovimento;
+  id: Uuid;
+  data: Data | null;
+  valor: Dec;
+  descricao: string;
+  de: PontaMovimento;
+  para: PontaMovimento;
+  despesa_id?: Uuid;
+  aporte_id?: Uuid;
+  arquivo_id?: Uuid | null;
+  categoria?: string | null;
+  responsavel?: string;
+  reembolsavel?: boolean;
+  referencia?: string | null;
+  entre_empresas?: boolean;
+}
+export interface DesembolsoEmpresa {
+  despesas_contas_empresa: Dec; despesas_contas_pessoais: Dec; aportes_feitos: Dec; repasses_pagos: Dec; devolucoes_pagas: Dec;
+  reembolsos_socios: Dec; transferencias_saida: Dec; total: Dec;
+  aportes_recebidos: Dec; repasses_recebidos: Dec; devolucoes_recebidas: Dec; transferencias_entrada: Dec; entradas: Dec;
+}
+export interface FluxoFinanceiro {
+  de: Data | null;
+  ate: Data | null;
+  itens: MovimentoFinanceiro[];
+  desembolso: { empresas: Record<EmpresaPagadora, DesembolsoEmpresa>; sem_pagador: { quantidade: number; valor: Dec }; socios: { aportado: Dec; devolvido: Dec; reembolsado: Dec } };
+  contas: { conta: NonNullable<ContaCurta>; saidas: Dec; entradas: Dec; liquido: Dec; quantidade: number }[];
+}
+
+export interface ItemAReceber { origem: 'repasse' | 'aporte' | 'reembolso_socio'; credor: string; devedor: string; valor: Dec; descricao: string; id: Uuid | null; vencimento: Data | null; bruto?: Dec; devolvido?: Dec; data?: Data }
+export interface ValoresAReceber { itens: ItemAReceber[]; empresas: Record<EmpresaPagadora, { a_receber: Dec; a_pagar: Dec; liquido: Dec }> }
+
+export interface ItemRevisao {
+  pagamento_id: Uuid;
+  despesa_id: Uuid;
+  descricao: string;
+  valor: Dec;
+  pago_em: Data | null;
+  responsavel: string;
+  categoria?: string | null;
+  conta: ContaCurta;
+  pagador_empresa: EmpresaPagadora | null;
+  tratamento?: string | null;
+  versao: number | null;
+}
+export interface GrupoRevisao { quantidade: number; valor: Dec; itens: ItemRevisao[] }
+export interface RevisaoRepasses {
+  pessoais_a_definir: GrupoRevisao;
+  sem_pagador: GrupoRevisao;
+  pagador_importado: GrupoRevisao;
+  casos: { chave: string; titulo: string; texto: string; pagamento: ItemRevisao; resolvido: boolean }[];
+}
+
+export interface ProdutoRapidex { chave: string; nome: string; codigo: string | null; quantidade: string; valor: Dec; pedidos: number; preco_medio: Dec | null; participacao: string | null }
+export interface ProdutosRapidex {
+  de: Data;
+  ate: Data;
+  pedidos: number;
+  produtos: ProdutoRapidex[];
+  adicionais: { grupo: string; nome: string; quantidade: string; itens: string }[];
+  conciliacao: { soma_itens: Dec; descontos: Dec; cashback: Dec; taxa_entrega: Dec; estornado: Dec; faturado: Dec; outros: Dec; sem_itens: { pedidos: number; faturado: Dec } };
 }

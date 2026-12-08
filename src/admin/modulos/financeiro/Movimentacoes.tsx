@@ -36,9 +36,12 @@ import { NovaDespesa, EditarDespesa } from './NovaDespesa';
 import { NovaReceita } from './NovaReceita';
 import { DetalheDespesa } from './DetalheDespesa';
 import { NovoAgrupamento, GerenciarAgrupamento, useAgrupamentosDespesas, pedidoDesfazerAgrupamento } from './Agrupamentos';
+import { Fluxo } from './Fluxo';
+import { ProdutosRapidex } from './ProdutosRapidex';
 
 type Periodo = 'mes' | 'anterior' | '30d' | 'personalizado' | 'todo' | 'sem_data';
-export type VistaMovimentacoes = 'receitas' | 'despesas';
+/** 'entre' (0053): aportes, devoluções, repasses, transferências e o desembolso — só com financeiro.ver_societario. */
+export type VistaMovimentacoes = 'receitas' | 'despesas' | 'entre';
 /** Empresa pagadora (lado da conta): '' = as três. */
 type Empresa = '' | (typeof LADOS)[number];
 const empresaDoEndereco = (): Empresa => { const e = lerParam('empresa'); return (LADOS as readonly string[]).includes(e ?? '') ? (e as Empresa) : ''; };
@@ -47,7 +50,7 @@ const empresaDoEndereco = (): Empresa => { const e = lerParam('empresa'); return
  * à 0031 (que ignora `grupo`) devolva tudo — foi assim que "Vendas PDV" apareceu em Despesas como "A pagar". */
 // Despesas = PAGAMENTOS realizados (cada um uma vez, pelo valor pago, na data do pagamento); a conta em aberto fica em
 // Contas a pagar. Receitas = o que já entrou.
-const TIPOS_DA_VISTA: Record<VistaMovimentacoes, string[]> = { receitas: ['venda_dia', 'outra_receita'], despesas: ['pagamento'] };
+const TIPOS_DA_VISTA: Record<VistaMovimentacoes, string[]> = { receitas: ['venda_dia', 'outra_receita'], despesas: ['pagamento'], entre: [] };
 
 const diasEntre = (de: string, ate: string) => (Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000;
 
@@ -60,6 +63,13 @@ function intervalo(p: Periodo, de: string, ate: string): [string, string] {
   }
   if (p === '30d') return [somarDias(hoje, -29), hoje];
   return [de || inicioMes(hoje), ate || hoje];
+}
+
+/** Período da visão Entre contas: "Todo o período" e "Sem data" não filtram. */
+function periodoFluxo(p: Periodo, de: string, ate: string): { de?: string; ate?: string } {
+  if (p === 'todo' || p === 'sem_data') return {};
+  const [d1, d2] = intervalo(p, de, ate);
+  return { de: d1, ate: d2 };
 }
 
 /** Correções (sempre com motivo, no histórico). */
@@ -75,8 +85,10 @@ function pedidoCorrecao(l: Lancamento): PedidoConfirmacao | null {
 
 export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
   const lancar = temPermissao(contexto.usuario, 'financeiro.lancar');
+  const societario = temPermissao(contexto.usuario, 'financeiro.ver_societario');
+  const [produtos, setProdutos] = useState<[string, string] | null>(null);
   // ?vista=agrupamentos (a antiga terceira visão) cai em Despesas, onde os agrupamentos aparecem agora.
-  const [vista, setVista] = useState<VistaMovimentacoes>(() => (lerParam('vista') === 'receitas' || lerParam('tipo') === 'receitas' ? 'receitas' : 'despesas'));
+  const [vista, setVista] = useState<VistaMovimentacoes>(() => (lerParam('vista') === 'receitas' || lerParam('tipo') === 'receitas' ? 'receitas' : lerParam('vista') === 'entre' && societario ? 'entre' : 'despesas'));
   const [periodo, setPeriodo] = useState<Periodo>('mes');
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
@@ -140,6 +152,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
         {lancar && (
           <div class="barra-ferramentas__acoes">
             {vista === 'despesas' && <Botao tamanho="p" variante="fantasma" icone={<Layers aria-hidden="true" />} onClick={() => setAgrupar(true)}>Agrupar despesas</Botao>}
+            {vista === 'receitas' && <Botao tamanho="p" variante="fantasma" onClick={() => setProdutos(intervalo(periodo === 'todo' || periodo === 'sem_data' ? 'mes' : periodo, de, ate))}>Produtos do Rapidex</Botao>}
             <Botao tamanho="p" aria-label="Outra receita" icone={<Plus aria-hidden="true" />} onClick={() => setReceita(true)}>Receita</Botao>
             <Botao tamanho="p" variante="primario" aria-label="Nova despesa" icone={<Plus aria-hidden="true" />} onClick={() => setNova(true)}>Despesa</Botao>
           </div>
@@ -150,16 +163,17 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
         rotulo="Visão de Movimentações"
         valor={vista}
         aoMudar={setVista}
-        opcoes={[{ valor: 'receitas', rotulo: 'Receitas' }, { valor: 'despesas', rotulo: 'Despesas' }]}
+        opcoes={[{ valor: 'receitas', rotulo: 'Receitas' }, { valor: 'despesas', rotulo: 'Despesas' }, ...(societario ? [{ valor: 'entre' as const, rotulo: 'Entre contas' }] : [])]}
       />
 
-      <Lista
+      {vista === 'entre' ? <Fluxo {...periodoFluxo(periodo, de, ate)} confirmar={confirmar} /> : <Lista
         vista={vista} periodo={periodo} de={de} ate={ate} busca={buscaAtiva} empresa={empresa} lancar={lancar} confirmar={confirmar}
         abrirDespesa={setDespesa} abrirReceita={abrirReceita} abrirDia={setDia} editarDespesa={setEditar}
         irPara={(d, a) => { setDe(d); setAte(a); setPeriodo('personalizado'); }}
         agrupamentos={agrupamentos} abertos={abertos} alternarGrupo={(id) => setAbertos((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
         gerenciarGrupo={setGerenciar}
-      />
+      />}
+      <ProdutosRapidex periodo={produtos} aoFechar={() => setProdutos(null)} />
 
       {agrupar && <NovoAgrupamento ocupadas={ocupadas} aoFechar={() => setAgrupar(false)} aoCriar={(id) => { setAgrupar(false); setAbertos((x) => new Set(x).add(id)); }} />}
       {gerenciar && lancar && <GerenciarAgrupamento id={gerenciar} ocupadas={ocupadas} aoFechar={() => setGerenciar(null)} abrirDespesa={setDespesa} confirmar={confirmar} />}
@@ -234,7 +248,7 @@ function SituacaoGrupo({ g, itens }: { g: Agrupamento; itens: Lancamento[] }) {
 }
 
 function Lista(p: {
-  vista: VistaMovimentacoes; periodo: Periodo; de: string; ate: string; busca: string; empresa: Empresa; lancar: boolean;
+  vista: Exclude<VistaMovimentacoes, 'entre'>; periodo: Periodo; de: string; ate: string; busca: string; empresa: Empresa; lancar: boolean;
   confirmar: (p: PedidoConfirmacao) => void; abrirDespesa: (id: string) => void; abrirReceita: (id: string) => void;
   abrirDia: (l: Lancamento) => void; irPara: (de: string, ate: string) => void; editarDespesa: (id: string) => void;
   agrupamentos: Consulta<Agrupamento[]>; abertos: Set<string>; alternarGrupo: (id: string) => void; gerenciarGrupo: (id: string) => void;

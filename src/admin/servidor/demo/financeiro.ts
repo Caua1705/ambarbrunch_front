@@ -2007,6 +2007,9 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     return { despesa_id: d.id, responsavel: PAG.responsavel.get(d.id), versao: d.versao };
   }],
   ['GET', R('financeiro/acertos'), ADMIN, () => acertosDemo()],
+  // 0053 (08/12): repasses entre as três empresas, aportes, movimentações entre contas e produtos do Rapidex. A demonstração
+  // não simula o cálculo: devolve tudo zerado (o real vem do backend).
+  ...demoEntreEmpresas(),
   ['GET', R('financeiro/repasses'), ADMIN, () => {
     const lado = { receitas: '0.00', despesas: '0.00', ajustes: '0.00', repassado: '0.00', calculado: '0.00', pendente: null, itens: [], itens_total: 0 };
     const zero = { quantidade: 0, valor: '0.00', itens: [] };
@@ -2031,3 +2034,32 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     return { responsavel_padrao: CONFIG.responsavel_padrao, versao: CONFIG.versao, atualizado_por: 'demo', atualizado_em: new Date().toISOString(), responsaveis: ['conjunto', 'ambar', 'roll'] };
   }],
 ];
+
+function demoEntreEmpresas(): Rota[] {
+  const EMP = ['ambar', 'roll', 'ambarxroll'] as const;
+  const porEmpresa = <T,>(f: () => T) => Object.fromEntries(EMP.map((e) => [e, f()]));
+  const grupo = () => ({ quantidade: 0, valor: '0.00', itens: [] });
+  const zeroResumo = () => ({ a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] });
+  const pares = [['ambar', 'roll'], ['ambar', 'ambarxroll'], ['roll', 'ambarxroll']].map(([a, b]) => ({
+    empresas: [a, b], devedor: null, credor: null, saldo: '0.00',
+    sentidos: [{ devedor: a, credor: b, automatico: '0.00', ajustes: '0.00', bruto: '0.00', pago: '0.00' }, { devedor: b, credor: a, automatico: '0.00', ajustes: '0.00', bruto: '0.00', pago: '0.00' }],
+  }));
+  const desembolso = () => ({ despesas_contas_empresa: '0.00', despesas_contas_pessoais: '0.00', aportes_feitos: '0.00', repasses_pagos: '0.00', devolucoes_pagas: '0.00', reembolsos_socios: '0.00', transferencias_saida: '0.00', total: '0.00', aportes_recebidos: '0.00', repasses_recebidos: '0.00', devolucoes_recebidas: '0.00', transferencias_entrada: '0.00', entradas: '0.00' });
+  const proibido = () => { throw new ErroDemo(422, 'regra_violada', 'A demonstração não grava repasses, aportes nem transferências.'); };
+  return [
+    ['GET', R('financeiro/entre-empresas/saldos'), ADMIN, () => ({
+      de: null, ate: null, rateio: { ambar: '50', roll: '50', configurado: false }, inicio_divisao: '2026-10-26',
+      empresas: porEmpresa(() => ({ a_receber_bruto: '0.00', a_pagar_bruto: '0.00', recebido: '0.00', pago: '0.00', saldo_liquido: '0.00', despesas_pagas: '0.00' })),
+      pares, lancamentos: [], acertos_antigos: [], substituidos: [], pendencias: {},
+      calculo: { disponivel: true, de: null, ate: null, rateio: { ambar: '0.5', roll: '0.5', configurado: false }, inicio_divisao: '2026-10-26', empresas: porEmpresa(zeroResumo), total_a_receber: '0.00', saldo: null, pagamentos: 0, pendencias: {} },
+    })],
+    ['GET', R('financeiro/revisao-repasses'), ADMIN, () => ({ pessoais_a_definir: grupo(), sem_pagador: grupo(), pagador_importado: grupo(), casos: [] })],
+    ['GET', R('financeiro/a-receber'), ADMIN, () => ({ itens: [], empresas: porEmpresa(() => ({ a_receber: '0.00', a_pagar: '0.00', liquido: '0.00' })) })],
+    ['GET', R('financeiro/aportes'), ADMIN, () => ({ itens: [], totais: { aportado: '0.00', reembolsavel: '0.00', devolvido: '0.00', a_devolver: '0.00' } })],
+    ['GET', R('financeiro/fluxo'), ADMIN, () => ({ de: null, ate: null, itens: [], contas: [], desembolso: { empresas: porEmpresa(desembolso), sem_pagador: { quantidade: 0, valor: '0.00' }, socios: { aportado: '0.00', devolvido: '0.00', reembolsado: '0.00' } } })],
+    ['GET', R('financeiro/relatorios/produtos-rapidex'), GERENCIA, () => ({ de: '', ate: '', pedidos: 0, produtos: [], adicionais: [], conciliacao: { soma_itens: '0.00', descontos: '0.00', cashback: '0.00', taxa_entrega: '0.00', estornado: '0.00', faturado: '0.00', outros: '0.00', sem_itens: { pedidos: 0, faturado: '0.00' } } })],
+    ['POST', R('financeiro/entre-empresas/lancamentos'), ADMIN, proibido],
+    ['POST', R('financeiro/aportes'), ADMIN, proibido],
+    ['POST', R('financeiro/transferencias'), ADMIN, proibido],
+  ];
+}

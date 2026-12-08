@@ -423,8 +423,8 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   // 17/11: Repasses é a última aba.
   const abas = page.getByRole('tablist', { name: 'Seções' }).getByRole('tab');
   for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Pendências/, /^Repasses/].entries()) await expect(abas.nth(i)).toHaveText(nome);
-  // 17/11 (9739e74): Repasses ÂMBAR × ROLL pagamento a pagamento, valores prontos do backend
-  // (GET /repasses/historicos, que a demonstração não simula: a resposta vem daqui).
+  // 0053 (08/12): três empresas (ÂMBAR, ROLL, ÂMBARXROLL) com bruto, pago e saldo líquido; valores prontos do backend
+  // (GET /entre-empresas/saldos, que a demonstração devolve zerado: a resposta vem daqui).
   const item = (descricao: string, empresa: 'ambar' | 'roll' | null, valor: string, a_receber: string, pendencia: string | null = null) => ({
     descricao, categoria: 'operacional', valor_original: valor, pagador_empresa: empresa, pagador_conta: null, pagador_natureza: 'empresarial',
     responsavel: 'conjunto', percentual_ressarcimento: a_receber === '0.00' ? '0' : '0.5', valor_a_receber: a_receber,
@@ -433,22 +433,48 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   });
   const gas = item('Gás do mês', 'ambar', '300.00', '150.00');
   const semPagador = item('Compra sem pagador', null, '80.00', '0.00', 'sem_pagador');
-  await page.route('**/admin/api/financeiro/repasses/historicos**', (rota) => rota.fulfill({ json: {
-    disponivel: true, de: null, ate: null, rateio: { ambar: '0.5', roll: '0.5', configurado: true }, inicio_divisao: '2026-10-26',
-    empresas: { ambar: { a_receber: '150.00', pago: '300.00', quantidade: 1, itens: [gas] }, roll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] }, conjunta: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] } },
-    total_a_receber: '150.00', saldo: { devedor: 'roll', credor: 'ambar', valor: '150.00' }, pagamentos: 2,
-    pendencias: { sem_pagador: { quantidade: 1, valor: '80.00', itens: [semPagador] }, antes_da_divisao: { quantidade: 0, valor: '0', itens: [] }, conjunta_pagou_de_um_lado: { quantidade: 0, valor: '0', itens: [] } },
+  const pendencias = { sem_pagador: { quantidade: 1, valor: '80.00', itens: [semPagador] }, antes_da_divisao: { quantidade: 0, valor: '0', itens: [] } };
+  const emp = (a_receber_bruto: string, a_pagar_bruto: string, recebido: string, pago: string, saldo_liquido: string) => ({ a_receber_bruto, a_pagar_bruto, recebido, pago, saldo_liquido, despesas_pagas: '0.00' });
+  const sentido = (devedor: string, credor: string, bruto: string, pago: string) => ({ devedor, credor, automatico: bruto, ajustes: '0.00', bruto, pago });
+  await page.route('**/admin/api/financeiro/entre-empresas/saldos**', (rota) => rota.fulfill({ json: {
+    de: null, ate: null, rateio: { ambar: '50', roll: '50', configurado: true }, inicio_divisao: '2026-10-26',
+    empresas: { ambar: emp('150.00', '0.00', '50.00', '0.00', '100.00'), roll: emp('0.00', '150.00', '0.00', '50.00', '-100.00'), ambarxroll: emp('0.00', '0.00', '0.00', '0.00', '0.00') },
+    pares: [
+      { empresas: ['ambar', 'roll'], devedor: 'roll', credor: 'ambar', saldo: '100.00', sentidos: [sentido('roll', 'ambar', '150.00', '50.00'), sentido('ambar', 'roll', '0.00', '0.00')] },
+      { empresas: ['ambar', 'ambarxroll'], devedor: null, credor: null, saldo: '0.00', sentidos: [sentido('ambar', 'ambarxroll', '0.00', '0.00'), sentido('ambarxroll', 'ambar', '0.00', '0.00')] },
+      { empresas: ['roll', 'ambarxroll'], devedor: null, credor: null, saldo: '0.00', sentidos: [sentido('roll', 'ambarxroll', '0.00', '0.00'), sentido('ambarxroll', 'roll', '0.00', '0.00')] },
+    ],
+    lancamentos: [{ id: 'l1', tipo: 'pagamento', devedor: 'roll', credor: 'ambar', valor: '50.00', data: '2026-11-25', descricao: 'Pix parcial', pagamento_id: null, conta_origem: null, conta_destino: null, arquivo_id: null, criado_por: 'demo', criado_em: '2026-11-25T12:00:00Z', cancelado_em: null, cancelado_motivo: null }],
+    acertos_antigos: [], substituidos: [], pendencias,
+    calculo: { disponivel: true, de: null, ate: null, rateio: { ambar: '0.5', roll: '0.5', configurado: true }, inicio_divisao: '2026-10-26',
+      empresas: { ambar: { a_receber: '150.00', pago: '300.00', quantidade: 1, itens: [gas] }, roll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] }, ambarxroll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] } },
+      total_a_receber: '150.00', saldo: { devedor: 'roll', credor: 'ambar', valor: '150.00' }, pagamentos: 2, pendencias },
   } }));
   await page.reload();
-  await expect(page.getByText('ÂMBAR a receber')).toBeVisible();
-  await expect(page.getByText('ROLL a receber')).toBeVisible();
-  await expect(page.getByText('R$ 150,00').first()).toBeVisible();
+  for (const nome of ['ÂMBAR', 'ROLL', 'ÂMBARXROLL']) await expect(page.getByRole('table', { name: `Repasses de ${nome}`, exact: true })).toBeVisible();
+  await expect(page.getByText('Saldo líquido a receber')).toBeVisible();
+  await expect(page.getByText('Saldo líquido a pagar')).toBeVisible();
+  const pares = page.getByRole('table', { name: 'Saldos entre empresas' });
+  await expect(pares.getByRole('row', { name: /ROLL deve à ÂMBAR/ })).toContainText('R$ 100,00');
+  // Pagamento parcial registrado aparece com o cancelamento ao lado.
+  await expect(page.getByRole('table', { name: 'Pagamentos e ajustes de repasse' })).toContainText('Pix parcial');
   // Sem pagador identificado: fica para conferir, fora do cálculo (nunca um saldo inventado).
   await expect(page.getByRole('heading', { name: /Sem pagador identificado/ })).toBeVisible();
+  // Registrar pagamento já vem com o saldo do par.
+  await pares.getByRole('button', { name: 'Registrar pagamento' }).click();
+  const formPagamento = page.getByRole('dialog');
+  await expect(formPagamento.getByLabel('Valor')).toHaveValue(/100,00/);
+  await formPagamento.getByRole('button', { name: 'Fechar' }).click();
+  await expect(formPagamento).toBeHidden();
   await page.getByRole('button', { name: 'Ver cálculo' }).first().click();
-  const calculo = page.getByRole('dialog', { name: /Cálculo · ÂMBAR a receber/ });
-  await expect(calculo.getByRole('table', { name: 'Cálculo do que ÂMBAR tem a receber' })).toContainText('Gás do mês');
-  await page.keyboard.press('Escape');
+  const calculo = page.getByRole('dialog', { name: /Cálculo · pago por ÂMBAR/ });
+  await expect(calculo.getByRole('table', { name: 'Cálculo dos pagamentos de ÂMBAR' })).toContainText('Gás do mês');
+  await expect(calculo.getByRole('button', { name: 'Ajustar' })).toBeVisible();
+  await calculo.getByRole('button', { name: 'Fechar' }).click();
+  await expect(calculo).toBeHidden();
+  // Valores a receber: aba própria, só do Proprietário.
+  await aba(page, /^Valores a receber/).click();
+  await expect(page.getByRole('button', { name: 'Novo aporte' })).toBeVisible();
 
   await page.goto(`${DEMO}/admin/configuracoes?secao=financeiro&cadastro=contas`);
   // Três grupos (17/11: ÂMBAR, ROLL e ÂMBARXROLL), cada um com os seus pagadores; a empresa conjunta (Stone) é a padrão.
@@ -471,6 +497,20 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   await page.goto(`${DEMO}/admin/configuracoes?secao=financeiro`);
   await expect(page.getByRole('group', { name: 'Cadastros do Financeiro' }).getByRole('button', { name: 'Contas e pagadores' })).toHaveCount(0);
   expect((await page.request.get(`${API}/contas-pagadoras/cadastro`)).status()).toBe(403);
+});
+
+test('Entre contas (só Proprietário) e produtos do Rapidex', async ({ page }) => {
+  await entrarDemo(page, 'admin');
+  await page.goto(`${DEMO}/admin/financeiro`);
+  await expect(visao(page).getByRole('button')).toHaveText(['Receitas', 'Despesas', 'Entre contas']);
+  await visao(page).getByRole('button', { name: 'Entre contas' }).click();
+  await expect(page.getByText('Desembolso efetivo')).toHaveCount(3);
+  await expect(page.getByText('Nenhum movimento no período.')).toHaveCount(3);
+  await expect(page.getByRole('heading', { name: 'Rapidex (delivery)' })).toBeVisible();
+  await expect(page.getByLabel('Titular da receita')).toHaveValue('');
+  await visao(page).getByRole('button', { name: 'Receitas' }).click();
+  await page.getByRole('button', { name: 'Produtos do Rapidex' }).click();
+  await expect(page.getByRole('dialog', { name: 'Produtos vendidos no Rapidex' })).toContainText('Nenhum pedido faturado');
 });
 
 test('Pendências no celular: lista compacta e modal sem rolagem horizontal', async ({ page }) => {

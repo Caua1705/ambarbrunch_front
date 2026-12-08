@@ -13,6 +13,8 @@ import type {
   MovimentoAcerto, Responsavel, Tratamento, ConfiguracaoFinanceira, ResponsavelNovo, PreviaExclusaoRecorrencia, ExclusaoRecorrencia,
   SugestaoConciliacao, PagamentoRegistrado, ContaConciliar, ConciliacaoFeita, ConciliacaoRecente, MotivoDiferenca,
   ParcelamentoEntrada, Agrupamento, AgrupamentoResumo,
+  SaldosEntreEmpresas, LancamentoRepasse, LancamentoRepasseEntrada, ListaAportes, Aporte, AporteEntrada, FluxoFinanceiro,
+  ValoresAReceber, RevisaoRepasses, ProdutosRapidex, EmpresaPagadora,
 } from '../tipos/financeiro';
 
 const lista = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -253,5 +255,26 @@ export const financeiro = {
     pedir<ConfiguracaoFinanceira>('financeiro/configuracao', { metodo: 'PUT', corpo: { versao, responsavel_padrao } }),
   registrarAcerto: (m: { sentido: MovimentoAcerto['sentido']; valor: string; data: string; descricao: string; conta_id?: string | null }) =>
     pedir<MovimentoAcerto>('financeiro/acertos/movimentos', { metodo: 'POST', corpo: m }),
+  // --- 0053: dinheiro entre empresas e sócios (api_entre_empresas.py) ---
+  /** Repasses entre ÂMBAR, ROLL e ÂMBARXROLL: bruto, pago e líquido (financeiro.ver_societario). */
+  saldosEntreEmpresas: (q: { de?: string; ate?: string } = {}) => pedir<SaldosEntreEmpresas>('financeiro/entre-empresas/saldos', { query: q }),
+  registrarLancamentoRepasse: (l: LancamentoRepasseEntrada) => pedir<LancamentoRepasse>('financeiro/entre-empresas/lancamentos', { metodo: 'POST', corpo: l }),
+  cancelarLancamentoRepasse: (id: string, motivo: string) => pedir<LancamentoRepasse>(`financeiro/entre-empresas/lancamentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
+  aportes: (q: { de?: string; ate?: string } = {}) => pedir<ListaAportes>('financeiro/aportes', { query: q }),
+  criarAporte: (a: AporteEntrada) => pedir<Aporte>('financeiro/aportes', { metodo: 'POST', corpo: a }),
+  cancelarAporte: (id: string, motivo: string) => pedir<Aporte>(`financeiro/aportes/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
+  registrarDevolucao: (aporteId: string, d: { valor: string; data: string; descricao?: string | null; conta_origem_id?: string | null; conta_destino_id?: string | null; arquivo_id?: string | null }) =>
+    pedir<Aporte>(`financeiro/aportes/${aporteId}/devolucoes`, { metodo: 'POST', corpo: d }),
+  cancelarDevolucao: (id: string, motivo: string) => pedir<Aporte>(`financeiro/aportes/devolucoes/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
+  criarTransferencia: (t: { data: string; valor: string; conta_origem_id: string; conta_destino_id: string; descricao: string; referencia?: string | null; arquivo_id?: string | null }) =>
+    pedir<{ id: string }>('financeiro/transferencias', { metodo: 'POST', corpo: t }),
+  cancelarTransferencia: (id: string, motivo: string) => pedir<{ id: string }>(`financeiro/transferencias/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
+  /** Todo dinheiro que se moveu (despesa paga, aporte, devolução, repasse, reembolso, transferência) e o desembolso. */
+  fluxo: (q: { de?: string; ate?: string } = {}) => pedir<FluxoFinanceiro>('financeiro/fluxo', { query: q }),
+  aReceber: () => pedir<ValoresAReceber>('financeiro/a-receber'),
+  revisaoRepasses: () => pedir<RevisaoRepasses>('financeiro/revisao-repasses'),
+  produtosRapidex: (de: string, ate: string) => pedir<ProdutosRapidex>('financeiro/relatorios/produtos-rapidex', { query: { de, ate } }),
+  alterarRapidex: (versao: number, r: { rapidex_titular?: EmpresaPagadora | null; rapidex_conta_id?: string | null }) =>
+    pedir<ConfiguracaoFinanceira>('financeiro/configuracao', { metodo: 'PUT', corpo: { versao, ...r } }),
   cancelarAcerto: (id: string, motivo: string) => pedir<MovimentoAcerto>(`financeiro/acertos/movimentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
 };
