@@ -438,43 +438,51 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   const sentido = (devedor: string, credor: string, bruto: string, pago: string) => ({ devedor, credor, automatico: bruto, ajustes: '0.00', bruto, pago });
   await page.route('**/admin/api/financeiro/entre-empresas/saldos**', (rota) => rota.fulfill({ json: {
     de: null, ate: null, rateio: { ambar: '50', roll: '50', configurado: true }, inicio_divisao: '2026-10-26',
-    empresas: { ambar: emp('150.00', '0.00', '50.00', '0.00', '100.00'), roll: emp('0.00', '150.00', '0.00', '50.00', '-100.00'), ambarxroll: emp('0.00', '0.00', '0.00', '0.00', '0.00') },
+    empresas: { ambar: emp('350.00', '0.00', '50.00', '0.00', '300.00'), roll: emp('0.00', '150.00', '0.00', '50.00', '-100.00'), ambarxroll: emp('0.00', '200.00', '0.00', '0.00', '-200.00') },
     pares: [
       { empresas: ['ambar', 'roll'], devedor: 'roll', credor: 'ambar', saldo: '100.00', sentidos: [sentido('roll', 'ambar', '150.00', '50.00'), sentido('ambar', 'roll', '0.00', '0.00')] },
-      { empresas: ['ambar', 'ambarxroll'], devedor: null, credor: null, saldo: '0.00', sentidos: [sentido('ambar', 'ambarxroll', '0.00', '0.00'), sentido('ambarxroll', 'ambar', '0.00', '0.00')] },
+      { empresas: ['ambar', 'ambarxroll'], devedor: 'ambarxroll', credor: 'ambar', saldo: '200.00', sentidos: [sentido('ambar', 'ambarxroll', '0.00', '0.00'), sentido('ambarxroll', 'ambar', '200.00', '0.00')] },
       { empresas: ['roll', 'ambarxroll'], devedor: null, credor: null, saldo: '0.00', sentidos: [sentido('roll', 'ambarxroll', '0.00', '0.00'), sentido('ambarxroll', 'roll', '0.00', '0.00')] },
     ],
     lancamentos: [{ id: 'l1', tipo: 'pagamento', devedor: 'roll', credor: 'ambar', valor: '50.00', data: '2026-11-25', descricao: 'Pix parcial', pagamento_id: null, conta_origem: null, conta_destino: null, arquivo_id: null, criado_por: 'demo', criado_em: '2026-11-25T12:00:00Z', cancelado_em: null, cancelado_motivo: null }],
     acertos_antigos: [], substituidos: [], pendencias,
+    aportes: [{ id: 'a1', data: '2026-11-28', valor: '200.00', descricao: 'Capital de giro', origem_tipo: 'empresa', origem_empresa: 'ambar', origem_nome: 'ambar', origem_conta: null, destino_empresa: 'ambarxroll', destino_conta: null, reembolsavel: true, vencimento: null, devolvido: '0.00', saldo: '200.00', situacao: 'a_devolver', arquivo_id: null, criado_por: 'demo', criado_em: '2026-11-28T12:00:00Z', cancelado_em: null, cancelado_motivo: null, devolucoes: [] }],
     calculo: { disponivel: true, de: null, ate: null, rateio: { ambar: '0.5', roll: '0.5', configurado: true }, inicio_divisao: '2026-10-26',
       empresas: { ambar: { a_receber: '150.00', pago: '300.00', quantidade: 1, itens: [gas] }, roll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] }, ambarxroll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] } },
       total_a_receber: '150.00', saldo: { devedor: 'roll', credor: 'ambar', valor: '150.00' }, pagamentos: 2, pendencias },
   } }));
   await page.reload();
-  for (const nome of ['ÂMBAR', 'ROLL', 'ÂMBARXROLL']) await expect(page.getByRole('table', { name: `Repasses de ${nome}`, exact: true })).toBeVisible();
-  await expect(page.getByText('Saldo líquido a receber')).toBeVisible();
-  await expect(page.getByText('Saldo líquido a pagar')).toBeVisible();
-  const pares = page.getByRole('table', { name: 'Saldos entre empresas' });
-  await expect(pares.getByRole('row', { name: /ROLL deve à ÂMBAR/ })).toContainText('R$ 100,00');
-  // Pagamento parcial registrado aparece com o cancelamento ao lado.
-  await expect(page.getByRole('table', { name: 'Pagamentos e ajustes de repasse' })).toContainText('Pix parcial');
+  // Layout de 17/11 (08/12, pedido do dono): três cartões "a receber", Ver cálculo e só os dois botões novos.
+  for (const [nome, valor] of [['ÂMBAR', 'R$ 300,00'], ['ROLL', 'R$ 0,00'], ['ÂMBARXROLL', 'R$ 0,00']]) {
+    await expect(page.getByRole('heading', { name: `${nome} a receber`, exact: true })).toBeVisible();
+    await expect(page.locator('.fin-repasses .cartao').filter({ hasText: `${nome} a receber` }).first()).toContainText(valor);
+  }
+  await expect(page.locator('[data-saldo-entre-empresas]')).toContainText('ROLL deve R$ 100,00 à ÂMBAR');
+  await expect(page.locator('[data-saldo-entre-empresas]')).toContainText('ÂMBARXROLL deve R$ 200,00 à ÂMBAR');
+  for (const sumiu of ['Saldos entre empresas', 'Pagamentos e ajustes de repasse']) await expect(page.getByRole('table', { name: sumiu })).toHaveCount(0);
+  await expect(page.getByText('Para decidir')).toHaveCount(0);
+  await expect(aba(page, /^Valores a receber/)).toHaveCount(0);
   // Sem pagador identificado: fica para conferir, fora do cálculo (nunca um saldo inventado).
   await expect(page.getByRole('heading', { name: /Sem pagador identificado/ })).toBeVisible();
-  // Registrar pagamento já vem com o saldo do par.
-  await pares.getByRole('button', { name: 'Registrar pagamento' }).click();
-  const formPagamento = page.getByRole('dialog');
-  await expect(formPagamento.getByLabel('Valor')).toHaveValue(/100,00/);
-  await formPagamento.getByRole('button', { name: 'Fechar' }).click();
-  await expect(formPagamento).toBeHidden();
+  // Ajuste manual já vem ROLL → ÂMBARXROLL (vendas recebidas pela ROLL que eram da ÂMBARXROLL).
+  await page.getByRole('button', { name: 'Ajuste manual' }).click();
+  const ajuste = page.getByRole('dialog');
+  await expect(ajuste).toBeVisible();
+  await ajuste.getByRole('button', { name: 'Fechar' }).click();
+  await expect(ajuste).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Registrar pagamento' })).toBeVisible();
+  // Cálculo: despesas pagas + ajustes, aportes e pagamentos recebidos.
   await page.getByRole('button', { name: 'Ver cálculo' }).first().click();
-  const calculo = page.getByRole('dialog', { name: /Cálculo · pago por ÂMBAR/ });
-  await expect(calculo.getByRole('table', { name: 'Cálculo dos pagamentos de ÂMBAR' })).toContainText('Gás do mês');
-  await expect(calculo.getByRole('button', { name: 'Ajustar' })).toBeVisible();
+  const calculo = page.getByRole('dialog', { name: /Cálculo · ÂMBAR a receber/ });
+  await expect(calculo.getByRole('table', { name: 'Cálculo do que ÂMBAR tem a receber' })).toContainText('Gás do mês');
+  const outros = calculo.getByRole('table', { name: 'Ajustes, aportes e pagamentos de ÂMBAR' });
+  await expect(outros).toContainText('Capital de giro');
+  await expect(outros).toContainText('Pix parcial');
   await calculo.getByRole('button', { name: 'Fechar' }).click();
   await expect(calculo).toBeHidden();
-  // Valores a receber: aba própria, só do Proprietário.
-  await aba(page, /^Valores a receber/).click();
-  await expect(page.getByRole('button', { name: 'Novo aporte' })).toBeVisible();
+  // Endereço antigo da aba Valores a receber cai em Repasses.
+  await page.goto(`${DEMO}/admin/financeiro?aba=a-receber`);
+  await expect(aba(page, /^Repasses/)).toHaveAttribute('aria-selected', 'true');
 
   await page.goto(`${DEMO}/admin/configuracoes?secao=financeiro&cadastro=contas`);
   // Três grupos (17/11: ÂMBAR, ROLL e ÂMBARXROLL), cada um com os seus pagadores; a empresa conjunta (Stone) é a padrão.
@@ -508,6 +516,14 @@ test('Entre contas (só Proprietário) e produtos do Rapidex', async ({ page }) 
   await expect(page.getByText('Nenhum movimento no período.')).toHaveCount(3);
   await expect(page.getByRole('heading', { name: 'Rapidex (delivery)' })).toBeVisible();
   await expect(page.getByLabel('Titular da receita')).toHaveValue('');
+  // Aporte: só empresas (sem sócio), com "Gera valor a receber?".
+  await page.getByRole('button', { name: 'Novo aporte' }).click();
+  const aporte = page.getByRole('dialog', { name: 'Aporte' });
+  for (const campo of ['Empresa de origem', 'Empresa de destino', 'Valor', 'Data', 'Descrição']) await expect(aporte.getByLabel(campo, { exact: true })).toBeVisible();
+  await expect(aporte.getByRole('group', { name: 'Gera valor a receber?' }).getByRole('button')).toHaveText(['Sim', 'Não']);
+  await expect(aporte.getByText(/sócio/i)).toHaveCount(0);
+  await aporte.getByRole('button', { name: 'Fechar' }).click();
+  await expect(aporte).toBeHidden();
   await visao(page).getByRole('button', { name: 'Receitas' }).click();
   await page.getByRole('button', { name: 'Produtos do Rapidex' }).click();
   await expect(page.getByRole('dialog', { name: 'Produtos vendidos no Rapidex' })).toContainText('Nenhum pedido faturado');

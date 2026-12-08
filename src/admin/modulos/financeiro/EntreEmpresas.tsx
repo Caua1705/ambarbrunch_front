@@ -9,7 +9,7 @@ import { Check, Info } from 'lucide-preact';
 import { financeiro } from '../../lib/api/financeiro';
 import { ErroApi } from '../../lib/api/cliente';
 import { hojeISO, paraDecimal, moeda } from '../../lib/formato';
-import type { Aporte, ContaPagadora, EmpresaPagadora, LancamentoRepasseEntrada } from '../../lib/tipos/financeiro';
+import type { ContaPagadora, EmpresaPagadora, LancamentoRepasseEntrada } from '../../lib/tipos/financeiro';
 import { Gaveta } from '../../ui/camadas';
 import { Aviso, Botao, Campo, Segmentado } from '../../ui/base';
 import { EntradaMoeda, EnvioArquivo } from '../../ui/entradas';
@@ -223,27 +223,21 @@ export function FormLancamento({ inicial, aoFechar }: { inicial: InicialLancamen
 
 // --- aportes --------------------------------------------------------------------------------------------------------
 
+/** Aporte entre ÂMBAR, ROLL e ÂMBARXROLL (08/12, pedido do dono: só empresas, sem sócio). Com "gera valor a receber",
+ *  entra em Repasses (o destino deve à origem) e se quita por "Registrar pagamento"; sem, é só movimentação. Nunca é
+ *  receita, despesa operacional nem resultado; entra no desembolso efetivo da empresa de origem. */
 export function FormAporte({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
-  const contas = useContasPagadoras();
   const f = useFormulario(aberto);
-  const [origemTipo, setOrigemTipo] = useState<'empresa' | 'socio'>('empresa');
-  const [origemEmpresa, setOrigemEmpresa] = useState<EmpresaPagadora>('ambar');
-  const [origemConta, setOrigemConta] = useState('');
-  const [origemNome, setOrigemNome] = useState('');
+  const [origem, setOrigem] = useState<EmpresaPagadora>('ambar');
   const [destino, setDestino] = useState<EmpresaPagadora>('ambarxroll');
-  const [destinoConta, setDestinoConta] = useState('');
   const [reembolsavel, setReembolsavel] = useState<'sim' | 'nao'>('sim');
-  const [vencimento, setVencimento] = useState('');
   const [valor, setValor] = useState('');
   const [data, setData] = useState(hojeISO());
   const [descricao, setDescricao] = useState('');
   useLayoutEffect(() => {
     if (!aberto) return;
-    setOrigemTipo('empresa'); setOrigemEmpresa('ambar'); setOrigemConta(''); setOrigemNome(''); setDestino('ambarxroll');
-    setDestinoConta(''); setReembolsavel('sim'); setVencimento(''); setValor(''); setData(hojeISO()); setDescricao('');
+    setOrigem('ambar'); setDestino('ambarxroll'); setReembolsavel('sim'); setValor(''); setData(hojeISO()); setDescricao('');
   }, [aberto]);
-  const todas = contas.dados?.itens ?? [];
-  const pessoais = todas.filter((c) => c.status === 'ativa' && c.natureza === 'pessoal');
 
   const enviar = (e: Event) => {
     e.preventDefault();
@@ -252,40 +246,22 @@ export function FormAporte({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
       const es: Record<string, string> = {};
       if (!v || Number(v) <= 0) es.valor = 'Informe o valor.';
       if (descricao.trim().length < 2) es.descricao = 'Descreva o aporte.';
-      if (origemTipo === 'empresa' && origemEmpresa === destino) es.destino_empresa = 'A origem e o destino são a mesma empresa.';
-      if (origemTipo === 'socio' && !origemConta && origemNome.trim().length < 2) es.origem_nome = 'Escolha a conta do sócio ou escreva o nome.';
+      if (origem === destino) es.destino_empresa = 'A origem e o destino são a mesma empresa.';
       return es;
     }, () => financeiro.criarAporte({
-      data, valor: v!, origem_tipo: origemTipo, origem_empresa: origemTipo === 'empresa' ? origemEmpresa : null,
-      origem_conta_id: origemConta || null, origem_nome: origemTipo === 'socio' ? origemNome.trim() || null : null,
-      destino_empresa: destino, destino_conta_id: destinoConta || null, reembolsavel: reembolsavel === 'sim',
-      vencimento: reembolsavel === 'sim' ? vencimento || null : null, descricao: descricao.trim(), arquivo_id: f.arquivo?.id ?? null,
+      data, valor: v!, origem_tipo: 'empresa', origem_empresa: origem, destino_empresa: destino,
+      reembolsavel: reembolsavel === 'sim', descricao: descricao.trim(), arquivo_id: f.arquivo?.id ?? null,
     }), 'Aporte registrado.', aoFechar);
   };
 
   return (
-    <Gaveta aberta={aberto} aoFechar={aoFechar} titulo="Novo aporte" subtitulo="Dinheiro posto numa empresa: não é receita nem despesa"
+    <Gaveta aberta={aberto} aoFechar={aoFechar} titulo="Aporte" subtitulo="Dinheiro de uma empresa para outra: não é receita nem despesa"
       rodape={<Rodape form="form-aporte" enviando={f.enviando} aoFechar={aoFechar} rotulo="Registrar aporte" />}>
       <form id="form-aporte" class="pilha" onSubmit={enviar} noValidate>
         {f.erro && <Aviso tom="perigo">{f.erro.message}</Aviso>}
-        <Segmentado<'empresa' | 'socio'> rotulo="Quem aportou" valor={origemTipo} aoMudar={(t) => { setOrigemTipo(t); setOrigemConta(''); }}
-          opcoes={[{ valor: 'empresa', rotulo: 'Uma empresa' }, { valor: 'socio', rotulo: 'Um sócio' }]} />
         <div class="grade-campos">
-          {origemTipo === 'empresa' ? (
-            <>
-              <SelecaoEmpresa rotulo="Empresa de origem" valor={origemEmpresa} aoMudar={(x) => { setOrigemEmpresa(x); setOrigemConta(''); }} />
-              <SelecaoConta rotulo="Conta de origem" valor={origemConta} aoMudar={setOrigemConta} contas={contasDa(todas, origemEmpresa)} />
-            </>
-          ) : (
-            <>
-              <SelecaoConta rotulo="Conta pessoal do sócio" valor={origemConta} aoMudar={setOrigemConta} contas={pessoais} />
-              <Campo rotulo="Nome do sócio" opcional={!!origemConta} erro={f.erros.origem_nome} ajuda="Se a conta não estiver cadastrada.">
-                {(id, d) => <input id={id} class="entrada" maxLength={120} aria-describedby={d} value={origemNome} onInput={(e) => setOrigemNome(e.currentTarget.value)} />}
-              </Campo>
-            </>
-          )}
-          <SelecaoEmpresa rotulo="Empresa que recebeu" valor={destino} aoMudar={(x) => { setDestino(x); setDestinoConta(''); }} exceto={origemTipo === 'empresa' ? origemEmpresa : null} />
-          <SelecaoConta rotulo="Conta que recebeu" valor={destinoConta} aoMudar={setDestinoConta} contas={contasDa(todas, destino)} />
+          <SelecaoEmpresa rotulo="Empresa de origem" valor={origem} aoMudar={(x) => { setOrigem(x); if (x === destino) setDestino(EMPRESAS.find((y) => y !== x)!); }} />
+          <SelecaoEmpresa rotulo="Empresa de destino" valor={destino} aoMudar={setDestino} exceto={origem} />
           <Campo rotulo="Valor" erro={f.erros.valor}>
             {(id, d) => <EntradaMoeda id={id} descr={d} valor={valor} aoMudar={setValor} invalido={!!f.erros.valor} />}
           </Campo>
@@ -296,71 +272,16 @@ export function FormAporte({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
             {(id, d) => <input id={id} class="entrada" maxLength={300} aria-describedby={d} value={descricao} onInput={(e) => setDescricao(e.currentTarget.value)} />}
           </Campo>
         </div>
-        <Segmentado<'sim' | 'nao'> rotulo="Será devolvido?" valor={reembolsavel} aoMudar={setReembolsavel}
-          opcoes={[{ valor: 'sim', rotulo: 'Reembolsável' }, { valor: 'nao', rotulo: 'Não reembolsável' }]} />
-        {reembolsavel === 'sim' ? (
-          <Campo rotulo="Devolver até" opcional>
-            {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={vencimento} onChange={(e) => setVencimento(e.currentTarget.value)} />}
-          </Campo>
-        ) : <p class="fraco" style={{ margin: 0 }}>Fica registrado como capital: não gera valor a receber.</p>}
+        <Segmentado<'sim' | 'nao'> rotulo="Gera valor a receber?" valor={reembolsavel} aoMudar={setReembolsavel}
+          opcoes={[{ valor: 'sim', rotulo: 'Sim' }, { valor: 'nao', rotulo: 'Não' }]} />
+        <p class="fraco" style={{ margin: 0 }}>
+          {reembolsavel === 'sim' ? `Entra em Repasses: ${EMPRESA[destino]} passa a dever este valor à ${EMPRESA[origem]}.` : 'Fica só como movimentação financeira: ninguém deve nada a ninguém.'}
+        </p>
         <Comprovante arquivo={f.arquivo} setArquivo={f.setArquivo} aoErro={f.setErro} />
       </form>
     </Gaveta>
   );
 }
-
-export function FormDevolucao({ aporte, aoFechar }: { aporte: Aporte | null; aoFechar: () => void }) {
-  const aberto = !!aporte;
-  const contas = useContasPagadoras();
-  const f = useFormulario(aberto);
-  const [valor, setValor] = useState('');
-  const [data, setData] = useState(hojeISO());
-  const [descricao, setDescricao] = useState('');
-  const [origem, setOrigem] = useState('');
-  const [destino, setDestino] = useState('');
-  useLayoutEffect(() => {
-    if (!aporte) return;
-    setValor(paraCampo(aporte.saldo)); setData(hojeISO()); setDescricao(''); setOrigem(''); setDestino('');
-  }, [aporte]);
-  const todas = contas.dados?.itens ?? [];
-  const enviar = (e: Event) => {
-    e.preventDefault();
-    const v = paraDecimal(valor);
-    f.enviar(() => {
-      const es: Record<string, string> = {};
-      if (!v || Number(v) <= 0) es.valor = 'Informe o valor.';
-      else if (aporte && Number(v) > Number(aporte.saldo) + 0.004) es.valor = `Falta devolver só ${moeda(aporte.saldo)}.`;
-      return es;
-    }, () => financeiro.registrarDevolucao(aporte!.id, {
-      valor: v!, data, descricao: descricao.trim() || null, conta_origem_id: origem || null, conta_destino_id: destino || null, arquivo_id: f.arquivo?.id ?? null,
-    }), 'Devolução registrada.', aoFechar);
-  };
-  return (
-    <Gaveta aberta={aberto} aoFechar={aoFechar} titulo="Registrar devolução"
-      subtitulo={aporte ? `${aporte.descricao} · falta ${moeda(aporte.saldo)}` : ''}
-      rodape={<Rodape form="form-devolucao" enviando={f.enviando} aoFechar={aoFechar} rotulo="Registrar devolução" />}>
-      <form id="form-devolucao" class="pilha" onSubmit={enviar} noValidate>
-        {f.erro && <Aviso tom="perigo">{f.erro.message}</Aviso>}
-        <div class="grade-campos">
-          <Campo rotulo="Valor devolvido" erro={f.erros.valor} ajuda="Parcial ou integral.">
-            {(id, d) => <EntradaMoeda id={id} descr={d} valor={valor} aoMudar={setValor} invalido={!!f.erros.valor} />}
-          </Campo>
-          <Campo rotulo="Data">
-            {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={data} onChange={(e) => setData(e.currentTarget.value)} />}
-          </Campo>
-          <SelecaoConta rotulo="Saiu da conta" valor={origem} aoMudar={setOrigem} contas={contasDa(todas, aporte?.destino_empresa)} />
-          <SelecaoConta rotulo="Entrou na conta" valor={destino} aoMudar={setDestino} contas={aporte?.origem_empresa ? contasDa(todas, aporte.origem_empresa) : todas.filter((c) => c.natureza === 'pessoal')} />
-          <Campo rotulo="Observação" opcional class="inteiro">
-            {(id, d) => <input id={id} class="entrada" maxLength={300} aria-describedby={d} value={descricao} onInput={(e) => setDescricao(e.currentTarget.value)} />}
-          </Campo>
-        </div>
-        <Comprovante arquivo={f.arquivo} setArquivo={f.setArquivo} aoErro={f.setErro} />
-      </form>
-    </Gaveta>
-  );
-}
-
-// --- transferência interna ------------------------------------------------------------------------------------------
 
 export function FormTransferencia({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
   const contas = useContasPagadoras();

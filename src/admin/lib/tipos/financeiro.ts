@@ -1452,7 +1452,7 @@ export interface LancamentoRepasse {
   cancelado_em: Instante | null;
 }
 
-export interface SentidoRepasse { devedor: EmpresaPagadora; credor: EmpresaPagadora; automatico: Dec; ajustes: Dec; bruto: Dec; pago: Dec }
+export interface SentidoRepasse { devedor: EmpresaPagadora; credor: EmpresaPagadora; automatico: Dec; ajustes: Dec; aportes?: Dec; bruto: Dec; pago: Dec }
 export interface ParRepasse { empresas: [EmpresaPagadora, EmpresaPagadora]; sentidos: SentidoRepasse[]; devedor: EmpresaPagadora | null; credor: EmpresaPagadora | null; saldo: Dec }
 export interface EmpresaRepasse { a_receber_bruto: Dec; a_pagar_bruto: Dec; recebido: Dec; pago: Dec; saldo_liquido: Dec; despesas_pagas: Dec }
 
@@ -1466,6 +1466,8 @@ export interface SaldosEntreEmpresas {
   lancamentos: LancamentoRepasse[];
   acertos_antigos: { id: Uuid; devedor: EmpresaPagadora; credor: EmpresaPagadora; valor: Dec; data: Data; descricao: string }[];
   substituidos: (ItemRessarcimento & { ajuste_id: Uuid; ajuste_valor: Dec; ajuste_devedor: EmpresaPagadora; ajuste_credor: EmpresaPagadora })[];
+  /** Aportes entre empresas que geram valor a receber (08/12): o destino deve à origem; já estão nos pares. */
+  aportes?: Aporte[];
   pendencias: Ressarcimentos['pendencias'];
   calculo: Ressarcimentos;
 }

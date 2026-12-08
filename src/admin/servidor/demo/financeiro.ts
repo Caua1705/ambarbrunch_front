@@ -2050,7 +2050,7 @@ function demoEntreEmpresas(): Rota[] {
     ['GET', R('financeiro/entre-empresas/saldos'), ADMIN, () => ({
       de: null, ate: null, rateio: { ambar: '50', roll: '50', configurado: false }, inicio_divisao: '2026-10-26',
       empresas: porEmpresa(() => ({ a_receber_bruto: '0.00', a_pagar_bruto: '0.00', recebido: '0.00', pago: '0.00', saldo_liquido: '0.00', despesas_pagas: '0.00' })),
-      pares, lancamentos: [], acertos_antigos: [], substituidos: [], pendencias: {},
+      pares, lancamentos: [], acertos_antigos: [], substituidos: [], aportes: [], pendencias: {},
       calculo: { disponivel: true, de: null, ate: null, rateio: { ambar: '0.5', roll: '0.5', configurado: false }, inicio_divisao: '2026-10-26', empresas: porEmpresa(zeroResumo), total_a_receber: '0.00', saldo: null, pagamentos: 0, pendencias: {} },
     })],
     ['GET', R('financeiro/revisao-repasses'), ADMIN, () => ({ pessoais_a_definir: grupo(), sem_pagador: grupo(), pagador_importado: grupo(), casos: [] })],

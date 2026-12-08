@@ -38,6 +38,7 @@ import { DetalheDespesa } from './DetalheDespesa';
 import { NovoAgrupamento, GerenciarAgrupamento, useAgrupamentosDespesas, pedidoDesfazerAgrupamento } from './Agrupamentos';
 import { Fluxo } from './Fluxo';
 import { ProdutosRapidex } from './ProdutosRapidex';
+import { FormAporte } from './EntreEmpresas';
 
 type Periodo = 'mes' | 'anterior' | '30d' | 'personalizado' | 'todo' | 'sem_data';
 /** 'entre' (0053): aportes, devoluções, repasses, transferências e o desembolso — só com financeiro.ver_societario. */
@@ -87,6 +88,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
   const lancar = temPermissao(contexto.usuario, 'financeiro.lancar');
   const societario = temPermissao(contexto.usuario, 'financeiro.ver_societario');
   const [produtos, setProdutos] = useState<[string, string] | null>(null);
+  const [aporte, setAporte] = useState(false);
   // ?vista=agrupamentos (a antiga terceira visão) cai em Despesas, onde os agrupamentos aparecem agora.
   const [vista, setVista] = useState<VistaMovimentacoes>(() => (lerParam('vista') === 'receitas' || lerParam('tipo') === 'receitas' ? 'receitas' : lerParam('vista') === 'entre' && societario ? 'entre' : 'despesas'));
   const [periodo, setPeriodo] = useState<Periodo>('mes');
@@ -153,6 +155,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
           <div class="barra-ferramentas__acoes">
             {vista === 'despesas' && <Botao tamanho="p" variante="fantasma" icone={<Layers aria-hidden="true" />} onClick={() => setAgrupar(true)}>Agrupar despesas</Botao>}
             {vista === 'receitas' && <Botao tamanho="p" variante="fantasma" onClick={() => setProdutos(intervalo(periodo === 'todo' || periodo === 'sem_data' ? 'mes' : periodo, de, ate))}>Produtos do Rapidex</Botao>}
+            {societario && <Botao tamanho="p" aria-label="Novo aporte" icone={<Plus aria-hidden="true" />} onClick={() => setAporte(true)}>Aporte</Botao>}
             <Botao tamanho="p" aria-label="Outra receita" icone={<Plus aria-hidden="true" />} onClick={() => setReceita(true)}>Receita</Botao>
             <Botao tamanho="p" variante="primario" aria-label="Nova despesa" icone={<Plus aria-hidden="true" />} onClick={() => setNova(true)}>Despesa</Botao>
           </div>
@@ -174,6 +177,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
         gerenciarGrupo={setGerenciar}
       />}
       <ProdutosRapidex periodo={produtos} aoFechar={() => setProdutos(null)} />
+      {societario && <FormAporte aberto={aporte} aoFechar={() => setAporte(false)} />}
 
       {agrupar && <NovoAgrupamento ocupadas={ocupadas} aoFechar={() => setAgrupar(false)} aoCriar={(id) => { setAgrupar(false); setAbertos((x) => new Set(x).add(id)); }} />}
       {gerenciar && lancar && <GerenciarAgrupamento id={gerenciar} ocupadas={ocupadas} aoFechar={() => setGerenciar(null)} abrirDespesa={setDespesa} confirmar={confirmar} />}

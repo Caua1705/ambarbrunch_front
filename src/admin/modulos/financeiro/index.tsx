@@ -21,15 +21,12 @@ import { useConfirmacao } from '../../ui/camadas';
 import { Pendencias } from './Pendencias';
 import { Relatorios } from './Relatorios';
 import { Repasses } from './Repasses';
-import { ValoresReceber } from './ValoresReceber';
 import { ContasRecorrentes } from './ContasRecorrentes';
 import { UsuarioFinanceiro, UnidadesFinanceiro, temPermissao } from './comum';
 import '../../estilos/financeiro.css';
 
-export type Aba = 'movimentacoes' | 'contas' | 'recorrentes' | 'pendencias' | 'repasses' | 'a-receber' | 'relatorios';
-const ABAS: Aba[] = ['movimentacoes', 'contas', 'recorrentes', 'pendencias', 'repasses', 'a-receber', 'relatorios'];
-/** Só com financeiro.ver_societario (dinheiro entre empresas e sócios). */
-const SOCIETARIAS: Aba[] = ['repasses', 'a-receber'];
+export type Aba = 'movimentacoes' | 'contas' | 'recorrentes' | 'pendencias' | 'repasses' | 'relatorios';
+const ABAS: Aba[] = ['movimentacoes', 'contas', 'recorrentes', 'pendencias', 'repasses', 'relatorios'];
 
 /** Cadastro que saiu do Financeiro: o endereço antigo leva à seção de Configurações que o mostra agora. */
 const CADASTROS = ['categorias', 'fornecedores'];
@@ -58,8 +55,8 @@ function abaDaUrl(): Aba {
     return 'contas';
   }
   if (a === null || a === 'resumo') return 'movimentacoes';
-  // Os antigos Acertos (?aba=acertos ou Pendências → Acertos) viraram Repasses.
-  if (a === 'acertos' || (a === 'pendencias' && vista === 'acertos')) {
+  // Os antigos Acertos (?aba=acertos ou Pendências → Acertos) e a aba "Valores a receber" (08/12) viraram Repasses.
+  if (a === 'acertos' || a === 'a-receber' || (a === 'pendencias' && vista === 'acertos')) {
     mudar({ aba: 'repasses', vista: null });
     return 'repasses';
   }
@@ -128,7 +125,7 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
   const societario = temPermissao(contexto.usuario, 'financeiro.ver_societario');
   const [aba, setAba] = useState<Aba>(() => {
     const a = abaDaUrl();
-    return SOCIETARIAS.includes(a) && !societario ? 'movimentacoes' : a;
+    return a === 'repasses' && !societario ? 'movimentacoes' : a;
   });
   useEffect(() => gravarParams({ aba: aba === 'movimentacoes' ? null : aba }), [aba]);
 
@@ -149,7 +146,7 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
     { id: 'contas', rotulo: 'Contas a pagar', contagem: vencidas },
     { id: 'recorrentes', rotulo: 'Contas recorrentes' },
     { id: 'pendencias', rotulo: 'Pendências', contagem: revisar },
-    ...(societario ? [{ id: 'repasses' as const, rotulo: 'Repasses' }, { id: 'a-receber' as const, rotulo: 'Valores a receber' }] : []),
+    ...(societario ? [{ id: 'repasses' as const, rotulo: 'Repasses' }] : []),
   ];
   const [despesa, setDespesa] = useState<string | null>(null);
   const { confirmar, elemento: dialogo } = useConfirmacao();
@@ -165,7 +162,6 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
             {aba === 'pendencias' && <Pendencias contexto={contexto} />}
             {aba === 'recorrentes' && <ContasRecorrentes contexto={contexto} />}
             {aba === 'repasses' && societario && <Repasses confirmar={confirmar} />}
-            {aba === 'a-receber' && societario && <ValoresReceber confirmar={confirmar} />}
             {aba === 'relatorios' && <Relatorios contexto={contexto} />}
           </div>
           {aba === 'contas' && <DetalheDespesa id={despesa} aoFechar={() => setDespesa(null)} confirmar={confirmar} />}

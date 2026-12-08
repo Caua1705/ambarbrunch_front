@@ -97,12 +97,18 @@ function Conteudo({ f, filtro, confirmar }: { f: FluxoFinanceiro; filtro: Filtro
                 {itens.map((i) => (
                   <tr key={`${i.tipo}-${i.id}`}>
                     <td>{i.data ? dataCurta(i.data) : <span class="fraco">sem data</span>}</td>
-                    <td>{TIPO[i.tipo]}{i.tipo === 'aporte' && <span class="sub fraco">{i.reembolsavel ? 'reembolsável' : 'não reembolsável'}</span>}{i.entre_empresas && <span class="sub"><Etiqueta tom="atencao">entre empresas</Etiqueta></span>}</td>
+                    <td>{TIPO[i.tipo]}{i.tipo === 'aporte' && <span class="sub fraco">{i.reembolsavel ? 'gera valor a receber' : 'só movimentação'}</span>}{i.entre_empresas && <span class="sub"><Etiqueta tom="atencao">entre empresas</Etiqueta></span>}</td>
                     <td><Ponta p={i.de} /></td>
                     <td>{i.tipo === 'despesa_paga' ? <span class="fraco">fornecedor</span> : <Ponta p={i.para} />}</td>
                     <td data-prioridade="media">{i.descricao}{i.arquivo_id && <span class="sub"><ArquivoLink id={i.arquivo_id} /></span>}</td>
                     <td class="num">{moeda(i.valor)}</td>
                     <td class="num">
+                      {i.tipo === 'aporte' && (
+                        <Botao tamanho="p" variante="fantasma" onClick={() => confirmar({
+                          titulo: 'Cancelar este aporte?', texto: 'Sai das movimentações e, se gerava valor a receber, de Repasses. Fica no histórico com o motivo.', confirmar: 'Cancelar aporte', perigo: true, motivo: { rotulo: 'Motivo' },
+                          acao: async (m) => { await financeiro.cancelarAporte(i.id, m); atualizarFinanceiro(); }, sucesso: 'Aporte cancelado.',
+                        })}>Cancelar</Botao>
+                      )}
                       {i.tipo === 'transferencia' && (
                         <Botao tamanho="p" variante="fantasma" onClick={() => confirmar({
                           titulo: 'Cancelar esta transferência?', confirmar: 'Cancelar transferência', perigo: true, motivo: { rotulo: 'Motivo' },
