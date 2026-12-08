@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { apiFalsa, relogio, PRIMEIRA_RESERVAVEL } from './api-falsa';
 
-test('política aprovada (2026-11-v1): tratamentos reais, sem aviso provisório nem "não coleta dados"', async ({ page }) => {
+test('política aprovada (2026-12-v1): tratamentos reais, sem aviso provisório nem "não coleta dados"', async ({ page }) => {
   await page.goto('/privacidade/');
   const doc = page.locator('main');
   await expect(doc.getByRole('note')).toHaveCount(0);
@@ -11,7 +11,7 @@ test('política aprovada (2026-11-v1): tratamentos reais, sem aviso provisório 
   await expect(doc).toContainText('Canal de privacidade: o WhatsApp oficial do Âmbar, (85) 95855-0369');
   await expect(doc).toContainText('O sistema não apaga nem anonimiza dados automaticamente, e não há um prazo fixo de exclusão.');
   await expect(doc).toContainText('Você pode pedir a eliminação dos seus dados pelo canal de privacidade.');
-  for (const fato of ['nome e telefone (WhatsApp)', 'WhatsApp oficial do Âmbar', 'grupo interno de WhatsApp', 'Alterações e cancelamentos de reservas não geram aviso no grupo', 'CNPJ 58.527.734/0001-03', 'Versão 2026-11-v1', 'Supabase', 'WhatsApp Business Platform (Meta)', 'Z-API', 'Vercel']) {
+  for (const fato of ['nome e telefone (WhatsApp)', 'WhatsApp oficial do Âmbar', 'grupo interno de WhatsApp', 'Alterações e cancelamentos de reservas não geram aviso no grupo', 'CNPJ 58.527.734/0001-03', 'Versão 2026-12-v1', 'Supabase', 'WhatsApp Business Platform (Meta)', 'Z-API', 'Vercel']) {
     await expect(doc, fato).toContainText(fato);
   }
   const texto = (await doc.innerText()).toLowerCase();

@@ -26,7 +26,8 @@ export const privacidade = {
   // jurídico). 2026-12-v1 (origem da visita guardada com a reserva, backend 0047, src/lib/medicao/utm.ts) aprovada pelo
   // responsável em 06/12/2026 para publicação; no mesmo momento da publicação do site:
   // `app.cli aprovar-privacidade --unidade ambar_cafe --versao 2026-12-v1` (a versão que vai em cada aceite).
-  // A seção de medição (abaixo) segue NÃO aprovada: GA4, Clarity e Pixel continuam fora do site.
+  // A seção de medição (abaixo) foi aprovada em 07/12/2026 (2026-12-v2): com os IDs na Vercel, ela substitui a de
+  // cookies e a versão exibida passa a ser a dela.
   aprovada: true,
   versao: 'Versão 2026-12-v1' as string | Pendente,
   secoes: [
@@ -143,7 +144,9 @@ export const privacidade = {
 // Fatos conferidos no código: nada antes do consentimento, medição e publicidade separadas, eventos sem dados pessoais,
 // URLs sem parâmetros no GA4 (só utm_*), máscara do Clarity nos dados da reserva, Meta sem autoConfig, GPC respeitado.
 export const medicao = {
-  aprovada: false,
+  // 2026-12-v2 APROVADA pelo responsável em 07/12/2026 (com o acréscimo do resumo da reserva no último item), para
+  // GA4, Clarity e Meta Pixel. Backend: `app.cli aprovar-privacidade --unidade ambar_cafe --versao 2026-12-v2`.
+  aprovada: true,
   // v2 (06/12/2026): a origem da visita saiu daqui para "Dados da reserva" da política (que virou 2026-12-v1).
   versao: 'Versão 2026-12-v2',
 };
@@ -172,7 +175,9 @@ export function secaoMedicao(f: FerramentasLigadas): Secao {
     // A origem da visita que segue com a reserva está em "Dados da reserva" (06/12/2026); o aceite de publicidade daqui é
     // o que libera o envio do identificador de clique com ela.
     'As páginas do Clube Âmbar e o painel da equipe não são medidos.',
-    'Ficam também só no seu navegador a escolha “pausar animações”, a sua escolha de cookies e, durante a visita, de onde você chegou ao site (guardado na própria aba e apagado quando você a fecha). O que você digita na reserva não fica guardado no navegador.',
+    // resumo da reserva = lib/reservas/confirmacao.ts (código, situação, ambiente, pessoas, data, hora) e a lista de
+    // reservas já medidas (lib/medicao/eventos.ts), ambos no sessionStorage da aba
+    'Ficam também só no seu navegador a escolha “pausar animações”, a sua escolha de cookies, durante a visita, de onde você chegou ao site (guardado na própria aba e apagado quando você a fecha) e, até você fechar a aba, o resumo da reserva que acabou de fazer (sem nome, telefone ou e-mail), para mostrar a confirmação. O que você digita na reserva não fica guardado no navegador.',
   );
   return { id: 'cookies', titulo: 'Cookies, medição e publicidade', itens };
 }
