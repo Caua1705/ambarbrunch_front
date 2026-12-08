@@ -304,10 +304,17 @@ test('Outras receitas: lançada aparece no filtro e pode ser cancelada com motiv
   await page.goto(`${DEMO}/admin/financeiro?tipo=receitas`);
   await page.getByRole('button', { name: 'Outra receita' }).click();
   const gaveta = page.getByRole('dialog', { name: 'Outra receita' });
-  await expect(gaveta.getByText(/Venda do PDV entra sozinha/)).toBeVisible();
+  await expect(gaveta.getByText(/Venda do PDV e pedido do delivery entram sozinhos/)).toBeVisible();
   await gaveta.getByLabel('Descrição').fill('Evento teste da demonstração');
   await gaveta.getByLabel('Valor').fill('1250,00');
+  // 08/12: "Empresa responsável" (antes "Operação"), com ÂMBARXROLL para eventos e reservas da operação conjunta.
+  await expect(gaveta.getByLabel('Operação', { exact: true })).toHaveCount(0);
+  const empresa = gaveta.getByLabel('Empresa responsável');
+  await expect(empresa.locator('option')).toHaveText(['Não identificada', 'ÂMBAR', 'ROLL', 'ÂMBARXROLL']);
+  await empresa.selectOption('ambarxroll');
+  const envio = page.waitForRequest((q) => q.method() === 'POST' && q.url().includes('/financeiro/outras-receitas'));
   await gaveta.getByRole('button', { name: 'Lançar receita' }).click();
+  expect((await envio).postDataJSON()).toMatchObject({ operacao: 'ambarxroll' });
   await expect(gaveta).toHaveCount(0);
   const linha = page.getByRole('row', { name: /Evento teste da demonstração/ });
   await expect(linha).toBeVisible();
@@ -432,6 +439,7 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
     data_pagamento: '2026-11-20', despesa_id: `d-${descricao}`, pagamento_id: `p-${descricao}`,
   });
   const gas = item('Gás do mês', 'ambar', '300.00', '150.00');
+  const soAmbar = { ...item('Material só da ÂMBAR', 'ambar', '10.00', '0.00'), responsavel: 'ambar' };
   const semPagador = item('Compra sem pagador', null, '80.00', '0.00', 'sem_pagador');
   const pendencias = { sem_pagador: { quantidade: 1, valor: '80.00', itens: [semPagador] }, antes_da_divisao: { quantidade: 0, valor: '0', itens: [] } };
   const emp = (a_receber_bruto: string, a_pagar_bruto: string, recebido: string, pago: string, saldo_liquido: string) => ({ a_receber_bruto, a_pagar_bruto, recebido, pago, saldo_liquido, despesas_pagas: '0.00' });
@@ -448,9 +456,14 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
     acertos_antigos: [], substituidos: [], pendencias,
     aportes: [{ id: 'a1', data: '2026-11-28', valor: '200.00', descricao: 'Capital de giro', origem_tipo: 'empresa', origem_empresa: 'ambar', origem_nome: 'ambar', origem_conta: null, destino_empresa: 'ambarxroll', destino_conta: null, reembolsavel: true, vencimento: null, devolvido: '0.00', saldo: '200.00', situacao: 'a_devolver', arquivo_id: null, criado_por: 'demo', criado_em: '2026-11-28T12:00:00Z', cancelado_em: null, cancelado_motivo: null, devolucoes: [] }],
     calculo: { disponivel: true, de: null, ate: null, rateio: { ambar: '0.5', roll: '0.5', configurado: true }, inicio_divisao: '2026-10-26',
-      empresas: { ambar: { a_receber: '150.00', pago: '300.00', quantidade: 1, itens: [gas] }, roll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] }, ambarxroll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] } },
+      empresas: { ambar: { a_receber: '150.00', pago: '310.00', quantidade: 2, itens: [gas, soAmbar] }, roll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] }, ambarxroll: { a_receber: '0.00', pago: '0.00', quantidade: 0, itens: [] } },
       total_a_receber: '150.00', saldo: { devedor: 'roll', credor: 'ambar', valor: '150.00' }, pagamentos: 2, pendencias },
   } }));
+  // Todos os aportes do período (para o total desembolsado): o reembolsável (a1) e um que não gera valor a receber.
+  await page.route('**/admin/api/financeiro/aportes**', (rota) => rota.fulfill({ json: { itens: [
+    { id: 'a1', data: '2026-11-28', valor: '200.00', descricao: 'Capital de giro', origem_tipo: 'empresa', origem_empresa: 'ambar', destino_empresa: 'ambarxroll', reembolsavel: true, devolvido: '0.00', cancelado_em: null, devolucoes: [] },
+    { id: 'a2', data: '2026-11-29', valor: '50.00', descricao: 'Ajuda sem volta', origem_tipo: 'empresa', origem_empresa: 'ambar', destino_empresa: 'roll', reembolsavel: false, devolvido: '0.00', cancelado_em: null, devolucoes: [] },
+  ], totais: { aportado: '250.00', reembolsavel: '200.00', devolvido: '0.00', a_devolver: '200.00' } } }));
   await page.reload();
   // Layout de 17/11 (08/12, pedido do dono): três cartões "a receber", Ver cálculo e só os dois botões novos.
   for (const [nome, valor] of [['ÂMBAR', 'R$ 300,00'], ['ROLL', 'R$ 0,00']]) {
@@ -485,8 +498,18 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   await expect(linhas.nth(1)).toContainText('− R$ 50,00');
   await expect(linhas.nth(2)).toContainText('Aporte');
   await expect(linhas.nth(2)).toContainText('100%');
-  await expect(tabela.locator('tfoot')).toContainText('Total a receber');
-  await expect(tabela.locator('tfoot')).toContainText('R$ 300,00');
+  await expect(tabela).not.toContainText('Material só da ÂMBAR'); // R$ 0,00 a receber: fora da lista
+  const rodape = tabela.locator('tfoot tr');
+  await expect(rodape.nth(0)).toContainText('Despesas pagas');
+  await expect(rodape.nth(0)).toContainText('R$ 310,00');
+  await expect(rodape.nth(0)).toContainText('1 pagamento sem valor a receber fora da lista');
+  await expect(rodape.nth(1)).toContainText('Aportes realizados');
+  await expect(rodape.nth(1)).toContainText('R$ 250,00');
+  await expect(rodape.nth(2)).toContainText('Total desembolsado');
+  await expect(rodape.nth(2)).toContainText('R$ 560,00');
+  await expect(rodape.nth(2).locator('strong')).toHaveCount(2);
+  await expect(rodape.nth(3)).toContainText('Total a receber');
+  await expect(rodape.nth(3)).toContainText('R$ 300,00');
   await calculo.getByRole('button', { name: 'Fechar' }).click();
   await expect(calculo).toBeHidden();
   // Endereço antigo da aba Valores a receber cai em Repasses.

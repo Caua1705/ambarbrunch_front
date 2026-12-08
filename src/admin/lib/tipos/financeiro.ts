@@ -754,7 +754,7 @@ export interface OpcoesReceita {
 
 export interface OutraReceitaEntrada {
   /** 0032: operação dona da receita (repasses do Conjunto). */
-  operacao?: 'ambar' | 'roll' | null;
+  operacao?: 'ambar' | 'roll' | 'ambarxroll' | null;
   descricao: string;
   valor: Dec;
   /** 0033: opcional por enquanto. */
@@ -777,7 +777,7 @@ export interface OutraReceitaAlteracao extends Partial<Omit<OutraReceitaEntrada,
 }
 
 export interface OutraReceitaSaida {
-  operacao?: 'ambar' | 'roll' | null;
+  operacao?: 'ambar' | 'roll' | 'ambarxroll' | null;
   id: Uuid;
   descricao: string;
   valor: Dec;

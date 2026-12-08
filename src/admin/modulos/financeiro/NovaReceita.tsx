@@ -2,7 +2,7 @@
 // Eyemobile. Também abre uma receita lançada para CORRIGIR (com motivo e versão) ou marcar como recebida.
 // POST /admin/financeiro/outras-receitas com Idempotency-Key (reenviar o mesmo formulário não lança em dobro);
 // PATCH /admin/financeiro/outras-receitas/{id}. Valor igual a uma venda do PDV no mesmo dia, ou a uma receita já
-// lançada, volta 409 (possivel_venda_pdv / receita_parecida): a tela mostra o aviso e só grava se a pessoa confirmar
+// lançada (ou a um pedido do Rapidex), volta 409 (possivel_venda_pdv / possivel_pedido_rapidex / receita_parecida): a tela mostra o aviso e só grava se a pessoa confirmar
 // que é outro dinheiro. Empréstimo, aporte e transferência ficam registrados, mas fora do faturamento.
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Check, Info, AlertTriangle } from 'lucide-preact';
@@ -16,7 +16,7 @@ import { Botao, Campo, Aviso, Segmentado } from '../../ui/base';
 import { EntradaMoeda } from '../../ui/entradas';
 import { atualizarFinanceiro, avisar } from './comum';
 
-const DUPLICIDADE = ['possivel_venda_pdv', 'receita_parecida'];
+const DUPLICIDADE = ['possivel_venda_pdv', 'possivel_pedido_rapidex', 'receita_parecida'];
 
 export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoFechar: () => void; editar?: OutraReceitaSaida | null }) {
   const opcoes = useConsulta(aberta ? 'financeiro/outras-receitas/opcoes' : null, () => financeiro.opcoesReceita());
@@ -24,7 +24,7 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
   const [valor, setValor] = useState('');
   const [competencia, setCompetencia] = useState(''); // 0033: opcional
   const [categoria, setCategoria] = useState('outra_operacional');
-  const [operacao, setOperacao] = useState<'' | 'ambar' | 'roll'>('');
+  const [operacao, setOperacao] = useState<'' | 'ambar' | 'roll' | 'ambarxroll'>('');
   const [recebida, setRecebida] = useState<'sim' | 'nao'>('sim');
   const [recebidoEm, setRecebidoEm] = useState(hojeISO());
   const [forma, setForma] = useState('');
@@ -117,7 +117,7 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
       }
     >
       <form id="form-nova-receita" class="pilha" onSubmit={enviar} noValidate>
-        {!editar && <Aviso tom="info" icone={<Info aria-hidden="true" />}>Só o que não passa pela Eyemobile (ex.: locação do espaço, evento faturado à parte). Venda do PDV entra sozinha: não lance aqui.</Aviso>}
+        {!editar && <Aviso tom="info" icone={<Info aria-hidden="true" />}>Só o que não passa pela Eyemobile nem pelo Rapidex (ex.: locação do espaço, evento faturado à parte). Venda do PDV e pedido do delivery entram sozinhos: não lance aqui.</Aviso>}
         {erro && (
           <Aviso tom={duplicidade ? 'atencao' : 'perigo'} icone={<AlertTriangle aria-hidden="true" />}>
             {erro.message}
@@ -140,10 +140,10 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
           <Campo rotulo="Data (opcional)" erro={erros.competencia} ajuda="Dia a que a receita pertence (competência). Pode ser informada depois.">
             {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={competencia} onChange={(e) => setCompetencia(e.currentTarget.value)} />}
           </Campo>
-          <Campo rotulo="Operação" ajuda="De quem é a receita (repasses do ÂMBARXROLL).">
+          <Campo rotulo="Empresa responsável" ajuda="De quem é a receita (eventos e reservas da operação conjunta: ÂMBARXROLL).">
             {(id, d) => (
-              <select id={id} class="selecao" aria-describedby={d} value={operacao} onChange={(e) => setOperacao(e.currentTarget.value as '' | 'ambar' | 'roll')}>
-                <option value="">Não identificada</option><option value="ambar">ÂMBAR</option><option value="roll">ROLL</option>
+              <select id={id} class="selecao" aria-describedby={d} value={operacao} onChange={(e) => setOperacao(e.currentTarget.value as '' | 'ambar' | 'roll' | 'ambarxroll')}>
+                <option value="">Não identificada</option><option value="ambar">ÂMBAR</option><option value="roll">ROLL</option><option value="ambarxroll">ÂMBARXROLL</option>
               </select>
             )}
           </Campo>

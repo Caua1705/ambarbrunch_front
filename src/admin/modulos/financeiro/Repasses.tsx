@@ -6,7 +6,9 @@
 //  - ajuste manual (ex.: vendas recebidas pela ROLL que eram da ÂMBARXROLL) e aporte com "gera valor a receber" (o
 //    destino deve à origem) somam ao que a empresa tem a receber;
 //  - Registrar pagamento (parcial ou integral) abate; o cartão mostra o que ainda falta receber.
-// Ver cálculo (08/12): UMA tabela em ordem de data com despesas, aportes, ajustes e pagamentos; o total fecha com o cartão.
+// Ver cálculo (08/12): UMA tabela em ordem de data só com o que mexe no repasse (despesa com R$ 0,00 a receber fica fora
+// da lista, mas soma em "Despesas pagas"); rodapé com despesas pagas, aportes realizados, total desembolsado e total a
+// receber (este fecha com o cartão).
 // O painel não recalcula. Faturamento (PDV e Rapidex) não gera repasse.
 import { useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
@@ -17,7 +19,7 @@ import { moeda, plural, dataCurta, hojeISO, inicioMes, fimMes, somarMeses } from
 import { Gaveta, type PedidoConfirmacao } from '../../ui/camadas';
 import { Botao, Cartao, Etiqueta } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
-import type { EmpresaPagadora, ItemRessarcimento, SaldosEntreEmpresas } from '../../lib/tipos/financeiro';
+import type { EmpresaPagadora, ItemRessarcimento, ListaAportes, SaldosEntreEmpresas } from '../../lib/tipos/financeiro';
 import { RESPONSAVEL, EMPRESA, atualizarFinanceiro } from './comum';
 import { DetalheDespesa } from './DetalheDespesa';
 import { EMPRESAS, FormLancamento, type InicialLancamento } from './EntreEmpresas';
@@ -148,16 +150,20 @@ type Linha = {
 
 function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaPagadora | null; r: SaldosEntreEmpresas; confirmar: (p: PedidoConfirmacao) => void; aoFechar: () => void; abrir: (despesaId: string) => void }) {
   const ajustados = useMemo(() => new Map(r.substituidos.map((s) => [s.pagamento_id, s.ajuste_valor])), [r.substituidos]);
+  // Todos os aportes feitos no período (também os que não geram valor a receber): só para o total desembolsado.
+  const qa = { de: r.de ?? undefined, ate: r.ate ?? undefined };
+  const todosAportes = useConsulta(empresa ? `financeiro/aportes?${JSON.stringify(qa)}` : null, () => financeiro.aportes(qa));
+  const despesas = empresa ? r.calculo.empresas[empresa].itens : [];
   const linhas = useMemo<Linha[]>(() => {
     if (!empresa) return [];
-    const l: Linha[] = r.calculo.empresas[empresa].itens.map((i) => {
+    const l: Linha[] = despesas.map((i): Linha => {
       const aj = ajustados.get(i.pagamento_id);
       return {
         chave: `d-${i.pagamento_id}`, data: i.data_pagamento, tipo: 'Despesa', descricao: i.descricao, valor: Number(i.valor_original),
         pagador: <Pagador i={i} />, responsavel: RESPONSAVEL[i.responsavel] ?? i.responsavel, pct: pct(i.percentual_ressarcimento),
         receber: Number(aj ?? i.valor_a_receber), riscado: aj ? Number(i.valor_a_receber) : undefined, pendencia: !!i.pendencia, despesa_id: i.despesa_id,
       };
-    });
+    }).filter((x) => centavos(x.receber) !== 0 || (x.riscado !== undefined && centavos(x.riscado) !== 0)); // R$ 0,00 a receber não mexe no repasse
     for (const a of r.aportes ?? []) {
       if (a.origem_empresa !== empresa) continue;
       l.push({ chave: `a-${a.id}`, data: a.data, tipo: 'Aporte', descricao: a.descricao, valor: Number(a.valor), pagador: EMPRESA[empresa],
@@ -182,9 +188,14 @@ function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaP
     }
     // Ordem de data (sem data no fim).
     return l.sort((a, b) => (a.data ?? '9999').localeCompare(b.data ?? '9999'));
-  }, [empresa, r, ajustados]);
+  }, [empresa, r, ajustados, despesas]);
   if (!empresa) return null;
   const total = linhas.reduce((t, x) => t + centavos(x.receber), 0) / 100;
+  const pagas = despesas.reduce((t, i) => t + centavos(i.valor_original), 0) / 100;
+  const foraDaLista = despesas.length - linhas.filter((x) => x.tipo === 'Despesa').length;
+  const aportesFeitos = (todosAportes.dados as ListaAportes | null | undefined)?.itens.filter((a) => !a.cancelado_em && a.origem_empresa === empresa)
+    ?? (r.aportes ?? []).filter((a) => a.origem_empresa === empresa);
+  const aportado = aportesFeitos.reduce((t, a) => t + centavos(a.valor), 0) / 100;
   const periodo = r.de || r.ate ? ` · pagos ${r.de ? `de ${dataCurta(r.de, { ano: true })} ` : ''}${r.ate ? `até ${dataCurta(r.ate, { ano: true })}` : ''}` : '';
   const cancelar = (id: string) => confirmar({
     titulo: 'Cancelar este lançamento?', texto: 'O valor a receber volta a ser calculado sem ele. Fica no histórico com o motivo.', confirmar: 'Cancelar lançamento', perigo: true,
@@ -193,7 +204,7 @@ function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaP
   return (
     <Gaveta aberta largura="larga" aoFechar={aoFechar} titulo={`Cálculo · ${EMPRESA[empresa]} a receber`}
       subtitulo={`${plural(linhas.length, 'lançamento', 'lançamentos')}${periodo}`}>
-      {linhas.length === 0 ? <Vazio compacto titulo="Nada a receber no período" /> : (
+      {linhas.length === 0 && despesas.length === 0 && aportado === 0 ? <Vazio compacto titulo="Nada a receber no período" /> : (
         <div class="tabela-rolagem fin-calculo">
           <table class="tabela" aria-label={`Cálculo do que ${EMPRESA[empresa]} tem a receber`}>
             <thead>
@@ -223,8 +234,20 @@ function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaP
             </tbody>
             <tfoot>
               <tr>
+                <td /><td>Despesas pagas{foraDaLista > 0 && <span class="sub fraco">{plural(foraDaLista, 'pagamento', 'pagamentos')} sem valor a receber fora da lista</span>}</td><td />
+                <td class="num"><strong>{moeda(pagas)}</strong></td><td data-prioridade="media" /><td data-prioridade="media" /><td /><td /><td />
+              </tr>
+              <tr>
+                <td /><td>Aportes realizados</td><td />
+                <td class="num"><strong>{moeda(aportado)}</strong></td><td data-prioridade="media" /><td data-prioridade="media" /><td /><td /><td />
+              </tr>
+              <tr>
+                <td /><td><strong>Total desembolsado</strong></td><td />
+                <td class="num forte"><strong>{moeda(pagas + aportado)}</strong></td><td data-prioridade="media" /><td data-prioridade="media" /><td /><td /><td />
+              </tr>
+              <tr>
                 <td /><td><strong>Total a receber</strong></td><td /><td /><td data-prioridade="media" /><td data-prioridade="media" /><td />
-                <td class="num forte">{moeda(total)}</td><td />
+                <td class="num forte"><strong>{moeda(total)}</strong></td><td />
               </tr>
             </tfoot>
           </table>

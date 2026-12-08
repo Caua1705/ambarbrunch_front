@@ -446,12 +446,19 @@
 .fin-calculo .tabela th:not(:nth-child(2)) {
   white-space: nowrap;
 }
-.fin-calculo .tabela tfoot td {
+.fin-calculo .tabela tfoot {
   position: sticky;
   bottom: 0;
+  z-index: 1;
+}
+.fin-calculo .tabela tfoot td {
   background: var(--superficie-2);
-  border-top: 1px solid var(--borda);
   border-bottom: 0;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.fin-calculo .tabela tfoot tr:first-child td {
+  border-top: 1px solid var(--borda);
 }
 
 /* Contas recorrentes: linhas compactas (a linha inteira abre o detalhe). */
