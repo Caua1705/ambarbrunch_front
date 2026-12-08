@@ -97,7 +97,7 @@ test('sem GA4 aprovado: nenhum pedido ao Google e nenhum gtag, da home até a re
   // a política continua a aprovada (2026-11-v1), com a seção de cookies de sempre e sem botão de medição
   await page.goto('/privacidade/');
   await expect(page.getByText('Este site não usa cookies de rastreamento nem ferramentas de publicidade.')).toBeVisible();
-  await expect(page.getByText('Versão 2026-11-v1')).toBeVisible();
+  await expect(page.getByText('Versão 2026-12-v1')).toBeVisible();
   await expect(page.locator('[data-medicao-recusa]')).toHaveCount(0);
 });
 

@@ -340,6 +340,25 @@ test.describe('funil da comanda (API falsa: nada é reservado de verdade)', () =
     semDadoPessoal(terceiros);
   });
 
+  test('reserva PENDENTE (ambiente com aprovação): reservation_pending, nunca reservation_confirmed nem Schedule', async ({ page }) => {
+    const { reg, eventos, terceiros } = await abrirComanda(page, { envio: 'pendente' }, '/reservar/');
+    await preencher(page);
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Confirmar reserva' }).click();
+    await expect(page).toHaveURL(/\/reserva-confirmada\/$/);
+    expect(reg.envios).toHaveLength(1);
+    expect(nomes(eventos).filter((n) => n === 'reservation_pending')).toHaveLength(1);
+    expect(ultimo(eventos, 'reservation_pending')!.params).toMatchObject({ situacao: 'pendente' });
+    expect(nomes(eventos)).not.toContain('reservation_confirmed');
+    expect(meta(terceiros).map((a) => a[1])).not.toContain('Schedule');
+    expect(clarity(terceiros)).toContainEqual(['event', 'reservation_pending']);
+    // a página de confirmação não mede de novo
+    await page.waitForTimeout(1500);
+    expect(nomes(eventos).filter((n) => /^reservation_(pending|confirmed)$/.test(n))).toHaveLength(1);
+    semDadoPessoal(eventos.todos);
+    semDadoPessoal(terceiros);
+  });
+
   test('Clarity: os dados pessoais da comanda e da revisão ficam mascarados nas gravações', async ({ page }) => {
     await abrirComanda(page, {}, '/reservar/');
     await preencher(page);

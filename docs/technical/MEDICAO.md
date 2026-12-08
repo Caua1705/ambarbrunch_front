@@ -53,7 +53,8 @@ um evento. Todo clique leva `secao` (onde estava o botão): `abertura`, `reacoes
 
 | GA4 | Quando | Parâmetros | Meta Pixel | Clarity |
 | --- | --- | --- | --- | --- |
-| `reservation_confirmed` | **a API respondeu 201** (confirmada ou pendente) — a página só troca depois do envio (≤ 0,9 s) | `situacao`, `ambiente`, `pessoas`, `dia_semana`, `hora`, `antecedencia_dias`, `secao` | `Schedule` (padrão) | evento + gravação priorizada |
+| `reservation_confirmed` | **a API respondeu 201 com a reserva CONFIRMADA** — a página só troca depois do envio (≤ 0,9 s) | `situacao` (sempre `confirmada`), `ambiente`, `pessoas`, `dia_semana`, `hora`, `antecedencia_dias`, `secao` | `Schedule` (padrão) | evento + gravação priorizada |
+| `reservation_pending` | a API respondeu 201 com a reserva **pendente** de aprovação da equipe (2026-12-07; antes contava como confirmada) — **não é conversão** | os mesmos, `situacao: pendente` | — (nada) | evento + gravação priorizada |
 | `click_event_whatsapp` | “Solicitar orçamento” (home e `/eventos/`) | `secao`, `contexto: evento`, `marca` | `Contact` com `content_category: orcamento_evento` | evento + gravação priorizada |
 | `click_roll_whatsapp` | “Pedir pelo WhatsApp da Roll” (Direto da fornada) — número da Roll, (85) 95855-1280 | `secao`, `marca: roll` | `Contact` com `content_category: roll` | evento + gravação priorizada |
 | `click_whatsapp` | outros links do WhatsApp (número do Âmbar) | `secao`, `contexto`, `marca: ambar` | `Contact` com `content_category` = contexto (`geral`, `reserva`) | evento |
@@ -83,11 +84,18 @@ da reserva — testado.
 ### GA4 (https://analytics.google.com)
 
 - Siga os passos 4 e 5 de `SEO-LOCAL-GA4.md`, com estas mudanças:
-  - **Medição otimizada → Rolagens: desligado** (o site manda `scroll_depth` com 25/50/75/90; o automático só mede 90 % e duplicaria).
+  - **Medição otimizada** (2026-12-07, contra duplicidade): deixe ligadas só **Visualizações de página** e **Pesquisa no
+    site**. Desligue **Rolagens** (o site manda `scroll_depth` 25/50/75/90), **Cliques de saída** (WhatsApp, Maps e
+    Instagram já são `click_*`/`abrir_instagram`; o automático contaria o mesmo toque outra vez como `click`),
+    **Interações com formulários** (a comanda já tem `begin_reservation`/`reservation_*`; o `form_submit` automático
+    contaria o “Continuar” como envio), **Mudanças de página com base em eventos do histórico** (o site não é SPA) e
+    **Engajamento com vídeo/Downloads de arquivos** (sem uso).
   - Dimensões personalizadas novas (escopo Evento): `Marca do WhatsApp` → `marca`; `Profundidade da rolagem` → `percent`.
     (`secao` já cobre `view_section`.)
   - **Eventos-chave:** `reservation_confirmed` (principal), `click_event_whatsapp`, `click_roll_whatsapp`, `click_whatsapp`,
     `click_directions`. (São intenções, não vendas: nos relatórios, leia `click_*` como “abriu o WhatsApp”.)
+    **`reservation_pending` NÃO é evento-chave** (pedido ainda não aprovado). A pendente que a equipe aprova depois só
+    aparece como confirmada no Marketing do painel (backend, status atual da reserva) — o navegador não fica sabendo.
 - **Associar ao Search Console:** Administrador → Links de produtos → Search Console.
 
 ### Microsoft Clarity (https://clarity.microsoft.com)

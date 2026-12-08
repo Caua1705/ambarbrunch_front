@@ -80,7 +80,8 @@ export function medirErroReserva(tipo: string, etapa: string, extra: { codigo?: 
 }
 
 /**
- * A conversão principal: reserva criada pela API do site — só depois da resposta de sucesso do backend. Só o que
+ * A conversão principal: reserva CONFIRMADA pela API do site (`reservation_confirmed`) — só depois da resposta de
+ * sucesso do backend; a pendente de aprovação sai como `reservation_pending`, que não é conversão. Só o que
  * descreve a reserva em categorias — situação (confirmada ou pendente de aprovação), ambiente, pessoas, dia da semana,
  * horário e antecedência —, nada que identifique quem reservou.
  * Devolve uma promessa que se cumpre quando o GA4 confirma o envio (no máximo ~0,9 s; na hora, sem ferramenta aceita):
@@ -90,6 +91,10 @@ export function medirReserva(r: { codigo?: string; status: string; ambienteId: s
   // Uma conversão por reserva: a repetição do mesmo envio (mesma chave → o backend devolve a MESMA reserva) não mede de
   // novo. O código só serve de chave local na sessão; nunca vai às ferramentas.
   if (r.codigo && jaMedida(r.codigo)) return Promise.resolve();
+  // 2026-12-07: só a reserva CONFIRMADA é conversão. A pendente (ambiente com aprovação da equipe) é pedido recebido:
+  // vai como reservation_pending (GA4 e Clarity; nada à Meta). Situação desconhecida conta como pendente, nunca como
+  // confirmada. A pendente aprovada depois pela equipe vira "confirmada" só no Marketing do painel (backend).
+  const nome = r.status === 'confirmada' ? 'reservation_confirmed' : 'reservation_pending';
   const params = semVazios({
     situacao: r.status,
     ambiente: r.ambienteId,
@@ -102,7 +107,7 @@ export function medirReserva(r: { codigo?: string; status: string; ambienteId: s
   return new Promise((pronto) => {
     try {
       const m = central();
-      if (typeof m === 'function') m('reservation_confirmed', params, () => pronto()); else pronto();
+      if (typeof m === 'function') m(nome, params, () => pronto()); else pronto();
     } catch { pronto(); }
   });
 }
