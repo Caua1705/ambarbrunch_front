@@ -262,6 +262,7 @@ export const financeiro = {
   cancelarLancamentoRepasse: (id: string, motivo: string) => pedir<LancamentoRepasse>(`financeiro/entre-empresas/lancamentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
   aportes: (q: { de?: string; ate?: string } = {}) => pedir<ListaAportes>('financeiro/aportes', { query: q }),
   criarAporte: (a: AporteEntrada) => pedir<Aporte>('financeiro/aportes', { metodo: 'POST', corpo: a }),
+  editarAporte: (id: string, a: AporteEntrada) => pedir<Aporte>(`financeiro/aportes/${id}/editar`, { metodo: 'POST', corpo: a }),
   cancelarAporte: (id: string, motivo: string) => pedir<Aporte>(`financeiro/aportes/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
   registrarDevolucao: (aporteId: string, d: { valor: string; data: string; descricao?: string | null; conta_origem_id?: string | null; conta_destino_id?: string | null; arquivo_id?: string | null }) =>
     pedir<Aporte>(`financeiro/aportes/${aporteId}/devolucoes`, { metodo: 'POST', corpo: d }),

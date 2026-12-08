@@ -30,19 +30,19 @@ import { useConfirmacao, Suspenso, Gaveta, type PedidoConfirmacao } from '../../
 import { Botao, Cartao, Segmentado, Situacao, Etiqueta } from '../../ui/base';
 import { Dados, Esqueleto, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
-import type { Agrupamento, Lancamento, ListaLancamentos, OutraReceitaSaida } from '../../lib/tipos/financeiro';
-import { SituacaoLancamento, useCadastroCategorias, nomeCategoria, temPermissao, atualizarFinanceiro, avisar, RESPONSAVEL, MEIO, PARTE, LADOS } from './comum';
+import type { Agrupamento, Aporte, Lancamento, ListaAportes, ListaLancamentos, OutraReceitaSaida } from '../../lib/tipos/financeiro';
+import { SituacaoLancamento, useCadastroCategorias, nomeCategoria, temPermissao, atualizarFinanceiro, avisar, RESPONSAVEL, MEIO, PARTE, LADOS, EMPRESA } from './comum';
 import { NovaDespesa, EditarDespesa } from './NovaDespesa';
 import { NovaReceita } from './NovaReceita';
 import { DetalheDespesa } from './DetalheDespesa';
 import { NovoAgrupamento, GerenciarAgrupamento, useAgrupamentosDespesas, pedidoDesfazerAgrupamento } from './Agrupamentos';
-import { Fluxo } from './Fluxo';
 import { ProdutosRapidex } from './ProdutosRapidex';
 import { FormAporte } from './EntreEmpresas';
+import { ArquivoLink } from './Repasses';
 
 type Periodo = 'mes' | 'anterior' | '30d' | 'personalizado' | 'todo' | 'sem_data';
-/** 'entre' (0053): aportes, devoluções, repasses, transferências e o desembolso — só com financeiro.ver_societario. */
-export type VistaMovimentacoes = 'receitas' | 'despesas' | 'entre';
+/** 'aportes' (08/12, no lugar de Entre contas): aportes entre as empresas — só com financeiro.ver_societario. */
+export type VistaMovimentacoes = 'receitas' | 'despesas' | 'aportes';
 /** Empresa pagadora (lado da conta): '' = as três. */
 type Empresa = '' | (typeof LADOS)[number];
 const empresaDoEndereco = (): Empresa => { const e = lerParam('empresa'); return (LADOS as readonly string[]).includes(e ?? '') ? (e as Empresa) : ''; };
@@ -51,7 +51,7 @@ const empresaDoEndereco = (): Empresa => { const e = lerParam('empresa'); return
  * à 0031 (que ignora `grupo`) devolva tudo — foi assim que "Vendas PDV" apareceu em Despesas como "A pagar". */
 // Despesas = PAGAMENTOS realizados (cada um uma vez, pelo valor pago, na data do pagamento); a conta em aberto fica em
 // Contas a pagar. Receitas = o que já entrou.
-const TIPOS_DA_VISTA: Record<VistaMovimentacoes, string[]> = { receitas: ['venda_dia', 'outra_receita'], despesas: ['pagamento'], entre: [] };
+const TIPOS_DA_VISTA: Record<VistaMovimentacoes, string[]> = { receitas: ['venda_dia', 'outra_receita'], despesas: ['pagamento'], aportes: [] };
 
 const diasEntre = (de: string, ate: string) => (Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000;
 
@@ -66,8 +66,8 @@ function intervalo(p: Periodo, de: string, ate: string): [string, string] {
   return [de || inicioMes(hoje), ate || hoje];
 }
 
-/** Período da visão Entre contas: "Todo o período" e "Sem data" não filtram. */
-function periodoFluxo(p: Periodo, de: string, ate: string): { de?: string; ate?: string } {
+/** Período da visão Aportes: "Todo o período" e "Sem data" não filtram. */
+function periodoAportes(p: Periodo, de: string, ate: string): { de?: string; ate?: string } {
   if (p === 'todo' || p === 'sem_data') return {};
   const [d1, d2] = intervalo(p, de, ate);
   return { de: d1, ate: d2 };
@@ -89,8 +89,9 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
   const societario = temPermissao(contexto.usuario, 'financeiro.ver_societario');
   const [produtos, setProdutos] = useState<[string, string] | null>(null);
   const [aporte, setAporte] = useState(false);
+  const [aporteEditar, setAporteEditar] = useState<Aporte | null>(null);
   // ?vista=agrupamentos (a antiga terceira visão) cai em Despesas, onde os agrupamentos aparecem agora.
-  const [vista, setVista] = useState<VistaMovimentacoes>(() => (lerParam('vista') === 'receitas' || lerParam('tipo') === 'receitas' ? 'receitas' : lerParam('vista') === 'entre' && societario ? 'entre' : 'despesas'));
+  const [vista, setVista] = useState<VistaMovimentacoes>(() => (lerParam('vista') === 'receitas' || lerParam('tipo') === 'receitas' ? 'receitas' : ['entre', 'aportes'].includes(lerParam('vista') ?? '') && societario ? 'aportes' : 'despesas'));
   const [periodo, setPeriodo] = useState<Periodo>('mes');
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
@@ -166,10 +167,10 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
         rotulo="Visão de Movimentações"
         valor={vista}
         aoMudar={setVista}
-        opcoes={[{ valor: 'receitas', rotulo: 'Receitas' }, { valor: 'despesas', rotulo: 'Despesas' }, ...(societario ? [{ valor: 'entre' as const, rotulo: 'Entre contas' }] : [])]}
+        opcoes={[{ valor: 'receitas', rotulo: 'Receitas' }, { valor: 'despesas', rotulo: 'Despesas' }, ...(societario ? [{ valor: 'aportes' as const, rotulo: 'Aportes' }] : [])]}
       />
 
-      {vista === 'entre' ? <Fluxo {...periodoFluxo(periodo, de, ate)} confirmar={confirmar} /> : <Lista
+      {vista === 'aportes' ? <Aportes {...periodoAportes(periodo, de, ate)} busca={buscaAtiva} confirmar={confirmar} editar={setAporteEditar} /> : <Lista
         vista={vista} periodo={periodo} de={de} ate={ate} busca={buscaAtiva} empresa={empresa} lancar={lancar} confirmar={confirmar}
         abrirDespesa={setDespesa} abrirReceita={abrirReceita} abrirDia={setDia} editarDespesa={setEditar}
         irPara={(d, a) => { setDe(d); setAte(a); setPeriodo('personalizado'); }}
@@ -177,7 +178,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
         gerenciarGrupo={setGerenciar}
       />}
       <ProdutosRapidex periodo={produtos} aoFechar={() => setProdutos(null)} />
-      {societario && <FormAporte aberto={aporte} aoFechar={() => setAporte(false)} />}
+      {societario && <FormAporte aberto={aporte || !!aporteEditar} editar={aporteEditar} aoFechar={() => { setAporte(false); setAporteEditar(null); }} />}
 
       {agrupar && <NovoAgrupamento ocupadas={ocupadas} aoFechar={() => setAgrupar(false)} aoCriar={(id) => { setAgrupar(false); setAbertos((x) => new Set(x).add(id)); }} />}
       {gerenciar && lancar && <GerenciarAgrupamento id={gerenciar} ocupadas={ocupadas} aoFechar={() => setGerenciar(null)} abrirDespesa={setDespesa} confirmar={confirmar} />}
@@ -252,7 +253,7 @@ function SituacaoGrupo({ g, itens }: { g: Agrupamento; itens: Lancamento[] }) {
 }
 
 function Lista(p: {
-  vista: Exclude<VistaMovimentacoes, 'entre'>; periodo: Periodo; de: string; ate: string; busca: string; empresa: Empresa; lancar: boolean;
+  vista: Exclude<VistaMovimentacoes, 'aportes'>; periodo: Periodo; de: string; ate: string; busca: string; empresa: Empresa; lancar: boolean;
   confirmar: (p: PedidoConfirmacao) => void; abrirDespesa: (id: string) => void; abrirReceita: (id: string) => void;
   abrirDia: (l: Lancamento) => void; irPara: (de: string, ate: string) => void; editarDespesa: (id: string) => void;
   agrupamentos: Consulta<Agrupamento[]>; abertos: Set<string>; alternarGrupo: (id: string) => void; gerenciarGrupo: (id: string) => void;
@@ -501,6 +502,58 @@ function Lista(p: {
             {r.total > r.itens.length && <p class="fraco" style={{ padding: '10px 20px' }}>Mostrando {r.itens.length} de {r.total}: use a busca ou o período.</p>}
           </>
         )}
+      </Dados>
+    </Cartao>
+  );
+}
+
+/** Aportes entre as empresas (08/12): tabela simples no padrão de Despesas. Cancelado sai da lista (fica no histórico). */
+function Aportes({ de, ate, busca, confirmar, editar }: { de?: string; ate?: string; busca: string; confirmar: (p: PedidoConfirmacao) => void; editar: (a: Aporte) => void }) {
+  const q = { de, ate };
+  const lista = useConsulta(`financeiro/aportes?${JSON.stringify(q)}`, () => financeiro.aportes(q));
+  const parte = (a: Aporte) => (a.origem_empresa ? EMPRESA[a.origem_empresa] : `Sócio: ${a.origem_nome}`);
+  const cancelar = (a: Aporte): PedidoConfirmacao => ({
+    titulo: 'Cancelar este aporte?', texto: 'Sai de Aportes e, se gerava valor a receber, de Repasses. Fica no histórico com o motivo.', confirmar: 'Cancelar aporte', perigo: true,
+    motivo: { rotulo: 'Motivo do cancelamento' }, acao: async (m) => { await financeiro.cancelarAporte(a.id, m); atualizarFinanceiro(); }, sucesso: 'Aporte cancelado.',
+  });
+  const colunas: Coluna<Aporte>[] = useMemo(() => [
+    { id: 'data', titulo: 'Data', prioridade: 'media', largura: '84px', ordenar: (a) => a.data, celula: (a) => <span class="num" style={{ whiteSpace: 'nowrap' }}>{dataCurta(a.data)}</span> },
+    { id: 'descricao', titulo: 'Descrição', ordenar: (a) => a.descricao,
+      celula: (a) => <><span class="principal-celula">{a.descricao}</span><span class="sub fin-so-celular">{dataCurta(a.data)} · {parte(a)} → {EMPRESA[a.destino_empresa]}</span></> },
+    { id: 'valor', titulo: 'Valor', numero: true, ordenar: (a) => Number(a.valor), celula: (a) => <span class="num forte" style={{ whiteSpace: 'nowrap' }}>{moeda(a.valor)}</span> },
+    { id: 'origem', titulo: 'Empresa pagadora', prioridade: 'media', ordenar: (a) => parte(a), celula: parte },
+    { id: 'destino', titulo: 'Empresa destinatária', prioridade: 'media', ordenar: (a) => a.destino_empresa, celula: (a) => EMPRESA[a.destino_empresa] },
+    { id: 'ressarcimento', titulo: 'Gera ressarcimento', prioridade: 'media', ordenar: (a) => (a.reembolsavel ? 1 : 0), celula: (a) => (a.reembolsavel ? 'Sim' : 'Não') },
+    { id: 'comprovante', titulo: 'Comprovante', prioridade: 'media', celula: (a) => (a.arquivo_id ? <span onClick={(e) => e.stopPropagation()}><ArquivoLink id={a.arquivo_id} /></span> : <span class="fraco">—</span>) },
+    { id: 'acoes', titulo: '', prioridade: 'media',
+      celula: (a) => (
+        <span class="linha" style={{ gap: '2px', justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+          <Botao tamanho="p" variante="fantasma" so_icone aria-label={`Editar ${a.descricao}`} icone={<Pencil aria-hidden="true" />} onClick={(e: Event) => { e.stopPropagation(); editar(a); }} />
+          <Suspenso rotulo={`Ações para ${a.descricao}`} gatilho={(g) => <Botao tamanho="p" variante="fantasma" so_icone {...g} icone={<MoreHorizontal aria-hidden="true" />} />}>
+            {(fechar) => <button class="suspenso__item" role="menuitem" style={{ color: 'var(--perigo)' }} onClick={() => { fechar(); confirmar(cancelar(a)); }}>Cancelar aporte</button>}
+          </Suspenso>
+        </span>
+      ) },
+  ], []);
+  return (
+    <Cartao justo>
+      <Dados consulta={lista} recurso="Os aportes" esqueleto={<EsqueletoTabela />}>
+        {(r: ListaAportes) => {
+          const termo = semAcento(busca);
+          const itens = r.itens.filter((a) => !a.cancelado_em && (!termo || semAcento(a.descricao).includes(termo)));
+          const total = itens.reduce((t, a) => t + centavos(a.valor), 0) / 100;
+          return (
+            <>
+              <div class="fin-totais">
+                <div><span>Aportes</span><strong class="num">{itens.length}</strong></div>
+                <div><span>Total aportado</span><strong class="num">{moeda(total)}</strong></div>
+              </div>
+              <Tabela rotulo="Aportes do período" colunas={colunas} linhas={itens} chave={(a) => a.id} aoAbrir={editar}
+                ordemInicial={{ coluna: 'data', desc: true }}
+                vazio={<Vazio titulo="Nenhum aporte no período">Aportes entre as empresas entram pelo botão “+ Aporte”.</Vazio>} />
+            </>
+          );
+        }}
       </Dados>
     </Cartao>
   );

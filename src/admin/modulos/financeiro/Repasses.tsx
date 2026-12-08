@@ -6,8 +6,10 @@
 //  - ajuste manual (ex.: vendas recebidas pela ROLL que eram da ÂMBARXROLL) e aporte com "gera valor a receber" (o
 //    destino deve à origem) somam ao que a empresa tem a receber;
 //  - Registrar pagamento (parcial ou integral) abate; o cartão mostra o que ainda falta receber.
+// Ver cálculo (08/12): UMA tabela em ordem de data com despesas, aportes, ajustes e pagamentos; o total fecha com o cartão.
 // O painel não recalcula. Faturamento (PDV e Rapidex) não gera repasse.
 import { useMemo, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
 import { Plus } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
@@ -80,22 +82,18 @@ export function Repasses({ confirmar }: { confirmar: (p: PedidoConfirmacao) => v
       {invalido ? <Cartao><Vazio compacto titulo="Período inválido">A data inicial é depois da final.</Vazio></Cartao> : (
         <Dados consulta={dados} recurso="Os repasses" esqueleto={<Cartao><Esqueleto linhas={3} /></Cartao>}>
           {(r: SaldosEntreEmpresas) => {
-            const devendo = r.pares.filter((p) => p.devedor && Number(p.saldo) > 0);
+            // ÂMBARXROLL só aparece quando tem algo a receber (08/12, pedido do dono).
+            const visiveis = EMPRESAS.filter((e) => e !== 'ambarxroll' || aReceber(r, e) > 0);
             return (
               <>
                 <div class="fin-repasses">
-                  {EMPRESAS.map((e) => (
+                  {visiveis.map((e) => (
                     <Cartao key={e} titulo={`${EMPRESA[e]} a receber`}>
                       <p class="fin-saldo" style={{ marginBottom: '12px' }}><strong class="num">{moeda(aReceber(r, e))}</strong></p>
                       <Botao tamanho="p" onClick={() => setCalculo(e)}>Ver cálculo</Botao>
                     </Cartao>
                   ))}
                 </div>
-                <p class="fraco" style={{ margin: 0 }} data-saldo-entre-empresas>
-                  {devendo.length
-                    ? <>Compensando os dois lados: {devendo.map((p, n) => <span key={p.empresas.join('-')}>{n ? ' · ' : ''}<strong>{EMPRESA[p.devedor!]}</strong> deve <strong class="num">{moeda(p.saldo)}</strong> à <strong>{EMPRESA[p.credor!]}</strong></span>)}.</>
-                    : 'Compensando os dois lados, ninguém deve nada.'}
-                </p>
                 <Pendencias r={r} abrir={setDespesa} />
                 <Calculo empresa={calculo} r={r} confirmar={confirmar} aoFechar={() => setCalculo(null)} abrir={(id) => { setCalculo(null); setDespesa(id); }} />
               </>
@@ -140,102 +138,98 @@ function Pagador({ i }: { i: ItemRessarcimento }) {
   return <span>{EMPRESA[i.pagador_empresa]}</span>;
 }
 
-type Outro = { id: string; tipo: 'Ajuste manual' | 'Pagamento recebido' | 'Aporte'; data: string; descricao: string; outra: EmpresaPagadora; valor: number; arquivo_id: string | null; cancelavel: boolean };
+/** Uma linha do cálculo: despesa paga (rateio), aporte que gera valor a receber (100%), ajuste manual (100%) ou
+ * pagamento recebido (abate). Tudo numa tabela só, em ordem de data. */
+type Linha = {
+  chave: string; data: string | null; tipo: 'Despesa' | 'Aporte' | 'Ajuste manual' | 'Pagamento recebido' | 'Devolução de aporte';
+  descricao: string; valor: number; pagador: ComponentChildren; responsavel: string; pct: string | null; receber: number;
+  riscado?: number; pendencia?: boolean; despesa_id?: string; arquivo_id?: string | null; lancamento_id?: string;
+};
 
 function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaPagadora | null; r: SaldosEntreEmpresas; confirmar: (p: PedidoConfirmacao) => void; aoFechar: () => void; abrir: (despesaId: string) => void }) {
-  const itens = empresa ? r.calculo.empresas[empresa].itens : [];
   const ajustados = useMemo(() => new Map(r.substituidos.map((s) => [s.pagamento_id, s.ajuste_valor])), [r.substituidos]);
-  // Soma da coluna "Valor pago" (inclui os pagamentos com 0%); só exibição, em centavos.
-  const gasto = useMemo(() => itens.reduce((t, i) => t + centavos(i.valor_original), 0) / 100, [itens]);
-  // Ajustes, aportes e pagamentos recebidos que mexem no que esta empresa tem a receber.
-  const outros = useMemo<Outro[]>(() => {
+  const linhas = useMemo<Linha[]>(() => {
     if (!empresa) return [];
-    const l: Outro[] = [];
+    const l: Linha[] = r.calculo.empresas[empresa].itens.map((i) => {
+      const aj = ajustados.get(i.pagamento_id);
+      return {
+        chave: `d-${i.pagamento_id}`, data: i.data_pagamento, tipo: 'Despesa', descricao: i.descricao, valor: Number(i.valor_original),
+        pagador: <Pagador i={i} />, responsavel: RESPONSAVEL[i.responsavel] ?? i.responsavel, pct: pct(i.percentual_ressarcimento),
+        receber: Number(aj ?? i.valor_a_receber), riscado: aj ? Number(i.valor_a_receber) : undefined, pendencia: !!i.pendencia, despesa_id: i.despesa_id,
+      };
+    });
+    for (const a of r.aportes ?? []) {
+      if (a.origem_empresa !== empresa) continue;
+      l.push({ chave: `a-${a.id}`, data: a.data, tipo: 'Aporte', descricao: a.descricao, valor: Number(a.valor), pagador: EMPRESA[empresa],
+        responsavel: EMPRESA[a.destino_empresa], pct: '100%', receber: Number(a.valor), arquivo_id: a.arquivo_id });
+      for (const d of a.devolucoes ?? []) {
+        if (d.cancelado_em) continue;
+        l.push({ chave: `v-${d.id}`, data: d.data, tipo: 'Devolução de aporte', descricao: d.descricao || a.descricao, valor: Number(d.valor),
+          pagador: EMPRESA[a.destino_empresa], responsavel: EMPRESA[a.destino_empresa], pct: null, receber: -Number(d.valor), arquivo_id: d.arquivo_id });
+      }
+    }
     for (const x of r.lancamentos) {
       if (x.pagamento_id || x.credor !== empresa) continue;
       const ajuste = x.tipo === 'ajuste';
-      l.push({ id: x.id, tipo: ajuste ? 'Ajuste manual' : 'Pagamento recebido', data: x.data, descricao: x.descricao, outra: x.devedor, valor: ajuste ? Number(x.valor) : -Number(x.valor), arquivo_id: x.arquivo_id, cancelavel: true });
-    }
-    for (const a of r.aportes ?? []) {
-      if (a.origem_empresa === empresa) l.push({ id: a.id, tipo: 'Aporte', data: a.data, descricao: a.descricao, outra: a.destino_empresa, valor: Number(a.valor) - Number(a.devolvido), arquivo_id: a.arquivo_id, cancelavel: false });
+      l.push({ chave: `l-${x.id}`, data: x.data, tipo: ajuste ? 'Ajuste manual' : 'Pagamento recebido', descricao: x.descricao, valor: Number(x.valor),
+        pagador: ajuste ? '—' : EMPRESA[x.devedor], responsavel: EMPRESA[x.devedor], pct: ajuste ? '100%' : null,
+        receber: ajuste ? Number(x.valor) : -Number(x.valor), arquivo_id: x.arquivo_id, lancamento_id: x.id });
     }
     for (const x of r.acertos_antigos) {
-      if (x.credor === empresa) l.push({ id: x.id, tipo: 'Pagamento recebido', data: x.data, descricao: x.descricao, outra: x.devedor, valor: -Number(x.valor), arquivo_id: null, cancelavel: false });
+      if (x.credor !== empresa) continue;
+      l.push({ chave: `o-${x.id}`, data: x.data, tipo: 'Pagamento recebido', descricao: x.descricao, valor: Number(x.valor),
+        pagador: EMPRESA[x.devedor], responsavel: EMPRESA[x.devedor], pct: null, receber: -Number(x.valor) });
     }
-    return l.sort((a, b) => a.data.localeCompare(b.data));
-  }, [empresa, r]);
+    // Ordem de data (sem data no fim).
+    return l.sort((a, b) => (a.data ?? '9999').localeCompare(b.data ?? '9999'));
+  }, [empresa, r, ajustados]);
   if (!empresa) return null;
+  const total = linhas.reduce((t, x) => t + centavos(x.receber), 0) / 100;
   const periodo = r.de || r.ate ? ` · pagos ${r.de ? `de ${dataCurta(r.de, { ano: true })} ` : ''}${r.ate ? `até ${dataCurta(r.ate, { ano: true })}` : ''}` : '';
-  const cancelar = (o: Outro) => confirmar({
+  const cancelar = (id: string) => confirmar({
     titulo: 'Cancelar este lançamento?', texto: 'O valor a receber volta a ser calculado sem ele. Fica no histórico com o motivo.', confirmar: 'Cancelar lançamento', perigo: true,
-    motivo: { rotulo: 'Motivo' }, acao: async (m) => { await financeiro.cancelarLancamentoRepasse(o.id, m); atualizarFinanceiro(); }, sucesso: 'Lançamento cancelado.',
+    motivo: { rotulo: 'Motivo' }, acao: async (m) => { await financeiro.cancelarLancamentoRepasse(id, m); atualizarFinanceiro(); }, sucesso: 'Lançamento cancelado.',
   });
   return (
     <Gaveta aberta largura="larga" aoFechar={aoFechar} titulo={`Cálculo · ${EMPRESA[empresa]} a receber`}
-      subtitulo={`${plural(itens.length, 'pagamento', 'pagamentos')}${periodo}`}>
-      {itens.length === 0 ? <Vazio compacto titulo="Nenhuma despesa paga no período" /> : (
+      subtitulo={`${plural(linhas.length, 'lançamento', 'lançamentos')}${periodo}`}>
+      {linhas.length === 0 ? <Vazio compacto titulo="Nada a receber no período" /> : (
         <div class="tabela-rolagem fin-calculo">
           <table class="tabela" aria-label={`Cálculo do que ${EMPRESA[empresa]} tem a receber`}>
             <thead>
               <tr>
-                <th>Pago em</th><th>Despesa</th><th class="num">Valor pago</th><th data-prioridade="media">Pagador</th>
-                <th data-prioridade="media">Responsabilidade</th><th class="num">%</th><th class="num">A receber</th>
+                <th>Data</th><th>Descrição</th><th>Tipo</th><th class="num">Valor</th><th data-prioridade="media">Pagador</th>
+                <th data-prioridade="media">Responsabilidade</th><th class="num">%</th><th class="num">A receber</th><th />
               </tr>
             </thead>
             <tbody>
-              {itens.map((i) => {
-                const aj = ajustados.get(i.pagamento_id);
+              {linhas.map((x) => {
+                const abre = x.despesa_id;
                 return (
-                  <tr key={i.pagamento_id} tabIndex={0} title="Abrir a despesa de origem" style={{ cursor: 'pointer' }}
-                    onClick={() => abrir(i.despesa_id)} onKeyDown={(e) => { if (e.key === 'Enter') abrir(i.despesa_id); }}>
-                    <td>{i.data_pagamento ? dataCurta(i.data_pagamento) : <span class="fraco">sem data</span>}</td>
-                    <td>{i.descricao}{i.pendencia && <span class="sub"><Etiqueta tom="atencao">conferir</Etiqueta></span>}</td>
-                    <td class="num">{moeda(i.valor_original)}</td>
-                    <td data-prioridade="media"><Pagador i={i} /></td>
-                    <td data-prioridade="media">{RESPONSAVEL[i.responsavel] ?? i.responsavel}</td>
-                    <td class="num">{pct(i.percentual_ressarcimento)}</td>
-                    <td class="num forte">{aj ? <><s class="fraco">{moeda(i.valor_a_receber)}</s> {moeda(aj)}</> : moeda(i.valor_a_receber)}</td>
+                  <tr key={x.chave} {...(abre ? { tabIndex: 0, title: 'Abrir a despesa de origem', style: { cursor: 'pointer' },
+                    onClick: () => abrir(abre), onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter') abrir(abre); } } : {})}>
+                    <td>{x.data ? dataCurta(x.data) : <span class="fraco">sem data</span>}</td>
+                    <td>{x.descricao}{x.pendencia && <span class="sub"><Etiqueta tom="atencao">conferir</Etiqueta></span>}</td>
+                    <td>{x.tipo === 'Despesa' ? x.tipo : <Etiqueta tom={x.receber < 0 ? 'ok' : 'info'}>{x.tipo}</Etiqueta>}{x.arquivo_id && <span class="sub"><ArquivoLink id={x.arquivo_id} /></span>}</td>
+                    <td class="num">{moeda(x.valor)}</td>
+                    <td data-prioridade="media">{x.pagador}</td>
+                    <td data-prioridade="media">{x.responsavel}</td>
+                    <td class="num">{x.pct ?? '—'}</td>
+                    <td class="num forte">{x.receber < 0 ? `− ${moeda(-x.receber)}` : x.riscado !== undefined ? <><s class="fraco">{moeda(x.riscado)}</s> {moeda(x.receber)}</> : moeda(x.receber)}</td>
+                    <td class="num">{x.lancamento_id && <Botao tamanho="p" variante="fantasma" onClick={(e: Event) => { e.stopPropagation(); cancelar(x.lancamento_id!); }}>Cancelar</Botao>}</td>
                   </tr>
                 );
               })}
             </tbody>
             <tfoot>
               <tr>
-                <td /><td><strong>Total</strong></td>
-                <td class="num forte" title="Total pago">{moeda(gasto)}</td>
-                <td data-prioridade="media" /><td data-prioridade="media" /><td />
-                <td class="num forte" title="Total a receber das despesas">{moeda(r.calculo.empresas[empresa].a_receber)}</td>
+                <td /><td><strong>Total a receber</strong></td><td /><td /><td data-prioridade="media" /><td data-prioridade="media" /><td />
+                <td class="num forte">{moeda(total)}</td><td />
               </tr>
             </tfoot>
           </table>
         </div>
       )}
-      {outros.length > 0 && (
-        <>
-          <h3 class="secao-titulo" style={{ marginTop: '16px' }}>Ajustes, aportes e pagamentos</h3>
-          <div class="tabela-rolagem">
-            <table class="tabela" aria-label={`Ajustes, aportes e pagamentos de ${EMPRESA[empresa]}`}>
-              <thead><tr><th>Data</th><th>Tipo</th><th>Com</th><th data-prioridade="media">Descrição</th><th class="num">Valor</th><th /></tr></thead>
-              <tbody>
-                {outros.map((o) => (
-                  <tr key={`${o.tipo}-${o.id}`}>
-                    <td>{dataCurta(o.data)}</td>
-                    <td>{o.tipo}{o.arquivo_id && <span class="sub"><ArquivoLink id={o.arquivo_id} /></span>}</td>
-                    <td>{EMPRESA[o.outra]}</td>
-                    <td data-prioridade="media">{o.descricao}</td>
-                    <td class="num">{o.valor < 0 ? `− ${moeda(-o.valor)}` : moeda(o.valor)}</td>
-                    <td class="num">{o.cancelavel && <Botao tamanho="p" variante="fantasma" onClick={() => cancelar(o)}>Cancelar</Botao>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-      <p class="fraco" style={{ margin: '12px 0 0' }}>
-        {EMPRESA[empresa]} a receber: <strong class="num">{moeda(aReceber(r, empresa))}</strong> (despesas, ajustes e aportes menos o que já foi pago).
-        {(r.aportes ?? []).some((a) => a.origem_empresa === empresa) && ' Aporte se cancela em Movimentações → Entre contas.'}
-      </p>
     </Gaveta>
   );
 }

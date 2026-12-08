@@ -428,8 +428,15 @@
 
 /* Repasses → Ver cálculo: cabeçalho e rodapé (total gasto e a receber) fixos durante a rolagem. */
 .fin-calculo {
-  max-height: calc(100vh - 180px);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
+}
+.fin-calculo .tabela thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--superficie-2);
 }
 /* A Despesa (2ª coluna) ocupa a sobra; "Pago em" fica estreita, colada à esquerda. */
 .fin-calculo .tabela td:nth-child(2) {

@@ -453,12 +453,13 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   } }));
   await page.reload();
   // Layout de 17/11 (08/12, pedido do dono): três cartões "a receber", Ver cálculo e só os dois botões novos.
-  for (const [nome, valor] of [['ÂMBAR', 'R$ 300,00'], ['ROLL', 'R$ 0,00'], ['ÂMBARXROLL', 'R$ 0,00']]) {
+  for (const [nome, valor] of [['ÂMBAR', 'R$ 300,00'], ['ROLL', 'R$ 0,00']]) {
     await expect(page.getByRole('heading', { name: `${nome} a receber`, exact: true })).toBeVisible();
     await expect(page.locator('.fin-repasses .cartao').filter({ hasText: `${nome} a receber` }).first()).toContainText(valor);
   }
-  await expect(page.locator('[data-saldo-entre-empresas]')).toContainText('ROLL deve R$ 100,00 à ÂMBAR');
-  await expect(page.locator('[data-saldo-entre-empresas]')).toContainText('ÂMBARXROLL deve R$ 200,00 à ÂMBAR');
+  // ÂMBARXROLL zerado: o cartão some. Sem a frase "Compensando os dois lados".
+  await expect(page.getByRole('heading', { name: 'ÂMBARXROLL a receber', exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Compensando os dois lados/)).toHaveCount(0);
   for (const sumiu of ['Saldos entre empresas', 'Pagamentos e ajustes de repasse']) await expect(page.getByRole('table', { name: sumiu })).toHaveCount(0);
   await expect(page.getByText('Para decidir')).toHaveCount(0);
   await expect(aba(page, /^Valores a receber/)).toHaveCount(0);
@@ -471,13 +472,21 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   await ajuste.getByRole('button', { name: 'Fechar' }).click();
   await expect(ajuste).toBeHidden();
   await expect(page.getByRole('button', { name: 'Registrar pagamento' })).toBeVisible();
-  // Cálculo: despesas pagas + ajustes, aportes e pagamentos recebidos.
+  // Cálculo: UMA tabela em ordem de data — despesa (50%), pagamento recebido (abate), aporte (100%) — e o total = cartão.
   await page.getByRole('button', { name: 'Ver cálculo' }).first().click();
   const calculo = page.getByRole('dialog', { name: /Cálculo · ÂMBAR a receber/ });
-  await expect(calculo.getByRole('table', { name: 'Cálculo do que ÂMBAR tem a receber' })).toContainText('Gás do mês');
-  const outros = calculo.getByRole('table', { name: 'Ajustes, aportes e pagamentos de ÂMBAR' });
-  await expect(outros).toContainText('Capital de giro');
-  await expect(outros).toContainText('Pix parcial');
+  await expect(calculo.getByRole('table')).toHaveCount(1);
+  const tabela = calculo.getByRole('table', { name: 'Cálculo do que ÂMBAR tem a receber' });
+  const linhas = tabela.locator('tbody tr');
+  await expect(linhas).toHaveCount(3);
+  await expect(linhas.nth(0)).toContainText('Gás do mês');
+  await expect(linhas.nth(0)).toContainText('50%');
+  await expect(linhas.nth(1)).toContainText('Pagamento recebido');
+  await expect(linhas.nth(1)).toContainText('− R$ 50,00');
+  await expect(linhas.nth(2)).toContainText('Aporte');
+  await expect(linhas.nth(2)).toContainText('100%');
+  await expect(tabela.locator('tfoot')).toContainText('Total a receber');
+  await expect(tabela.locator('tfoot')).toContainText('R$ 300,00');
   await calculo.getByRole('button', { name: 'Fechar' }).click();
   await expect(calculo).toBeHidden();
   // Endereço antigo da aba Valores a receber cai em Repasses.
@@ -507,15 +516,44 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   expect((await page.request.get(`${API}/contas-pagadoras/cadastro`)).status()).toBe(403);
 });
 
-test('Entre contas (só Proprietário) e produtos do Rapidex', async ({ page }) => {
+test('Aportes (só Proprietário) no lugar de Entre contas, e produtos do Rapidex', async ({ page }) => {
   await entrarDemo(page, 'admin');
-  await page.goto(`${DEMO}/admin/financeiro`);
-  await expect(visao(page).getByRole('button')).toHaveText(['Receitas', 'Despesas', 'Entre contas']);
-  await visao(page).getByRole('button', { name: 'Entre contas' }).click();
-  await expect(page.getByText('Desembolso efetivo')).toHaveCount(3);
-  await expect(page.getByText('Nenhum movimento no período.')).toHaveCount(3);
+  const ap = (id: string, data: string, valor: string, origem: string, reembolsavel: boolean, extra: Record<string, unknown> = {}) => ({
+    id, data, valor, descricao: `Aporte ${id}`, origem_tipo: 'empresa', origem_empresa: origem, origem_nome: origem, origem_conta: null,
+    destino_empresa: 'ambarxroll', destino_conta: null, reembolsavel, vencimento: null, devolvido: '0.00', saldo: valor, situacao: 'a_devolver',
+    arquivo_id: null, criado_por: 'demo', criado_em: `${data}T12:00:00Z`, cancelado_em: null, cancelado_motivo: null, devolucoes: [], ...extra,
+  });
+  await page.route('**/admin/api/financeiro/aportes**', (rota) => rota.fulfill({ json: {
+    itens: [ap('a1', '2026-12-07', '2262.77', 'ambar', true, { arquivo_id: 'arq1' }), ap('a2', '2026-12-08', '100.00', 'roll', false),
+      ap('a3', '2026-12-06', '9.00', 'roll', true, { cancelado_em: '2026-12-07T10:00:00Z' })],
+    totais: { aportado: '2362.77', reembolsavel: '2262.77', devolvido: '0.00', a_devolver: '2262.77' } } }));
+  await page.goto(`${DEMO}/admin/financeiro?vista=entre`);
+  await expect(visao(page).getByRole('button')).toHaveText(['Receitas', 'Despesas', 'Aportes']);
+  await expect(visao(page).getByRole('button', { name: 'Aportes' })).toHaveAttribute('aria-pressed', 'true');
+  const tabela = page.getByRole('table', { name: 'Aportes do período' });
+  await expect(tabela.getByRole('columnheader')).toContainText(['Data', 'Descrição', 'Valor', 'Empresa pagadora', 'Empresa destinatária', 'Gera ressarcimento', 'Comprovante']);
+  // Cancelado não aparece; o mais recente primeiro.
+  await expect(tabela.locator('tbody tr')).toHaveCount(2);
+  await expect(tabela.locator('tbody tr').nth(0)).toContainText('ROLL');
+  await expect(tabela.locator('tbody tr').nth(0)).toContainText('Não');
+  await expect(tabela.locator('tbody tr').nth(1)).toContainText('R$ 2.262,77');
+  await expect(tabela.locator('tbody tr').nth(1)).toContainText('Sim');
+  await expect(tabela.locator('tbody tr').nth(1).getByRole('button', { name: 'comprovante' })).toBeVisible();
+  // Editar abre o formulário preenchido.
+  await tabela.getByRole('button', { name: 'Editar Aporte a1' }).click();
+  const editar = page.getByRole('dialog', { name: 'Editar aporte' });
+  await expect(editar.getByLabel('Valor', { exact: true })).toHaveValue(/2\.262,77/);
+  await expect(editar.getByLabel('Descrição', { exact: true })).toHaveValue('Aporte a1');
+  await editar.getByRole('button', { name: 'Fechar' }).click();
+  await expect(editar).toBeHidden();
+  await tabela.getByRole('button', { name: 'Ações para Aporte a2' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Cancelar aporte' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // O cartão do Rapidex (titular e conta) foi para Configurações → Contas e pagadores.
+  await page.goto(`${DEMO}/admin/configuracoes?secao=financeiro&cadastro=contas`);
   await expect(page.getByRole('heading', { name: 'Rapidex (delivery)' })).toBeVisible();
   await expect(page.getByLabel('Titular da receita')).toHaveValue('');
+  await page.goto(`${DEMO}/admin/financeiro`);
   // Aporte: só empresas (sem sócio), com "Gera valor a receber?".
   await page.getByRole('button', { name: 'Novo aporte' }).click();
   const aporte = page.getByRole('dialog', { name: 'Aporte' });

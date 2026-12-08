@@ -10,7 +10,7 @@ import { lerParam, gravarParams } from '../../lib/rotas';
 import { Cartao, Segmentado } from '../../ui/base';
 import { Categorias } from '../financeiro/Categorias';
 import { Fornecedores } from '../financeiro/Fornecedores';
-import { ContasPagadoras } from '../financeiro/ContasPagadoras';
+import { ContasPagadoras, RapidexConta } from '../financeiro/ContasPagadoras';
 import { UsuarioFinanceiro, UnidadesFinanceiro, temPermissao } from '../financeiro/comum';
 import '../../estilos/financeiro.css';
 
@@ -41,7 +41,7 @@ export function CadastrosFinanceiro({ contexto }: { contexto: ContextoPainel }) 
             aoMudar={setCadastro}
             opcoes={[{ valor: 'categorias', rotulo: 'Categorias' }, { valor: 'fornecedores', rotulo: 'Fornecedores' }, ...(configurar ? [{ valor: 'contas' as const, rotulo: 'Contas e pagadores' }] : [])]}
           />
-          {cadastro === 'categorias' ? <Categorias contexto={contexto} /> : cadastro === 'contas' ? <ContasPagadoras /> : <Fornecedores lancar={lancar} />}
+          {cadastro === 'categorias' ? <Categorias contexto={contexto} /> : cadastro === 'contas' ? <><ContasPagadoras /><RapidexConta /></> : <Fornecedores lancar={lancar} />}
           <Cartao titulo="Ferramentas do Financeiro" descricao="O que fica fora das três abas, para conferências e administração" justo>
             <ul class="lista">
               {ATALHOS.filter((l) => !l.permissao || temPermissao(contexto.usuario, l.permissao)).map((l) => (

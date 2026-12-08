@@ -1,15 +1,15 @@
 // Dinheiro entre empresas e sócios (0053, 08/12/2026): formulários e peças comuns de Repasses, Valores a receber e
-// Movimentações → Entre contas. O painel só registra o que a pessoa informa; os saldos vêm prontos do backend.
+// Movimentações → Aportes e Repasses. O painel só registra o que a pessoa informa; os saldos vêm prontos do backend.
 //  - Baixa de repasse (pagamento parcial ou integral, com comprovante e as contas) e ajuste manual. Ajuste ligado a um
 //    pagamento SUBSTITUI o cálculo automático daquele pagamento (o backend recusa um segundo ajuste no mesmo pagamento).
-//  - Aporte (de uma empresa ou de um sócio para uma empresa), reembolsável ou não; devolução parcial ou integral.
+//  - Aporte de uma empresa para outra (08/12: sem sócio), gerando ou não valor a receber; também corrige (editar).
 //  - Transferência entre contas cadastradas (ex.: Mercado Pago → Stone): não é receita, despesa nem obrigação.
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { Check, Info } from 'lucide-preact';
 import { financeiro } from '../../lib/api/financeiro';
 import { ErroApi } from '../../lib/api/cliente';
 import { hojeISO, paraDecimal, moeda } from '../../lib/formato';
-import type { ContaPagadora, EmpresaPagadora, LancamentoRepasseEntrada } from '../../lib/tipos/financeiro';
+import type { Aporte, ContaPagadora, EmpresaPagadora, LancamentoRepasseEntrada } from '../../lib/tipos/financeiro';
 import { Gaveta } from '../../ui/camadas';
 import { Aviso, Botao, Campo, Segmentado } from '../../ui/base';
 import { EntradaMoeda, EnvioArquivo } from '../../ui/entradas';
@@ -226,7 +226,7 @@ export function FormLancamento({ inicial, aoFechar }: { inicial: InicialLancamen
 /** Aporte entre ÂMBAR, ROLL e ÂMBARXROLL (08/12, pedido do dono: só empresas, sem sócio). Com "gera valor a receber",
  *  entra em Repasses (o destino deve à origem) e se quita por "Registrar pagamento"; sem, é só movimentação. Nunca é
  *  receita, despesa operacional nem resultado; entra no desembolso efetivo da empresa de origem. */
-export function FormAporte({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+export function FormAporte({ aberto, editar, aoFechar }: { aberto: boolean; editar?: Aporte | null; aoFechar: () => void }) {
   const f = useFormulario(aberto);
   const [origem, setOrigem] = useState<EmpresaPagadora>('ambar');
   const [destino, setDestino] = useState<EmpresaPagadora>('ambarxroll');
@@ -236,8 +236,14 @@ export function FormAporte({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
   const [descricao, setDescricao] = useState('');
   useLayoutEffect(() => {
     if (!aberto) return;
+    if (editar) {
+      setOrigem(editar.origem_empresa ?? 'ambar'); setDestino(editar.destino_empresa); setReembolsavel(editar.reembolsavel ? 'sim' : 'nao');
+      setValor(paraCampo(editar.valor)); setData(editar.data); setDescricao(editar.descricao);
+      if (editar.arquivo_id) f.setArquivo({ id: editar.arquivo_id, nome: 'comprovante atual' });
+      return;
+    }
     setOrigem('ambar'); setDestino('ambarxroll'); setReembolsavel('sim'); setValor(''); setData(hojeISO()); setDescricao('');
-  }, [aberto]);
+  }, [aberto, editar]);
 
   const enviar = (e: Event) => {
     e.preventDefault();
@@ -248,15 +254,18 @@ export function FormAporte({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
       if (descricao.trim().length < 2) es.descricao = 'Descreva o aporte.';
       if (origem === destino) es.destino_empresa = 'A origem e o destino são a mesma empresa.';
       return es;
-    }, () => financeiro.criarAporte({
-      data, valor: v!, origem_tipo: 'empresa', origem_empresa: origem, destino_empresa: destino,
-      reembolsavel: reembolsavel === 'sim', descricao: descricao.trim(), arquivo_id: f.arquivo?.id ?? null,
-    }), 'Aporte registrado.', aoFechar);
+    }, () => {
+      const a = {
+        data, valor: v!, origem_tipo: 'empresa' as const, origem_empresa: origem, destino_empresa: destino,
+        reembolsavel: reembolsavel === 'sim', descricao: descricao.trim(), arquivo_id: f.arquivo?.id ?? null,
+      };
+      return editar ? financeiro.editarAporte(editar.id, a) : financeiro.criarAporte(a);
+    }, editar ? 'Aporte corrigido.' : 'Aporte registrado.', aoFechar);
   };
 
   return (
-    <Gaveta aberta={aberto} aoFechar={aoFechar} titulo="Aporte" subtitulo="Dinheiro de uma empresa para outra: não é receita nem despesa"
-      rodape={<Rodape form="form-aporte" enviando={f.enviando} aoFechar={aoFechar} rotulo="Registrar aporte" />}>
+    <Gaveta aberta={aberto} aoFechar={aoFechar} titulo={editar ? 'Editar aporte' : 'Aporte'} subtitulo="Dinheiro de uma empresa para outra: não é receita nem despesa"
+      rodape={<Rodape form="form-aporte" enviando={f.enviando} aoFechar={aoFechar} rotulo={editar ? 'Salvar' : 'Registrar aporte'} />}>
       <form id="form-aporte" class="pilha" onSubmit={enviar} noValidate>
         {f.erro && <Aviso tom="perigo">{f.erro.message}</Aviso>}
         <div class="grade-campos">

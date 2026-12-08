@@ -13,8 +13,10 @@ import { Gaveta } from '../../ui/camadas';
 import { Botao, Cartao, Campo, Aviso, Etiqueta } from '../../ui/base';
 import { Dados, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
-import type { ContaPagadoraCadastro, ContaPagadoraEntrada, NaturezaConta, ParteConta } from '../../lib/tipos/financeiro';
-import { PARTE, LADOS, RESPONSAVEL, RESPONSAVEIS_NOVOS, atualizarFinanceiro, avisar, avisarFalha, useConfiguracaoFinanceira } from './comum';
+import type { ConfiguracaoFinanceira, ContaPagadoraCadastro, ContaPagadoraEntrada, EmpresaPagadora, NaturezaConta, ParteConta } from '../../lib/tipos/financeiro';
+import { PARTE, LADOS, RESPONSAVEL, RESPONSAVEIS_NOVOS, EMPRESA, atualizarFinanceiro, avisar, avisarFalha, rotuloConta, useConfiguracaoFinanceira, useContasPagadoras, usePermissao } from './comum';
+import { EMPRESAS } from './EntreEmpresas';
+import { Esqueleto } from '../../ui/estados';
 import type { ResponsavelNovo } from '../../lib/tipos/financeiro';
 
 const GRUPO_DESCRICAO: Record<string, string> = {
@@ -198,5 +200,46 @@ function FormConta({ conta, aoFechar }: { conta: ContaPagadoraCadastro | 'nova' 
         )}
       </form>
     </Gaveta>
+  );
+}
+
+/** Rapidex: de quem é a receita e onde o dinheiro cai (só informativo; não cria repasse). */
+export function RapidexConta() {
+  const cfg = useConsulta('financeiro/configuracao', () => financeiro.configuracao());
+  const contas = useContasPagadoras();
+  const configurar = usePermissao('financeiro.configurar');
+  const salvar = async (c: ConfiguracaoFinanceira, r: { rapidex_titular?: EmpresaPagadora | null; rapidex_conta_id?: string | null }) => {
+    try { await financeiro.alterarRapidex(c.versao, r); atualizarFinanceiro(); } catch (e) { avisarFalha(e); }
+  };
+  return (
+    <Dados consulta={cfg} recurso="A configuração do Rapidex" esqueleto={<Cartao><Esqueleto linhas={1} /></Cartao>}>
+      {(c: ConfiguracaoFinanceira) => {
+        const conta = (contas.dados?.itens ?? []).find((x) => x.id === c.rapidex_conta_id);
+        return (
+          <Cartao titulo="Rapidex (delivery)" descricao="Três coisas diferentes: de quem é a receita, em qual conta o dinheiro cai e o saldo do banco (este só pelo extrato). Nada aqui cria repasse: sem regra aprovada, o faturamento do Rapidex não gera valor a receber.">
+            <div class="grade-campos">
+              <label class="campo">
+                <span class="campo__rotulo">Titular da receita</span>
+                <select class="selecao" disabled={!configurar} value={c.rapidex_titular ?? ''} onChange={(e) => salvar(c, { rapidex_titular: (e.currentTarget.value || null) as EmpresaPagadora | null })}>
+                  <option value="">A definir</option>
+                  {EMPRESAS.map((x) => <option key={x} value={x}>{EMPRESA[x]}</option>)}
+                </select>
+              </label>
+              <label class="campo">
+                <span class="campo__rotulo">Conta que recebe (ex.: Mercado Pago)</span>
+                <select class="selecao" disabled={!configurar} value={c.rapidex_conta_id ?? ''} onChange={(e) => salvar(c, { rapidex_conta_id: e.currentTarget.value || null })}>
+                  <option value="">A definir</option>
+                  {(contas.dados?.itens ?? []).filter((x) => x.status === 'ativa').map((x) => <option key={x.id} value={x.id}>{rotuloConta(x)}</option>)}
+                </select>
+              </label>
+            </div>
+            <p class="fraco" style={{ margin: '8px 0 0' }}>
+              {conta ? `O dinheiro do Rapidex cai em ${conta.apelido}.` : 'Cadastre a conta do Mercado Pago acima e escolha-a aqui.'}
+              {!configurar && ' Só o administrador muda esta configuração.'}
+            </p>
+          </Cartao>
+        );
+      }}
+    </Dados>
   );
 }
