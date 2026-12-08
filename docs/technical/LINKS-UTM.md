@@ -30,12 +30,18 @@ Base: `https://ambarbrunch.com`.
 | Bio do Instagram (página inicial) | `https://ambarbrunch.com/?utm_source=instagram&utm_medium=bio&utm_campaign=perfil` | social |
 | Bio, botão "Reservar" | `https://ambarbrunch.com/reservar/?utm_source=instagram&utm_medium=bio&utm_campaign=perfil&utm_content=reservar` | social |
 | Bio, cardápio | `https://ambarbrunch.com/cardapio/?utm_source=instagram&utm_medium=bio&utm_campaign=perfil&utm_content=cardapio` | social |
-| Stories, link de reserva | `https://ambarbrunch.com/reservar/?utm_source=instagram&utm_medium=stories&utm_campaign=TEMA_AAAA_MM&utm_content=PECA` | social |
-| Stories, eventos | `https://ambarbrunch.com/eventos/?utm_source=instagram&utm_medium=stories&utm_campaign=eventos_AAAA_MM&utm_content=PECA` | social |
-| Reels (link nos comentários fixados ou na bio) | `https://ambarbrunch.com/reservar/?utm_source=instagram&utm_medium=reels&utm_campaign=TEMA_AAAA_MM&utm_content=PECA` | social |
-| Facebook, post | `https://ambarbrunch.com/?utm_source=facebook&utm_medium=post&utm_campaign=TEMA_AAAA_MM` | social |
+| Stories, reserva (dezembro) | `https://ambarbrunch.com/reservar/?utm_source=instagram&utm_medium=stories&utm_campaign=reservas_2026_12&utm_content=story_reservar` | social |
+| Stories, cardápio (dezembro) | `https://ambarbrunch.com/cardapio/?utm_source=instagram&utm_medium=stories&utm_campaign=reservas_2026_12&utm_content=story_cardapio` | social |
+| Stories, eventos (dezembro) | `https://ambarbrunch.com/eventos/?utm_source=instagram&utm_medium=stories&utm_campaign=eventos_2026_12&utm_content=story_eventos` | social |
+| Reels (dezembro), pelo Story ou figurinha que repete o Reels | `https://ambarbrunch.com/reservar/?utm_source=instagram&utm_medium=reels&utm_campaign=reservas_2026_12&utm_content=reels_reservar` | social |
+| Facebook, post (dezembro) | `https://ambarbrunch.com/?utm_source=facebook&utm_medium=post&utm_campaign=reservas_2026_12` | social |
 | Google, Perfil da Empresa (botão "Site") | `https://ambarbrunch.com/?utm_source=google&utm_medium=organic&utm_campaign=perfil_empresa` | busca orgânica |
 | Google, Perfil da Empresa ("Reservar") | `https://ambarbrunch.com/reservar/?utm_source=google&utm_medium=organic&utm_campaign=perfil_empresa&utm_content=reservar` | busca orgânica |
+| Google, Perfil da Empresa ("Cardápio") | `https://ambarbrunch.com/cardapio/?utm_source=google&utm_medium=organic&utm_campaign=perfil_empresa&utm_content=cardapio` | busca orgânica |
+
+Bio e Perfil da Empresa são **fixos**: não mudam de mês. Nos Stories, Reels e posts, troque só o mês em
+`utm_campaign` (por exemplo, `reservas_2027_01`). Para uma ação com tema próprio, use o tema no lugar de `reservas`,
+como `natal_2026`. Mude `utm_content` para separar peças da mesma ação, por exemplo `story_reservar_2`.
 
 O Reels não tem link clicável na legenda. Use a bio, um Story que repete o Reels ou a figurinha de link.
 
@@ -116,3 +122,5 @@ Para medir compras da Roll seria preciso:
 - conferir se o aviso de cookies e a política do Rapidex cobrem o Pixel.
 
 Isso é decisão do dono e depende do Rapidex, não deste site.
+
+Pendência registrada à parte: [`PENDENCIAS-MEDICAO.md`](PENDENCIAS-MEDICAO.md) (pendência 1).

@@ -11,12 +11,48 @@ Cada ferramenta só entra no HTML com **as duas coisas** (`src/lib/medicao/confi
 1. o ID na Vercel (Production): `PUBLIC_GA4_ID`, `PUBLIC_CLARITY_ID`, `PUBLIC_META_PIXEL_ID` (vazio = desligada;
    ID com formato errado derruba o build, e o site no ar continua o anterior);
 2. `medicao.aprovada: true` em `src/data/privacidade.ts` — o responsável aprovou o texto da seção
-   “Cookies, medição e publicidade” (versão **2026-12-v1**).
+   “Cookies, medição e publicidade” (versão **2026-12-v2**, aprovada em 07/12/2026).
 
 Sem as duas: nenhum script, nenhum aviso de cookies, nenhum botão de preferências — o site fica exatamente como hoje.
 Nunca no `astro dev` nem no build de revisão (lá a política aparece como rascunho, com as três ferramentas).
 
 E mesmo ligada, **nenhuma ferramenta carrega antes do “Aceitar”** da pessoa.
+
+## Estado em produção (07/12/2026) — LIGADO
+
+- Site `8fdce5a` na Vercel com os três IDs: GA4 `G-1WXHVQT08F`, Clarity `zo4e5jmn60`, Meta Pixel
+  `1493865532724280`. Política 2026-12-v2 aprovada (site e backend). Voltar: promover o deployment anterior
+  `dpl_6fV37n3Jg33dTJ9G37tu8HNPiWBb` ou apagar os três IDs na Vercel e refazer o deploy.
+- Ferramentas só em `/`, `/cardapio`, `/eventos`, `/privacidade`, `/reservar` e `/reserva-confirmada`; nada em `/clube`,
+  `/ponto` e `/admin`.
+- Painéis conferidos e ajustados em 07/12:
+  - **GA4:** dimensões e métricas personalizadas criadas; filtro de dados **“Testes e depuracao”** (tráfego do
+    desenvolvedor) **ativo**. Os eventos-chave ainda **não** estão marcados: a lista de eventos do Administrador só
+    mostra o evento em até 24 h. Marcar com a estrela os da lista abaixo assim que aparecerem.
+  - **Clarity:** mascaramento **Rígido** (todo texto mascarado); cookies ligados (o site só carrega o Clarity depois
+    do aceite e informa o consentimento por `consentv2`); detecção de bot ligada.
+  - **Meta:** correspondência avançada automática **desligada**; eventos automáticos **desligados**; “Incluir
+    automaticamente informações mais detalhadas de páginas e produtos” **desligado** (07/12). Domínio `ambarbrunch.com`
+    **ainda não verificado** no portfólio Âmbar Café (nenhum domínio cadastrado): necessário só antes de anúncio
+    otimizado para conversão.
+- Validado em produção, no navegador (07/12):
+  - nada carrega antes da escolha; “Aceitar” → 1 `page_view` (GA4, `gcs=G101`, `npa=1`, só `utm_*` na URL), 1 `PageView`
+    (Meta, sem dados de cliente) e o Clarity;
+  - revogar publicidade para a Meta e mantém o GA4; “Recusar” → `ga-disable` e nenhum pedido a terceiros ao recarregar;
+  - cada clique gera um único evento (`click_reserve`, `click_whatsapp`, `click_event_whatsapp`, `click_roll_whatsapp`,
+    `click_directions`, `click_menu`);
+  - reserva **confirmada** (resposta da API simulada no navegador, sem reserva no banco e sem aviso à equipe): 1
+    `reservation_confirmed` no GA4 e 1 chamada `Schedule` (`situacao: confirmada`), que **não** foi enviada à Meta no
+    teste. Recarregar a página de confirmação não mede de novo;
+  - reserva **pendente**, também simulada: só `reservation_pending` no GA4 e **nada** à Meta; a tela diz “Pedido
+    recebido”;
+  - o `POST /reservas` leva a `atribuicao` com os `utm_*`. É o primeiro acesso da aba, por isso o teste gravaria a
+    campanha da 1ª visita daquela aba;
+  - nome, telefone, e-mail e observações ficam dentro de `data-clarity-mask` na etapa de contato e na revisão.
+- Ficaram no GA4, com origem `teste / validacao`, os eventos desses testes. Há 1 `reservation_confirmed` de teste,
+  registrado antes de o evento virar evento-chave, por isso não conta como conversão. Em análises de 07/12, exclua a
+  origem `teste`.
+- Pendências separadas: [`PENDENCIAS-MEDICAO.md`](PENDENCIAS-MEDICAO.md).
 
 ## Consentimento (LGPD)
 
@@ -102,8 +138,8 @@ da reserva — testado.
 
 1. **New project** → nome `Âmbar — site`, URL `https://ambarbrunch.com`.
 2. **Settings → Overview → Project ID** (letras minúsculas e números) → `PUBLIC_CLARITY_ID`.
-3. **Settings → Masking:** modo **Balanced** (o padrão) — o código já mascara os dados da reserva por cima disso.
-   Para máxima cautela, **Strict** (mascara todo texto da página; as gravações ficam menos legíveis).
+3. **Settings → Masking:** modo **Strict / Rígido** (em uso desde 07/12/2026: mascara todo texto da página). O código
+   ainda mascara os dados da reserva por cima disso, caso o modo volte a Balanced.
 4. **Settings → Setup → Cookie consent:** **ligado** (o site informa o consentimento pela API `consentv2`).
 5. (Opcional) **Settings → Setup → Google Analytics integration** para cruzar sessões com o GA4.
 6. Comparar celular × computador: em **Heatmaps** e **Recordings**, filtro **Device**. Cliques mortos e de raiva:
