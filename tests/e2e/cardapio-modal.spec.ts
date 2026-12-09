@@ -9,9 +9,9 @@ const modal = (page: Page) => page.locator('[data-produto-modal]');
 const linha = (page: Page, id: string) => page.locator(`.prato[data-item="${id}"]`);
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 /** originais da Roll, menores que uma tela 2× de 430 px: nunca são ampliados (limites em CARDAPIO-FOTOS-PENDENTES.md) */
-const ORIGINAL_MENOR = new Set(['cinnamon_rolls.tradicional', 'cinnamon_rolls.mood_cheesecake', 'cinnamon_rolls.biscoff']);
+const ORIGINAL_MENOR = new Set(['cinnamon_rolls.tradicional']);
 
-test('cada um dos 57 produtos abre pelo clique na linha, com os dados oficiais, a imagem certa e fecha', async ({ page }) => {
+test('cada produto do catálogo abre pelo clique na linha, com os dados oficiais, a imagem certa e fecha', async ({ page }) => {
   test.setTimeout(240_000);
   const catalogo = validarCatalogo(await lerFonte());
   await page.goto('/cardapio/');

@@ -32,22 +32,24 @@ test('todos os produtos e adicionais, com nome, descrição e preço do catálog
   }
 });
 
-test('Café coado R$ 6 e Coado na mesa R$ 14: dois produtos, sem confusão', async ({ page }) => {
+// valores do catálogo 2026-12-09.1 (preços da Eyemobile de 08/12)
+test('Café coado R$ 12 e Coado na mesa R$ 14: dois produtos, sem confusão', async ({ page }) => {
   await page.goto('/cardapio/');
-  await expect(page.locator('[data-item="cafes.cafe_coado"]')).toHaveAttribute('data-preco', '600');
+  await expect(page.locator('[data-item="cafes.cafe_coado"]')).toHaveAttribute('data-preco', '1200');
   await expect(page.locator('[data-item="cafes.coado_na_mesa"]')).toHaveAttribute('data-preco', '1400');
 });
 
-test('Cinnamon Rolls: os quatro sabores aprovados, sem S’mores e separados dos Cheesecakes', async ({ page }) => {
+test('Cinnamon Rolls: os sabores cadastrados hoje na Eyemobile e a box, sem os rotativos antigos e separados dos Cheesecakes', async ({ page }) => {
   await page.goto('/cardapio/');
-  const rolls = page.locator('#' + (await page.locator('[data-item="cinnamon_rolls.biscoff"]').evaluate((e) => e.closest('section')!.id)));
-  await expect(rolls.locator('[data-item]')).toHaveCount(4);
-  for (const [id, preco] of [['tradicional', 1800], ['mood_cheesecake', 2300], ['kinder_bueno', 2500], ['biscoff', 2500]] as const) {
+  const rolls = page.locator('#' + (await page.locator('[data-item="cinnamon_rolls.tradicional"]').evaluate((e) => e.closest('section')!.id)));
+  await expect(rolls.locator('[data-item]')).toHaveCount(5);
+  for (const [id, preco] of [['tradicional', 1800], ['red_velvet', 2500], ['caramelo_salgado', 2300], ['pistache_geleia_frutas_vermelhas', 2500], ['box_4_sabores', 8500]] as const) {
     await expect(rolls.locator(`[data-item="cinnamon_rolls.${id}"]`)).toHaveAttribute('data-preco', String(preco));
   }
   await expect(page.locator('main')).not.toContainText(/S.mores/i);
+  for (const saiu of ['mood_cheesecake', 'kinder_bueno', 'biscoff']) await expect(page.locator(`[data-item="cinnamon_rolls.${saiu}"]`)).toHaveCount(0);
   await expect(page.locator('[data-item="cheesecakes.biscoff"]')).toHaveAttribute('data-preco', '2600');
-  await expect(page.locator('[data-item^="cheesecakes."]')).toHaveCount(7);
+  await expect(page.locator('[data-item^="cheesecakes."]')).toHaveCount(8);
 });
 
 test('um único botão Abrir o PDF, abaixo da última categoria, levando ao PDF oficial', async ({ page, request }) => {
@@ -113,9 +115,9 @@ test('imagens: só as mapeadas, com texto alternativo; sem imagem, apresentaçã
     expect(caixa.width, id).toBe(caixa.height);
   }
   expect(new Set(Object.values(FOTOS_PRODUTO).map((f) => f.src)).size).toBe(Object.keys(FOTOS_PRODUTO).length);
-  // Biscoff são três produtos, cada um com a própria imagem
-  const biscoff = ['cheesecakes.biscoff', 'cinnamon_rolls.biscoff', 'cafes_gelados.biscoff_latte'].map((id) => FOTOS_PRODUTO[id].src);
-  expect(new Set(biscoff).size).toBe(3);
+  // Biscoff são dois produtos (o cinnamon de Biscoff saiu em 09/12), cada um com a própria imagem
+  const biscoff = ['cheesecakes.biscoff', 'cafes_gelados.biscoff_latte'].map((id) => FOTOS_PRODUTO[id].src);
+  expect(new Set(biscoff).size).toBe(2);
   await expect(page.locator('.prato[data-sem-foto] img')).toHaveCount(0);
   await expect(page.locator('.prato[data-sem-foto] svg').first()).toBeAttached();
   // refrigerante com rótulo gerado por IA não entra: só foto real autorizada (docs/technical/CARDAPIO-FOTOS-PENDENTES.md)
