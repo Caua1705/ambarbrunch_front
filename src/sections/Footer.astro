@@ -27,7 +27,7 @@ const ICONES = {
 ---
 {minimo ? (
 <footer class="rodape-min">
-  <p>Âmbar Café <span aria-hidden="true">·</span> <a href="/privacidade/">Política de Privacidade</a> <span aria-hidden="true">·</span> © {ano}</p>
+  <p>Roll Café <span aria-hidden="true">·</span> <a href="/privacidade/">Política de Privacidade</a> <span aria-hidden="true">·</span> © {ano}</p>
 </footer>
 ) : (
 <footer class="footer" id="visite" tabindex="-1">
@@ -68,7 +68,7 @@ const ICONES = {
     <nav class="footer__redes" aria-label="Contatos">
       <ul class="footer__contatos">
         <li><a href={linkWhatsApp('geral')} rel="noopener" target="_blank" data-wa="geral" data-marca={marcaWhatsApp('geral')} data-origem="rodape" aria-label={`WhatsApp ${v.whatsapp.numero}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.whatsapp} /></svg><span class="footer__rede-curta">WhatsApp</span><span class="footer__rede-longa">{v.whatsapp.numero}</span></a></li>
-        <li><a href={v.instagram.url} rel="noopener" target="_blank" aria-label={`Instagram do Âmbar Café ${v.instagram.handle}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.instagram} /></svg><span>{v.instagram.handle}</span></a></li>
+        <li><a href={v.instagram.url} rel="noopener" target="_blank" aria-label={`Instagram ${v.instagram.handle}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.instagram} /></svg><span>{v.instagram.handle}</span></a></li>
         <li><a href={roll.instagram.url} rel="noopener" target="_blank" aria-label={`Instagram da Roll ${roll.instagram.handle}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.instagram} /></svg><span>{roll.instagram.handle}</span></a></li>
       </ul>
     </nav>
@@ -82,6 +82,6 @@ const ICONES = {
     {MEDICAO_LIGADA && <button type="button" data-abrir-consentimento>Preferências de cookies</button>}
   </nav>
   <!-- o antigo nome ainda é buscado (Search Console, out–nov/2026): quem procura “Giardini” entende que é o mesmo lugar -->
-  <p class="footer__fine">Âmbar Café, antigo Giardini Café · {v.dominio} · {ano}</p>
+  <p class="footer__fine">Roll Café, antigo Giardini Café · {v.dominio} · {ano}</p>
 </footer>
 )}

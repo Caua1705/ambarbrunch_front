@@ -37,7 +37,7 @@ test('botão fixo: o WhatsApp fica à esquerda de “Reservar mesa”, sem sobre
   expect(Math.abs(wa.y + wa.height - (cta.y + cta.height))).toBeLessThan(2);
   expect(wa.width).toBeLessThan(cta.width / 3);
   await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958551280\?text=/);
-  await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('aria-label', 'Falar com o Âmbar no WhatsApp');
+  await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('aria-label', 'Falar com a Roll Café no WhatsApp');
 });
 
 test('barra inferior: um único botão, sem o botão de menu; o menu continua acessível pelo alto da tela', async ({ page }) => {
@@ -317,7 +317,8 @@ test('rodapé: logo, assinatura da Roll e os três contatos funcionais (WhatsApp
   await page.goto('/');
   const rodape = page.locator('footer.footer');
   await expect(rodape.locator('img[alt="Âmbar Café"]')).toBeVisible();
-  await expect(rodape).toContainText('Âmbar Café');
+  // marca comercial Roll Café (09/12); o logo (imagem) ainda é o do Âmbar até chegar o da Roll Café
+  await expect(rodape).toContainText('Roll Café');
   await expect(rodape).not.toContainText('Âmbar Brunch');
   await expect(rodape.locator('.footer__sig img[alt="Roll"]')).toBeVisible();
   const contatos = rodape.locator('nav[aria-label="Contatos"] a');

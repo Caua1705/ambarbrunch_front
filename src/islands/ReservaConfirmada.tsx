@@ -42,7 +42,7 @@ export default function ReservaConfirmada() {
       <div class="stamp ticket__stamp" data-state="reservado" aria-hidden="true">{pendente ? 'recebido' : 'reservado'}</div>
       <h1 class="ticket__title" id="rc-titulo">{pendente ? 'Pedido recebido' : 'Mesa reservada'}</h1>
       <p class="ticket__status" role="status">
-        {pendente ? 'Recebemos seu pedido. A reserva só vale depois de aprovada pela equipe do Âmbar.' : 'Tudo certo! Sua reserva está registrada.'}
+        {pendente ? 'Recebemos seu pedido. A reserva só vale depois de aprovada pela equipe da Roll Café.' : 'Tudo certo! Sua reserva está registrada.'}
       </p>
       {pendente && <p class="ticket__slots" data-aviso-whatsapp="">A resposta da equipe chega pelo WhatsApp do número informado.</p>}
       <dl class="ticket__review">

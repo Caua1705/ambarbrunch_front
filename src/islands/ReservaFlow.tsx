@@ -530,7 +530,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
           {/* o código da reserva não aparece para o cliente (fica no sistema, no UID do .ics e no painel) */}
           <p class="ticket__status" role="status">
             {pendente
-              ? 'Recebemos seu pedido. A reserva só vale depois de aprovada pela equipe do Âmbar.'
+              ? 'Recebemos seu pedido. A reserva só vale depois de aprovada pela equipe da Roll Café.'
               : 'Tudo certo! Sua reserva está registrada.'}
           </p>
           {resumo}

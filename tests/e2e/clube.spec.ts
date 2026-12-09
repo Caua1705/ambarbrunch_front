@@ -113,7 +113,7 @@ for (const largura of [360, 390, 1280]) {
     // sem o rodapé completo (marca, endereço, mapa, contatos): só a linha mínima, com o link da privacidade
     await expect(page.locator('footer.footer, .footer__mapa, .footer__contatos')).toHaveCount(0);
     const rodape = page.locator('footer.rodape-min');
-    await expect(rodape).toHaveText(/Âmbar Café\s*·\s*Política de Privacidade\s*·\s*©\s*\d{4}/);
+    await expect(rodape).toHaveText(/Roll Café\s*·\s*Política de Privacidade\s*·\s*©\s*\d{4}/);
     await expect(rodape.getByRole('link', { name: 'Política de Privacidade' })).toHaveAttribute('href', '/privacidade/');
     // termina na base: nada depois do rodapé, sem vão artificial
     const base = await rodape.evaluate((f) => Math.round(f.getBoundingClientRect().bottom + scrollY));

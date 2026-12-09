@@ -18,7 +18,7 @@ test('ordem final das seções e títulos aprovados', async ({ page }) => {
   const comClube = (lista: string[], clube: string) => (CLUBE_NA_HOME ? [...lista, clube] : lista);
   expect(ids).toEqual(comClube(['quem-provou', 'gastronomia', 'roll', 'ambientes', 'reservar', 'eventos'], 'clube'));
   const titulos = await page.$$eval('main > section .mega', (ms) => ms.map((m) => [...m.querySelectorAll(':scope > span')].map((s) => s.textContent).join(' ').toUpperCase()));
-  expect(titulos).toEqual(comClube(['REAÇÕES REAIS', 'PARA SUA MESA', 'DIRETO DA FORNADA', 'ESCOLHA SEU LUGAR', 'RESERVE SUA MESA', 'EVENTOS NO ÂMBAR'], 'CLUBE ÂMBAR'));
+  expect(titulos).toEqual(comClube(['REAÇÕES REAIS', 'PARA SUA MESA', 'DIRETO DA FORNADA', 'ESCOLHA SEU LUGAR', 'RESERVE SUA MESA', 'EVENTOS NA ROLL CAFÉ'], 'CLUBE ÂMBAR'));   // 09/12: marca comercial Roll Café (o Clube segue com o nome)
   await expect(page.locator('#novo, #cafe-roll')).toHaveCount(0);
   await expect(page.locator('.hero .cut--polaroid figcaption')).toHaveCount(0);
   // Direto da fornada enxuta (2026-10-20): termina nos vídeos — sem bandejas nem frase. 2026-12-02: os sabores voltam numa
