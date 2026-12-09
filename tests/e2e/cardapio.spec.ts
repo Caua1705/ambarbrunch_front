@@ -3,11 +3,16 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { createHash } from 'node:crypto';
 import manifesto from '../../src/data/cardapio-pdf.json' with { type: 'json' };
-import { validarCatalogo, formatarPreco, temCentavos } from '../../src/lib/cardapio/contrato';
+import { validarCatalogo, formatarPreco, temCentavos, assinaturaCatalogo } from '../../src/lib/cardapio/contrato';
 import { lerFonte } from '../../src/lib/cardapio/fonte';
 import { FOTOS_PRODUTO } from '../../src/data/cardapio';
 
 const carregar = async () => validarCatalogo(await lerFonte());
+// o mesmo critério de lib/cardapio/catalogo.ts (pdfConfere), sem importar o módulo do build
+const pdfConfere = (c: Awaited<ReturnType<typeof carregar>>) => assinaturaCatalogo(c) === manifesto.assinatura;
+// Preço vem do catálogo vigente (a Eyemobile muda o preço sem deploy): nenhum teste fixa preço de produção.
+const precoDe = (catalogo: Awaited<ReturnType<typeof carregar>>, id: string) =>
+  catalogo.categorias.flatMap((c) => c.itens).find((i) => i.id === id)?.preco_centavos;
 
 test('todos os produtos e adicionais, com nome, descrição e preço do catálogo, sem repetir', async ({ page }) => {
   const catalogo = await carregar();
@@ -32,29 +37,45 @@ test('todos os produtos e adicionais, com nome, descrição e preço do catálog
   }
 });
 
-// valores do catálogo 2026-12-09.1 (preços da Eyemobile de 08/12)
-test('Café coado R$ 12 e Coado na mesa R$ 14: dois produtos, sem confusão', async ({ page }) => {
+test('Café coado e Coado na mesa: dois produtos, cada um com o seu preço do catálogo', async ({ page }) => {
+  const catalogo = await carregar();
   await page.goto('/cardapio/');
-  await expect(page.locator('[data-item="cafes.cafe_coado"]')).toHaveAttribute('data-preco', '1200');
-  await expect(page.locator('[data-item="cafes.coado_na_mesa"]')).toHaveAttribute('data-preco', '1400');
+  for (const id of ['cafes.cafe_coado', 'cafes.coado_na_mesa']) {
+    const preco = precoDe(catalogo, id);
+    expect(preco, id).toBeGreaterThan(0);
+    await expect(page.locator(`[data-item="${id}"]`)).toHaveAttribute('data-preco', String(preco));
+  }
 });
 
 test('Cinnamon Rolls: os sabores cadastrados hoje na Eyemobile e a box, sem os rotativos antigos e separados dos Cheesecakes', async ({ page }) => {
+  const catalogo = await carregar();
   await page.goto('/cardapio/');
   const rolls = page.locator('#' + (await page.locator('[data-item="cinnamon_rolls.tradicional"]').evaluate((e) => e.closest('section')!.id)));
   await expect(rolls.locator('[data-item]')).toHaveCount(5);
-  for (const [id, preco] of [['tradicional', 1800], ['red_velvet', 2500], ['caramelo_salgado', 2300], ['pistache_geleia_frutas_vermelhas', 2500], ['box_4_sabores', 8500]] as const) {
+  // ids permanentes (o histórico de vendas e fotos depende deles); preço = o do catálogo vigente
+  for (const id of ['tradicional', 'red_velvet', 'caramelo_salgado', 'pistache_geleia_frutas_vermelhas', 'box_4_sabores']) {
+    const preco = precoDe(catalogo, `cinnamon_rolls.${id}`);
+    expect(preco, id).toBeGreaterThan(0);
     await expect(rolls.locator(`[data-item="cinnamon_rolls.${id}"]`)).toHaveAttribute('data-preco', String(preco));
   }
   await expect(page.locator('main')).not.toContainText(/S.mores/i);
   for (const saiu of ['mood_cheesecake', 'kinder_bueno', 'biscoff']) await expect(page.locator(`[data-item="cinnamon_rolls.${saiu}"]`)).toHaveCount(0);
-  await expect(page.locator('[data-item="cheesecakes.biscoff"]')).toHaveAttribute('data-preco', '2600');
+  await expect(page.locator('[data-item="cheesecakes.biscoff"]')).toHaveAttribute('data-preco', String(precoDe(catalogo, 'cheesecakes.biscoff')));
   await expect(page.locator('[data-item^="cheesecakes."]')).toHaveCount(8);
 });
 
 test('um único botão Abrir o PDF, abaixo da última categoria, levando ao PDF oficial', async ({ page, request }) => {
+  const catalogo = await carregar();
   await page.goto('/cardapio/');
   const abrir = page.getByRole('link', { name: 'Abrir o PDF' });
+  const pdf = await (await request.get('/cardapio/cardapio-ambar.pdf')).body();
+  // o arquivo publicado fica preservado mesmo desatualizado; o botão só aparece quando o PDF é deste
+  // catálogo (o PDF novo depende da aprovação do dono: npm run cardapio:pdf)
+  expect(createHash('sha256').update(pdf).digest('hex')).toBe(manifesto.pdf_sha256);
+  if (!pdfConfere(catalogo)) {
+    await expect(abrir).toHaveCount(0);
+    return;
+  }
   await expect(abrir).toHaveCount(1);
   await expect(page.locator('.carta__topo a')).toHaveCount(0);
   const ultima = (await page.locator('[data-carta-secao]').last().boundingBox())!;
@@ -66,8 +87,6 @@ test('um único botão Abrir o PDF, abaixo da última categoria, levando ao PDF 
   }
   await expect(page.getByRole('link', { name: 'Baixar em PDF' })).toHaveCount(0);
   await expect(page.locator('main a[download]')).toHaveCount(0);
-  const pdf = await (await request.get('/cardapio/cardapio-ambar.pdf')).body();
-  expect(createHash('sha256').update(pdf).digest('hex')).toBe(manifesto.pdf_sha256);
 });
 
 test('navegação: etiqueta leva à categoria, fica visível ao rolar e marca a categoria da vez', async ({ page }) => {
