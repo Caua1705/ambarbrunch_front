@@ -139,3 +139,9 @@ html:has(.produto-modal[open]) { overflow: hidden; }
 
 /* na home: o caminho para o cardápio completo */
 .mesa__completo { display: flex; width: fit-content; margin: var(--s-26) auto 0; }
+
+/* Ao vivo (08/12/2026): item marcado indisponível no cardápio da loja — continua na página, esmaecido, com o aviso. */
+.item--indisponivel { opacity: .55; }
+.prato__indisponivel { font: var(--t-chip); color: var(--wine); margin-top: var(--s-4, 4px); }
+.precos__nome .prato__indisponivel { display: block; }
+.carta li[data-item][hidden] { display: none; }

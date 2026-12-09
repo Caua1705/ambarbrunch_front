@@ -1,7 +1,9 @@
 // De onde vem o catálogo: a API pública do backend. O build do site e o gerador do PDF leem pelo mesmo caminho.
 import fs from 'node:fs';
 
-export const API_CARDAPIO = 'https://api.ambarbrunch.com/cardapio';
+import { API_CARDAPIO } from './endereco';
+
+export { API_CARDAPIO };
 
 export async function lerFonte(): Promise<unknown> {
   // CARDAPIO_FONTE: outra URL ou um arquivo local (testes e homologação)

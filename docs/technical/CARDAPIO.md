@@ -5,7 +5,7 @@ Um só cadastro: o catálogo do backend (`GET https://api.ambarbrunch.com/cardap
 | Canal | Como recebe o catálogo |
 |---|---|
 | Atendimento no WhatsApp | direto do banco do backend; o cliente recebe o link `/cardapio`, nunca o PDF |
-| `/cardapio/` | no build do site (`src/lib/cardapio/catalogo.ts`): HTML estático com os dados do momento do deploy |
+| `/cardapio/` | no build do site (`src/lib/cardapio/catalogo.ts`): HTML estático com os dados do momento do deploy (SEO, sem JS e última versão boa). **No navegador** (desde 8/12/2026, `src/scripts/cardapio-ao-vivo.js`), a página lê a mesma API e aplica preço, nome, descrição, disponibilidade e item retirado, sem deploy |
 | home | só nomes de categoria na faixa e as duplas do Café + Roll, no build. Nenhum preço |
 | PDF `/cardapio/cardapio-ambar.pdf` | **hoje, a arte do dono** (6/11/2026), com 53 produtos e os 13 adicionais, presa ao catálogo por `npm run cardapio:assinar`; o endereço não muda. **Os 4 Cinnamon Rolls ficam fora dele de propósito** |
 
@@ -31,11 +31,25 @@ produto → foto. As duplas do Café + Roll (`src/data/cafe-roll.ts`) apontam pa
 
 Requisitos da máquina: Node 24 (o gerador importa os `.ts` direto) e `uv` (lê o PDF com pymupdf).
 
+## Preço da Eyemobile no site, sem deploy (8/12/2026)
+
+Eyemobile → sincronização do cardápio no backend (preço vigente propagado ao item vinculado, com identidade validada) → `GET /cardapio`
+(ETag, `max-age=60`) → `/cardapio/` no navegador. O HTML do build é a base: com a API fora do ar, sem CORS, com resposta fora do formato
+ou com menos da metade dos itens da página, **nada muda** (nunca cardápio vazio). Item **novo** só aparece no próximo build (a linha dele —
+foto, ícone, lugar — vem do build); item que saiu fica oculto; item indisponível na loja fica esmaecido com “Indisponível no momento”.
+Quando algo muda ao vivo, o botão “Abrir o PDF” some da página (o PDF era o do catálogo do build). Endereço da API:
+`PUBLIC_CARDAPIO_API_URL` (padrão `https://api.ambarbrunch.com/cardapio`). Testes: `tests/e2e/cardapio-ao-vivo.spec.ts` (com
+`CARDAPIO_VIVO` = resposta real do backend local, gerada por `AMBAR_E2E_CARDAPIO_SAIDA` em `tests/test_cardapio_comercial.py`).
+
+`npm run cardapio:conferir` lê o HTML do build (sem JS): entre uma mudança de preço e o próximo deploy ele aponta a diferença, que é
+esperada — a página já mostra o preço novo no navegador.
+
 ## Travas
 
 - API fora do ar ou fora do contrato: o build falha e a Vercel mantém a versão no ar. O público não é afetado.
-- Catálogo diferente do que gerou o PDF: o build falha com a mensagem `Rode npm run cardapio:pdf`. Site e PDF nunca saem com preços diferentes.
-  Isso vale para qualquer deploy: se o catálogo mudou, nenhum outro ajuste do site publica antes do PDF novo.
+- Catálogo diferente do que gerou o PDF: **desde 8/12/2026 o build não falha mais** (preço mudou na Eyemobile não pode travar o site).
+  O controle continua: o build avisa (`[cardápio] O catálogo … não é o do PDF publicado`) e a página sai **sem o botão do PDF** até
+  `npm run cardapio:pdf` ou `cardapio:assinar`. Site e PDF nunca mostram preços diferentes lado a lado.
 - Categoria nova, sem lugar em `src/data/cardapio.ts` ou em `PAGINAS` de `scripts/cardapio-pdf.mjs`: build e PDF falham dizendo qual falta.
 - Produto removido do catálogo que ainda tem foto ou está numa dupla do Café + Roll: o build falha dizendo qual.
 

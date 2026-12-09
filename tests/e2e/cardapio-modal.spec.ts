@@ -102,7 +102,7 @@ test('o foco fica preso no modal enquanto ele está aberto', async ({ page }) =>
 
 test('clicar no fundo fecha; clicar dentro da caixa não fecha', async ({ page }) => {
   await page.goto('/cardapio/');
-  await linha(page, 'sucos.retinol').getByRole('button').click();
+  await linha(page, 'sucos.morango').getByRole('button').click();
   await expect(modal(page)).toBeVisible();
   await modal(page).locator('.produto-modal__preco').click();
   await expect(modal(page)).toBeVisible();
@@ -117,7 +117,7 @@ test('clicar no fundo fecha; clicar dentro da caixa não fecha', async ({ page }
 
 test('o modal fica acima da barra fixa e da doca, e a página não rola por baixo', async ({ page, hasTouch, browserName }) => {
   await page.goto('/cardapio/');
-  const l = linha(page, 'cafes.macchiato');
+  const l = linha(page, 'cafes.cafe_expresso');
   await l.scrollIntoViewIfNeeded();
   await l.getByRole('button').click();
   await expect(modal(page)).toBeVisible();
@@ -154,7 +154,7 @@ test('o modal fica acima da barra fixa e da doca, e a página não rola por baix
 
 test('fechar devolve a lista exatamente ao ponto em que estava e a categoria marcada segue a mesma', async ({ page }) => {
   await page.goto('/cardapio/');
-  const l = linha(page, 'cafes.macchiato');
+  const l = linha(page, 'cafes.cafe_expresso');
   await l.scrollIntoViewIfNeeded();
   await page.waitForTimeout(200);
   const antes = await scrollY(page);
@@ -362,7 +362,7 @@ test('gestos acidentais: toque duplo não fecha, arrastar do texto para o fundo 
 
 test('fechar e abrir outro produto em sequência nunca mostra a imagem errada', async ({ page }) => {
   await page.goto('/cardapio/');
-  const ids = ['croissants.caprese', 'bowls.atum', 'cafes.macchiato', 'sucos.green', 'cheesecakes.morango', 'cafes_gelados.iced_latte'];
+  const ids = ['croissants.caprese', 'bowls.atum', 'cafes.cafe_expresso', 'sucos.green', 'cheesecakes.morango', 'cafes_gelados.iced_latte'];
   for (let volta = 0; volta < 2; volta++) {
     for (const id of ids) {
       // fecha e pede o próximo na mesma tarefa: o evento close chega depois

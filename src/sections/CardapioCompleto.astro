@@ -1,15 +1,18 @@
 ---
 // Cardápio completo (/cardapio/): navegação fixa por categoria e, em cada uma, os produtos com imagem ou a apresentação neutra. Tocar na linha do
 // produto abre o modal com a imagem ampliada (scripts/cardapio-modal.js). Sem JS, a navegação são âncoras comuns; o script só marca a categoria da vez
-// e leva a etiqueta dela para dentro da faixa (scripts/cardapio-nav.js).
+// e leva a etiqueta dela para dentro da faixa (scripts/cardapio-nav.js). 08/12/2026: no navegador, preço, nome, descrição e disponibilidade
+// são atualizados pela API pública (scripts/cardapio-ao-vivo.js), sem deploy; o HTML do build é a base e a última versão boa.
 import Foto from '../components/Foto.astro';
 import IconeCardapio from '../components/IconeCardapio.astro';
 import type { Cardapio, CategoriaVista, GrupoVista } from '../data/cardapio';
 import { secoes } from '../data/secoes';
 import { imagem } from '../lib/media';
+import { API_CARDAPIO } from '../lib/cardapio/endereco';
 
-interface Props { cardapio: Cardapio }
-const { cardapio } = Astro.props;
+interface Props { cardapio: Cardapio; /** o PDF publicado é deste catálogo (lib/cardapio/catalogo.ts → pdfConfere) */ pdfAtual: boolean }
+const { cardapio, pdfAtual } = Astro.props;
+const FONTE = import.meta.env.PUBLIC_CARDAPIO_API_URL || API_CARDAPIO;
 // O arquivo do site é o padrão. Com PUBLIC_CARDAPIO_PDF_URL (ex.: https://api.ambarbrunch.com/cardapio/pdf), o botão abre o PDF
 // vigente trocado no painel em Configurações, sem deploy. O endereço antigo (/cardapio/cardapio-ambar.pdf) continua no ar.
 const PDF = import.meta.env.PUBLIC_CARDAPIO_PDF_URL || '/cardapio/cardapio-ambar.pdf';
@@ -22,7 +25,7 @@ const temAdicionais = cardapio.adicionaisBebidas.length > 0;
 const MINIATURAS_IMEDIATAS = 5;
 const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapio.comer[0] && n < MINIATURAS_IMEDIATAS;
 ---
-<main class="carta">
+<main class="carta" data-fonte={FONTE}>
   <header class="carta__topo">
     <h1>Cardápio</h1>
     <p class="carta__sub">{secoes.mesa.sub}</p>
@@ -98,7 +101,7 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
   ))}
 
   <footer class="carta__fim">
-    <a class="btn btn--wine" href={PDF} target="_blank" rel="noopener">Abrir o PDF</a>
+    {pdfAtual && <a class="btn btn--wine" href={PDF} target="_blank" rel="noopener" data-carta-pdf>Abrir o PDF</a>}
     <a class="btn btn--butter" href="/reservar/" data-origem="cardapio">Reservar mesa <span aria-hidden="true">→</span></a>
   </footer>
 
@@ -118,8 +121,10 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
 <script>
   import { initCartaNav } from '../scripts/cardapio-nav.js';
   import { initProdutoModal } from '../scripts/cardapio-modal.js';
+  import { initCardapioAoVivo } from '../scripts/cardapio-ao-vivo.js';
   const nav = document.querySelector<HTMLElement>('[data-carta-nav]');
   if (nav) initCartaNav(nav);
   const carta = document.querySelector<HTMLElement>('.carta');
   if (carta) initProdutoModal(carta);
+  initCardapioAoVivo(carta);
 </script>

@@ -17,6 +17,8 @@ interface ImportMetaEnv {
   /** Endereço do PDF do cardápio no botão "Abrir o PDF" de /cardapio/. Vazio: o arquivo do site. Com
    *  https://api.ambarbrunch.com/cardapio/pdf, vale o PDF trocado no painel (Configurações), sem deploy. */
   readonly PUBLIC_CARDAPIO_PDF_URL?: string;
+  /** API pública do catálogo para a atualização ao vivo de /cardapio/ (padrão: https://api.ambarbrunch.com/cardapio). */
+  readonly PUBLIC_CARDAPIO_API_URL?: string;
   /** URL base da API do quiosque de ponto (/ponto). Vazia: usa PUBLIC_RESERVAS_API_URL. */
   readonly PUBLIC_PONTO_API_URL?: string;
   /** ID de medição do GA4 (G-XXXXXXXXXX). Público por natureza; só liga com a seção de medição da política aprovada
