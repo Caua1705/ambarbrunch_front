@@ -103,7 +103,7 @@ export const financeiro = {
   /** Despesa lançada na unidade errada (§5.6). 409: despesa_de_compra, despesa_conciliada, apuracao_fechada. */
   mudarUnidadeDespesa: (id: string, m: { unidade: string; versao: number; motivo: string }) => pedir<DespesaSaida>(`financeiro/despesas/${id}/unidade`, { metodo: 'POST', corpo: m }),
   enviarParaCompras: (id: string) => pedir<{ compra_id: string; compra_nova: boolean }>(`financeiro/comprovantes/${id}/enviar-para-compras`, { metodo: 'POST' }),
-  contas: (q: { situacao?: string; de?: string; ate?: string; limite?: number; so_contas?: boolean }) => pedir<ListaContas>('financeiro/contas-a-pagar', { query: { limite: 200, ...q } }),
+  contas: (q: { situacao?: string; de?: string; ate?: string; limite?: number; so_contas?: boolean; busca?: string; incluir_canceladas?: boolean }) => pedir<ListaContas>('financeiro/contas-a-pagar', { query: { limite: 200, ...q } }),
   // Conciliação de contas a pagar (0038): sugestões nunca dão baixa; conciliar/recusar/desfazer são de uma pessoa.
   sugestoesConciliacao: async () => lista<SugestaoConciliacao>((await pedir<{ itens: SugestaoConciliacao[] }>('financeiro/conciliacao-contas/sugestoes'))?.itens),
   conciliacoesRecentes: async () => lista<ConciliacaoRecente>((await pedir<{ itens: ConciliacaoRecente[] }>('financeiro/conciliacao-contas/recentes'))?.itens),
@@ -280,6 +280,9 @@ export const financeiro = {
   aReceber: () => pedir<ValoresAReceber>('financeiro/a-receber'),
   revisaoRepasses: () => pedir<RevisaoRepasses>('financeiro/revisao-repasses'),
   produtosRapidex: (de: string, ate: string) => pedir<ProdutosRapidex>('financeiro/relatorios/produtos-rapidex', { query: { de, ate } }),
+  /** 0056: liga (ou desfaz, com null) o produto do Rapidex ao produto interno. */
+  vincularProdutoRapidex: (chave: string, nome: string, eye_product_id: string | null) =>
+    pedir<{ chave: string; produto_interno: ProdutosRapidex['produtos'][number]['produto_interno'] }>('financeiro/relatorios/produtos-rapidex/vinculo', { metodo: 'PUT', corpo: { chave, nome, eye_product_id } }),
   alterarRapidex: (versao: number, r: { rapidex_titular?: EmpresaPagadora | null; rapidex_conta_id?: string | null }) =>
     pedir<ConfiguracaoFinanceira>('financeiro/configuracao', { metodo: 'PUT', corpo: { versao, ...r } }),
   cancelarAcerto: (id: string, motivo: string) => pedir<MovimentoAcerto>(`financeiro/acertos/movimentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),

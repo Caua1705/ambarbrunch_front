@@ -13,6 +13,10 @@
 // soma no "Total a pagar" como as outras (18/11, dono: sem "valor previsto" na linha nem "Dos quais previstos" no
 // topo) e só vira despesa paga quando alguém paga informando o valor real.
 // Nunca aparece como paga nem entra em Movimentações → Despesas (que só lista pagamentos).
+// 0056: UMA tabela (sem Pendentes/Pagas), com a situação de cada linha — A pagar, Parcialmente paga, Paga, Vencida e
+// Cancelada (fica no histórico, apagada, sem somar). O período é o MESMO filtro de Movimentações (Periodo.tsx) aplicado
+// ao VENCIMENTO; a busca (descrição ou fornecedor) vai ao servidor. Topo: Quantidade de contas, Total do período, Total
+// pago e Total a pagar — conta parcialmente paga conta uma vez (pago numa coluna, saldo na outra).
 // Rotas: GET /contas-a-pagar, POST /parcelas/{id}/pagamentos, POST /despesas, GET/POST/PATCH /recorrencias,
 // /conciliacao-contas/* e /parcelas/{id}/conciliar.
 import { useEffect, useState } from 'preact/hooks';
@@ -20,20 +24,11 @@ import { Banknote, Search, Plus, Pencil, Link2, Undo2 } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
 import { useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
-import { moeda, dataCurta, hojeISO, inicioMes, fimMes, somarMeses } from '../../lib/formato';
-
-/** Período pelo VENCIMENTO da parcela. Padrão: todo o período (nada vencido fica escondido). */
-type PeriodoContas = 'todo' | 'mes' | 'anterior' | 'proximo';
-function periodoContas(p: PeriodoContas): { de?: string; ate?: string } {
-  const mes = inicioMes(hojeISO());
-  if (p === 'mes') return { de: mes, ate: fimMes(mes) };
-  if (p === 'anterior') { const a = somarMeses(mes, -1); return { de: a, ate: fimMes(a) }; }
-  if (p === 'proximo') { const a = somarMeses(mes, 1); return { de: a, ate: fimMes(a) }; }
-  return {};
-}
+import { moeda, dataCurta } from '../../lib/formato';
+import { FiltroPeriodo, filtroPeriodo, type Periodo } from './Periodo';
 import { gravarParams } from '../../lib/rotas';
 import { Suspenso } from '../../ui/camadas';
-import { Botao, Cartao, Etiqueta, Segmentado, Situacao } from '../../ui/base';
+import { Botao, Cartao, Etiqueta, Situacao } from '../../ui/base';
 import { Dados, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import type { ContaPagar, ListaContas } from '../../lib/tipos/financeiro';
@@ -44,30 +39,30 @@ import { NovaDespesa, EditarDespesa } from './NovaDespesa';
 import { SugestoesConciliacao, BuscarPagamento, DesfazerConciliacao } from './ConciliacaoContas';
 
 type TipoNova = 'avulsa' | 'parcelada' | 'recorrente';
-type Modo = 'pendentes' | 'pagas';
 export const TIPO_CONTA: Record<string, string> = { avulsa: 'Avulsa', recorrente: 'Recorrente', parcelada: 'Parcelada' };
 
 /** Aba Contas a pagar: busca, "+ Conta a pagar" (avulsa, parcelada ou recorrente) e a lista. */
 export function ContasAPagar({ contexto, abrirDespesa }: { contexto: ContextoPainel; abrirDespesa: (id: string) => void }) {
   const [busca, setBusca] = useState('');
-  const [periodo, setPeriodo] = useState<PeriodoContas>('todo');
+  const [buscaAtiva, setBuscaAtiva] = useState('');
+  // Padrão: todo o período (nada vencido fica escondido).
+  const [periodo, setPeriodo] = useState<Periodo>('todo');
+  const [de, setDe] = useState('');
+  const [ate, setAte] = useState('');
   const [nova, setNova] = useState<TipoNova | null>(null);
-  const [modo, setModo] = useState<Modo>('pendentes');
+  useEffect(() => {
+    const t = setTimeout(() => setBuscaAtiva(busca.trim()), 300);
+    return () => clearTimeout(t);
+  }, [busca]);
   const lancar = temPermissao(contexto.usuario, 'financeiro.lancar');
   return (
     <>
       <div class="barra-ferramentas">
-        <Segmentado<Modo> rotulo="Contas pendentes ou pagas" valor={modo} aoMudar={setModo} opcoes={[{ valor: 'pendentes', rotulo: 'Pendentes' }, { valor: 'pagas', rotulo: 'Pagas' }]} />
         <div class="entrada-grupo barra-ferramentas__busca">
           <Search aria-hidden="true" />
           <input class="entrada" type="search" placeholder="Buscar conta ou fornecedor" aria-label="Buscar conta a pagar" maxLength={80} value={busca} onInput={(e) => setBusca(e.currentTarget.value)} />
         </div>
-        <select class="selecao selecao--auto" aria-label="Período do vencimento" value={periodo} onChange={(e) => setPeriodo(e.currentTarget.value as PeriodoContas)}>
-          <option value="todo">Todo o período</option>
-          <option value="mes">Este mês</option>
-          <option value="anterior">Mês passado</option>
-          <option value="proximo">Próximo mês</option>
-        </select>
+        <FiltroPeriodo rotulo="Período do vencimento" valor={periodo} aoMudar={setPeriodo} de={de} ate={ate} setDe={setDe} setAte={setAte} />
         {lancar && (
           <div class="barra-ferramentas__acoes">
             <Suspenso rotulo="Tipo da conta a pagar" gatilho={(g) => <Botao tamanho="p" variante="primario" icone={<Plus aria-hidden="true" />} {...g}>Conta a pagar</Botao>}>
@@ -82,8 +77,8 @@ export function ContasAPagar({ contexto, abrirDespesa }: { contexto: ContextoPai
           </div>
         )}
       </div>
-      {lancar && modo === 'pendentes' && <SugestoesConciliacao />}
-      <ListaContasPagar contexto={contexto} busca={busca} periodo={periodo} modo={modo} abrirDespesa={abrirDespesa} />
+      {lancar && <SugestoesConciliacao />}
+      <ListaContasPagar contexto={contexto} busca={buscaAtiva} filtro={filtroPeriodo(periodo, de, ate)} abrirDespesa={abrirDespesa} />
       <NovaDespesa aberta={nova === 'avulsa' || nova === 'parcelada'} situacaoInicial={nova === 'parcelada' ? 'parcelada' : 'a_pagar'} aoFechar={() => setNova(null)} aoCriar={abrirDespesa} />
       <EditarRecorrencia alvo={nova === 'recorrente' ? 'nova' : null} aoFechar={() => setNova(null)} />
     </>
@@ -91,7 +86,7 @@ export function ContasAPagar({ contexto, abrirDespesa }: { contexto: ContextoPai
 }
 
 
-function ListaContasPagar({ contexto, busca, periodo, modo, abrirDespesa }: { contexto: ContextoPainel; busca: string; periodo: PeriodoContas; modo: Modo; abrirDespesa: (id: string) => void }) {
+function ListaContasPagar({ contexto, busca, filtro, abrirDespesa }: { contexto: ContextoPainel; busca: string; filtro: { de?: string; ate?: string }; abrirDespesa: (id: string) => void }) {
   const lancar = temPermissao(contexto.usuario, 'financeiro.lancar');
   const [pagar, setPagar] = useState<ContaParaPagar | null>(null);
   const [editar, setEditar] = useState<string | null>(null);
@@ -100,17 +95,17 @@ function ListaContasPagar({ contexto, busca, periodo, modo, abrirDespesa }: { co
   const nome = useNomeCategoria();
   // Endereços antigos (?situacao=): os filtros saíram.
   useEffect(() => gravarParams({ situacao: null }), []);
-  useEffect(() => { setBuscar(null); setDesfazer(null); }, [modo]);
 
-  // Pendentes: o que falta pagar (em aberto e vencidas). Pagas: só o que foi conta a pagar (as despesas avulsas que já
-  // nasceram pagas ficam em Movimentações → Despesas).
-  const pagas = modo === 'pagas';
-  const q = pagas ? { situacao: 'pagas', so_contas: true, ...periodoContas(periodo) } : { situacao: 'abertas', ...periodoContas(periodo) };
+  // Todas as contas a pagar do período (abertas, pagas e canceladas). Só o que foi conta a pagar: as despesas avulsas
+  // que já nasceram pagas ficam em Movimentações → Despesas.
+  const q = { situacao: 'todas', so_contas: true, incluir_canceladas: true, busca: busca || undefined, ...filtro };
   const lista = useConsulta(`financeiro/contas:${JSON.stringify(q)}`, () => financeiro.contas(q));
-  const vencida = (c: ContaPagar) => c.situacao === 'aberta' && c.situacao_painel === 'vencida';
-  const parcial = (c: ContaPagar) => c.situacao === 'aberta' && Number(c.valor_pago) > 0;
-  const rotuloSituacao = (c: ContaPagar) => (c.situacao === 'paga' ? 'Paga' : vencida(c) ? (parcial(c) ? 'Parcial · vencida' : 'Vencida') : parcial(c) ? 'Parcialmente paga' : 'A pagar');
-  const tomSituacao = (c: ContaPagar) => (c.situacao === 'paga' ? 'ok' : vencida(c) ? 'perigo' : parcial(c) ? 'atencao' : 'neutro');
+  const cancelada = (c: ContaPagar) => c.situacao_painel === 'cancelada';
+  const aberta = (c: ContaPagar) => c.situacao === 'aberta' && !cancelada(c);
+  const vencida = (c: ContaPagar) => aberta(c) && c.situacao_painel === 'vencida';
+  const parcial = (c: ContaPagar) => aberta(c) && Number(c.valor_pago) > 0;
+  const rotuloSituacao = (c: ContaPagar) => (cancelada(c) ? 'Cancelada' : c.situacao === 'paga' ? 'Paga' : vencida(c) ? (parcial(c) ? 'Parcial · vencida' : 'Vencida') : parcial(c) ? 'Parcialmente paga' : 'A pagar');
+  const tomSituacao = (c: ContaPagar) => (cancelada(c) ? 'apagado' : c.situacao === 'paga' ? 'ok' : vencida(c) ? 'perigo' : parcial(c) ? 'atencao' : 'neutro');
 
   const colunas: Coluna<ContaPagar>[] = [
     { id: 'vencimento', titulo: 'Vencimento', prioridade: 'media', ordenar: (c) => c.vencimento, largura: '108px', celula: (c) => <span class="num" style={{ whiteSpace: 'nowrap' }}>{dataCurta(c.vencimento)}</span> },
@@ -128,9 +123,10 @@ function ListaContasPagar({ contexto, busca, periodo, modo, abrirDespesa }: { co
     },
     {
       // O que falta pagar desta conta (parcial: o saldo). Paga: o que foi pago.
-      id: 'valor', titulo: 'Valor', numero: true, ordenar: (c) => Number(pagas ? c.valor_pago : c.saldo),
-      celula: (c) => (c.situacao === 'paga' ? <span class="num forte" style={{ whiteSpace: 'nowrap' }}>{moeda(c.valor_pago)}</span>
-        : <><span class="num forte" style={{ whiteSpace: 'nowrap' }}>{moeda(c.saldo)}</span>{parcial(c) && <span class="sub">de {moeda(c.valor)}</span>}</>),
+      // Aberta: o que falta (parcial: o saldo, "de" o valor). Paga: o que foi pago. Cancelada: o valor, apagado.
+      id: 'valor', titulo: 'Valor', numero: true, ordenar: (c) => Number(aberta(c) ? c.saldo : c.situacao === 'paga' ? c.valor_pago : c.valor),
+      celula: (c) => (!aberta(c) ? <span class="num forte" style={{ whiteSpace: 'nowrap' }}>{moeda(c.situacao === 'paga' && !cancelada(c) ? c.valor_pago : c.valor)}</span>
+        : <><span class="num forte" style={{ whiteSpace: 'nowrap' }}>{moeda(c.saldo)}</span>{parcial(c) && <span class="sub">de {moeda(c.valor)} · pago {moeda(c.valor_pago)}</span>}</>),
     },
     {
       id: 'situacao', titulo: 'Situação', prioridade: 'media',
@@ -146,7 +142,7 @@ function ListaContasPagar({ contexto, busca, periodo, modo, abrirDespesa }: { co
       celula: (c) => (!lancar ? null : (
         <span class="linha" style={{ gap: '4px', justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
           {c.conciliacao_id && <Botao tamanho="p" variante="fantasma" so_icone aria-label={`Desfazer conciliação de ${c.descricao}`} title="Desfazer conciliação" icone={<Undo2 aria-hidden="true" />} onClick={() => { setBuscar(null); setDesfazer(c); }} />}
-          {c.situacao !== 'paga' && (
+          {aberta(c) && (
             <>
               <Botao tamanho="p" variante="fantasma" so_icone aria-label={`Editar ${c.descricao}`} icone={<Pencil aria-hidden="true" />} onClick={() => setEditar(c.despesa_id)} />
               <Botao tamanho="p" variante="fantasma" so_icone aria-label={`Buscar pagamento de ${c.descricao}`} title="Buscar pagamento já registrado" icone={<Link2 aria-hidden="true" />} onClick={() => { setDesfazer(null); setBuscar(c.parcela_id); }} />
@@ -168,40 +164,30 @@ function ListaContasPagar({ contexto, busca, periodo, modo, abrirDespesa }: { co
       {(
         <Cartao justo>
           <Dados consulta={lista} recurso="As contas a pagar" esqueleto={<EsqueletoTabela />}>
-            {(r: ListaContas) => {
-              const termo = busca.trim().toLocaleLowerCase('pt-BR');
-              const todas = pagas ? r.itens.filter((c) => c.situacao === 'paga') : r.itens.filter((c) => c.situacao !== 'paga');
-              const linhas = termo ? todas.filter((c) => `${c.descricao} ${c.fornecedor ?? ''}`.toLocaleLowerCase('pt-BR').includes(termo)) : todas;
-              const soma = (f: (c: ContaPagar) => string) => (linhas.reduce((s, c) => s + Math.round(Number(f(c)) * 100), 0) / 100).toFixed(2);
-              return (
-                <>
-                  {r.itens.length > 0 && (
-                    // Acompanha período e busca. Sem busca: totais do servidor (todas as contas do período); com
-                    // busca: soma das linhas encontradas. "A pagar" = saldo (já desconta pagamentos parciais).
-                    <div class="fin-totais">
-                      <div><span>{pagas ? 'Contas pagas' : 'Contas pendentes'}</span><strong class="num">{termo ? linhas.length : r.total}</strong></div>
-                      {pagas
-                        ? <div><span>Total pago</span><strong class="num">{moeda(soma((c) => c.valor_pago))}</strong></div>
-                        : <div><span>Total a pagar</span><strong class="num">{moeda(termo ? soma((c) => c.saldo) : r.totais.saldo)}</strong></div>}
-                    </div>
-                  )}
-                  <Tabela
-                    rotulo="Contas a pagar"
-                    colunas={colunas}
-                    linhas={linhas}
-                    chave={(c) => c.parcela_id}
-                    aoAbrir={(c) => abrirDespesa(c.despesa_id)}
-                    destaque={(c) => c.situacao === 'aberta' && (c.situacao_painel === 'vencida' || c.situacao_painel === 'vence_hoje')}
-                    vazio={termo
-                      ? <Vazio compacto titulo="Nenhuma conta com essa busca">Procure pela descrição ou pelo fornecedor.</Vazio>
-                      : pagas
-                        ? <Vazio compacto titulo="Nenhuma conta paga no período">As contas pagas (pelo botão Pagar ou conciliadas) aparecem aqui.</Vazio>
-                        : <Vazio compacto titulo="Nenhuma conta a pagar">Contas novas entram por “+ Conta a pagar”, pelas compras ou pelas recorrentes.</Vazio>}
-                  />
-                  {r.total > r.itens.length && <p class="fraco" style={{ padding: '10px 20px' }}>Mostrando {r.itens.length} de {r.total} {pagas ? 'pagas' : 'em aberto'}.</p>}
-                </>
-              );
-            }}
+            {(r: ListaContas) => (
+              <>
+                {/* Totais do servidor: período + busca, sem as canceladas; parcial conta uma vez. */}
+                <div class="fin-totais">
+                  <div><span>Quantidade de contas</span><strong class="num">{r.totais.quantidade ?? r.total}</strong></div>
+                  <div><span>Total do período</span><strong class="num">{moeda(r.totais.valor)}</strong></div>
+                  <div><span>Total pago</span><strong class="num">{moeda(r.totais.valor_pago ?? '0')}</strong></div>
+                  <div><span>Total a pagar</span><strong class="num">{moeda(r.totais.saldo)}</strong></div>
+                </div>
+                <Tabela
+                  rotulo="Contas a pagar"
+                  colunas={colunas}
+                  linhas={r.itens}
+                  chave={(c) => c.parcela_id}
+                  aoAbrir={(c) => abrirDespesa(c.despesa_id)}
+                  destaque={(c) => aberta(c) && (c.situacao_painel === 'vencida' || c.situacao_painel === 'vence_hoje')}
+                  apagada={cancelada}
+                  vazio={busca
+                    ? <Vazio compacto titulo="Nenhuma conta com essa busca">Procure pela descrição ou pelo fornecedor.</Vazio>
+                    : <Vazio compacto titulo="Nenhuma conta no período">Contas novas entram por “+ Conta a pagar”, pelas compras ou pelas recorrentes.</Vazio>}
+                />
+                {r.total > r.itens.length && <p class="fraco" style={{ padding: '10px 20px' }}>Mostrando {r.itens.length} de {r.total}: use a busca ou o período.</p>}
+              </>
+            )}
           </Dados>
         </Cartao>
       )}

@@ -62,14 +62,16 @@ test('Receitas: a receita a receber aparece marcada e o topo separa recebido de 
   await expect(receitas(page).getByRole('row', { name: /Evento a receber — teste/ })).toContainText('a receber');
   await expect(page.locator('.fin-totais')).toContainText('Total a receber');
   await expect(page.locator('.fin-totais')).toContainText('800,00');
-  // 0055: filtro Todas · Recebidas · A receber, na mesma tabela.
-  const filtro = page.getByRole('group', { name: 'Situação das receitas' });
+  // 0055/0056: Todas as situações · Recebidas · A receber, numa lista discreta ao lado do período.
+  const filtro = page.getByLabel('Situação das receitas');
+  await expect(filtro).toHaveValue('');
+  await expect(filtro.locator('option')).toHaveText(['Todas as situações', 'Recebidas', 'A receber']);
   const pedidoAReceber = page.waitForRequest((r) => /financeiro\/lancamentos\?/.test(r.url()) && new URL(r.url()).searchParams.get('situacao_receita') === 'a_receber');
-  await filtro.getByRole('button', { name: 'A receber' }).click();
+  await filtro.selectOption('a_receber');
   await pedidoAReceber;
   await expect(receitas(page).getByRole('row', { name: /Evento a receber — teste/ })).toBeVisible();
   await expect(receitas(page).getByRole('row', { name: /Vendas PDV/ })).toHaveCount(0);
-  await filtro.getByRole('button', { name: 'Recebidas' }).click();
+  await filtro.selectOption('recebidas');
   await expect(receitas(page).getByRole('row', { name: /Evento a receber — teste/ })).toHaveCount(0);
 });
 
@@ -98,10 +100,13 @@ test('Extrato: saída de R$ 574,96 quita a conta de R$ 500,00 só marcando os R$
   await expect(page.getByText(/Conta quitada: R\$\s?500,00 da conta \+ R\$\s?74,96 de juros\/encargos/)).toBeVisible();
   await expect(gaveta).toHaveCount(0);
 
-  // A conta sai de Contas a pagar e Despesas mostra UM pagamento de 574,96 com os encargos.
+  // Em Contas a pagar a conta fica Paga (0056: a mesma tabela, sem botão Pagar) e Despesas mostra UM pagamento de
+  // 574,96 com os encargos.
   await page.goto(`${DEMO}/admin/financeiro?aba=contas`);
   await page.getByLabel('Buscar conta a pagar').fill('Aluguel de Máquina de Café (extrato)');
-  await expect(page.getByText('Nenhuma conta com essa busca')).toBeVisible();
+  const conta = page.getByRole('table', { name: 'Contas a pagar' }).getByRole('row', { name: /Aluguel de Máquina de Café \(extrato\)/ });
+  await expect(conta).toContainText('Paga');
+  await expect(conta.getByRole('button', { name: 'Pagar', exact: true })).toHaveCount(0);
   await page.goto(`${DEMO}/admin/financeiro`);
   await page.getByLabel('Buscar movimentação').fill('Aluguel de Máquina de Café (extrato)');
   const linha = despesas(page).getByRole('row', { name: /Aluguel de Máquina de Café \(extrato\)/ });

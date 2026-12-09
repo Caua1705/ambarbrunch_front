@@ -154,6 +154,8 @@ function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaP
   const qa = { de: r.de ?? undefined, ate: r.ate ?? undefined };
   const todosAportes = useConsulta(empresa ? `financeiro/aportes?${JSON.stringify(qa)}` : null, () => financeiro.aportes(qa));
   const despesas = empresa ? r.calculo.empresas[empresa].itens : [];
+  // 0056: por padrão só o que mexe no valor a receber; "Mostrar todos os pagamentos" traz também os de R$ 0,00.
+  const [todos, setTodos] = useState(false);
   const linhas = useMemo<Linha[]>(() => {
     if (!empresa) return [];
     const l: Linha[] = despesas.map((i): Linha => {
@@ -163,7 +165,7 @@ function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaP
         pagador: <Pagador i={i} />, responsavel: RESPONSAVEL[i.responsavel] ?? i.responsavel, pct: pct(i.percentual_ressarcimento),
         receber: Number(aj ?? i.valor_a_receber), riscado: aj ? Number(i.valor_a_receber) : undefined, pendencia: !!i.pendencia, despesa_id: i.despesa_id,
       };
-    }).filter((x) => centavos(x.receber) !== 0 || (x.riscado !== undefined && centavos(x.riscado) !== 0)); // R$ 0,00 a receber não mexe no repasse
+    }).filter((x) => todos || centavos(x.receber) !== 0 || (x.riscado !== undefined && centavos(x.riscado) !== 0)); // R$ 0,00 a receber não mexe no repasse
     for (const a of r.aportes ?? []) {
       if (a.origem_empresa !== empresa) continue;
       l.push({ chave: `a-${a.id}`, data: a.data, tipo: 'Aporte', descricao: a.descricao, valor: Number(a.valor), pagador: EMPRESA[empresa],
@@ -188,11 +190,11 @@ function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaP
     }
     // Ordem de data (sem data no fim).
     return l.sort((a, b) => (a.data ?? '9999').localeCompare(b.data ?? '9999'));
-  }, [empresa, r, ajustados, despesas]);
+  }, [empresa, r, ajustados, despesas, todos]);
   if (!empresa) return null;
   const total = linhas.reduce((t, x) => t + centavos(x.receber), 0) / 100;
   const pagas = despesas.reduce((t, i) => t + centavos(i.valor_original), 0) / 100;
-  const foraDaLista = despesas.length - linhas.filter((x) => x.tipo === 'Despesa').length;
+  const semValor = despesas.filter((i) => centavos(ajustados.get(i.pagamento_id) ?? i.valor_a_receber) === 0 && !(ajustados.has(i.pagamento_id) && centavos(i.valor_a_receber) !== 0)).length;
   const aportesFeitos = (todosAportes.dados as ListaAportes | null | undefined)?.itens.filter((a) => !a.cancelado_em && a.origem_empresa === empresa)
     ?? (r.aportes ?? []).filter((a) => a.origem_empresa === empresa);
   const aportado = aportesFeitos.reduce((t, a) => t + centavos(a.valor), 0) / 100;
@@ -205,6 +207,20 @@ function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaP
     <Gaveta aberta largura="larga" aoFechar={aoFechar} titulo={`Cálculo · ${EMPRESA[empresa]} a receber`}
       subtitulo={`${plural(linhas.length, 'lançamento', 'lançamentos')}${periodo}`}>
       {linhas.length === 0 && despesas.length === 0 && aportado === 0 ? <Vazio compacto titulo="Nada a receber no período" /> : (
+        <div class="fin-calculo-corpo">
+        {/* Totais (0056): bloco compacto e alinhado; desembolsado e a receber nunca se misturam. */}
+        <dl class="fin-calculo-totais">
+          <dt>Despesas pagas</dt><dd class="num">{moeda(pagas)}</dd>
+          <dt>Aportes realizados</dt><dd class="num">{moeda(aportado)}</dd>
+          <dt><strong>Total desembolsado</strong></dt><dd class="num"><strong>{moeda(pagas + aportado)}</strong></dd>
+          <dt><strong>Total a receber</strong></dt><dd class="num"><strong>{moeda(total)}</strong></dd>
+        </dl>
+        {semValor > 0 && (
+          <p class="fraco" style={{ margin: 0 }}>
+            {todos ? 'Mostrando todos os pagamentos. ' : `${plural(semValor, 'pagamento', 'pagamentos')} sem valor a receber fora da lista. `}
+            <button type="button" class="link" onClick={() => setTodos(!todos)}>{todos ? 'Mostrar só o que entra no valor' : 'Mostrar todos os pagamentos'}</button>
+          </p>
+        )}
         <div class="tabela-rolagem fin-calculo">
           <table class="tabela" aria-label={`Cálculo do que ${EMPRESA[empresa]} tem a receber`}>
             <thead>
@@ -232,25 +248,8 @@ function Calculo({ empresa, r, confirmar, aoFechar, abrir }: { empresa: EmpresaP
                 );
               })}
             </tbody>
-            <tfoot>
-              <tr>
-                <td /><td>Despesas pagas{foraDaLista > 0 && <span class="sub fraco">{plural(foraDaLista, 'pagamento', 'pagamentos')} sem valor a receber fora da lista</span>}</td><td />
-                <td class="num"><strong>{moeda(pagas)}</strong></td><td data-prioridade="media" /><td data-prioridade="media" /><td /><td /><td />
-              </tr>
-              <tr>
-                <td /><td>Aportes realizados</td><td />
-                <td class="num"><strong>{moeda(aportado)}</strong></td><td data-prioridade="media" /><td data-prioridade="media" /><td /><td /><td />
-              </tr>
-              <tr>
-                <td /><td><strong>Total desembolsado</strong></td><td />
-                <td class="num forte"><strong>{moeda(pagas + aportado)}</strong></td><td data-prioridade="media" /><td data-prioridade="media" /><td /><td /><td />
-              </tr>
-              <tr>
-                <td /><td><strong>Total a receber</strong></td><td /><td /><td data-prioridade="media" /><td data-prioridade="media" /><td />
-                <td class="num forte"><strong>{moeda(total)}</strong></td><td />
-              </tr>
-            </tfoot>
           </table>
+        </div>
         </div>
       )}
     </Gaveta>

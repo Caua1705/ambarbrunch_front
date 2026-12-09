@@ -93,6 +93,7 @@ export const SITUACAO_CONTA: Record<SituacaoConta, { rotulo: string; tom: Tom; d
   parcial: { rotulo: 'Parcialmente paga', tom: 'info' },
   a_vencer: { rotulo: 'A pagar', tom: 'neutro' },
   paga: { rotulo: 'Paga', tom: 'ok' },
+  cancelada: { rotulo: 'Cancelada', tom: 'apagado' },
 };
 
 export const ESTADO_CONCILIACAO: Record<EstadoConciliacao, { rotulo: string; tom: Tom }> = {

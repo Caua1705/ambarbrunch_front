@@ -6,6 +6,9 @@
 // que é outro dinheiro. Empréstimo, aporte e transferência ficam registrados, mas fora do faturamento.
 // 0055 (08/12/2026): recebimento em partes (sinal + restante de um evento) na própria receita — uma receita só, com o
 // saldo e o histórico dos recebimentos (POST …/recebimentos, cancelar com motivo). A competência continua a do evento.
+// 0056: vencimento do que falta receber (a receita entra no período do vencimento). Sinal lançado como se fosse a receita
+// inteira (ex.: 292,50 de um evento de 585,00): corrigir o valor para o total com "manter o recebido" guarda o sinal
+// como recebimento e deixa o restante a receber — na MESMA receita, sem lançar outra.
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Check, Info, AlertTriangle } from 'lucide-preact';
 import { financeiro } from '../../lib/api/financeiro';
@@ -29,6 +32,8 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
   const [operacao, setOperacao] = useState<'' | 'ambar' | 'roll' | 'ambarxroll'>('');
   const [recebida, setRecebida] = useState<'sim' | 'nao'>('sim');
   const [recebidoEm, setRecebidoEm] = useState(hojeISO());
+  const [vencimento, setVencimento] = useState('');
+  const [manter, setManter] = useState(true);
   const [forma, setForma] = useState('');
   const [origem, setOrigem] = useState('');
   const [observacao, setObservacao] = useState('');
@@ -53,6 +58,8 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
     setOperacao(r?.operacao ?? '');
     setRecebida(r && !r.recebido_em ? 'nao' : 'sim');
     setRecebidoEm(r?.recebido_em ?? r?.competencia ?? hojeISO());
+    setVencimento(r?.vencimento ?? '');
+    setManter(true);
     setForma(r?.forma_recebimento ?? '');
     setOrigem(r?.origem ?? '');
     setObservacao(r?.observacao ?? '');
@@ -66,6 +73,11 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
   const cat = opcoes.dados?.categorias.find((c) => c.codigo === categoria);
   const vivos = (atual?.recebimentos ?? []).filter((x) => !x.cancelado_em);
   const duplicidade = !!erro?.codigo && DUPLICIDADE.includes(erro.codigo);
+  // Receita já recebida (inteira, sem parciais) cujo valor sobe: o recebido foi só uma parte (sinal)?
+  const novoValor = num(paraDecimal(valor) ?? '') ?? 0;
+  const sinal = !!editar && !!editar.recebido_em && !vivos.length && recebida === 'sim' && novoValor > (num(editar.valor) ?? 0);
+  const manterRecebido = sinal && manter;
+  const mostraVencimento = recebida === 'nao' || vivos.length > 0 || manterRecebido;
 
   async function enviar(e: Event) {
     e.preventDefault();
@@ -83,6 +95,7 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
       const campos = {
         descricao: descricao.trim(), valor: v!, competencia: competencia || null, categoria, operacao: operacao || null,
         recebido_em: recebida === 'sim' ? recebidoEm : null,
+        vencimento: mostraVencimento ? vencimento || null : null,
         forma_recebimento: forma || null, origem: origem.trim() || null, observacao: observacao.trim() || null,
         ciente_duplicidade: duplicidade && ciente,
       };
@@ -90,10 +103,11 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
         const { recebido_em, ...resto } = campos;
         await financeiro.alterarOutraReceita(editar.id, {
           ...resto, versao: atual?.versao ?? editar.versao ?? 1, motivo: motivo.trim(),
-          // Com recebimentos registrados a data é a deles: a correção não mexe nela.
-          ...(vivos.length ? {} : recebido_em ? { recebido_em } : { marcar_pendente: true }),
+          // Com recebimentos registrados a data é a deles: a correção não mexe nela. Mantendo o recebido, o backend
+          // guarda o que entrou como recebimento e o restante fica a receber.
+          ...(manterRecebido ? { manter_recebido: true } : vivos.length ? {} : recebido_em ? { recebido_em } : { marcar_pendente: true }),
         });
-        avisar('Receita corrigida.', 'ok');
+        avisar(manterRecebido ? `Receita corrigida: ${moeda(editar.valor)} recebidos, ${moeda((novoValor - (num(editar.valor) ?? 0)).toFixed(2))} a receber.` : 'Receita corrigida.', 'ok');
       } else {
         await financeiro.criarOutraReceita(campos, chave.current);
         avisar(recebida === 'sim' ? 'Receita lançada.' : 'Receita lançada como a receber.', 'ok');
@@ -168,6 +182,12 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
             )}
           </Campo>
         </div>
+        {sinal && (
+          <label class="marcar">
+            <input type="checkbox" checked={manter} onChange={(e) => setManter(e.currentTarget.checked)} />
+            <span>Os {moeda(editar!.valor)} já recebidos foram só uma parte <span class="fraco">(sinal): mantém o recebido em {dataCurta(editar!.recebido_em!)} e deixa {moeda((novoValor - (num(editar!.valor) ?? 0)).toFixed(2))} a receber, na mesma receita.</span></span>
+          </label>
+        )}
         {vivos.length ? (
           <p class="suave pequeno" style={{ margin: 0 }}>Recebimento em partes: registre ou desfaça em “Recebimentos”, abaixo.</p>
         ) : (
@@ -180,8 +200,13 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
         )}
         <div class="grade-campos">
           {recebida === 'sim' && !vivos.length && (
-            <Campo rotulo="Recebida em" erro={erros.recebido_em}>
-              {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={recebidoEm} onChange={(e) => setRecebidoEm(e.currentTarget.value)} />}
+            <Campo rotulo={manterRecebido ? 'Recebido (parte) em' : 'Recebida em'} erro={erros.recebido_em}>
+              {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={recebidoEm} disabled={manterRecebido} onChange={(e) => setRecebidoEm(e.currentTarget.value)} />}
+            </Campo>
+          )}
+          {mostraVencimento && (
+            <Campo rotulo="Vencimento do restante" opcional erro={erros.vencimento} ajuda="Quando o que falta deve entrar. A receita aparece a receber nesse período.">
+              {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={vencimento} onChange={(e) => setVencimento(e.currentTarget.value)} />}
             </Campo>
           )}
           <Campo rotulo="Forma de recebimento" opcional erro={erros.forma_recebimento}>

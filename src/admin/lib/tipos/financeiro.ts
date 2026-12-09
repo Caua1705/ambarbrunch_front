@@ -110,7 +110,8 @@ export interface ListaLancamentos {
     pagamentos_conta_pessoal?: Dec; pagamentos_sem_pagador?: Dec };
 }
 
-export type SituacaoConta = 'paga' | 'vencida' | 'vence_hoje' | 'parcial' | 'a_vencer';
+/** 0056: `cancelada` só com `incluir_canceladas` (fica no histórico, não soma). */
+export type SituacaoConta = 'paga' | 'vencida' | 'vence_hoje' | 'parcial' | 'a_vencer' | 'cancelada';
 export interface ContaPagar {
   /** 0031: avulsa, recorrente (conta fixa) ou parcelada. */
   tipo_conta?: 'avulsa' | 'recorrente' | 'parcelada';
@@ -141,7 +142,8 @@ export interface ContaPagar {
 export interface ListaContas {
   total: number;
   itens: ContaPagar[];
-  totais: { saldo: Dec; valor: Dec };
+  /** 0056: `quantidade` = contas no período (sem as canceladas; parcial conta uma vez). */
+  totais: { saldo: Dec; valor: Dec; valor_pago?: Dec; quantidade?: number; canceladas?: number; vencidas?: number };
 }
 
 export type FormaPagamento = 'pix' | 'boleto' | 'cartao' | 'dinheiro' | 'transferencia' | 'debito_automatico' | 'outro';
@@ -242,6 +244,8 @@ export interface ItemDetalhe {
   observacao?: string | null;
   acrescimos?: { descricao: string; valor: Dec }[];
   descontos?: { descricao: string; valor: Dec }[];
+  /** 0056 (só recorrência semanal): desconto fixo na semana com o último domingo do mês (folga). */
+  desconto_ultimo_domingo?: Dec | null;
   /** Só na leitura. */
   total?: Dec;
   /** 0050 (só leitura): pago para esta pessoa, o que falta e os pagamentos dela. Backend antigo: ausentes. */
@@ -356,6 +360,8 @@ export interface Recorrencia {
   fornecedor: { id: Uuid; nome: string; documento?: string | null } | null;
   valor_previsto: Dec;
   valor_variavel: boolean;
+  /** 0056: `semanal` = dia_vencimento é o dia da semana (1 = segunda … 7 = domingo). */
+  periodicidade?: 'mensal' | 'semanal';
   dia_vencimento: number;
   intervalo_meses: number;
   inicio: Data;
@@ -766,6 +772,8 @@ export interface OutraReceitaEntrada {
   competencia: Data | null;
   /** Vazio = a receber. */
   recebido_em?: Data | null;
+  /** 0056: quando o saldo a receber vence (aparece nesse período). */
+  vencimento?: Data | null;
   arquivo_id?: Uuid | null;
   categoria?: string;
   forma_recebimento?: string | null;
@@ -779,6 +787,8 @@ export interface OutraReceitaAlteracao extends Partial<Omit<OutraReceitaEntrada,
   versao: number;
   motivo: string;
   marcar_pendente?: boolean;
+  /** 0056: receita recebida cujo valor sobe para o total contratado: o recebido vira um recebimento. */
+  manter_recebido?: boolean;
 }
 
 export interface RecebimentoReceita {
@@ -801,6 +811,7 @@ export interface OutraReceitaSaida {
   /** 0033: pode vir null (lançamento sem data); dataCurta mostra "—". */
   competencia: Data;
   recebido_em: Data | null;
+  vencimento?: Data | null;
   /** 0055: `parcial` = parte recebida (sinal), saldo ainda a receber. */
   situacao_recebimento?: 'recebida' | 'parcial' | 'pendente';
   recebido?: Dec;
@@ -844,6 +855,7 @@ export interface RecorrenciaEntrada {
   fornecedor?: { id?: Uuid | null; documento?: string | null; nome?: string | null } | null;
   valor_previsto: Dec;
   valor_variavel: boolean;
+  periodicidade?: 'mensal' | 'semanal';
   dia_vencimento: number;
   intervalo_meses?: number;
   inicio: Data;
@@ -1604,12 +1616,18 @@ export interface RevisaoRepasses {
   casos: { chave: string; titulo: string; texto: string; pagamento: ItemRevisao; resolvido: boolean }[];
 }
 
-export interface ProdutoRapidex { chave: string; nome: string; codigo: string | null; quantidade: string; valor: Dec; pedidos: number; preco_medio: Dec | null; participacao: string | null }
+export interface ProdutoInterno { eye_product_id: string; nome: string; grupo?: string | null }
+export interface ProdutoRapidex { chave: string; nome: string; codigo: string | null; quantidade: string; valor: Dec; pedidos: number; preco_medio: Dec | null; participacao: string | null;
+  /** 0056: vínculo explícito com o produto interno (o ranking soma os dois canais nele). */
+  produto_interno?: (ProdutoInterno & { vinculado_por?: string | null }) | null;
+  /** Nome parecido: só para a pessoa confirmar. */
+  sugestoes?: (ProdutoInterno & { score: number })[] }
 export interface ProdutosRapidex {
   de: Data;
   ate: Data;
   pedidos: number;
   produtos: ProdutoRapidex[];
+  produtos_internos?: ProdutoInterno[];
   adicionais: { grupo: string; nome: string; quantidade: string; itens: string }[];
   conciliacao: { soma_itens: Dec; descontos: Dec; cashback: Dec; taxa_entrega: Dec; estornado: Dec; faturado: Dec; outros: Dec; sem_itens: { pedidos: number; faturado: Dec } };
 }

@@ -16,7 +16,7 @@ import { Tabela, type Coluna } from '../../ui/tabela';
 import { Gaveta } from '../../ui/camadas';
 import type { Recorrencia } from '../../lib/tipos/financeiro';
 import { temPermissao, atualizarFinanceiro, avisar, avisarFalha, useNomeCategoria } from './comum';
-import { EditarRecorrencia, EncerrarRecorrencia, ExcluirRecorrencia } from './ContasFixas';
+import { EditarRecorrencia, EncerrarRecorrencia, ExcluirRecorrencia, DIAS_SEMANA } from './ContasFixas';
 
 export function ContasRecorrentes({ contexto }: { contexto: ContextoPainel }) {
   const lancar = temPermissao(contexto.usuario, 'financeiro.lancar');
@@ -117,7 +117,7 @@ function DetalheRecorrencia({ r, lancar, ocupado, aoFechar, aoEditar, aoPausar, 
           <dt>Fornecedor</dt>
           <dd>{r.fornecedor ? r.fornecedor.nome : <span class="fraco">Não informado</span>}</dd>
           <dt>Vencimento</dt>
-          <dd>Dia {r.dia_vencimento}{r.intervalo_meses > 1 ? `, a cada ${r.intervalo_meses} meses` : ', todo mês'}</dd>
+          <dd>{r.periodicidade === 'semanal' ? `Toda ${DIAS_SEMANA[r.dia_vencimento]} (cobre a semana anterior)` : `Dia ${r.dia_vencimento}${r.intervalo_meses > 1 ? `, a cada ${r.intervalo_meses} meses` : ', todo mês'}`}</dd>
           <dt>Próximos</dt>
           <dd>{r.ativo && r.proximas.length ? r.proximas.slice(0, 3).map((p) => dataCurta(p.vencimento)).join(' · ') : <span class="fraco">—</span>}</dd>
         </dl>

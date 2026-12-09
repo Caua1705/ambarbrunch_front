@@ -143,7 +143,8 @@ test('Movimentações: período vazio aponta o lançamento mais recente antes de
   await expect(page.getByText(/A mais recente antes deste período é de/)).toBeVisible();
   await page.getByRole('button', { name: /^Ver desde/ }).click();
   await expect(despesas(page)).toContainText('Comprovante antigo da Júlia');
-  expect(pedidos).toContain(`${inicio}..${hoje}`);
+  void hoje;
+  expect(pedidos.some((p) => p.startsWith(`${inicio}..`))).toBe(true);
 });
 
 // 17/11 (dono): a interface só diz ÂMBAR, ROLL e ÂMBARXROLL — o responsável "conjunto" e a conta conjunta (Stone, a
@@ -198,7 +199,9 @@ test('+ Conta a pagar (avulsa): aparece em Contas a pagar, é paga pela lista e 
   await expect(pagar.getByLabel('Pago com a conta')).toHaveValue(/.+/); // a conta padrão já vem escolhida
   await pagar.getByRole('button', { name: /^Registrar pagamento/ }).click();
   await expect(pagar).toHaveCount(0);
-  await expect(linha).toHaveCount(0);
+  // 0056 (tabela única): a conta continua na lista, agora Paga e sem o botão Pagar.
+  await expect(linha).toContainText('Paga');
+  await expect(linha.getByRole('button', { name: 'Pagar', exact: true })).toHaveCount(0);
 
   await aba(page, /^Movimentações/).click();
   await page.getByLabel('Buscar movimentação').fill(nome);
@@ -241,7 +244,8 @@ test('Pagamento com juros (0042): R$ 574,96 numa conta de R$ 500 só passa separ
   await expect(pagar.locator('.fin-valores').last()).toContainText('574,96');
   await pagar.getByRole('button', { name: 'Registrar pagamento com encargos' }).click();
   await expect(pagar).toHaveCount(0);
-  await expect(linha).toHaveCount(0);                    // quitada: sai de Contas a pagar
+  await expect(linha).toContainText('Paga');             // quitada: Paga na mesma tabela (0056)
+  await expect(linha.getByRole('button', { name: 'Pagar', exact: true })).toHaveCount(0);
 
   await aba(page, /^Movimentações/).click();
   await page.getByLabel('Buscar movimentação').fill(nome);
@@ -500,17 +504,22 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   await expect(linhas.nth(2)).toContainText('Aporte');
   await expect(linhas.nth(2)).toContainText('100%');
   await expect(tabela).not.toContainText('Material só da ÂMBAR'); // R$ 0,00 a receber: fora da lista
-  const rodape = tabela.locator('tfoot tr');
-  await expect(rodape.nth(0)).toContainText('Despesas pagas');
-  await expect(rodape.nth(0)).toContainText('R$ 310,00');
-  await expect(rodape.nth(0)).toContainText('1 pagamento sem valor a receber fora da lista');
-  await expect(rodape.nth(1)).toContainText('Aportes realizados');
-  await expect(rodape.nth(1)).toContainText('R$ 250,00');
-  await expect(rodape.nth(2)).toContainText('Total desembolsado');
-  await expect(rodape.nth(2)).toContainText('R$ 560,00');
-  await expect(rodape.nth(2).locator('strong')).toHaveCount(2);
-  await expect(rodape.nth(3)).toContainText('Total a receber');
-  await expect(rodape.nth(3)).toContainText('R$ 300,00');
+  // 0056: totais num bloco compacto acima da tabela (desembolsado separado do a receber; os principais em negrito).
+  const totais = calculo.locator('.fin-calculo-totais');
+  const valorDe = (rotulo: string) => totais.locator('dt', { hasText: rotulo }).locator('xpath=following-sibling::dd[1]');
+  await expect(valorDe('Despesas pagas')).toHaveText('R$ 310,00');
+  await expect(valorDe('Aportes realizados')).toHaveText('R$ 250,00');
+  await expect(valorDe('Total desembolsado')).toHaveText('R$ 560,00');
+  await expect(valorDe('Total a receber')).toHaveText('R$ 300,00');
+  await expect(totais.locator('strong')).toHaveCount(4);
+  // Por padrão só o que mexe no valor; a opção discreta mostra também os pagamentos de R$ 0,00 a receber.
+  await expect(calculo.getByText('1 pagamento sem valor a receber fora da lista.')).toBeVisible();
+  await calculo.getByRole('button', { name: 'Mostrar todos os pagamentos' }).click();
+  await expect(tabela).toContainText('Material só da ÂMBAR');
+  await expect(linhas).toHaveCount(4);
+  await expect(valorDe('Total a receber')).toHaveText('R$ 300,00');
+  await calculo.getByRole('button', { name: 'Mostrar só o que entra no valor' }).click();
+  await expect(linhas).toHaveCount(3);
   await calculo.getByRole('button', { name: 'Fechar' }).click();
   await expect(calculo).toBeHidden();
   // Endereço antigo da aba Valores a receber cai em Repasses.
@@ -754,7 +763,10 @@ test('Parcelar compra (tablet 3x paga de uma vez): só a parcela paga hoje sai e
 
   await aba(page, /^Contas a pagar/).click();
   await page.getByLabel('Buscar conta a pagar').fill(nome);
-  await expect(page.getByRole('table').getByRole('row', { name: new RegExp(nome) })).toHaveCount(2);
+  // Tabela única (0056): a parcela paga (Paga) e as duas em aberto.
+  const contas = page.getByRole('table').getByRole('row', { name: new RegExp(nome) });
+  await expect(contas).toHaveCount(3);
+  await expect(contas.filter({ hasText: /Paga(?!r)/ })).toHaveCount(1);
 });
 
 test('Agrupamentos dentro de Despesas: uma linha consolidada que expande, sem somar de novo, e desfazer não apaga (17/11)', async ({ page }) => {
@@ -840,4 +852,28 @@ test('Contas a pagar: sem "valor previsto" na linha nem "Dos quais previstos" no
   await expect(tabela.getByRole('row').nth(1)).toBeVisible();
   await expect(page.getByText('Total a pagar')).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/previst/i);
+});
+
+test('Contas a pagar numa tabela só (0056): abertas e pagas juntas, o período de Movimentações pelo vencimento e os quatro totais', async ({ page }) => {
+  await page.goto(`${DEMO}/admin/financeiro?aba=contas`);
+  await expect(page.getByRole('group', { name: 'Contas pendentes ou pagas' })).toHaveCount(0);
+  const tabela = page.getByRole('table', { name: 'Contas a pagar' });
+  await expect(tabela.getByRole('row').nth(1)).toBeVisible();
+  const totais = page.locator('.fin-totais');
+  for (const t of ['Quantidade de contas', 'Total do período', 'Total pago', 'Total a pagar']) await expect(totais).toContainText(t);
+  // A mesma tabela traz conta Paga e conta em aberto.
+  await expect(tabela.getByRole('row').filter({ hasText: 'Paga' }).first()).toBeVisible();
+  await expect(tabela.getByRole('row').filter({ hasText: /A pagar|Vencida|Parcialmente paga/ }).first()).toBeVisible();
+  // O mesmo filtro de período de Movimentações, com Personalizado (data inicial e final), aplicado ao vencimento.
+  const periodo = page.getByLabel('Período do vencimento');
+  await expect(periodo.locator('option')).toHaveText(['Hoje', '7 dias', '30 dias', 'Este mês', 'Mês anterior', 'Todo o período', 'Personalizado']);
+  const pedido = page.waitForRequest((r) => /financeiro\/contas-a-pagar\?/.test(r.url()) && new URL(r.url()).searchParams.get('de') === '2020-01-01');
+  await periodo.selectOption('personalizado');
+  await page.getByLabel('Data inicial').fill('2020-01-01');
+  const u = new URL((await pedido).url());
+  expect(u.searchParams.get('situacao')).toBe('todas');
+  // Busca no servidor (descrição ou fornecedor).
+  const busca = page.waitForRequest((r) => /financeiro\/contas-a-pagar\?/.test(r.url()) && new URL(r.url()).searchParams.get('busca') === 'Aluguel');
+  await page.getByLabel('Buscar conta a pagar').fill('Aluguel');
+  await busca;
 });

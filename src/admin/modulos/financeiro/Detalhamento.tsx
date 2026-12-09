@@ -9,7 +9,9 @@ import type { ItemDetalhe } from '../../lib/tipos/financeiro';
 export interface AjusteForm { descricao: string; valor: string }
 /** `id`: item que já existe (0050: volta ao backend para ser atualizado no lugar); `pago`: centavos já pagos a esta
  *  pessoa — não sai do detalhamento nem fica com total abaixo disso. */
-export interface ItemForm { id?: string; pago?: number; descricao: string; base: string; observacao: string; acrescimos: AjusteForm[]; descontos: AjusteForm[] }
+export interface ItemForm { id?: string; pago?: number; descricao: string; base: string; observacao: string; acrescimos: AjusteForm[]; descontos: AjusteForm[];
+  /** 0056 (só conta semanal): desconto fixo na semana do último domingo do mês (folga). undefined = não mexe. */
+  folga?: string }
 export type ModoTotal = 'automatico' | 'informado';
 
 const brl = (v: string | number) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -33,6 +35,7 @@ export function paraForm(itens: ItemDetalhe[] | undefined | null): ItemForm[] {
     descricao: i.descricao, base: brl(i.valor_base), observacao: i.observacao ?? '',
     acrescimos: (i.acrescimos ?? []).map((a) => ({ descricao: a.descricao, valor: brl(a.valor) })),
     descontos: (i.descontos ?? []).map((a) => ({ descricao: a.descricao, valor: brl(a.valor) })),
+    ...(i.desconto_ultimo_domingo !== undefined ? { folga: i.desconto_ultimo_domingo ? brl(i.desconto_ultimo_domingo) : '' } : {}),
   }));
 }
 
@@ -51,13 +54,20 @@ export function paraApi(itens: ItemForm[]): { itens: ItemDetalhe[]; erro: string
     if ([...acrescimos, ...descontos].some((a) => Number(a.valor) <= 0)) return { itens: [], erro: `${i.descricao}: acréscimo e desconto maiores que zero.` };
     if (totalItem(i) < 0) return { itens: [], erro: `${i.descricao}: total negativo.` };
     if (i.pago && totalItem(i) < i.pago) return { itens: [], erro: `${i.descricao}: o total fica abaixo do que já foi pago para esta pessoa (${moeda(deCentavos(i.pago))}). Estorne o pagamento antes.` };
-    saida.push({ ...(i.id ? { id: i.id } : {}), descricao: i.descricao.trim(), valor_base: deCentavos(base), observacao: i.observacao.trim() || null, acrescimos, descontos });
+    let folga: { desconto_ultimo_domingo?: string | null } = {};
+    if (i.folga !== undefined) {
+      const f = i.folga.trim() ? centavos(i.folga) : 0;
+      if (f === null || f < 0 || f > base) return { itens: [], erro: `${i.descricao}: a folga do último domingo vai de zero até o valor base.` };
+      folga = { desconto_ultimo_domingo: f ? deCentavos(f) : null };
+    }
+    saida.push({ ...(i.id ? { id: i.id } : {}), descricao: i.descricao.trim(), valor_base: deCentavos(base), observacao: i.observacao.trim() || null, acrescimos, descontos, ...folga });
   }
   return { itens: saida, erro: null };
 }
 
-/** Editor dos itens. `semAjustes`: só a base (itens-base de conta recorrente). */
-export function EditorItens({ itens, aoMudar, semAjustes = false }: { itens: ItemForm[]; aoMudar: (i: ItemForm[]) => void; semAjustes?: boolean }) {
+/** Editor dos itens. `semAjustes`: só a base (itens-base de conta recorrente). `comFolga` (0056, conta semanal): o
+ *  desconto fixo da semana com o último domingo do mês (ex.: folga da Sônia, − R$ 9,60). */
+export function EditorItens({ itens, aoMudar, semAjustes = false, comFolga = false }: { itens: ItemForm[]; aoMudar: (i: ItemForm[]) => void; semAjustes?: boolean; comFolga?: boolean }) {
   const mudar = (n: number, parte: Partial<ItemForm>) => aoMudar(itens.map((i, k) => (k === n ? { ...i, ...parte } : i)));
   const ajuste = (n: number, tipo: 'acrescimos' | 'descontos', k: number, parte: Partial<AjusteForm> | null) => {
     const lista = itens[n][tipo];
@@ -73,6 +83,14 @@ export function EditorItens({ itens, aoMudar, semAjustes = false }: { itens: Ite
             <Botao tamanho="p" variante="fantasma" so_icone aria-label={i.pago ? `${i.descricao} já recebeu: não sai do detalhamento` : `Remover ${i.descricao || `item ${n + 1}`}`} title={i.pago ? 'Já recebeu: não sai do detalhamento' : undefined} disabled={!!i.pago} icone={<Trash2 aria-hidden="true" />} onClick={() => aoMudar(itens.filter((_, k) => k !== n))} />
           </div>
           {!!i.pago && <span class="fraco fin-item__pago">Já recebeu {moeda(deCentavos(i.pago))}</span>}
+          {comFolga && (
+            <div class="fin-item__linha fin-item__ajuste">
+              <span class="fraco" aria-hidden="true">−</span>
+              <span class="fraco" style={{ flex: '1 1 auto' }}>Folga no último domingo do mês</span>
+              <input class="entrada num fin-item__valor" aria-label={`Folga no último domingo do mês de ${i.descricao || `item ${n + 1}`}`} inputMode="decimal" placeholder="0,00" value={i.folga ?? ''} onInput={(e) => mudar(n, { folga: e.currentTarget.value })} />
+              <span style={{ width: '32px' }} aria-hidden="true" />
+            </div>
+          )}
           {!semAjustes && (['acrescimos', 'descontos'] as const).map((tipo) => i[tipo].map((a, k) => (
             <div key={`${tipo}${k}`} class="fin-item__linha fin-item__ajuste">
               <span class="fraco" aria-hidden="true">{tipo === 'acrescimos' ? '+' : '−'}</span>

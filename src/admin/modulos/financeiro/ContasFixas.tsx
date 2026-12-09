@@ -49,7 +49,7 @@ export function Recorrencias({ lancar }: { lancar: boolean }) {
                     <span class="lista__texto" style={{ minWidth: '200px' }}>
                       <strong>{r.descricao}{!r.ativo && <span class="fraco"> · encerrada</span>}</strong>
                       <span>
-                        {[r.fornecedor?.nome, nome(r.categoria_codigo), `todo dia ${r.dia_vencimento}`, r.intervalo_meses > 1 ? `a cada ${r.intervalo_meses} meses` : null].filter(Boolean).join(' · ')}
+                        {[r.fornecedor?.nome, nome(r.categoria_codigo), quandoVence(r), r.periodicidade !== 'semanal' && r.intervalo_meses > 1 ? `a cada ${r.intervalo_meses} meses` : null].filter(Boolean).join(' · ')}
                       </span>
                       <span class="fraco">
                         Desde {dataCurta(r.inicio, { ano: true })}{r.fim ? ` até ${dataCurta(r.fim, { ano: true })}` : ''}
@@ -84,6 +84,10 @@ export function Recorrencias({ lancar }: { lancar: boolean }) {
   );
 }
 
+/** 0056: dia da semana do vencimento da conta semanal (1 = segunda … 7 = domingo, como o backend). */
+export const DIAS_SEMANA = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+export const quandoVence = (r: Recorrencia) => (r.periodicidade === 'semanal' ? `toda ${DIAS_SEMANA[r.dia_vencimento]}` : `todo dia ${r.dia_vencimento}`);
+
 export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nova' | null; aoFechar: () => void }) {
   const cats = useCategorias();
   const r = alvo && alvo !== 'nova' ? alvo : null;
@@ -96,6 +100,10 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
   const [dia, setDia] = useState(10);
   const [intervalo, setIntervalo] = useState(1);
   const [aPartir, setAPartir] = useState(hojeISO().slice(0, 7));
+  // 0056: semanal = vence toda semana no dia escolhido; o pagamento cobre a semana anterior (a de referência).
+  const [periodicidade, setPeriodicidade] = useState<'mensal' | 'semanal'>('mensal');
+  // Semanal: o primeiro vencimento (nova) ou o vencimento a partir do qual a mudança vale (alteração).
+  const [desdeDia, setDesdeDia] = useState(hojeISO());
   const [fim, setFim] = useState('');
   const [fornecedor, setFornecedor] = useState('');
   const [responsavel, setResponsavel] = useState<'' | ResponsavelNovo>('');
@@ -116,6 +124,8 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
     setVariavel(r?.valor_variavel ?? false);
     setDia(r?.dia_vencimento ?? 10);
     setIntervalo(r?.intervalo_meses ?? 1);
+    setPeriodicidade(r?.periodicidade ?? 'mensal');
+    setDesdeDia(r?.proximas[0]?.vencimento ?? hojeISO());
     setAPartir((r?.proximas[0]?.competencia ?? hojeISO()).slice(0, 7));
     setFim('');
     setFornecedor('');
@@ -136,9 +146,12 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
     const v = paraDecimal(valor);
     const base = detAtivo && itens.length ? paraApi(itens) : { itens: [], erro: null };
     if (base.erro) return setErro(base.erro);
-    if (!descricao.trim() || !v || Number(v) <= 0 || !(dia >= 1 && dia <= 31) || (!r && !categoria)) return setErro('Preencha descrição, categoria, valor previsto e dia de vencimento (1 a 31).');
-    if (!r && !(intervalo >= 1 && intervalo <= 12)) return setErro('O intervalo vai de 1 a 12 meses.');
-    if (!r && fim && fim < `${aPartir}-01`) return setErro('O fim não pode ser antes do início.');
+    const semanal = periodicidade === 'semanal';
+    if (!descricao.trim() || !v || Number(v) <= 0 || !(dia >= 1 && dia <= (semanal ? 7 : 31)) || (!r && !categoria)) return setErro(semanal ? 'Preencha descrição, categoria, valor previsto e o dia da semana.' : 'Preencha descrição, categoria, valor previsto e dia de vencimento (1 a 31).');
+    if (!r && !semanal && !(intervalo >= 1 && intervalo <= 12)) return setErro('O intervalo vai de 1 a 12 meses.');
+    if (semanal && !desdeDia) return setErro(r ? 'Informe a partir de qual vencimento vale a mudança.' : 'Informe o primeiro vencimento.');
+    const inicio = semanal ? desdeDia : `${aPartir}-01`;
+    if (!r && fim && fim < inicio) return setErro('O fim não pode ser antes do início.');
     setOcupado(true);
     setErro(null);
     try {
@@ -147,15 +160,16 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
         const novaCategoria = categoria && categoria !== r.categoria_codigo ? { categoria } : {};
         // Só vai quando muda: assim não apaga a observação escrita numa conta específica do mês.
         const novasObs = observacoes.trim() !== (r.observacoes ?? '') ? { observacoes: observacoes.trim() } : {};
-        const alterada = await financeiro.alterarRecorrencia(r.id, { versao: r.versao, aplicar_a_partir_de: `${aPartir}-01`, descricao: descricao.trim(), valor_previsto: v, dia_vencimento: dia, valor_variavel: variavel, itens: base.itens, vencimento_dia_util: diaUtil, vencimento_mes_seguinte: mesSeguinte, ...novaCategoria, ...novasObs });
+        const alterada = await financeiro.alterarRecorrencia(r.id, { versao: r.versao, aplicar_a_partir_de: inicio, descricao: descricao.trim(), valor_previsto: v, dia_vencimento: dia, valor_variavel: variavel, itens: base.itens, ...(semanal ? {} : { vencimento_dia_util: diaUtil, vencimento_mes_seguinte: mesSeguinte }), ...novaCategoria, ...novasObs });
         // 06/12: meses em aberto já ajustados ou com o valor confirmado mantêm o valor e o detalhamento deles.
         const mantidos = (alterada.preservadas ?? []).map((p) => mesAno(p.competencia).toLowerCase());
-        avisar(`Conta recorrente alterada a partir de ${mesAno(`${aPartir}-01`).toLowerCase()}.${mantidos.length ? ` ${mantidos.length > 1 ? 'Mantidas como estavam (já ajustadas ou confirmadas no mês)' : 'Mantida como estava (já ajustada ou confirmada no mês)'}: ${mantidos.join(', ')}.` : ''}`, 'ok');
+        avisar(`Conta recorrente alterada a partir ${semanal ? `do vencimento de ${dataCurta(inicio)}` : `de ${mesAno(inicio).toLowerCase()}`}.${mantidos.length ? ` ${mantidos.length > 1 ? 'Mantidas como estavam (já ajustadas ou confirmadas no mês)' : 'Mantida como estava (já ajustada ou confirmada no mês)'}: ${mantidos.join(', ')}.` : ''}`, 'ok');
       } else {
         await financeiro.criarRecorrencia({
-          descricao: descricao.trim(), observacoes: observacoes.trim() || null, categoria, valor_previsto: v, valor_variavel: variavel, dia_vencimento: dia, intervalo_meses: intervalo,
-          inicio: `${aPartir}-01`, fim: fim || null, fornecedor: fornecedor.trim() ? { nome: fornecedor.trim() } : null,
-          responsavel: responsavel || null, itens: base.itens, vencimento_dia_util: diaUtil, vencimento_mes_seguinte: mesSeguinte,
+          descricao: descricao.trim(), observacoes: observacoes.trim() || null, categoria, valor_previsto: v, valor_variavel: variavel, dia_vencimento: dia, periodicidade,
+          ...(semanal ? {} : { intervalo_meses: intervalo, vencimento_dia_util: diaUtil, vencimento_mes_seguinte: mesSeguinte }),
+          inicio, fim: fim || null, fornecedor: fornecedor.trim() ? { nome: fornecedor.trim() } : null,
+          responsavel: responsavel || null, itens: base.itens,
         });
         avisar('Conta recorrente cadastrada.', 'ok');
       }
@@ -185,10 +199,41 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
           )}
         </Campo>
         <div class="grade-campos">
+          {!r && (
+            <Campo rotulo="Periodicidade">
+              {(id) => (
+                <select id={id} class="selecao" value={periodicidade} onChange={(e) => {
+                  const p = e.currentTarget.value as 'mensal' | 'semanal';
+                  setPeriodicidade(p);
+                  if (p === 'semanal' && dia > 7) setDia(1);
+                }}>
+                  <option value="mensal">Mensal</option>
+                  <option value="semanal">Semanal</option>
+                </select>
+              )}
+            </Campo>
+          )}
           <Campo rotulo="Valor previsto">{(id, d) => <EntradaMoeda id={id} descr={d} valor={valor} aoMudar={setValor} />}</Campo>
-          <Campo rotulo={diaUtil ? 'Dia útil do vencimento (Nº)' : 'Dia do vencimento'}>{(id) => <input id={id} type="number" min={1} max={31} class="entrada num" value={dia} onInput={(e) => setDia(Number(e.currentTarget.value))} />}</Campo>
-          <Campo rotulo={r ? 'Vale a partir de' : 'Primeiro mês'}>{(id) => <input id={id} type="month" class="entrada" value={aPartir} onChange={(e) => setAPartir(e.currentTarget.value)} />}</Campo>
-          {!r && <Campo rotulo="A cada quantos meses">{(id) => <input id={id} type="number" min={1} max={12} class="entrada num" value={intervalo} onInput={(e) => setIntervalo(Number(e.currentTarget.value))} />}</Campo>}
+          {periodicidade === 'semanal' ? (
+            <>
+              <Campo rotulo="Vence toda">
+                {(id) => (
+                  <select id={id} class="selecao" value={dia} onChange={(e) => setDia(Number(e.currentTarget.value))}>
+                    {DIAS_SEMANA.slice(1).map((d, k) => <option key={d} value={k + 1}>{d}</option>)}
+                  </select>
+                )}
+              </Campo>
+              <Campo rotulo={r ? 'Vale a partir do vencimento de' : 'Primeiro vencimento'} ajuda="O pagamento cobre a semana anterior ao vencimento (a de referência).">
+                {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={desdeDia} onChange={(e) => setDesdeDia(e.currentTarget.value)} />}
+              </Campo>
+            </>
+          ) : (
+            <>
+              <Campo rotulo={diaUtil ? 'Dia útil do vencimento (Nº)' : 'Dia do vencimento'}>{(id) => <input id={id} type="number" min={1} max={31} class="entrada num" value={dia} onInput={(e) => setDia(Number(e.currentTarget.value))} />}</Campo>
+              <Campo rotulo={r ? 'Vale a partir de' : 'Primeiro mês'}>{(id) => <input id={id} type="month" class="entrada" value={aPartir} onChange={(e) => setAPartir(e.currentTarget.value)} />}</Campo>
+            </>
+          )}
+          {!r && periodicidade === 'mensal' && <Campo rotulo="A cada quantos meses">{(id) => <input id={id} type="number" min={1} max={12} class="entrada num" value={intervalo} onInput={(e) => setIntervalo(Number(e.currentTarget.value))} />}</Campo>}
           {!r && <Campo rotulo="Fim" opcional>{(id) => <input id={id} type="date" class="entrada" value={fim} onChange={(e) => setFim(e.currentTarget.value)} />}</Campo>}
           {!r && (
             <Campo rotulo="Responsável" ajuda="Vazio: o responsável padrão (ÂMBARXROLL) na conta de cada mês.">
@@ -205,16 +250,20 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
         <Campo rotulo="Observações" opcional ajuda={r ? 'Vale a partir do mês escolhido, junto com as outras mudanças. Contas já pagas não mudam.' : 'Copiadas para a conta de cada mês. Não mudam a descrição nem o valor.'}>
           {(id, d) => <textarea id={id} class="area" rows={3} maxLength={1000} placeholder="Ex.: Z-API R$ 100 + celular Atendimento R$ 30" aria-describedby={d} value={observacoes} onInput={(e) => setObservacoes(e.currentTarget.value)} />}
         </Campo>
-        <label class="marcar"><input type="checkbox" checked={diaUtil} onChange={(e) => setDiaUtil(e.currentTarget.checked)} /><span>Contar em dias úteis <span class="fraco">(ex.: 5º dia útil; fins de semana e feriados nacionais não contam)</span></span></label>
-        <label class="marcar"><input type="checkbox" checked={mesSeguinte} onChange={(e) => setMesSeguinte(e.currentTarget.checked)} /><span>Vence no mês seguinte ao da competência <span class="fraco">(ex.: folha de novembro paga em dezembro)</span></span></label>
+        {periodicidade === 'mensal' && (
+          <>
+            <label class="marcar"><input type="checkbox" checked={diaUtil} onChange={(e) => setDiaUtil(e.currentTarget.checked)} /><span>Contar em dias úteis <span class="fraco">(ex.: 5º dia útil; fins de semana e feriados nacionais não contam)</span></span></label>
+            <label class="marcar"><input type="checkbox" checked={mesSeguinte} onChange={(e) => setMesSeguinte(e.currentTarget.checked)} /><span>Vence no mês seguinte ao da competência <span class="fraco">(ex.: folha de novembro paga em dezembro)</span></span></label>
+          </>
+        )}
         <label class="marcar">
           <input type="checkbox" checked={detAtivo} onChange={(e) => { setDetAtivo(e.currentTarget.checked); if (e.currentTarget.checked && !itens.length) setItens([{ descricao: '', base: '', observacao: '', acrescimos: [], descontos: [] }]); }} />
-          <span>Detalhamento-base <span class="fraco">(itens copiados para cada mês; comissões e descontos se ajustam na conta do mês)</span></span>
+          <span>Detalhamento-base <span class="fraco">{periodicidade === 'semanal' ? '(itens copiados para cada semana; faltas e folgas se ajustam na conta da semana, antes de pagar)' : '(itens copiados para cada mês; comissões e descontos se ajustam na conta do mês)'}</span></span>
         </label>
-        {detAtivo && <EditorItens itens={itens} aoMudar={setItens} semAjustes />}
+        {detAtivo && <EditorItens itens={itens} aoMudar={setItens} semAjustes comFolga={periodicidade === 'semanal'} />}
         <label class="marcar">
           <input type="checkbox" checked={variavel} onChange={(e) => setVariavel(e.currentTarget.checked)} />
-          <span>O valor muda todo mês <span class="fraco">(energia, água, folha, vale-transporte): a conta do mês nasce “a confirmar” e o valor real é informado ao pagar.</span></span>
+          <span>{periodicidade === 'semanal' ? 'O valor muda toda semana' : 'O valor muda todo mês'} <span class="fraco">(energia, água, folha, vale-transporte): a conta do mês nasce “a confirmar” e o valor real é informado ao pagar.</span></span>
         </label>
       </form>
     </Gaveta>

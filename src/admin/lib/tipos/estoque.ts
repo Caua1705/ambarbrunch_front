@@ -429,7 +429,9 @@ export interface ProdutoAnalise {
   /** null nos itens do Rapidex (consolidado=true): sem vínculo confiável com o produto da Eyemobile. */
   eye_product_id: string | null;
   /** Ausente em backend anterior à 0055 (só Eyemobile). */
-  fonte?: 'eyemobile' | 'rapidex';
+  /** 0056: `consolidado` = produto interno com o produto do Rapidex vinculado (presencial + delivery numa linha). */
+  fonte?: 'eyemobile' | 'rapidex' | 'consolidado';
+  quantidade_rapidex?: string;
   chave?: string;
   produto: string;
   grupo: string | null;

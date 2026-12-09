@@ -17,6 +17,12 @@
 //    (nome, total, quantidade, situação) que expande nas linhas de sempre (abrir e editar cada despesa). Só organização:
 //    o total da linha é a soma dos pagamentos dela que estão na lista, e os totais do topo continuam os do backend —
 //    nada é contado duas vezes. Datas, pagadores, categorias e responsáveis diferentes não viram um valor único.
+//  - Pagamentos da MESMA despesa (0056: folha, passagens da semana — vários pagamentos individuais de uma despesa só):
+//    com dois ou mais na lista viram uma linha (descrição e total) que expande nos pagamentos, cada um com quem
+//    recebeu (pessoa do detalhamento, recebedor do comprovante ou legenda), valor, data e comprovante; abrir e editar
+//    continuam os de sempre. Os pagamentos e os totais do topo não mudam (soma do backend, cada um uma vez).
+//  - Período (0056): o filtro de Periodo.tsx, o mesmo de Contas a pagar. Receitas: a situação é uma lista discreta ao
+//    lado do período; a receber com vencimento entra no período do vencimento.
 // Rotas: GET /admin/financeiro/lancamentos?grupo=receitas|despesas e /relatorios/vendas (detalhe do dia).
 import { Fragment } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -24,10 +30,11 @@ import { Plus, Search, MoreHorizontal, Pencil, Layers, ChevronRight } from 'luci
 import type { ContextoPainel } from '../../lib/sessao';
 import { useConsulta, type Consulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
-import { moeda, dataCurta, hojeISO, inicioMes, fimMes, somarMeses, somarDias, plural, num } from '../../lib/formato';
+import { moeda, dataCurta, hojeISO, inicioMes, somarDias, plural, num } from '../../lib/formato';
 import { lerParam, gravarParams } from '../../lib/rotas';
 import { useConfirmacao, Suspenso, Gaveta, type PedidoConfirmacao } from '../../ui/camadas';
 import { Botao, Cartao, Segmentado, Situacao, Etiqueta } from '../../ui/base';
+import { FiltroPeriodo, intervaloPeriodo, filtroPeriodo, type Periodo } from './Periodo';
 import { Dados, Esqueleto, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import type { Agrupamento, Aporte, Lancamento, ListaAportes, ListaLancamentos, OutraReceitaSaida } from '../../lib/tipos/financeiro';
@@ -40,7 +47,6 @@ import { ProdutosRapidex } from './ProdutosRapidex';
 import { FormAporte } from './EntreEmpresas';
 import { ArquivoLink } from './Repasses';
 
-type Periodo = 'mes' | 'anterior' | '30d' | 'personalizado' | 'todo' | 'sem_data';
 /** 'aportes' (08/12, no lugar de Entre contas): aportes entre as empresas — só com financeiro.ver_societario. */
 export type VistaMovimentacoes = 'receitas' | 'despesas' | 'aportes';
 /** Empresa pagadora (lado da conta): '' = as três. */
@@ -55,23 +61,7 @@ const TIPOS_DA_VISTA: Record<VistaMovimentacoes, string[]> = { receitas: ['venda
 
 const diasEntre = (de: string, ate: string) => (Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000;
 
-function intervalo(p: Periodo, de: string, ate: string): [string, string] {
-  const hoje = hojeISO();
-  if (p === 'mes') return [inicioMes(hoje), hoje];
-  if (p === 'anterior') {
-    const a = somarMeses(hoje, -1);
-    return [a, fimMes(a)];
-  }
-  if (p === '30d') return [somarDias(hoje, -29), hoje];
-  return [de || inicioMes(hoje), ate || hoje];
-}
-
-/** Período da visão Aportes: "Todo o período" e "Sem data" não filtram. */
-function periodoAportes(p: Periodo, de: string, ate: string): { de?: string; ate?: string } {
-  if (p === 'todo' || p === 'sem_data') return {};
-  const [d1, d2] = intervalo(p, de, ate);
-  return { de: d1, ate: d2 };
-}
+type SituacaoReceita = '' | 'recebidas' | 'a_receber';
 
 /** Correções (sempre com motivo, no histórico). */
 function pedidoCorrecao(l: Lancamento): PedidoConfirmacao | null {
@@ -98,6 +88,8 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
   const [busca, setBusca] = useState('');
   const [buscaAtiva, setBuscaAtiva] = useState('');
   const [empresa, setEmpresa] = useState<Empresa>(empresaDoEndereco);
+  // 0055/0056: Todas as situações · Recebidas · A receber (com saldo). Só em Receitas.
+  const [situacao, setSituacao] = useState<SituacaoReceita>('');
   const [nova, setNova] = useState(false);
   const [receita, setReceita] = useState(false);
   const [despesa, setDespesa] = useState<string | null>(lerParam('despesa'));
@@ -137,15 +129,14 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
           <Search aria-hidden="true" />
           <input class="entrada" type="search" placeholder="Buscar descrição ou fornecedor" aria-label="Buscar movimentação" maxLength={80} value={busca} onInput={(e) => setBusca(e.currentTarget.value)} />
         </div>
-        <select class="selecao selecao--auto" aria-label="Período" value={periodo} onChange={(e) => setPeriodo(e.currentTarget.value as Periodo)}>
-          <option value="mes">Este mês</option>
-          <option value="anterior">Mês anterior</option>
-          <option value="30d">Últimos 30 dias</option>
-          <option value="todo">Todo o período</option>
-          <option value="sem_data">Sem data</option>
-          <option value="personalizado">Escolher datas…</option>
-        </select>
-        {periodo === 'personalizado' && <Datas periodo={periodo} de={de} ate={ate} setDe={setDe} setAte={setAte} />}
+        <FiltroPeriodo valor={periodo} aoMudar={setPeriodo} de={de} ate={ate} setDe={setDe} setAte={setAte} semData />
+        {vista === 'receitas' && (
+          <select class="selecao selecao--auto" aria-label="Situação das receitas" value={situacao} onChange={(e) => setSituacao(e.currentTarget.value as SituacaoReceita)}>
+            <option value="">Todas as situações</option>
+            <option value="recebidas">Recebidas</option>
+            <option value="a_receber">A receber</option>
+          </select>
+        )}
         {vista === 'despesas' && (
           <select class="selecao selecao--auto" aria-label="Empresa" value={empresa} onChange={(e) => setEmpresa(e.currentTarget.value as Empresa)}>
             <option value="">Todas as empresas</option>
@@ -155,7 +146,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
         {lancar && (
           <div class="barra-ferramentas__acoes">
             {vista === 'despesas' && <Botao tamanho="p" variante="fantasma" icone={<Layers aria-hidden="true" />} onClick={() => setAgrupar(true)}>Agrupar despesas</Botao>}
-            {vista === 'receitas' && <Botao tamanho="p" variante="fantasma" onClick={() => setProdutos(intervalo(periodo === 'todo' || periodo === 'sem_data' ? 'mes' : periodo, de, ate))}>Produtos do Rapidex</Botao>}
+            {vista === 'receitas' && <Botao tamanho="p" variante="fantasma" onClick={() => setProdutos(intervaloPeriodo(periodo === 'todo' || periodo === 'sem_data' ? 'mes' : periodo, de, ate))}>Produtos do Rapidex</Botao>}
             {societario && <Botao tamanho="p" aria-label="Novo aporte" icone={<Plus aria-hidden="true" />} onClick={() => setAporte(true)}>Aporte</Botao>}
             <Botao tamanho="p" aria-label="Outra receita" icone={<Plus aria-hidden="true" />} onClick={() => setReceita(true)}>Receita</Botao>
             <Botao tamanho="p" variante="primario" aria-label="Nova despesa" icone={<Plus aria-hidden="true" />} onClick={() => setNova(true)}>Despesa</Botao>
@@ -170,15 +161,15 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
         opcoes={[{ valor: 'receitas', rotulo: 'Receitas' }, { valor: 'despesas', rotulo: 'Despesas' }, ...(societario ? [{ valor: 'aportes' as const, rotulo: 'Aportes' }] : [])]}
       />
 
-      {vista === 'aportes' ? <Aportes {...periodoAportes(periodo, de, ate)} busca={buscaAtiva} confirmar={confirmar} editar={setAporteEditar} /> : <Lista
-        vista={vista} periodo={periodo} de={de} ate={ate} busca={buscaAtiva} empresa={empresa} lancar={lancar} confirmar={confirmar}
+      {vista === 'aportes' ? <Aportes {...filtroPeriodo(periodo, de, ate)} busca={buscaAtiva} confirmar={confirmar} editar={setAporteEditar} /> : <Lista
+        vista={vista} periodo={periodo} de={de} ate={ate} busca={buscaAtiva} empresa={empresa} situacao={situacao} lancar={lancar} confirmar={confirmar}
         abrirDespesa={setDespesa} abrirReceita={abrirReceita} abrirDia={setDia} editarDespesa={setEditar}
         abrirRapidex={(d) => setProdutos([d, d])}
         irPara={(d, a) => { setDe(d); setAte(a); setPeriodo('personalizado'); }}
         agrupamentos={agrupamentos} abertos={abertos} alternarGrupo={(id) => setAbertos((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
         gerenciarGrupo={setGerenciar}
       />}
-      <ProdutosRapidex periodo={produtos} aoFechar={() => setProdutos(null)} />
+      <ProdutosRapidex periodo={produtos} aoFechar={() => setProdutos(null)} editavel={lancar} />
       {societario && <FormAporte aberto={aporte || !!aporteEditar} editar={aporteEditar} aoFechar={() => { setAporte(false); setAporteEditar(null); }} />}
 
       {agrupar && <NovoAgrupamento ocupadas={ocupadas} aoFechar={() => setAgrupar(false)} aoCriar={(id) => { setAgrupar(false); setAbertos((x) => new Set(x).add(id)); }} />}
@@ -189,16 +180,6 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
       <VendasDoDia dia={dia} aoFechar={() => setDia(null)} />
       <EditarDespesa id={editar} aoFechar={() => setEditar(null)} />
       {dialogo}
-    </>
-  );
-}
-
-function Datas({ periodo, de, ate, setDe, setAte }: { periodo: Periodo; de: string; ate: string; setDe: (v: string) => void; setAte: (v: string) => void }) {
-  const [d1, d2] = intervalo(periodo, de, ate);
-  return (
-    <>
-      <input type="date" class="entrada entrada--data" aria-label="De" value={de || d1} onChange={(e) => setDe(e.currentTarget.value)} />
-      <input type="date" class="entrada entrada--data" aria-label="Até" value={ate || d2} onChange={(e) => setAte(e.currentTarget.value)} />
     </>
   );
 }
@@ -235,8 +216,11 @@ function PagadorCelula({ l }: { l: Lancamento }) {
   return <span class="fin-falta">Não identificado</span>;
 }
 
-/** Linha da tabela de Despesas: um pagamento, ou um agrupamento consolidado com os pagamentos dele que estão na lista. */
-type LinhaDespesa = { tipo: 'pag'; l: Lancamento } | { tipo: 'grupo'; g: Agrupamento; itens: Lancamento[] };
+/** Linha da tabela de Despesas: um pagamento (`filho` = dentro de uma despesa expandida: mostra quem recebeu), um
+ *  agrupamento consolidado com os pagamentos dele que estão na lista, ou (0056) uma despesa com vários pagamentos. */
+type LinhaDespesa = { tipo: 'pag'; l: Lancamento; filho?: boolean } | { tipo: 'grupo'; g: Agrupamento; itens: Lancamento[] }
+  | { tipo: 'despesa'; id: string; itens: Lancamento[] };
+const textoDe = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 const centavos = (v: string) => Math.round(Number(v) * 100);
 /** O valor, se for o mesmo em todas as linhas; senão null (nunca inventar um valor único para o grupo). */
@@ -254,18 +238,17 @@ function SituacaoGrupo({ g, itens }: { g: Agrupamento; itens: Lancamento[] }) {
 }
 
 function Lista(p: {
-  vista: Exclude<VistaMovimentacoes, 'aportes'>; periodo: Periodo; de: string; ate: string; busca: string; empresa: Empresa; lancar: boolean;
+  vista: Exclude<VistaMovimentacoes, 'aportes'>; periodo: Periodo; de: string; ate: string; busca: string; empresa: Empresa; situacao: SituacaoReceita; lancar: boolean;
   confirmar: (p: PedidoConfirmacao) => void; abrirDespesa: (id: string) => void; abrirReceita: (id: string) => void;
   abrirDia: (l: Lancamento) => void; irPara: (de: string, ate: string) => void; editarDespesa: (id: string) => void;
   abrirRapidex: (dia: string) => void;
   agrupamentos: Consulta<Agrupamento[]>; abertos: Set<string>; alternarGrupo: (id: string) => void; gerenciarGrupo: (id: string) => void;
 }) {
   const { vista, lancar, confirmar, abrirDespesa, abrirReceita, abrirDia, editarDespesa, abertos, alternarGrupo, gerenciarGrupo } = p;
-  // 0055: Todas · Recebidas · A receber (com saldo). Só em Receitas.
-  const [situacao, setSituacao] = useState<'' | 'recebidas' | 'a_receber'>('');
+  const situacao = vista === 'receitas' ? p.situacao : '';
   const cats = useCadastroCategorias();
   const opReceita = useConsulta('financeiro/outras-receitas/opcoes', () => financeiro.opcoesReceita());
-  const [d1, d2] = intervalo(p.periodo, p.de, p.ate);
+  const [d1, d2] = intervaloPeriodo(p.periodo, p.de, p.ate);
   const livre = p.periodo === 'todo' || p.periodo === 'sem_data';
   const q = { ...(livre ? {} : { de: d1, ate: d2 }), ...(p.periodo === 'sem_data' ? { sem_data: true } : {}), grupo: vista, busca: p.busca || undefined,
     ...(vista === 'despesas' && p.empresa ? { lado: p.empresa } : {}), ...(vista === 'receitas' && situacao ? { situacao_receita: situacao } : {}) };
@@ -293,17 +276,23 @@ function Lista(p: {
   }, [achados, doPeriodo.dados, lista.dados, grupoDa]);
 
   const linhasDespesas = (r: ListaLancamentos): LinhaDespesa[] => {
-    const soltas: LinhaDespesa[] = [];
+    const porDespesa = new Map<string, Lancamento[]>();
     const porGrupo = new Map<string, Lancamento[]>();
+    const soltas: Lancamento[] = [];
     for (const l of [...r.itens, ...extras].filter((x) => TIPOS_DA_VISTA.despesas.includes(x.tipo))) {
       const g = grupoDa.get(l.despesa_id ?? '');
       if (g) porGrupo.set(g.id, [...(porGrupo.get(g.id) ?? []), l]);
-      else soltas.push({ tipo: 'pag', l });
+      else if (l.despesa_id) porDespesa.set(l.despesa_id, [...(porDespesa.get(l.despesa_id) ?? []), l]);
+      else soltas.push(l);
     }
-    return [...soltas, ...[...porGrupo].map(([id, itens]) => ({ tipo: 'grupo' as const, g: grupos!.find((x) => x.id === id)!, itens }))];
+    // Um pagamento só da despesa: a linha de sempre. Dois ou mais: uma linha da despesa que expande neles.
+    const daDespesa = [...porDespesa].map(([id, itens]): LinhaDespesa => (itens.length > 1 ? { tipo: 'despesa', id, itens } : { tipo: 'pag', l: itens[0] }));
+    return [...soltas.map((l): LinhaDespesa => ({ tipo: 'pag', l })), ...daDespesa,
+      ...[...porGrupo].map(([id, itens]) => ({ tipo: 'grupo' as const, g: grupos!.find((x) => x.id === id)!, itens }))];
   };
   // Busca ativa: os agrupamentos já abrem mostrando o que foi achado (o clique recolhe).
   const aberto = (id: string) => abertos.has(id) !== !!p.busca;
+  const chaveGrupo = (x: Exclude<LinhaDespesa, { tipo: 'pag' }>) => (x.tipo === 'grupo' ? x.g.id : `despesa:${x.id}`);
 
   const acoes: Coluna<Lancamento> = {
     id: 'acoes', titulo: '', prioridade: 'media',
@@ -367,31 +356,43 @@ function Lista(p: {
     // Mesma empresa pagadora em todas as linhas: o grupo mostra a empresa (a conta não aparece aqui).
     const pagadorDe = (l: Lancamento) => l.pagador_lado ?? '';
     const varios = <span class="fraco">Vários</span>;
+    const tituloDe = (x: Exclude<LinhaDespesa, { tipo: 'pag' }>) => (x.tipo === 'grupo' ? x.g.titulo : x.itens[0].descricao);
     return [
       { id: 'data', titulo: 'Data', prioridade: 'media', largura: '84px', ordenar: (x) => (x.tipo === 'pag' ? x.l.data : datas(x.itens).at(-1) ?? null),
         celula: (x) => <span class="num" style={{ whiteSpace: 'nowrap' }}>{x.tipo === 'pag' ? dataCurta(x.l.data) : dataGrupo(x.itens)}</span> },
       {
-        id: 'descricao', titulo: 'Descrição', ordenar: (x) => (x.tipo === 'pag' ? x.l.descricao : x.g.titulo),
+        id: 'descricao', titulo: 'Descrição', ordenar: (x) => (x.tipo === 'pag' ? x.l.descricao : tituloDe(x)),
         celula: (x) => {
           if (x.tipo === 'pag') {
             const l = x.l;
+            const quem = x.filho ? textoDe(l.detalhes.recebedor) : null;
+            const arquivo = x.filho ? textoDe(l.detalhes.arquivo_id) : null;
             return (
               <>
-                <span class="principal-celula">{l.descricao}</span>
-                <span class="sub"><span class="fin-so-celular">{dataCurta(l.data)} · {(l.pagador_lado && PARTE[l.pagador_lado]) || 'pagador não identificado'} · </span>{l.fornecedor ?? ''}</span>
+                <span class="principal-celula">{quem ?? l.descricao}</span>
+                <span class="sub">
+                  <span class="fin-so-celular">{dataCurta(l.data)} · {(l.pagador_lado && PARTE[l.pagador_lado]) || 'pagador não identificado'} · </span>
+                  {x.filho ? (quem ? '' : 'quem recebeu não informado') : l.fornecedor ?? ''}
+                  {arquivo && <>{quem ? '' : ' · '}<span onClick={(e) => e.stopPropagation()}><ArquivoLink id={arquivo} /></span></>}
+                </span>
               </>
             );
           }
-          const n = despesasDe(x.itens);
-          const exp = aberto(x.g.id);
+          const exp = aberto(chaveGrupo(x));
+          const titulo = tituloDe(x);
+          let contagem: string;
+          if (x.tipo === 'grupo') {
+            const n = despesasDe(x.itens);
+            contagem = n === x.g.quantidade ? plural(n, 'despesa', 'despesas') : `${n} de ${plural(x.g.quantidade, 'despesa', 'despesas')}`;
+          } else contagem = plural(x.itens.length, 'pagamento', 'pagamentos');
           return (
             <span class="fin-grupo">
-              <button type="button" class="fin-grupo__alternar" aria-expanded={exp} aria-label={`${exp ? 'Recolher' : 'Expandir'} ${x.g.titulo}`} onClick={() => alternarGrupo(x.g.id)}>
+              <button type="button" class="fin-grupo__alternar" aria-expanded={exp} aria-label={`${exp ? 'Recolher' : 'Expandir'} ${titulo}`} onClick={(e) => { e.stopPropagation(); alternarGrupo(chaveGrupo(x)); }}>
                 <ChevronRight aria-hidden="true" />
               </button>
               <span>
-                <span class="principal-celula">{x.g.titulo}</span>
-                <span class="sub"><span class="fin-so-celular">{periodoGrupo(x.itens)} · </span>{n === x.g.quantidade ? plural(n, 'despesa', 'despesas') : `${n} de ${plural(x.g.quantidade, 'despesa', 'despesas')}`}</span>
+                <span class="principal-celula">{titulo}</span>
+                <span class="sub"><span class="fin-so-celular">{periodoGrupo(x.itens)} · </span>{contagem}</span>
               </span>
             </span>
           );
@@ -400,7 +401,7 @@ function Lista(p: {
       { id: 'categoria', titulo: 'Categoria', prioridade: 'media', ordenar: (x) => (x.tipo === 'pag' ? x.l.categoria ?? '' : unico(x.itens.map((l) => l.categoria)) ?? ''),
         celula: (x) => {
           const c = x.tipo === 'pag' ? x.l.categoria : unico(x.itens.map((l) => l.categoria));
-          if (x.tipo === 'grupo' && c === null) return varios;
+          if (x.tipo !== 'pag' && c === null) return varios;
           return c === 'a_classificar' ? <span class="fin-falta">Sem categoria</span> : nomeCategoria(cats.dados, c);
         } },
       { id: 'valor', titulo: 'Valor', numero: true, ordenar: (x) => Number(x.tipo === 'pag' ? x.l.valor : soma(x.itens)),
@@ -412,11 +413,12 @@ function Lista(p: {
           const r = x.tipo === 'pag' ? String(x.l.detalhes.responsavel ?? '') : unico(x.itens.map((l) => String(l.detalhes.responsavel ?? '')));
           return r === null ? varios : RESPONSAVEL[r] ?? '—';
         } },
-      { id: 'situacao', titulo: 'Situação', prioridade: 'media', celula: (x) => (x.tipo === 'pag' ? <SituacaoDespesa l={x.l} /> : <SituacaoGrupo g={x.g} itens={x.itens} />) },
+      { id: 'situacao', titulo: 'Situação', prioridade: 'media', celula: (x) => (x.tipo === 'pag' ? <SituacaoDespesa l={x.l} /> : x.tipo === 'grupo' ? <SituacaoGrupo g={x.g} itens={x.itens} /> : <SituacaoDespesa l={x.itens[0]} />) },
       {
         id: 'acoes', titulo: '', prioridade: 'media',
         celula: (x) => {
           if (x.tipo === 'pag') return acoes.celula(x.l);
+          if (x.tipo === 'despesa') return acoes.celula(x.itens[0]);
           if (!lancar) return null;
           return (
             <span class="linha" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
@@ -459,16 +461,6 @@ function Lista(p: {
           )}
         </div>
       )}
-      {vista === 'receitas' && (
-        <div style={{ padding: '0 20px 8px' }}>
-          <Segmentado<'' | 'recebidas' | 'a_receber'>
-            rotulo="Situação das receitas"
-            valor={situacao}
-            aoMudar={setSituacao}
-            opcoes={[{ valor: '', rotulo: 'Todas' }, { valor: 'recebidas', rotulo: 'Recebidas' }, { valor: 'a_receber', rotulo: 'A receber' }]}
-          />
-        </div>
-      )}
       <Dados consulta={lista} recurso="As movimentações" esqueleto={<EsqueletoTabela />}>
         {(r: ListaLancamentos) => (
           <>
@@ -501,10 +493,10 @@ function Lista(p: {
                 rotulo="Despesas do período"
                 colunas={colunasDespesas}
                 linhas={linhasDespesas(r)}
-                chave={(x) => (x.tipo === 'pag' ? `${x.l.tipo}:${x.l.id}` : `grupo:${x.g.id}`)}
-                filhos={(x) => (x.tipo === 'grupo' && aberto(x.g.id) ? x.itens.map((l) => ({ tipo: 'pag' as const, l })) : null)}
+                chave={(x) => (x.tipo === 'pag' ? `${x.l.tipo}:${x.l.id}` : x.tipo === 'grupo' ? `grupo:${x.g.id}` : `despesa:${x.id}`)}
+                filhos={(x) => (x.tipo !== 'pag' && aberto(chaveGrupo(x)) ? x.itens.map((l) => ({ tipo: 'pag' as const, l, filho: x.tipo === 'despesa' })) : null)}
                 aoAbrir={(x) => {
-                  if (x.tipo === 'grupo') alternarGrupo(x.g.id);
+                  if (x.tipo !== 'pag') alternarGrupo(chaveGrupo(x));
                   else if (x.l.tipo === 'despesa') abrirDespesa(x.l.id);
                   else if (x.l.tipo === 'pagamento' && x.l.despesa_id) abrirDespesa(x.l.despesa_id);
                 }}
@@ -580,7 +572,8 @@ const aReceber = (l: Lancamento) => l.tipo === 'outra_receita' && l.status === '
 function situacaoReceita(l: Lancamento): string {
   const d = l.detalhes as Record<string, string | number | null | undefined>;
   if (d.recebido_em) return `recebida em ${dataCurta(d.recebido_em as string)}`;
-  if (num(d.recebido as string)) return `recebido ${moeda(d.recebido as string)} · falta ${moeda(d.saldo as string)}`;
+  if (num(d.recebido as string)) return `contratado ${moeda(l.valor)} · recebido ${moeda(d.recebido as string)} · falta ${moeda(d.saldo as string)}`;
+  if (d.vencimento) return `a receber · vence ${dataCurta(d.vencimento as string)}`;
   return 'a receber';
 }
 

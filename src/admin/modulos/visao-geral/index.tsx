@@ -17,8 +17,8 @@
 //  - Resultado gerencial: GET /financeiro/relatorios/resultado?mes= — o backend apura por mês civil; em outro período o
 //    indicador diz isso em vez de inventar um resultado.
 //  - Produtos mais vendidos: GET /estoque/analises/produtos?consolidado=true — Eyemobile (presencial) + itens do Rapidex
-//    (delivery e retirada), só vendas que faturam. Sem vínculo confiável entre os dois cadastros, cada produto fica com a
-//    sua fonte (nome parecido nunca junta). Sem eles, as vendas por forma de pagamento do próprio relatório de vendas.
+//    (delivery e retirada), só vendas que faturam. 0056: o produto do Rapidex vinculado ao produto interno (Financeiro →
+//    Produtos do Rapidex) soma numa linha só; sem vínculo, cada um fica com a sua fonte (nome parecido nunca junta). Sem eles, as vendas por forma de pagamento do próprio relatório de vendas.
 //  - Gráfico Receitas × despesas: o FATURAMENTO da regra única (consolidado, com taxa), o mesmo do indicador.
 //
 // Estados: sem a loja do PDV ligada, o backend responde `disponivel: false` e a tela mostra "—", nunca zero, sem faixa de
@@ -284,7 +284,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
                       .slice()
                       .sort((a, b) => (num(b.quantidade) ?? 0) - (num(a.quantidade) ?? 0))
                       .slice(0, 5)
-                      .map((x) => ({ nome: x.produto, valor: num(x.quantidade) ?? 0, texto: `${decimal(x.quantidade, 0)} un.`, detalhe: x.fonte === 'rapidex' ? `${moeda(x.receita_liquida)} · Delivery` : moeda(x.receita_liquida) }))}
+                      .map((x) => ({ nome: x.produto, valor: num(x.quantidade) ?? 0, texto: `${decimal(x.quantidade, 0)} un.`, detalhe: x.fonte === 'rapidex' ? `${moeda(x.receita_liquida)} · Delivery` : x.fonte === 'consolidado' ? `${moeda(x.receita_liquida)} · Presencial + Delivery` : moeda(x.receita_liquida) }))}
                   />
                 ) : (
                   <Vazio compacto titulo="Sem vendas por produto no período">Os produtos aparecem quando houver vendas sincronizadas da Eyemobile ou do Rapidex.</Vazio>

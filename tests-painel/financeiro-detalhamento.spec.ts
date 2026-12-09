@@ -123,4 +123,20 @@ test('pagamento por pessoa na mesma folha: quem recebeu, saldo de cada um, sem t
   await expect(pagar).toHaveCount(0);
   await expect(detalhe.getByText('Pago no pagamento agrupado')).toHaveCount(2);
   await expect(detalhe.getByRole('region', { name: 'Valores da competência' }).locator('div').filter({ hasText: /^Saldo/ })).toContainText('0,00');
+
+  // 0056: em Movimentações → Despesas os três pagamentos da folha viram UMA linha (descrição e total) que expande
+  // nos pagamentos, cada um com quem recebeu; o total do topo continua a soma dos pagamentos, uma vez só.
+  await page.goto(`${DEMO}/admin/financeiro`);
+  await page.getByLabel('Período', { exact: true }).selectOption('todo');
+  await page.getByLabel('Buscar movimentação').fill(nome);
+  const tabela = page.getByRole('table', { name: 'Despesas do período' });
+  const linha = tabela.getByRole('row').filter({ hasText: '3 pagamentos' });
+  await expect(linha).toHaveCount(1);
+  await expect(linha).toContainText(nome);
+  await expect(linha).toContainText('7.721,00');
+  await expect(tabela.getByRole('row').filter({ hasText: 'Ana' }).filter({ hasText: '3.000,00' })).toHaveCount(1);
+  await expect(tabela.getByRole('row').filter({ hasText: 'Bruno' }).filter({ hasText: '1.000,00' })).toHaveCount(1);
+  await expect(page.locator('.fin-totais').getByText('Total pago').locator('xpath=following-sibling::strong')).toHaveText('R$ 7.721,00');
+  await linha.getByRole('button', { name: `Recolher ${nome}` }).click();
+  await expect(tabela.getByRole('row').filter({ hasText: 'Bruno' })).toHaveCount(0);
 });

@@ -539,6 +539,9 @@ function situacaoPainel(p: ParcelaSaida): ContaPagar['situacao_painel'] {
   return 'a_vencer';
 }
 
+/** Despesas que já nasceram pagas pelo painel (+ Despesa "Já foi paga"): como `so_contas` do backend, não são conta a pagar. */
+const nasceramPagas = new Set<string>();
+
 function contasAPagar(): ContaPagar[] {
   return vivas().flatMap((d) =>
     d.parcelas.filter((p) => p.situacao !== 'cancelada').map((p) => ({
@@ -1127,7 +1130,9 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     for (const v of E.vendas.filter((x) => x.dia >= de && x.dia <= ate)) itens.push({ tipo: 'venda_dia', id: `1:${v.dia}`, data: v.dia, descricao: 'Vendas PDV', valor: d2(v.total), sinal: 1, categoria: null, origem: 'eyemobile', fornecedor_id: null, fornecedor: null, status: 'confirmada', tem_comprovante: false, compra_id: null, despesa_id: null, detalhes: { vendas: v.vendas, taxa_servico: d2(v.total * 0.08), total_vendido: d2(v.total * 1.035), descontos: d2(v.total * 0.03), recebido_pdv: d2(v.total * 1.08), receita_liquida: d2(v.total * 0.92) } });
     const un = idUnidade(query);
     for (const d of E.despesas.filter((x) => x.competencia >= de && x.competencia <= ate && x.unidade_negocio_id === un)) itens.push({ tipo: 'despesa', id: d.id, data: d.competencia, descricao: d.descricao, valor: d.valor, sinal: -1, categoria: d.categoria_codigo, origem: d.origem, fornecedor_id: d.fornecedor?.id ?? null, fornecedor: d.fornecedor?.nome ?? null, status: d.status, tem_comprovante: !!d.arquivo_id, compra_id: d.compra_id, despesa_id: d.id, detalhes: { motivos_revisao: d.motivos_revisao, valor_a_confirmar: d.valor_a_confirmar, versao: d.versao, tem_pagamento: pagamentosVivos(d).length > 0, responsavel: responsavelDe(d.id), parcelas: d.parcelas.filter((x) => x.situacao !== 'cancelada').length, pago: d2(d.parcelas.reduce((t, x) => t + Number(x.valor_pago), 0)), proximo_vencimento: d.parcelas.filter((x) => x.situacao === 'aberta').map((x) => x.vencimento).sort()[0] ?? null }, pagador_conta_id: (() => { const c = PAG.pagadores.get(pagamentosVivos(d)[0]?.id ?? '')?.conta_id ?? null; return c; })(), pagador: contaPorId(PAG.pagadores.get(pagamentosVivos(d)[0]?.id ?? '')?.conta_id)?.apelido ?? null, pagador_lado: contaPorId(PAG.pagadores.get(pagamentosVivos(d)[0]?.id ?? '')?.conta_id)?.parte ?? null });
-    for (const d of E.despesas.filter((x) => x.unidade_negocio_id === un)) for (const p of d.parcelas) for (const pg of p.pagamentos.filter((x) => x.pago_em >= de && x.pago_em <= ate)) itens.push({ tipo: 'pagamento', id: pg.id, data: pg.pago_em, descricao: d.descricao, valor: pg.valor, sinal: -1, categoria: d.categoria_codigo, origem: pg.origem, fornecedor_id: d.fornecedor?.id ?? null, fornecedor: d.fornecedor?.nome ?? null, status: pg.estornado_em ? 'estornado' : 'confirmado', tem_comprovante: !!pg.arquivo_id, compra_id: d.compra_id, despesa_id: d.id, detalhes: { forma: pg.forma, encargos: Number(pg.encargos ?? 0), parcela_id: p.id, parcela: p.numero, conciliacao: pg.conciliacao, status_despesa: d.status, responsavel: responsavelDe(d.id), pagador_natureza: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.natureza ?? null }, pagador_conta_id: PAG.pagadores.get(pg.id)?.conta_id ?? null, pagador: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.apelido ?? null, pagador_lado: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.parte ?? null });
+    for (const d of E.despesas.filter((x) => x.unidade_negocio_id === un)) for (const p of d.parcelas) for (const pg of p.pagamentos.filter((x) => x.pago_em >= de && x.pago_em <= ate)) itens.push({ tipo: 'pagamento', id: pg.id, data: pg.pago_em, descricao: d.descricao, valor: pg.valor, sinal: -1, categoria: d.categoria_codigo, origem: pg.origem, fornecedor_id: d.fornecedor?.id ?? null, fornecedor: d.fornecedor?.nome ?? null, status: pg.estornado_em ? 'estornado' : 'confirmado', tem_comprovante: !!pg.arquivo_id, compra_id: d.compra_id, despesa_id: d.id, detalhes: { forma: pg.forma, encargos: Number(pg.encargos ?? 0), parcela_id: p.id, parcela: p.numero, conciliacao: pg.conciliacao, status_despesa: d.status, responsavel: responsavelDe(d.id), pagador_natureza: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.natureza ?? null,
+          // 0056: quem recebeu (a pessoa do detalhamento) e o comprovante, para Movimentações juntar os pagamentos da despesa.
+          item_id: pg.item_id ?? null, recebedor: (pg.item_id && d.itens?.find((i) => i.id === pg.item_id)?.descricao) || null, arquivo_id: pg.arquivo_id ?? null }, pagador_conta_id: PAG.pagadores.get(pg.id)?.conta_id ?? null, pagador: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.apelido ?? null, pagador_lado: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.parte ?? null });
     for (const r of E.receitas.filter((x) => x.competencia >= de && x.competencia <= ate)) itens.push({ tipo: 'outra_receita', id: r.id, data: r.competencia, descricao: r.descricao, valor: r.valor, sinal: 1, categoria: r.categoria, origem: 'painel', fornecedor_id: null, fornecedor: null, status: r.status, tem_comprovante: false, compra_id: null, despesa_id: null, detalhes: { recebido_em: r.recebido_em, forma_recebimento: r.forma_recebimento, origem: r.origem, observacao: r.observacao, versao: r.versao, operacional: receitaOperacional(r.categoria) } });
     const tipo = query.get('tipo');
     const grupo = query.get('grupo');
@@ -1168,6 +1173,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     d.unidade_negocio_id = UNIDADES[un];
     d.observacoes = obsDemo(e.observacoes);
     d.itens = itensNovos;
+    if (e.pagamento) nasceramPagas.add(d.id);
     if (e.pagamento?.conta_pagadora_id) { montarPagadores(); for (const pg of pagamentosVivos(d)) definirPagadorDemo(pg.id, e.pagamento.conta_pagadora_id, true); }
     PAG.responsavel.set(d.id, e.responsavel ?? CONFIG.responsavel_padrao);
     return resposta(201, d);
@@ -1427,15 +1433,24 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     const de = query.get('de');
     const un = idUnidade(query);
     let l = contasAPagar().filter((c) => c.unidade_negocio_id === un);
+    if (query.get('so_contas') === 'true') l = l.filter((c) => !nasceramPagas.has(c.despesa_id));
     if (s === 'vencidas') l = l.filter((c) => c.situacao === 'aberta' && c.vencimento < hoje);
     else if (s === 'hoje') l = l.filter((c) => c.situacao === 'aberta' && c.vencimento === hoje);
     else if (s === 'proximas') l = l.filter((c) => c.situacao === 'aberta' && c.vencimento > hoje && c.vencimento <= dia(7, hoje));
     else if (s === 'abertas') l = l.filter((c) => c.situacao === 'aberta');
     else if (s === 'pagas') l = l.filter((c) => c.situacao === 'paga');
     if (de) l = l.filter((c) => c.vencimento >= de);
-    // Como consultas.contas_a_pagar: pagas da mais recente para a mais antiga; o resto por vencimento.
-    l.sort((a, b) => (s === 'pagas' ? b.vencimento.localeCompare(a.vencimento) : a.vencimento.localeCompare(b.vencimento) || a.descricao.localeCompare(b.descricao)));
-    return { ...paginar(l, query), totais: { saldo: d2(l.reduce((x, c) => x + Number(c.saldo), 0)), valor: d2(l.reduce((x, c) => x + Number(c.valor), 0)) } };
+    const ate = query.get('ate');
+    if (ate) l = l.filter((c) => c.vencimento <= ate);
+    // 0056: busca na descrição/fornecedor (no servidor, como o backend).
+    const busca = (query.get('busca') ?? '').trim().toLocaleLowerCase('pt-BR');
+    if (busca) l = l.filter((c) => `${c.descricao} ${c.fornecedor ?? ''}`.toLocaleLowerCase('pt-BR').includes(busca));
+    // Como consultas.contas_a_pagar: pagas da mais recente para a mais antiga; o resto por vencimento. Tabela única
+    // (todas): as abertas primeiro, pelo vencimento; depois as pagas, das mais recentes.
+    const ordem = (a: ContaPagar, b: ContaPagar) => (s === 'pagas' ? b.vencimento.localeCompare(a.vencimento) : a.vencimento.localeCompare(b.vencimento) || a.descricao.localeCompare(b.descricao));
+    l.sort((a, b) => (s === 'todas' && a.situacao !== b.situacao ? (a.situacao === 'aberta' ? -1 : 1) : s === 'todas' && a.situacao === 'paga' ? b.vencimento.localeCompare(a.vencimento) : ordem(a, b)));
+    const soma = (f: (c: ContaPagar) => string) => d2(l.reduce((x, c) => x + Number(f(c)), 0));
+    return { ...paginar(l, query), totais: { saldo: soma((c) => c.saldo), valor: soma((c) => c.valor), valor_pago: soma((c) => c.valor_pago), quantidade: l.length, canceladas: 0, vencidas: l.filter((c) => c.situacao === 'aberta' && c.vencimento < hoje).length } };
   }],
   ['POST', R(`financeiro/parcelas/${UUID}/pagamentos`), GERENCIA, async ({ params, corpo }) => {
     montar();
@@ -1450,6 +1465,8 @@ export const ROTAS_FINANCEIRO: Rota[] = [
   }],
   // 17/11: como o backend (parcelamento.py): estorna o pagamento único e recria as parcelas; só as pagas saem, na data dada.
   ['POST', R(`financeiro/despesas/${UUID}/parcelar`), GERENCIA, async ({ params, corpo }) => {
+    // Parcelada, deixa de ser "nasceu paga": o pagamento original é estornado e as parcelas viram contas.
+    nasceramPagas.delete(params[0]);
     montar();
     const d = achaDespesa(params[0]);
     const e = await corpo<{ versao: number; motivo: string; parcelas: { vencimento: string; valor: string; pago_em: string | null }[] }>();
