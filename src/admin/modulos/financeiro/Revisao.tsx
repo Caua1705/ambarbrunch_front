@@ -26,6 +26,7 @@ import { Gaveta, useConfirmacao, type PedidoConfirmacao } from '../../ui/camadas
 import { Botao, Campo, Aviso, Etiqueta, Cartao, Segmentado } from '../../ui/base';
 import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
+import { RessarcimentoDoDocumento } from './Ressarcimentos';
 import type { DespesaRevisao, DocumentoRevisao, FilaRevisao, FormaPagamento, LeituraDocumento, TipoDocumento, CorrecaoDocumento } from '../../lib/tipos/financeiro';
 import {
   MOTIVO_REVISAO, EVIDENCIA, ORIGEM, TIPO_DOC, ORIGEM_CLASSIFICACAO, FORMAS, useCategorias, useNomeCategoria, OpcoesCategoria,
@@ -310,6 +311,7 @@ function Leitura({ x, cats }: { x: LeituraDocumento; cats: (c: string | null | u
       {linha('Data', x.data ? dataCurta(x.data, { ano: true }) : <span class="fraco">Sem data</span>)}
       {x.vencimento && linha('Vencimento', dataCurta(x.vencimento, { ano: true }))}
       {linha('Beneficiário', <>{x.recebedor_nome ?? '—'}{x.recebedor_documento ? <span class="fraco"> · {x.recebedor_documento}</span> : null}</>)}
+      {x.pagador_nome && linha('Pagador', x.pagador_nome)}
       {x.forma && linha('Forma', FORMAS.find((f) => f.valor === x.forma)?.rotulo ?? x.forma)}
       {x.descricao && linha('Descrição lida', x.descricao)}
       {x.identificador_transacao && linha('Identificador', x.identificador_transacao, 'num pequeno')}
@@ -510,6 +512,8 @@ function DocumentoDetalhe({ doc, aoResolver, aoCorrigir, confirmar }: { doc: Doc
 
         {lancar && (
           <>
+            <RessarcimentoDoDocumento doc={doc} ocupado={ocupado} setOcupado={setOcupado} aoResolver={aoResolver} tratarErro={(e) => tratarErroDocumento(e, aoResolver)} />
+
             <RegistrarDespesa doc={doc} ocupado={ocupado} setOcupado={setOcupado} aoResolver={aoResolver} titulo={doc.candidatas.length + doc.contas_candidatas.length + doc.pagamentos_candidatos.length + doc.despesas_candidatas.length ? 'Ou é uma despesa nova' : 'Registrar como despesa'} />
 
             <div class="linha" style={{ borderTop: '1px solid var(--borda)', paddingTop: '14px' }}>

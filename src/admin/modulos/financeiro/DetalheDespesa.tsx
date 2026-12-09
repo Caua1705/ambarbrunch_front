@@ -15,6 +15,7 @@ import { Dados, Esqueleto } from '../../ui/estados';
 import type { DespesaSaida, DespesaCorrecao, Responsavel, ItemDetalhe } from '../../lib/tipos/financeiro';
 import { ORIGEM, MOTIVO_REVISAO, FORMAS, useCategorias, useNomeCategoria, OpcoesCategoria, atualizarFinanceiro, avisar, avisarFalha, usePermissao, useUnidades, useContasPagadoras, rotuloConta, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 import { Anexos } from './Anexos';
+import { RessarcimentosDaDespesa } from './Ressarcimentos';
 import { Pagar, type ContaParaPagar } from './Pagar';
 import { EditorItens, paraForm, paraApi, totalItens, deCentavos, type ItemForm } from './Detalhamento';
 
@@ -271,6 +272,8 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                     </div>
                   ))}
                 </section>
+
+                <RessarcimentosDaDespesa d={d} confirmar={confirmar} />
 
                 <Anexos despesaId={d.id} arquivoId={d.arquivo_id} />
 

@@ -219,6 +219,8 @@ export interface DespesaSaida {
   parcelas: ParcelaSaida[];
   rateio: { categoria: string; valor: Dec }[];
   historico?: { em: Instante; acao: string; ator: string | null; ator_tipo: string; dados: unknown }[];
+  /** 0060: ressarcimentos de quem dividiu a despesa (só no GET da despesa). Backend antigo não manda. */
+  ressarcimentos?: RessarcimentosDespesa;
   /** 0039: o agrupamento em que a despesa está (só organização). */
   agrupamento?: { id: Uuid; titulo: string; quantidade: number; total: Dec } | null;
   /** 0049: o que a recorrência previu para a competência (null: lançada com o valor real). Backend antigo não manda. */
@@ -495,6 +497,8 @@ export type LeituraDocumento = Partial<{
   vencimento: string;
   recebedor_nome: string;
   recebedor_documento: string;
+  /** Quem pagou (num comprovante de entrada, quem mandou o dinheiro). */
+  pagador_nome: string;
   identificador_transacao: string;
   linha_digitavel: string;
   descricao: string;
@@ -551,12 +555,52 @@ export interface CorrecaoDocumento {
 }
 
 /** POST …/resolver (§5.4). */
+// 0060: ressarcimento de despesa compartilhada — a ENTRADA de quem dividiu a despesa. Não é receita.
+export type FormaRessarcimento = 'pix' | 'transferencia' | 'dinheiro' | 'boleto' | 'outro';
+export interface RessarcimentoDespesa {
+  id: Uuid;
+  despesa_id: Uuid;
+  valor: Dec;
+  origem: string;
+  recebido_em: Data | null;
+  situacao: 'recebido' | 'a_receber' | 'cancelado';
+  conta: { id: Uuid; apelido: string; parte: string; natureza: string } | null;
+  forma: FormaRessarcimento | null;
+  identificador_transacao: string | null;
+  arquivo_id: Uuid | null;
+  comprovante_id: Uuid | null;
+  observacao: string | null;
+  criado_em: Instante;
+  criado_por: string;
+  cancelado_em: Instante | null;
+  cancelado_motivo: string | null;
+  versao: number;
+}
+export interface RessarcimentosDespesa {
+  resumo: { valor_despesa: Dec; pago: Dec; ressarcido: Dec; a_receber: Dec; custo_proprio: Dec; desembolso_liquido: Dec };
+  itens: RessarcimentoDespesa[];
+}
+export interface RessarcimentoEntrada {
+  valor: Dec;
+  origem: string;
+  recebido_em?: Data | null;
+  conta_id?: Uuid | null;
+  forma?: FormaRessarcimento | null;
+  identificador_transacao?: string | null;
+  arquivo_id?: Uuid | null;
+  observacao?: string | null;
+}
+export interface DespesaParaRessarcir {
+  despesa_id: Uuid; descricao: string; valor: Dec; competencia: Data; categoria_codigo: string; responsavel: string; ressarcido: Dec; disponivel: Dec;
+}
+
 export type ResolucaoDocumento = { versao?: number; motivo?: string; valor?: Dec; data?: Data; vencimento?: Data; forma?: FormaPagamento } & (
   | { acao: 'pagar_parcela'; parcela_id: string }
   | { acao: 'registrar_despesa'; categoria?: string; paga?: boolean }
   | { acao: 'vincular_despesa'; despesa_id: string }
   | { acao: 'vincular_pagamento'; pagamento_id: string }
   | { acao: 'descartar'; motivo: string }
+  | { acao: 'ressarcimento'; despesa_id: string; conta_id: string; origem?: string }
 );
 
 export interface FilaRevisao {
@@ -1567,8 +1611,9 @@ export interface AporteEntrada {
   arquivo_id?: Uuid | null;
 }
 
-export interface PontaMovimento { empresa: EmpresaPagadora | null; conta: ContaCurta; natureza: NaturezaConta | null; socio?: string | null }
-export type TipoMovimento = 'despesa_paga' | 'aporte' | 'devolucao_aporte' | 'repasse' | 'reembolso_socio' | 'transferencia';
+/** `externo` (0060): quem devolveu um ressarcimento (texto, não é empresa do sistema). */
+export interface PontaMovimento { empresa: EmpresaPagadora | null; conta: ContaCurta; natureza: NaturezaConta | null; socio?: string | null; externo?: string | null }
+export type TipoMovimento = 'despesa_paga' | 'ressarcimento' | 'aporte' | 'devolucao_aporte' | 'repasse' | 'reembolso_socio' | 'transferencia';
 export interface MovimentoFinanceiro {
   tipo: TipoMovimento;
   id: Uuid;
@@ -1590,6 +1635,8 @@ export interface DesembolsoEmpresa {
   despesas_contas_empresa: Dec; despesas_contas_pessoais: Dec; aportes_feitos: Dec; repasses_pagos: Dec; devolucoes_pagas: Dec;
   reembolsos_socios: Dec; transferencias_saida: Dec; total: Dec;
   aportes_recebidos: Dec; repasses_recebidos: Dec; devolucoes_recebidas: Dec; transferencias_entrada: Dec; entradas: Dec;
+  /** 0060: ressarcimentos de despesas compartilhadas recebidos (entrada; não é receita). Backend antigo não manda. */
+  ressarcimentos_recebidos?: Dec;
 }
 export interface FluxoFinanceiro {
   de: Data | null;

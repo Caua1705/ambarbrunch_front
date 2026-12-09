@@ -3,6 +3,7 @@
 import { pedir, novaChave, ErroApi } from './cliente';
 import type { Pagina } from '../tipos/comum';
 import type {
+  RessarcimentosDespesa, RessarcimentoEntrada, FormaRessarcimento, DespesaParaRessarcir,
   Categoria, ContaBancaria, ConciliacaoMes, DespesaEntrada, DespesaSaida, DespesasPorCategoria, Fechamento, FilaRevisao,
   Importacao, ListaContas, ListaLancamentos, MapeamentoCsv, MesEvolucao, MovimentoBancario, PagamentoEntrada, ParcelaSaida,
   Recorrencia, ResultadoMes, ResumoFinanceiro, NivelConciliacao, Repasses, Apuracao, MovimentoDetalhe, AgrupamentoVendas, CanalFaturamento,
@@ -91,6 +92,16 @@ export const financeiro = {
   confirmarDespesa: (id: string, categoria?: string, descricao?: string) =>
     pedir<DespesaSaida>(`financeiro/despesas/${id}/confirmar`, { metodo: 'POST', corpo: categoria || descricao ? { ...(categoria ? { categoria } : {}), ...(descricao ? { descricao } : {}) } : null }),
   cancelarDespesa: (id: string, motivo: string) => pedir<DespesaSaida>(`financeiro/despesas/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
+  // 0060: ressarcimento de despesa compartilhada (entrada de quem dividiu; não é receita).
+  ressarcimentosDespesa: (despesaId: string) => pedir<RessarcimentosDespesa>(`financeiro/despesas/${despesaId}/ressarcimentos`),
+  registrarRessarcimento: (despesaId: string, r: RessarcimentoEntrada) =>
+    pedir<RessarcimentosDespesa>(`financeiro/despesas/${despesaId}/ressarcimentos`, { metodo: 'POST', corpo: r }),
+  receberRessarcimento: (id: string, r: { recebido_em: string; conta_id: string; forma: FormaRessarcimento; identificador_transacao?: string | null; arquivo_id?: string | null; versao?: number }) =>
+    pedir<RessarcimentosDespesa>(`financeiro/ressarcimentos/${id}/receber`, { metodo: 'POST', corpo: r }),
+  cancelarRessarcimento: (id: string, motivo: string, versao?: number) =>
+    pedir<RessarcimentosDespesa>(`financeiro/ressarcimentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo, ...(versao ? { versao } : {}) } }),
+  despesasParaRessarcir: async (valor?: string | null, data?: string | null) =>
+    lista<DespesaParaRessarcir>(await pedir<DespesaParaRessarcir[]>('financeiro/ressarcimentos/candidatas', { query: { valor: valor || undefined, data: data || undefined } })),
   /** 17/11: compra que entrou paga de uma vez vira parcelas; só as pagas saem, cada uma na data real. */
   parcelarDespesa: (id: string, corpo: ParcelamentoEntrada) => pedir<DespesaSaida>(`financeiro/despesas/${id}/parcelar`, { metodo: 'POST', corpo }),
   // Documentos da Júlia (§5.2–5.4): ler, corrigir a leitura (PATCH com versão e motivo) e resolver.

@@ -374,6 +374,7 @@ function Lista(p: {
                   <span class="fin-so-celular">{dataCurta(l.data)} · {(l.pagador_lado && PARTE[l.pagador_lado]) || 'pagador não identificado'} · </span>
                   {x.filho ? (quem ? '' : 'quem recebeu não informado') : l.fornecedor ?? ''}
                   {arquivo && <>{quem ? '' : ' · '}<span onClick={(e) => e.stopPropagation()}><ArquivoLink id={arquivo} /></span></>}
+                  {!x.filho && Number(l.detalhes.ressarcido ?? 0) > 0 && <> · ressarcido {moeda(String(l.detalhes.ressarcido))} (custo próprio menor; o pagamento fica inteiro)</>}
                 </span>
               </>
             );
