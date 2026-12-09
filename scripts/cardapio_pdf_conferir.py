@@ -24,6 +24,7 @@ def preco(centavos: int, com_centavos: bool) -> str:
 
 def main() -> int:
     pdf, catalogo_arq, saida = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+    esperadas = int(sys.argv[4]) if len(sys.argv) > 4 else 3  # o gerador passa len(PAGINAS)
     catalogo = json.loads(Path(catalogo_arq).read_text(encoding="utf-8"))
     doc = pymupdf.open(pdf)
     erros: list[str] = []
@@ -85,8 +86,8 @@ def main() -> int:
             total += 1
             conferir(item["nome"], "+ " + preco(item["preco_centavos"], bool(item["preco_centavos"] % 100)), None)
 
-    if doc.page_count != 3:
-        erros.append(f"o PDF tem {doc.page_count} páginas, esperadas 3")
+    if doc.page_count != esperadas:
+        erros.append(f"o PDF tem {doc.page_count} páginas, esperadas {esperadas}")
     fontes = [f for p in doc for f in p.get_fonts()]
     if not fontes:
         erros.append("PDF sem fontes: virou imagem")

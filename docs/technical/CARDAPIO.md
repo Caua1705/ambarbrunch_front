@@ -79,6 +79,20 @@ npm run cardapio:assinar -- caminho/do/novo.pdf   # copia para public/cardapio/ 
 
 Depois, os passos 3 e 4 acima. Voltar ao PDF gerado: `npm run cardapio:pdf -- --trocar-pdf-do-dono`.
 
+## Demonstração para aprovação (8/12/2026)
+
+```bash
+npm run cardapio:pdf -- --demonstracao   # só gera e confere; grava em reports/cardapio-pdf-demonstracao/; PDF público e manifesto intactos
+```
+
+Primeira demonstração: catálogo 2026-12-08.1, 3 páginas A4, 60 produtos e 17 adicionais (inclui os Cinnamon Rolls, que a arte do dono
+deixa de fora). Ajustes de leiaute feitos para caber sem reduzir a letra: grupo de adicionais de várias categorias aparece uma vez só (como
+no site), categoria sozinha na linha usa duas colunas, listas sem descrição mais densas. **Aguarda aprovação visual do dono.**
+
+Para ter **um só PDF oficial** depois da aprovação: `npm run cardapio:pdf -- --trocar-pdf-do-dono` (troca o arquivo do site e assina) e
+o mesmo arquivo em Configurações → Cardápio (PDF) do painel (atendimento); ou `PUBLIC_CARDAPIO_PDF_URL=https://api.ambarbrunch.com/cardapio/pdf`
+na Vercel, para o botão do site abrir o PDF vigente do backend. Sem aprovação, o caminho continua o da arte do dono (`cardapio:assinar`).
+
 ## PDF gerado
 
 HTML → PDF pelo Chromium do Playwright: A4, 3 páginas, texto vetorial pesquisável, tipografia da marca, fundo branco para impressão. A

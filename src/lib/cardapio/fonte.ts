@@ -1,7 +1,7 @@
 // De onde vem o catálogo: a API pública do backend. O build do site e o gerador do PDF leem pelo mesmo caminho.
 import fs from 'node:fs';
 
-import { API_CARDAPIO } from './endereco';
+import { API_CARDAPIO } from './endereco.ts';
 
 export { API_CARDAPIO };
 

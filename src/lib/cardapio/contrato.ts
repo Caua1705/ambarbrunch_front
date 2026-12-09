@@ -86,4 +86,4 @@ export function assinaturaCatalogo(c: Catalogo): string {
 }
 
 /** O formato do preço mora em preco.ts (sem Node, para o navegador também usar). */
-export { temCentavos, formatarPreco } from './preco';
+export { temCentavos, formatarPreco } from './preco.ts';
