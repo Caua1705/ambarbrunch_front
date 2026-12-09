@@ -15,8 +15,10 @@ const QUADROS_PARADA = 12;
 export function initCartaNav(nav) {
   const lista = /** @type {HTMLElement | null} */ (nav.querySelector('ul'));
   const carta = nav.parentElement;
-  const links = new Map(/** @type {HTMLAnchorElement[]} */ ([...nav.querySelectorAll('a')]).map((a) => [a.hash.slice(1), a]));
-  const secoes = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-carta-secao]')]);
+  const lerLinks = () => new Map(/** @type {HTMLAnchorElement[]} */ ([...nav.querySelectorAll('li:not([hidden]) > a')]).map((a) => [a.hash.slice(1), a]));
+  const lerSecoes = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-carta-secao]:not([hidden])')]);
+  let links = lerLinks();
+  let secoes = lerSecoes();
   if (!lista || !carta || !secoes.length) return;
 
   let ativa = '';
@@ -121,6 +123,13 @@ export function initCartaNav(nav) {
     carta.style.setProperty('--carta-nav-altura', `${nav.offsetHeight}px`);
     agendar();
   }).observe(carta);
+
+  // cardapio-ao-vivo.js acrescentou, escondeu ou reordenou categorias: relê seções e etiquetas
+  carta.addEventListener('cardapio:atualizado', () => {
+    links = lerLinks();
+    secoes = lerSecoes();
+    agendar();
+  });
 
   const doEndereco = location.hash.slice(1);
   if (links.has(doEndereco)) irPara(doEndereco, false);

@@ -61,7 +61,14 @@ export function initProdutoModal(carta) {
     img.fetchPriority = prioridade;
     img.decoding = 'sync';
     const baixada = new Promise((fim) => {
-      img.addEventListener('load', () => fim(true), { once: true });
+      img.addEventListener('load', () => {
+        // imagem do catálogo (cardapio-ao-vivo.js): a proporção só se sabe depois de baixar
+        if ('ajustar' in quadro.dataset && img.naturalWidth) {
+          quadro.style.setProperty('--natural', `${img.naturalWidth}px`);
+          quadro.style.setProperty('--proporcao', `${img.naturalWidth}/${img.naturalHeight}`);
+        }
+        fim(true);
+      }, { once: true });
       img.addEventListener('error', () => {
         // a próxima abertura tenta de novo
         if (imagens.get(linha)?.img === img) imagens.delete(linha);

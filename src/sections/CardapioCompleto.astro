@@ -2,7 +2,8 @@
 // Cardápio completo (/cardapio/): navegação fixa por categoria e, em cada uma, os produtos com imagem ou a apresentação neutra. Tocar na linha do
 // produto abre o modal com a imagem ampliada (scripts/cardapio-modal.js). Sem JS, a navegação são âncoras comuns; o script só marca a categoria da vez
 // e leva a etiqueta dela para dentro da faixa (scripts/cardapio-nav.js). 08/12/2026: no navegador, preço, nome, descrição e disponibilidade
-// são atualizados pela API pública (scripts/cardapio-ao-vivo.js), sem deploy; o HTML do build é a base e a última versão boa.
+// são atualizados pela API pública (scripts/cardapio-ao-vivo.js), sem deploy; o HTML do build é a base e a última versão boa. 09/12: também produto
+// e categoria novos, ordem, imagem e visibilidade — os <template data-modelo-*> abaixo são o molde das linhas e seções que o script cria.
 import Foto from '../components/Foto.astro';
 import IconeCardapio from '../components/IconeCardapio.astro';
 import type { Cardapio, CategoriaVista, GrupoVista } from '../data/cardapio';
@@ -39,10 +40,11 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
   </nav>
 
   {grupos.map((g) => (
-    <div class="carta__grupo">
+    <div class="carta__grupo" data-grupo={g.id}>
       <p class="carta__rotulo">{g.rotulo}</p>
       {g.categorias.map((c: CategoriaVista) => (
-        <section class="categoria" id={c.ancora} aria-labelledby={`titulo-${c.ancora}`} data-carta-secao>
+        <section class="categoria" id={c.ancora} aria-labelledby={`titulo-${c.ancora}`} data-carta-secao data-categoria={c.id}>
+          <template data-modelo-icone><IconeCardapio icone={c.icone} /></template>
           <header class="categoria__topo">
             <h2 id={`titulo-${c.ancora}`}>{c.nome}</h2>
             {c.observacao && <p>{c.observacao}</p>}
@@ -99,6 +101,21 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
       )}
     </div>
   ))}
+
+  <template data-modelo-prato>
+    <li class="prato" data-sem-foto>
+      <div class="prato__foto"></div>
+      <div class="prato__texto"><h3><button type="button" class="prato__abrir" data-abrir-produto aria-haspopup="dialog"></button></h3></div>
+      <p class="prato__preco"></p>
+    </li>
+  </template>
+  <template data-modelo-categoria>
+    <section class="categoria" data-carta-secao>
+      <template data-modelo-icone><IconeCardapio icone="prato" /></template>
+      <header class="categoria__topo"><h2></h2></header>
+      <ul class="pratos"></ul>
+    </section>
+  </template>
 
   <footer class="carta__fim">
     {pdfAtual && <a class="btn btn--wine" href={PDF} target="_blank" rel="noopener" data-carta-pdf>Abrir o PDF</a>}

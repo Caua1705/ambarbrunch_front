@@ -145,3 +145,5 @@ html:has(.produto-modal[open]) { overflow: hidden; }
 .prato__indisponivel { font: var(--t-chip); color: var(--wine); margin-top: var(--s-4, 4px); }
 .precos__nome .prato__indisponivel { display: block; }
 .carta li[data-item][hidden] { display: none; }
+/* categoria sem produto visível (cardapio-ao-vivo.js) some com a etiqueta */
+.carta [data-carta-secao][hidden], .carta__nav li[hidden] { display: none; }
