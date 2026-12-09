@@ -9,7 +9,7 @@ const meta = (page: Page, seletor: string, attr = 'content') => page.locator(sel
 
 test('home: título local, canonical e Open Graph no domínio oficial, imagem 1200 × 630 publicada', async ({ page, request }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('Âmbar — cafeteria e brunch no Meireles, Fortaleza');
+  await expect(page).toHaveTitle('Âmbar Café — cafeteria e brunch no Meireles, Fortaleza');
   expect(await meta(page, 'meta[name="description"]')).toContain('Meireles, em Fortaleza');
   expect(await meta(page, 'link[rel="canonical"]', 'href')).toBe(`${OFICIAL}/`);
   expect(await meta(page, 'meta[property="og:url"]')).toBe(`${OFICIAL}/`);
@@ -26,8 +26,8 @@ test('home: dados estruturados do café (CafeOrCoffeeShop) com endereço, horár
   expect(blocos).toHaveLength(1);
   const grafo = JSON.parse(blocos[0])['@graph'] as Record<string, any>[];
   const cafe = grafo.find((n) => n['@type'] === 'CafeOrCoffeeShop')!;
-  expect(cafe.name).toBe('Âmbar');
-  expect(cafe.alternateName).toContain('Âmbar Café');
+  expect(cafe.name).toBe('Âmbar Café');
+  expect(cafe.alternateName).toContain('Âmbar Café & Brunch');
   expect(cafe.url).toBe(`${OFICIAL}/`);
   expect(cafe.address).toMatchObject({ streetAddress: 'Rua Tavares Coutinho, 1580', addressLocality: 'Fortaleza', addressRegion: 'CE', postalCode: '60160-130', addressCountry: 'BR' });
   // terça a domingo, 07h30–18h; segunda-feira fechado (fora da lista = fechado no schema.org)
@@ -166,7 +166,7 @@ test('fontes: a home pré-carrega só os recortes da 1ª pintura e recebe as fam
     .toEqual(['bricolage-grotesque-latin-standard-normal', 'fraunces-latin-opsz-italic']);
 });
 
-test('Roll Café: pedido direto no Rapidex e todo WhatsApp no número oficial único (2026-12-08)', async ({ page }) => {
+test('Roll: pedido direto no Rapidex e todo WhatsApp no número oficial único (2026-12-08)', async ({ page }) => {
   await page.goto('/');
   const pedido = page.locator('#roll .sabores__wa');
   await expect(pedido).toHaveCount(1);

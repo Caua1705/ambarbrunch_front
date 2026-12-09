@@ -1,4 +1,4 @@
-// SEO local (2026-10-30): o que os buscadores leem do café — nome, endereço, horário e links — num lugar só, a partir
+// SEO local (2026-10-30): o que os buscadores leem do Âmbar — nome, endereço, horário e links — num lugar só, a partir
 // dos dados oficiais de visita (src/data/visita.ts). Nunca inventar: o que não foi confirmado (telefone público,
 // coordenadas, faixa de preço, link do Perfil da Empresa no Google) fica de fora até existir.
 // O NOME tem de ser escrito igual ao do Perfil da Empresa no Google (Maps): NAP igual em todo lugar.
@@ -11,13 +11,13 @@ import type { Cardapio } from './cardapio';
 export const SITE = `https://${visita.dominio}`;
 
 export const seo = {
-  // 2026-12-09 (finalização Âmbar × Roll, pedido do dono): marca comercial diurna “Roll Café”. NAP: publicar JUNTO com a troca do
-  // nome no Perfil da Empresa no Google (conta externa, feita pelo dono) — até lá o Google diz “Âmbar” (pedido em 30/10/2026).
-  nome: 'Roll Café',
-  // continuidade da busca: os nomes anteriores (o domínio, o Instagram e o logo ainda dizem “âmbar café & brunch”)
-  nomesAlternativos: ['Âmbar', 'Âmbar Café', 'Âmbar Brunch', 'Âmbar Café & Brunch'],
+  // 2026-12-09 (decisão definitiva do dono): a transição para “Roll Café” foi SUSPENSA. Presencial, reservas e eventos são
+  // “Âmbar Café”; a Roll é só a marca do delivery (Rapidex/iFood). O Perfil da Empresa no Google fica “Âmbar Café” (NAP igual).
+  nome: 'Âmbar Café',
+  // o domínio, o Instagram e as páginas mais antigas usam “Âmbar Brunch”; o logo diz “âmbar café & brunch”
+  nomesAlternativos: ['Âmbar', 'Âmbar Brunch', 'Âmbar Café & Brunch'],
   /** Título e descrição da home: o que aparece no resultado do Google (com “cafeteria” e “brunch”, o que se busca). */
-  titulo: 'Roll Café — cafeteria e brunch no Meireles, Fortaleza',
+  titulo: 'Âmbar Café — cafeteria e brunch no Meireles, Fortaleza',
   // 2026-12-03: o que as pessoas buscam sem saber o nome — café da manhã, brunch, cinnamon rolls, jardim — em frases reais
   descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e os cinnamon rolls da Roll, no salão ou no jardim. Terça a domingo, 07h30–18h.',
   endereco: {
@@ -32,13 +32,13 @@ export const seo = {
   abre: '07:30',
   fecha: '18:00',
   cozinha: ['Brunch', 'Café da manhã', 'Cafeteria', 'Café', 'Cinnamon rolls'],
-  /** Telefone público: o WhatsApp oficial (visita.whatsapp) — desde 08/12/2026 o número único da Roll Café. */
+  /** Telefone público: o WhatsApp oficial (visita.whatsapp) — desde 08/12/2026 o número comercial único (Âmbar Café no salão, Roll no delivery). */
   telefone: '+55 85 95855-1280',
   /** O que existe de fato no café (data/ambientes.ts) — vale para “cafeteria com jardim”, sem inventar capacidade. */
   espacos: ['Jardim', 'Salão principal', 'Lounge', 'Sala privativa'],
   /** Página da reserva (uma ação do Google “Reservar” pode apontar para cá). */
   reservar: `${SITE}/reservar/`,
-  // sameAs = o mesmo negócio em outro lugar: o Instagram do café (o da Roll, marca dos cinnamon rolls, fica de fora)
+  // sameAs = o mesmo negócio em outro lugar: só o Instagram do Âmbar (a Roll é outra marca)
   perfis: [visita.instagram.url],
 } as const;
 
@@ -122,7 +122,7 @@ export function menuEstruturado({ comer, beber }: Cardapio) {
     '@context': 'https://schema.org',
     '@type': 'Menu',
     '@id': `${SITE}/cardapio/#cardapio`,
-    name: 'Cardápio da Roll Café',
+    name: 'Cardápio do Âmbar Café & Brunch',
     url: `${SITE}/cardapio/`,
     inLanguage: 'pt-BR',
     provider: { '@id': `${SITE}/#cafe` },

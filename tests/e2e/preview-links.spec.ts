@@ -2,12 +2,16 @@
 // em 1200 × 630 e leves. Lê a resposta crua, como o robô, com o User-Agent dele.
 import { test, expect } from '@playwright/test';
 import sharp from 'sharp';
+import manifesto from '../../src/data/cardapio-pdf.json' with { type: 'json' };
+import { validarCatalogo, assinaturaCatalogo } from '../../src/lib/cardapio/contrato';
+import { lerFonte } from '../../src/lib/cardapio/fonte';
+const pdfConfere = (c: ReturnType<typeof validarCatalogo>) => assinaturaCatalogo(c) === manifesto.assinatura;
 
 const ROBO = { 'User-Agent': 'WhatsApp/2.23.20.0 A' };
 const PAGINAS = [
-  { rota: '/', titulo: 'Roll Café — cafeteria e brunch no Meireles, Fortaleza', descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e os cinnamon rolls da Roll, no salão ou no jardim. Terça a domingo, 07h30–18h.', imagem: '/og/home.jpg' },
-  { rota: '/reservar/', titulo: 'Reservar mesa — Roll Café', descricao: 'Reserve sua mesa na Roll Café.', imagem: '/og/reservar.jpg' },
-  { rota: '/cardapio/', titulo: 'Cardápio — Roll Café', descricao: 'Confira o cardápio da Roll Café.', imagem: '/og/cardapio.jpg' },
+  { rota: '/', titulo: 'Âmbar Café — cafeteria e brunch no Meireles, Fortaleza', descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e os cinnamon rolls da Roll, no salão ou no jardim. Terça a domingo, 07h30–18h.', imagem: '/og/home.jpg' },
+  { rota: '/reservar/', titulo: 'Reservar mesa — Âmbar Brunch', descricao: 'Reserve sua mesa no Âmbar Café & Brunch.', imagem: '/og/reservar.jpg' },
+  { rota: '/cardapio/', titulo: 'Cardápio — Âmbar Brunch', descricao: 'Confira o cardápio do Âmbar Café & Brunch.', imagem: '/og/cardapio.jpg' },
 ];
 
 const meta = (html: string, nome: string) => {
@@ -43,6 +47,8 @@ for (const p of PAGINAS) {
 test('/cardapio: abre o PDF oficial em nova aba', async ({ page, request }) => {
   await page.goto('/cardapio/');
   await expect(page.getByRole('heading', { level: 1, name: 'Cardápio' })).toBeVisible();
+  // sem PDF deste catálogo (aguarda aprovação do dono), o botão fica oculto — ver cardapio.spec.ts
+  test.skip(!pdfConfere(validarCatalogo(await lerFonte())), 'PDF do catálogo vigente ainda não aprovado');
   const abrir = page.getByRole('link', { name: 'Abrir o PDF' }).first();
   await expect(abrir).toHaveAttribute('target', '_blank');
   const href = await abrir.getAttribute('href');

@@ -37,7 +37,7 @@ test('botão fixo: o WhatsApp fica à esquerda de “Reservar mesa”, sem sobre
   expect(Math.abs(wa.y + wa.height - (cta.y + cta.height))).toBeLessThan(2);
   expect(wa.width).toBeLessThan(cta.width / 3);
   await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958551280\?text=/);
-  await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('aria-label', 'Falar com a Roll Café no WhatsApp');
+  await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('aria-label', 'Falar com o Âmbar no WhatsApp');
 });
 
 test('barra inferior: um único botão, sem o botão de menu; o menu continua acessível pelo alto da tela', async ({ page }) => {
@@ -317,8 +317,7 @@ test('rodapé: logo, assinatura da Roll e os três contatos funcionais (WhatsApp
   await page.goto('/');
   const rodape = page.locator('footer.footer');
   await expect(rodape.locator('img[alt="Âmbar Café"]')).toBeVisible();
-  // marca comercial Roll Café (09/12); o logo (imagem) ainda é o do Âmbar até chegar o da Roll Café
-  await expect(rodape).toContainText('Roll Café');
+  await expect(rodape).toContainText('Âmbar Café');
   await expect(rodape).not.toContainText('Âmbar Brunch');
   await expect(rodape.locator('.footer__sig img[alt="Roll"]')).toBeVisible();
   const contatos = rodape.locator('nav[aria-label="Contatos"] a');
@@ -332,7 +331,7 @@ test('rodapé: logo, assinatura da Roll e os três contatos funcionais (WhatsApp
     expect((await a.boundingBox())!.height, 'alvo de toque').toBeGreaterThanOrEqual(44);
   }
   // em toda a página, cada Instagram aparece uma vez (o menu não repete); o WhatsApp tem um link por contexto, sempre o número
-  // oficial único da Roll Café (2026-12-08); o pedido de rolls vai direto ao Rapidex, uma vez, em Direto da fornada
+  // oficial único (2026-12-08); o pedido de rolls vai direto ao Rapidex, uma vez, em Direto da fornada
   await expect(page.locator('a[href="https://pederapidex.com/roll"]')).toHaveCount(1);
   await expect(page.locator('#roll a[href="https://pederapidex.com/roll"]')).toHaveCount(1);
   await expect(page.locator('a[href*="5585958550369"]')).toHaveCount(0);

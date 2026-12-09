@@ -34,11 +34,11 @@ export function linkGoogleAgenda(r: ReservaAgenda, fuso = FUSO_CAFE): string {
   const fim = r.duracaoMin ? horaLocalGoogle(r.data, r.hora, r.duracaoMin) : inicio;
   const q = new URLSearchParams({
     action: 'TEMPLATE',
-    text: 'Reserva na Roll Café',
+    text: 'Reserva no Âmbar Café',
     dates: `${inicio}/${fim}`,
     ctz: fuso,
     details: `${r.ambienteNome} · ${r.pessoas} ${r.pessoas === 1 ? 'pessoa' : 'pessoas'}${r.status === 'pendente' ? ' · aguardando a aprovação da equipe' : ''}`,
-    location: `Roll Café, ${visita.endereco}, ${visita.cidade}`,
+    location: `Âmbar Café, ${visita.endereco}, ${visita.cidade}`,
   });
   return `https://calendar.google.com/calendar/render?${q}`;
 }

@@ -13,9 +13,9 @@ import { roll } from './roll';
 export type ContextoWhatsApp = 'geral' | 'reserva' | 'evento' | 'roll';
 
 export const mensagensWhatsApp: Record<ContextoWhatsApp, string> = {
-  geral: 'Olá! Vim pelo site da Roll Café e gostaria de tirar uma dúvida.',
-  reserva: 'Olá! Vim pelo site da Roll Café e tenho uma dúvida sobre reservas.',
-  evento: 'Olá! Vim pelo site da Roll Café e gostaria de solicitar um orçamento para um evento.',
+  geral: 'Olá! Vim pelo site do Âmbar Café e gostaria de tirar uma dúvida.',
+  reserva: 'Olá! Vim pelo site do Âmbar Café e tenho uma dúvida sobre reservas.',
+  evento: 'Olá! Vim pelo site do Âmbar Café e gostaria de solicitar um orçamento para um evento.',
   roll: 'Olá! Gostaria de conhecer os sabores disponíveis da Roll e fazer um pedido.',
 };
 

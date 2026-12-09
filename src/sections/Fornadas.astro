@@ -84,7 +84,7 @@ const inicioUrl = inicioMeta ? (await getImage({ src: inicioMeta, width: 450, fo
       <a class="sabores__link" href="/cardapio/#rolls" data-origem="fornada">ver os rolls no cardápio <span aria-hidden="true">→</span></a>
       <!-- 2026-12-08: pedido direto no Rapidex (pederapidex.com/roll), uma etapa a menos que o WhatsApp — medido como click_order.
            O contexto "roll" do WhatsApp (data/whatsapp.ts) continua disponível; voltar = trocar este link pelo <WhatsApp contexto="roll">. -->
-      <a class="sabores__wa" href={roll.pedido.url} target="_blank" rel="noopener" data-pedido data-origem="fornada" aria-label="Fazer pedido de rolls na Roll Café (abre o Rapidex)">Fazer pedido</a>
+      <a class="sabores__wa" href={roll.pedido.url} target="_blank" rel="noopener" data-pedido data-origem="fornada" aria-label="Fazer pedido de rolls na Roll (abre o Rapidex)">Fazer pedido</a>
     </div>
   )}
 

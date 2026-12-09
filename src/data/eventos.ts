@@ -17,9 +17,9 @@ export const eventos = {
 // os tipos de encontro, os quatro ambientes que existem e como o pedido anda. Sem preço, capacidade, cardápio de evento
 // ou exclusividade de espaço: isso a equipe combina caso a caso pelo WhatsApp.
 export const paginaEventos = {
-  titulo: 'Eventos e confraternizações — Roll Café, café e brunch no Meireles, Fortaleza',
-  descricao: 'Aniversários, confraternizações, reuniões e coffee breaks na Roll Café, no Meireles, em Fortaleza. Orçamento personalizado pelo WhatsApp.',
-  abertura: 'Do café da manhã de aniversário à confraternização da equipe, passando pelo coffee break da reunião: menus fechados e propostas personalizadas na Roll Café, cafeteria e brunch no Meireles, em Fortaleza.',
+  titulo: 'Eventos e confraternizações — Âmbar Café, café e brunch no Meireles, Fortaleza',
+  descricao: 'Aniversários, confraternizações, reuniões e coffee breaks no Âmbar Café & Brunch, no Meireles, em Fortaleza. Orçamento personalizado pelo WhatsApp.',
+  abertura: 'Do café da manhã de aniversário à confraternização da equipe, passando pelo coffee break da reunião: menus fechados e propostas personalizadas no Âmbar, cafeteria e brunch no Meireles, em Fortaleza.',
   espacos: {
     titulo: 'Os espaços',
     texto: 'Jardim, salão principal, lounge e a sala privativa do andar de cima. A equipe indica o espaço que combina com o tamanho e o clima do seu encontro.',
@@ -28,7 +28,7 @@ export const paginaEventos = {
     titulo: 'Como funciona',
     itens: [
       'Conte pelo WhatsApp a data, o número de convidados e o tipo de celebração.',
-      'A equipe da Roll Café monta a proposta com você: menu fechado ou sob medida.',
+      'A equipe do Âmbar monta a proposta com você: menu fechado ou sob medida.',
       'Tudo combinado, é só chegar e celebrar.',
     ],
   },

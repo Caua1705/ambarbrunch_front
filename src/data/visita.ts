@@ -18,7 +18,7 @@ export const visita = {
   // Número OFICIAL do Âmbar (WhatsApp Business Platform da Meta). Saiu do site em 29/10, voltou em 01/12/2026 no rodapé e,
   // em 02/12/2026, também na abertura, perto da reserva (fora da comanda), em Eventos e junto do botão fixo — sempre com a
   // mensagem do contexto (data/whatsapp.ts, components/WhatsApp.astro). O Clube segue sem botão de WhatsApp.
-  // 2026-12-08 (finalização Âmbar × Roll): número comercial ÚNICO da Roll Café, atendido no Rapidex (triagem “Quero pedir” /
+  // 2026-12-08 (finalização Âmbar × Roll): número comercial ÚNICO (Âmbar Café no salão, Roll no delivery), atendido no Rapidex (triagem “Quero pedir” /
   // “Outro assunto”). O antigo, (85) 95855-0369, segue só nas notificações de reserva (docs/ATENDIMENTO-TRANSICAO-ROLL.md do
   // backend) e no canal de privacidade da política vigente (data/privacidade.ts), que só muda com nova versão aprovada.
   whatsapp: { numero: '(85) 95855-1280', url: 'https://wa.me/5585958551280' },

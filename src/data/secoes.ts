@@ -19,7 +19,7 @@ export const secoes = {
   lugar: { id: 'ambientes', linhas: ['Escolha', 'seu lugar'], sub: 'cada canto, um clima' },
   reserva: { id: 'reservar', linhas: ['Reserve', 'sua mesa'], sub: 'Seu próximo encontro começa aqui.' },
   // 2026-12-02: aniversários, confraternizações, chás de bebê, reuniões e eventos particulares → orçamento pelo WhatsApp
-  eventos: { id: 'eventos', linhas: ['Eventos', 'na Roll Café'], sub: 'e celebrações do seu jeito' },
+  eventos: { id: 'eventos', linhas: ['Eventos', 'no Âmbar'], sub: 'e celebrações do seu jeito' },
   // 2026-10-20: convite curto ao Clube Âmbar (a página completa é /clube/)
   clube: { id: 'clube', linhas: ['Clube', 'Âmbar'], sub: 'pra quem faz do Âmbar um hábito' },
 } as const;

@@ -26,18 +26,18 @@ if (Astro.isPrerendered) {
 const cardapio = montarCardapio(catalogo);
 ---
 <Base
-  titulo="Cardápio — Roll Café, cafeteria e brunch no Meireles, Fortaleza"
-  descricao="Cardápio completo da Roll Café, no Meireles, em Fortaleza: croissants, brunchs, sanduíches, bowls, cafés, cinnamon rolls e cheesecakes, com preços."
+  titulo="Cardápio — Âmbar Café, cafeteria e brunch no Meireles, Fortaleza"
+  descricao="Cardápio completo do Âmbar Café & Brunch, no Meireles, em Fortaleza: croissants, brunchs, sanduíches, bowls, cafés, cinnamon rolls e cheesecakes, com preços."
   home={false}
   social={{
-    titulo: 'Cardápio — Roll Café',
-    descricao: 'Confira o cardápio da Roll Café.',
+    titulo: 'Cardápio — Âmbar Brunch',
+    descricao: 'Confira o cardápio do Âmbar Café & Brunch.',
     imagem: '/og/cardapio.jpg',
     alt: 'Logo do Âmbar Café & Brunch com o título Cardápio',
   }}
 >
   <script is:inline slot="head">if(location.hash)document.documentElement.style.scrollBehavior='auto';</script>
-  <PageBar nome="Roll Café" voltar prioridade />
+  <PageBar nome="Âmbar Brunch" voltar prioridade />
   <CardapioCompleto cardapio={cardapio} pdfAtual={pdfConfere(catalogo)} />
   <Footer />
   <script is:inline type="application/ld+json" set:html={jsonLd(menuEstruturado(cardapio))} />
