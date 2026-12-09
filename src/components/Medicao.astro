@@ -203,6 +203,9 @@ const cfg = {
         if (a.hasAttribute('data-ambiente')) ambarMedir('select_environment', { secao: secao, ambiente: a.getAttribute('data-ambiente') });
       } else if (/^\/cardapio\/?(#[\w-]+)?$/.test(h)) {
         ambarMedir('click_menu', { secao: secao, destino: h.split('#')[1] || 'cardapio' });
+      } else if (/^https:\/\/pederapidex\.com\/roll(\/|\?|$)/.test(h)) {
+        // 2026-12-08: pedido direto no Rapidex (GA4 e Clarity; nenhum evento novo na Meta — a compra só o Rapidex sabe)
+        ambarMedir('click_order', { secao: secao, destino: 'rapidex' });
       } else if (/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/.test(h)) {
         ambarMedir('click_directions', { secao: secao });
       } else if (/calendar\.google\.com/.test(h)) {

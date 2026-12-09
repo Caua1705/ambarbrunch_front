@@ -31,8 +31,8 @@ export const seo = {
   abre: '07:30',
   fecha: '18:00',
   cozinha: ['Brunch', 'Café da manhã', 'Cafeteria', 'Café', 'Cinnamon rolls'],
-  /** Telefone público: o WhatsApp oficial, que o site mostra no rodapé desde 01/12/2026 (visita.whatsapp). */
-  telefone: '+55 85 95855-0369',
+  /** Telefone público: o WhatsApp oficial (visita.whatsapp) — desde 08/12/2026 o número único da Roll Café. */
+  telefone: '+55 85 95855-1280',
   /** O que existe de fato no café (data/ambientes.ts) — vale para “cafeteria com jardim”, sem inventar capacidade. */
   espacos: ['Jardim', 'Salão principal', 'Lounge', 'Sala privativa'],
   /** Página da reserva (uma ação do Google “Reservar” pode apontar para cá). */

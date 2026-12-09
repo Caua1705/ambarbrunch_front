@@ -92,8 +92,9 @@ um evento. Todo clique leva `secao` (onde estava o botão): `abertura`, `reacoes
 | `reservation_confirmed` | **a API respondeu 201 com a reserva CONFIRMADA** — a página só troca depois do envio (≤ 0,9 s) | `situacao` (sempre `confirmada`), `ambiente`, `pessoas`, `dia_semana`, `hora`, `antecedencia_dias`, `secao` | `Schedule` (padrão) | evento + gravação priorizada |
 | `reservation_pending` | a API respondeu 201 com a reserva **pendente** de aprovação da equipe (2026-12-07; antes contava como confirmada) — **não é conversão** | os mesmos, `situacao: pendente` | — (nada) | evento + gravação priorizada |
 | `click_event_whatsapp` | “Solicitar orçamento” (home e `/eventos/`) | `secao`, `contexto: evento`, `marca` | `Contact` com `content_category: orcamento_evento` | evento + gravação priorizada |
-| `click_roll_whatsapp` | “Pedir pelo WhatsApp da Roll” (Direto da fornada) — número da Roll, (85) 95855-1280 | `secao`, `marca: roll` | `Contact` com `content_category: roll` | evento + gravação priorizada |
-| `click_whatsapp` | outros links do WhatsApp (número do Âmbar) | `secao`, `contexto`, `marca: ambar` | `Contact` com `content_category` = contexto (`geral`, `reserva`) | evento |
+| `click_order` | “Fazer pedido” (Direto da fornada) → `https://pederapidex.com/roll` (desde 08/12/2026) | `secao`, `destino: rapidex` | — (a compra só o Rapidex sabe) | evento |
+| `click_roll_whatsapp` | link com `data-marca="roll"` (contexto `roll`); **sem uso na home desde 08/12/2026** — o pedido foi para `click_order` | `secao`, `marca: roll` | `Contact` com `content_category: roll` | evento + gravação priorizada |
+| `click_whatsapp` | links do WhatsApp — desde 08/12/2026 todos no número único da Roll Café, (85) 95855-1280; `marca: ambar` segue como rótulo do contexto do site (não do número), para não quebrar a série | `secao`, `contexto`, `marca: ambar` | `Contact` com `content_category` = contexto (`geral`, `reserva`) | evento |
 | `click_directions` | “Como chegar” | `secao` | `FindLocation` (padrão) | evento |
 | `click_reserve` | qualquer “Reservar mesa” | `secao` | — (clique não é reserva) | evento |
 | `click_menu` | links para o cardápio | `secao`, `destino` | — | evento |

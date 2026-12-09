@@ -11,7 +11,7 @@
 import Foto from '../components/Foto.astro';
 import { visita as v } from '../data/visita';
 import { roll } from '../data/roll';
-import { linkWhatsApp } from '../data/whatsapp';
+import { linkWhatsApp, marcaWhatsApp } from '../data/whatsapp';
 import { MEDICAO_LIGADA } from '../lib/medicao/config';
 
 interface Props { minimo?: boolean }
@@ -67,7 +67,7 @@ const ICONES = {
 
     <nav class="footer__redes" aria-label="Contatos">
       <ul class="footer__contatos">
-        <li><a href={linkWhatsApp('geral')} rel="noopener" target="_blank" data-wa="geral" data-origem="rodape" aria-label={`WhatsApp ${v.whatsapp.numero}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.whatsapp} /></svg><span class="footer__rede-curta">WhatsApp</span><span class="footer__rede-longa">{v.whatsapp.numero}</span></a></li>
+        <li><a href={linkWhatsApp('geral')} rel="noopener" target="_blank" data-wa="geral" data-marca={marcaWhatsApp('geral')} data-origem="rodape" aria-label={`WhatsApp ${v.whatsapp.numero}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.whatsapp} /></svg><span class="footer__rede-curta">WhatsApp</span><span class="footer__rede-longa">{v.whatsapp.numero}</span></a></li>
         <li><a href={v.instagram.url} rel="noopener" target="_blank" aria-label={`Instagram do Âmbar Café ${v.instagram.handle}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.instagram} /></svg><span>{v.instagram.handle}</span></a></li>
         <li><a href={roll.instagram.url} rel="noopener" target="_blank" aria-label={`Instagram da Roll ${roll.instagram.handle}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONES.instagram} /></svg><span>{roll.instagram.handle}</span></a></li>
       </ul>

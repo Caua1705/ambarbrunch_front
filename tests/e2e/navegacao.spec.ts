@@ -36,7 +36,7 @@ test('botão fixo: o WhatsApp fica à esquerda de “Reservar mesa”, sem sobre
   expect(wa.x + wa.width).toBeLessThanOrEqual(cta.x);
   expect(Math.abs(wa.y + wa.height - (cta.y + cta.height))).toBeLessThan(2);
   expect(wa.width).toBeLessThan(cta.width / 3);
-  await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958550369\?text=/);
+  await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958551280\?text=/);
   await expect(page.locator('[data-sticky-wa]')).toHaveAttribute('aria-label', 'Falar com o Âmbar no WhatsApp');
 });
 
@@ -323,22 +323,23 @@ test('rodapé: logo, assinatura da Roll e os três contatos funcionais (WhatsApp
   const contatos = rodape.locator('nav[aria-label="Contatos"] a');
   await expect(contatos).toHaveCount(3);
   // o WhatsApp voltou em 01/12/2026; desde 02/12 com a mensagem geral pré-preenchida
-  await expect(rodape.locator('a[href^="https://wa.me/5585958550369?text="]')).toHaveAttribute('aria-label', 'WhatsApp (85) 95855-0369');
+  await expect(rodape.locator('a[href^="https://wa.me/5585958551280?text="]')).toHaveAttribute('aria-label', 'WhatsApp (85) 95855-1280');
   await expect(rodape.locator('a[href="https://www.instagram.com/ambarbrunch/"]')).toHaveText('@ambarbrunch');
   await expect(rodape.locator('a[href="https://www.instagram.com/roll.ofc/"]')).toContainText('@roll.ofc');
   for (const a of await contatos.all()) {
     await expect(a).toHaveAttribute('target', '_blank');
     expect((await a.boundingBox())!.height, 'alvo de toque').toBeGreaterThanOrEqual(44);
   }
-  // em toda a página, cada Instagram aparece uma vez (o menu não repete); o WhatsApp tem um link por contexto, sempre o oficial
-  // do Âmbar — exceto o pedido da Roll (2026-12-03), que vai ao WhatsApp oficial da Roll, uma vez, em Direto da fornada
-  await expect(page.locator('a[href^="https://wa.me/5585958551280?text="]')).toHaveCount(1);
-  await expect(page.locator('#roll a[href^="https://wa.me/5585958551280?text="]')).toHaveCount(1);
+  // em toda a página, cada Instagram aparece uma vez (o menu não repete); o WhatsApp tem um link por contexto, sempre o número
+  // oficial único da Roll Café (2026-12-08); o pedido de rolls vai direto ao Rapidex, uma vez, em Direto da fornada
+  await expect(page.locator('a[href="https://pederapidex.com/roll"]')).toHaveCount(1);
+  await expect(page.locator('#roll a[href="https://pederapidex.com/roll"]')).toHaveCount(1);
+  await expect(page.locator('a[href*="5585958550369"]')).toHaveCount(0);
   for (const href of ['https://www.instagram.com/ambarbrunch/', 'https://www.instagram.com/roll.ofc/']) {
     await expect(page.locator(`a[href="${href}"]`)).toHaveCount(1);
   }
   for (const href of await page.locator('a[href*="wa.me"]:not([data-wa="roll"]), a[href*="whatsapp"]:not([data-wa="roll"])').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) {
-    expect(href).toMatch(/^https:\/\/wa\.me\/5585958550369\?text=/);
+    expect(href).toMatch(/^https:\/\/wa\.me\/5585958551280\?text=/);
   }
   // no fim da rolagem o botão fixo e o WhatsApp ao lado ficam na tela e não cobrem nada do rodapé
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));

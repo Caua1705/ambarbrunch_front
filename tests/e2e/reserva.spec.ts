@@ -197,7 +197,7 @@ test('modo simulado: no máximo de pessoas o “+” some e o grupo maior ganha 
   await expect(contador).toHaveText('12');
   const aviso = page.locator('[data-grupo-maior]');
   await expect(aviso).toContainText('Mais de 12 pessoas?');
-  await expect(aviso.locator('a')).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958550369\?text=/);
+  await expect(aviso.locator('a')).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958551280\?text=/);
   await page.getByRole('button', { name: 'Menos uma pessoa' }).click();
   await expect(aviso).toHaveCount(0);
 });

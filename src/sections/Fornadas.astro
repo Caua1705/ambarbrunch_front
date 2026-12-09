@@ -11,7 +11,6 @@ import Story from '../components/Story.astro';
 import Spiral from '../components/Spiral.astro';
 import Polvilho from '../components/Polvilho.astro';
 import SeloFornada from '../components/SeloFornada.astro';
-import WhatsApp from '../components/WhatsApp.astro';
 import { roll } from '../data/roll';
 import { secoes } from '../data/secoes';
 import { podeMostrar } from '../lib/conteudo';
@@ -83,8 +82,9 @@ const inicioUrl = inicioMeta ? (await getImage({ src: inicioMeta, width: 450, fo
       <p class="sabores__rotulo">sabores do momento</p>
       <ul class="sabores__lista" data-sabores-lista>{sabores.map((n) => <li>{n}</li>)}</ul>
       <a class="sabores__link" href="/cardapio/#rolls" data-origem="fornada">ver os rolls no cardápio <span aria-hidden="true">→</span></a>
-      <!-- 2026-12-03: pedido direto com a Roll, no WhatsApp oficial dela (não o do Âmbar) — medido como click_roll_whatsapp -->
-      <WhatsApp contexto="roll" origem="fornada" class="sabores__wa" rotulo={`Pedir rolls pelo WhatsApp da Roll ${roll.whatsapp.numero}`}>Pedir pelo WhatsApp da Roll</WhatsApp>
+      <!-- 2026-12-08: pedido direto no Rapidex (pederapidex.com/roll), uma etapa a menos que o WhatsApp — medido como click_order.
+           O contexto "roll" do WhatsApp (data/whatsapp.ts) continua disponível; voltar = trocar este link pelo <WhatsApp contexto="roll">. -->
+      <a class="sabores__wa" href={roll.pedido.url} target="_blank" rel="noopener" data-pedido data-origem="fornada" aria-label="Fazer pedido de rolls na Roll Café (abre o Rapidex)">Fazer pedido</a>
     </div>
   )}
 

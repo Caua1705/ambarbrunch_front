@@ -184,7 +184,7 @@ test.describe('cliques da home', () => {
       ['.hero__wa', 'click_whatsapp', { secao: 'abertura', contexto: 'geral', ...wa }],
       ['#gastronomia .mesa__atalhos a[href="/cardapio/#cafes"]', 'click_menu', { secao: 'para_sua_mesa', destino: 'cafes' }],
       ['#roll .sabores__link', 'click_menu', { secao: 'fornada', destino: 'rolls' }],
-      ['#roll .sabores__wa', 'click_roll_whatsapp', { secao: 'fornada', marca: 'roll' }],
+      ['#roll .sabores__wa', 'click_order', { secao: 'fornada', destino: 'rapidex' }],
       ['#reservar .reserva__ajuda a', 'click_whatsapp', { secao: 'reserva', contexto: 'reserva', ...wa }],
       ['#eventos .eventos__cta', 'click_event_whatsapp', { secao: 'eventos', contexto: 'evento', ...wa }],
       ['[data-sticky-wa]', 'click_whatsapp', { secao: 'botao_fixo', contexto: 'geral', ...wa }],
@@ -201,7 +201,7 @@ test.describe('cliques da home', () => {
     }
   });
 
-  test('Meta: só os eventos de intenção certa — Contact (WhatsApp, orçamento e Roll separados), FindLocation; clique em reservar NÃO vira Schedule nem clique vira Lead', async ({ page }) => {
+  test('Meta: só os eventos de intenção certa — Contact (WhatsApp e orçamento separados), FindLocation; pedido no Rapidex, clique em reservar e clique nenhum viram Schedule, Lead ou compra', async ({ page }) => {
     const { terceiros } = await medindo(page);
     await page.goto('/');
     await carregadas(page);
@@ -211,7 +211,7 @@ test.describe('cliques da home', () => {
     await expect.poll(() => meta(terceiros).filter((a) => a[0] !== 'set' && a[0] !== 'init' && a[1] !== 'PageView' && a[1] !== 'ViewContent')).toEqual([
       ['track', 'Contact', { content_category: 'geral' }],
       ['track', 'Contact', { content_category: 'orcamento_evento' }],
-      ['track', 'Contact', { content_category: 'roll' }],
+      // 2026-12-08: '#roll .sabores__wa' é o pedido direto no Rapidex (click_order): nada vai à Meta
       ['track', 'FindLocation', {}],
     ]);
     expect(JSON.stringify(meta(terceiros))).not.toMatch(/Schedule|Lead|value|currency/);

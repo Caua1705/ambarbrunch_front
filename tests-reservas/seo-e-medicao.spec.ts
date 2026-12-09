@@ -34,7 +34,7 @@ test('home: dados estruturados do café (CafeOrCoffeeShop) com endereço, horár
   expect(cafe.openingHoursSpecification).toEqual([expect.objectContaining({ dayOfWeek: ['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], opens: '07:30', closes: '18:00' })]);
   expect(cafe.description).toMatch(/terça a domingo/i);
   // 2026-12-03: o telefone público é o WhatsApp oficial que o rodapé mostra; o cardápio e os espaços que existem
-  expect(cafe.telephone).toBe('+55 85 95855-0369');
+  expect(cafe.telephone).toBe('+55 85 95855-1280');
   expect(cafe.hasMenu).toBe(`${OFICIAL}/cardapio/`);
   expect(cafe.amenityFeature.map((a: { name: string }) => a.name)).toEqual(['Jardim', 'Salão principal', 'Lounge', 'Sala privativa']);
   expect(cafe.potentialAction.target.urlTemplate).toBe(`${OFICIAL}/reservar/`);
@@ -166,14 +166,14 @@ test('fontes: a home pré-carrega só os recortes da 1ª pintura e recebe as fam
     .toEqual(['bricolage-grotesque-latin-standard-normal', 'fraunces-latin-opsz-italic']);
 });
 
-test('Roll: link próprio para o WhatsApp oficial da Roll, com a mensagem definida, separado do número do Âmbar', async ({ page }) => {
+test('Roll Café: pedido direto no Rapidex e todo WhatsApp no número oficial único (2026-12-08)', async ({ page }) => {
   await page.goto('/');
-  const roll = page.locator('#roll .sabores__wa');
-  await expect(roll).toHaveCount(1);
-  const href = (await roll.getAttribute('href'))!;
-  expect(href.startsWith('https://wa.me/5585958551280?text=')).toBe(true);
-  expect(decodeURIComponent(href.split('text=')[1])).toBe('Olá! Gostaria de conhecer os sabores disponíveis da Roll e fazer um pedido.');
-  expect(await roll.getAttribute('data-marca')).toBe('roll');
-  // os demais links seguem no número do Âmbar
-  for (const a of await page.locator('a[data-wa]:not([data-wa="roll"])').all()) expect(await a.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/5585958550369\?/);
+  const pedido = page.locator('#roll .sabores__wa');
+  await expect(pedido).toHaveCount(1);
+  await expect(pedido).toHaveAttribute('href', 'https://pederapidex.com/roll');
+  await expect(pedido).toHaveAttribute('target', '_blank');
+  // todos os links de WhatsApp no número oficial, cada um com a mensagem do seu contexto
+  const was = await page.locator('a[data-wa]').all();
+  expect(was.length).toBeGreaterThan(0);
+  for (const a of was) expect(await a.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/5585958551280\?text=/);
 });
