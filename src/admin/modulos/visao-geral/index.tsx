@@ -19,7 +19,9 @@
 //  - Produtos mais vendidos: GET /estoque/analises/produtos?consolidado=true — Eyemobile (presencial) + itens do Rapidex
 //    (delivery e retirada), só vendas que faturam. 0056: o produto do Rapidex vinculado ao produto interno (Financeiro →
 //    Produtos do Rapidex) soma numa linha só; sem vínculo, cada um fica com a sua fonte (nome parecido nunca junta). Sem eles, as vendas por forma de pagamento do próprio relatório de vendas.
-//  - Gráfico Receitas × despesas: o FATURAMENTO da regra única (consolidado, com taxa), o mesmo do indicador.
+//  - Receitas (finalização 08/12/2026): o que ENTROU = faturamento (Presencial + Delivery) + outras receitas pela data
+//    do recebimento (faturamento.apurar → receitas_recebidas, a mesma conta da Júlia). Ticket médio continua comercial.
+//    Gráfico Receitas × despesas usa a mesma conta.
 //
 // Estados: sem a loja do PDV ligada, o backend responde `disponivel: false` e a tela mostra "—", nunca zero, sem faixa de
 // aviso. Falha de API é outra coisa: fica no próprio indicador ou cartão, com "Tentar de novo", e nunca vira "sem vendas".
@@ -202,7 +204,19 @@ function Executiva({ produtos }: { produtos: boolean }) {
       </Dialogo>
 
       <section class="indicadores" aria-label="Indicadores do período">
-        {comDelivery && cons ? (
+        {cons?.receitas_recebidas && (comDelivery || num(cons.receitas_recebidas.outras)) ? (
+          <Indicador
+            rotulo="Receitas"
+            carregando={vendas.carregando}
+            valor={moeda(cons.receitas_recebidas.total)}
+            rodape={rodape(
+              !cons.totais.completo ? <Situacao tom="atencao">Parcial</Situacao> : emConferencia,
+              <span>{origensReceitas(cons)}</span>,
+              variacao(num(cons.receitas_recebidas.total), consAnt?.receitas_recebidas ? num(consAnt.receitas_recebidas.total) : null),
+            )}
+            href={vendas.erro ? undefined : '/admin/financeiro?aba=relatorios&relatorio=vendas'}
+          />
+        ) : comDelivery && cons ? (
           <Indicador
             rotulo="Faturamento"
             carregando={vendas.carregando}
@@ -262,7 +276,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
         />
       </section>
 
-      <Cartao titulo="Receitas × despesas" descricao={`${agrupar === 'dia' ? 'Por dia' : agrupar === 'semana' ? 'Por semana' : 'Por mês'}${janela.ampliada ? ' · últimos 7 dias' : ''}`} acoes={<Legenda series={[{ nome: 'Faturamento', cor: COR_RECEITA }, { nome: 'Despesas', cor: COR_DESPESA }]} />}>
+      <Cartao titulo="Receitas × despesas" descricao={`${agrupar === 'dia' ? 'Por dia' : agrupar === 'semana' ? 'Por semana' : 'Por mês'}${janela.ampliada ? ' · últimos 7 dias' : ''}`} acoes={<Legenda series={[{ nome: 'Receitas', cor: COR_RECEITA }, { nome: 'Despesas', cor: COR_DESPESA }]} />}>
         <Dados consulta={despesasGrafico} recurso="O gráfico" esqueleto={<Esqueleto linhas={6} altura={28} />} compacto>
           {(desp) =>
             vendasGrafico.erro && !vendasGrafico.dados ? <Falha erro={vendasGrafico.erro} aoTentar={vendasGrafico.recarregar} compacto recurso="O relatório de vendas" />
@@ -329,11 +343,21 @@ function rotuloBalde(iso: string, agrupar: 'dia' | 'semana' | 'mes') {
   return iso.slice(8, 10) + '/' + iso.slice(5, 7);
 }
 
+/** "Presencial R$ x · Delivery R$ y · Outras R$ z": Delivery só com o Rapidex ligado; Outras só quando houve. */
+function origensReceitas(cons: NonNullable<RelatorioVendas['consolidado']>) {
+  const r = cons.receitas_recebidas!;
+  const partes = [`Presencial ${valorGrupo(cons.totais.presencial)}`];
+  if (temDelivery(cons)) partes.push(`Delivery ${valorGrupo(cons.totais.delivery)}`);
+  if (num(r.outras)) partes.push(`Outras ${moeda(r.outras)}`);
+  return partes.join(' · ');
+}
+
 function GraficoEvolucao({ de, ate, agrupar, vendas, despesas, completo }: { de: string; ate: string; agrupar: 'dia' | 'semana' | 'mes'; vendas: RelatorioVendas | null; despesas: Lancamento[]; completo: boolean }) {
   const eixo = baldes(de, ate, agrupar);
   const receita = new Map<string, number>();
   // 08/12/2026: a regra única — faturamento consolidado (Presencial + Delivery, com taxa), o mesmo do indicador.
-  if (vendas?.consolidado) for (const pv of vendas.consolidado.periodos) receita.set(pv.inicio, num(pv.faturamento) ?? 0);
+  // Finalização 08/12/2026: as receitas RECEBIDAS (faturamento + outras pela data do recebimento), as do indicador.
+  if (vendas?.consolidado) for (const pv of vendas.consolidado.periodos) receita.set(pv.inicio, num(pv.receitas_recebidas ?? pv.faturamento) ?? 0);
   else if (vendas?.disponivel) for (const pv of vendas.periodos) receita.set(pv.inicio, num(pv.faturamento_pdv) ?? 0);
   const gasto = new Map<string, number>();
   for (const d of despesas) {
@@ -351,7 +375,7 @@ function GraficoEvolucao({ de, ate, agrupar, vendas, despesas, completo }: { de:
         altura={260}
         series={[
           // Dia sem linha no relatório de vendas: sem venda registrada (0); sem a loja ligada, sem dado (null).
-          { nome: 'Faturamento', cor: COR_RECEITA, valores: eixo.map((b) => (semVendas ? null : receita.get(b) ?? 0)) },
+          { nome: 'Receitas', cor: COR_RECEITA, valores: eixo.map((b) => (semVendas ? null : receita.get(b) ?? 0)) },
           { nome: 'Despesas', cor: COR_DESPESA, valores: eixo.map((b) => gasto.get(b) ?? 0) },
         ]}
       />
@@ -361,7 +385,7 @@ function GraficoEvolucao({ de, ate, agrupar, vendas, despesas, completo }: { de:
           {!completo ? 'Período com muitos pagamentos: o gráfico mostra os 2.000 mais recentes; o total do indicador é o oficial.' : ''}
         </span>
       )}
-      <span class="fraco">Receita líquida: vendas sem a taxa de serviço (o Faturamento PDV, igual ao da Eyemobile, inclui a taxa), pela data da venda. Despesas pela data do pagamento: conta em aberto só entra quando é paga, e compra parcelada entra parcela a parcela.</span>
+      <span class="fraco">Receitas: vendas da Eyemobile (com a taxa de serviço) e do Rapidex pela data da venda, mais outras receitas pela data do recebimento. Despesas pela data do pagamento: conta em aberto só entra quando é paga, e compra parcelada entra parcela a parcela.</span>
     </div>
   );
 }

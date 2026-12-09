@@ -727,7 +727,7 @@ export interface FaturamentoConsolidado {
   apurado_em: Instante;
   totais: SomaFaturamento & { taxa_entrega: Dec; taxa_servico: Dec };
   canais: Partial<Record<'salao' | 'delivery' | 'retirada', { faturamento: Dec; vendas: number; ticket_medio: Dec | null }>>;
-  periodos: (SomaFaturamento & { inicio: Data; primeiro_dia: Data; ultimo_dia: Data })[];
+  periodos: (SomaFaturamento & { inicio: Data; primeiro_dia: Data; ultimo_dia: Data; outras_recebidas?: OutrasRecebidas; receitas_recebidas?: Dec })[];
   fontes: FonteFaturamento[];
   completo: boolean;
   em_andamento: boolean;
@@ -735,7 +735,14 @@ export interface FaturamentoConsolidado {
   definicoes: Record<string, string>;
   outras_receitas?: { qtd: number; valor: Dec };
   receita_consolidada?: Dec;
+  /** Finalização 08/12/2026 (canal "todos"): o que ENTROU — faturamento + outras receitas operacionais pela data do
+   * recebimento (o sinal do evento no dia em que foi pago). A mesma conta da Júlia. Ausente em backend anterior. */
+  outras_recebidas?: OutrasRecebidas;
+  outras_a_receber?: { qtd: number; valor: Dec };
+  receitas_recebidas?: { total: Dec; presencial: Dec | null; delivery: Dec | null; outras: Dec; completo: boolean };
 }
+/** `deduzido` (negativo): sinal de evento já contado antes e lançado depois na Eyemobile com vínculo (0057). */
+export interface OutrasRecebidas { qtd: number; recebido: Dec; deduzido: Dec; valor: Dec }
 
 export type RelatorioVendas =
   | { disponivel: false; de: Data; ate: Data; agrupar: AgrupamentoVendas; motivo: string; consolidado?: FaturamentoConsolidado }
