@@ -13,7 +13,7 @@
 // Nada vem como HTML: texto por textContent, imagem por src — o catálogo nunca injeta marcação.
 import { formatarPreco, temCentavos } from '../lib/cardapio/preco';
 
-/** @typedef {{ id: string, nome: string, descricao: string | null, preco_centavos: number, disponivel: boolean, imagem: string | null, ordem: number }} ItemVivo */
+/** @typedef {{ id: string, nome: string, descricao: string | null, preco_centavos: number, disponivel: boolean, imagem: string | null, miniatura: string | null, ordem: number }} ItemVivo */
 /** @typedef {{ id: string, nome: string, observacao: string | null, ordem: number, itens: ItemVivo[] }} CategoriaViva */
 /** @typedef {{ itens: Map<string, ItemVivo>, categorias: CategoriaViva[] }} CatalogoVivo */
 
@@ -45,7 +45,7 @@ export function catalogoDe(json) {
     if (!i || typeof i.id !== 'string' || !ID_ITEM.test(i.id) || typeof i.nome !== 'string' || !i.nome.trim() || i.nome.length > 80) return null;
     if (!Number.isInteger(i.preco_centavos) || i.preco_centavos <= 0) return null;
     const vivo = { id: i.id, nome: i.nome.trim(), descricao: texto(i.descricao, 400), preco_centavos: i.preco_centavos,
-      disponivel: i.disponivel !== false, imagem: imagemSegura(i.imagem), ordem: Number.isFinite(i.ordem) ? i.ordem : n };
+      disponivel: i.disponivel !== false, imagem: imagemSegura(i.imagem), miniatura: imagemSegura(i.imagem_miniatura), ordem: Number.isFinite(i.ordem) ? i.ordem : n };
     itens.set(i.id, vivo);
     return vivo;
   };
@@ -94,7 +94,8 @@ const mostrarImagem = (linha, vivo) => {
   const endereco = vivo.imagem;
   if (!caixa || !endereco) return;
   const mini = document.createElement('img');
-  Object.assign(mini, { src: endereco, alt: vivo.nome, width: 64, height: 64, loading: 'lazy', decoding: 'async' });
+  // 0059: a foto aprovada da Eyemobile tem miniatura própria (192 px); as outras usam a mesma
+  Object.assign(mini, { src: vivo.miniatura ?? endereco, alt: vivo.nome, width: 64, height: 64, loading: 'lazy', decoding: 'async' });
   mini.addEventListener('error', () => {
     if (linha.dataset.imagem !== endereco) return;
     delete linha.dataset.imagem;

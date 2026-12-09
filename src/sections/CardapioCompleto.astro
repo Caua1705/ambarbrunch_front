@@ -51,9 +51,11 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
           </header>
           <ul class="pratos">
             {c.produtos.map((p, n) => (
-              <li class="prato" data-item={p.id} data-preco={p.precoCentavos} data-sem-foto={p.foto ? undefined : ''}>
+              <li class="prato" data-item={p.id} data-preco={p.precoCentavos} data-sem-foto={p.foto || p.remota ? undefined : ''} data-imagem={p.remota?.grande}>
                 <div class="prato__foto">
-                  {p.foto && imagem(p.foto.src)
+                  {p.remota
+                    ? <img src={p.remota.mini} alt={p.nome} width="64" height="64" loading={imediata(c, n) ? 'eager' : 'lazy'} decoding="async" />
+                    : p.foto && imagem(p.foto.src)
                     ? <Foto src={p.foto.src} alt={p.foto.alt} sizes="(min-width: 720px) 88px, 64px" widths={[64, 128, 176, 192]} qualidade={50} eager={imediata(c, n)} soCor />
                     : <IconeCardapio icone={c.icone} />}
                 </div>
@@ -62,7 +64,14 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
                   {p.descricao && <p>{p.descricao}</p>}
                 </div>
                 <p class="prato__preco">{p.preco}</p>
-                {p.foto && imagem(p.foto.ampliada) && (
+                {p.remota && (
+                  <template>
+                    <div class="produto-modal__quadro" data-ajustar style="--natural:480px;--proporcao:1/1">
+                      <img src={p.remota.grande} alt={p.nome} />
+                    </div>
+                  </template>
+                )}
+                {!p.remota && p.foto && imagem(p.foto.ampliada) && (
                   <template>
                     <div class="produto-modal__quadro" style={`--natural:${imagem(p.foto.ampliada)!.width}px;--proporcao:${imagem(p.foto.ampliada)!.width}/${imagem(p.foto.ampliada)!.height}`}>
                       <Foto src={p.foto.ampliada} alt={p.foto.alt} sizes="(min-width: 480px) 440px, calc(100vw - 32px)" widths={[480, 720, 960]} qualidade={62} eager semPrevia />

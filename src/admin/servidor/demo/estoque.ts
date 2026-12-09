@@ -1071,7 +1071,8 @@ export const ROTAS_ESTOQUE: Rota[] = [
         situacao: p ? [] : ['sem_vinculo' as const],
       };
     }).filter((i) => !termo || normalizar(`${i.categoria} ${i.nome}`).includes(termo));
-    return { itens, sincronizacao: { ultima_ok_em: null, ultima_tentativa_em: null, ultima_status: null, ultima_erro: null, ativa: false }, visiveis: itens.filter((i) => i.visivel).length, total: itens.length };
+    return { itens, sincronizacao: { ultima_ok_em: null, ultima_tentativa_em: null, ultima_status: null, ultima_erro: null, ativa: false }, visiveis: itens.filter((i) => i.visivel).length, total: itens.length,
+      fotos_novas: 0, fotos: { copiadas: 0, com_falha: 0 }, rascunhos: [], descartados: [], categorias: [] };
   }],
   ['PATCH', /^estoque\/cardapio-comercial\/([\w.]+)$/, GERENCIA, async ({ params, corpo }) => {
     if (!CATALOGO_DEMO.some((c) => c.catalogo_item_id === params[0])) throw new ErroDemo(404, 'nao_encontrado', 'Item do cardápio não encontrado.');

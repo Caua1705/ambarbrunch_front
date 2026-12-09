@@ -3,7 +3,8 @@
 // do PDF (scripts/cardapio-pdf.mjs) usa este mesmo arquivo, para o site e o PDF lerem o catálogo do mesmo jeito.
 import { createHash } from 'node:crypto';
 
-export interface ItemCatalogo { id: string; nome: string; descricao: string | null; preco_centavos: number; ordem: number }
+/** `imagem`/`imagem_miniatura` (0059, 09/12/2026): foto aprovada no painel (ex.: a da Eyemobile copiada para o Âmbar); só https, senão null. */
+export interface ItemCatalogo { id: string; nome: string; descricao: string | null; preco_centavos: number; ordem: number; imagem?: string | null; imagem_miniatura?: string | null }
 export interface CategoriaCatalogo { id: string; nome: string; observacao: string | null; ordem: number; itens: ItemCatalogo[] }
 export interface AdicionalCatalogo { id: string; nome: string; preco_centavos: number }
 /** `aplicavel_a` vazio: o cardápio não diz a quais produtos o grupo se aplica; o site não promete por produto. */
@@ -35,6 +36,11 @@ const lista = (v: unknown, onde: string): unknown[] => {
   if (!Array.isArray(v) || !v.length) throw new Error(`Catálogo inválido: ${onde} vazio.`);
   return v;
 };
+/** Endereço de imagem: só https; qualquer outra coisa vira null (nunca derruba o catálogo). */
+const https = (v: unknown): string | null => {
+  if (typeof v !== 'string' || !v || v.length > 300) return null;
+  try { return new URL(v).protocol === 'https:' ? v : null; } catch { return null; }
+};
 const porOrdem = <T extends { ordem: number }>(l: T[]) => [...l].sort((a, b) => a.ordem - b.ordem);
 
 /** Valida a resposta da API. Qualquer falta derruba o build: o site publicado continua o anterior, nunca um cardápio pela metade. */
@@ -51,6 +57,7 @@ export function validarCatalogo(bruto: unknown): Catalogo {
         return {
           id: texto(item.id, `id de ${n}`), nome: n, descricao: opcional(item.descricao, `descrição de ${n}`),
           preco_centavos: centavos(item.preco_centavos, n), ordem: inteiro(item.ordem, n),
+          imagem: https(item.imagem), imagem_miniatura: https(item.imagem_miniatura),
         };
       })),
     };

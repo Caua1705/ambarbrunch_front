@@ -665,6 +665,10 @@ export interface ItemCardapioComercial {
   nome: string;
   descricao: string | null;
   imagem: string | null;
+  /** 0059: de onde vem a foto do site. `catalogo` = a do site (build); nunca muda sozinha. */
+  imagem_fonte?: 'catalogo' | 'eyemobile' | 'personalizada';
+  /** 0059: a cópia (WebP, no Storage do Âmbar) da foto deste produto na Eyemobile. `nova` = ainda sem decisão. */
+  foto_eyemobile?: FotoEyemobile | null;
   ordem: number;
   visivel: boolean;
   preco_centavos: number;
@@ -688,11 +692,33 @@ export interface SincronizacaoCardapio {
   /** AMBAR_EYEMOBILE_CARDAPIO_ATIVO: desligada, "Sincronizar agora" responde 409. */
   ativa: boolean;
 }
+export interface FotoEyemobile { id: string; miniatura: string; ampliada: string; nova?: boolean; em_uso?: boolean }
+/** 0059: produto do cardápio da loja sem item no catálogo (um por id da Eyemobile; não é gravado, é calculado). */
+export interface RascunhoCardapio {
+  eye_product_id: string;
+  nome: string;
+  descricao_eyemobile: string | null;
+  preco: number | null;
+  disponivel: boolean;
+  no_cardapio_desde: Instante | null;
+  grupo: string | null;
+  /** categoria do catálogo onde estão os produtos do mesmo grupo da Eyemobile. */
+  categoria_sugerida: string | null;
+  identidade_suspensa: boolean;
+  foto: FotoEyemobile | null;
+  /** itens do catálogo com nome parecido: vincular em vez de criar outro. */
+  sugestoes: { catalogo_item_id: string; nome: string; categoria: string; score: number }[];
+}
 export interface CardapioComercial {
   itens: ItemCardapioComercial[];
   sincronizacao: SincronizacaoCardapio;
   visiveis: number;
   total: number;
+  fotos_novas?: number;
+  fotos?: { copiadas: number; com_falha: number };
+  rascunhos?: RascunhoCardapio[];
+  descartados?: { eye_product_id: string; nome: string; descartado_em: Instante; descartado_por: string | null }[];
+  categorias?: { id: string; nome: string; tipo: 'produto' | 'adicional' }[];
 }
 export interface EdicaoCardapio {
   nome?: string;

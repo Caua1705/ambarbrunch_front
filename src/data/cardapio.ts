@@ -98,7 +98,8 @@ export const FOTOS_PRODUTO: Record<string, FotoCardapio> = {
   'outras_bebidas.agua_com_gas': ilustrativa('outras-bebidas/agua-com-gas', 'Garrafa de água com gás sem rótulo'),
 };
 
-export interface ProdutoVista { id: string; nome: string; descricao: string | null; preco: string; precoCentavos: number; foto?: FotoCardapio }
+/** `remota`: foto aprovada no painel (catálogo `imagem`), que vale sobre a do build já no HTML do servidor. */
+export interface ProdutoVista { id: string; nome: string; descricao: string | null; preco: string; precoCentavos: number; foto?: FotoCardapio; remota?: { mini: string; grande: string } }
 export interface CategoriaVista extends ApresentacaoCategoria {
   id: string;
   nome: string;
@@ -120,6 +121,7 @@ function categoriaVista(c: CategoriaCatalogo, catalogo: Catalogo): CategoriaVist
   const centavos = temCentavos(c.itens);
   const produtos = c.itens.map((i): ProdutoVista => ({
     id: i.id, nome: i.nome, descricao: i.descricao, preco: formatarPreco(i.preco_centavos, centavos), precoCentavos: i.preco_centavos, foto: FOTOS_PRODUTO[i.id],
+    remota: i.imagem ? { mini: i.imagem_miniatura ?? i.imagem, grande: i.imagem } : undefined,
   }));
   return {
     ...a, id: c.id, nome: c.nome, observacao: c.observacao, produtos,

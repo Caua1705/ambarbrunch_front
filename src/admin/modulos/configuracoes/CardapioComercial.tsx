@@ -3,6 +3,7 @@
 // sincronização do cardápio da loja. Preço presencial vem da Eyemobile (aqui não se edita); disponibilidade também.
 // Edita: nome comercial, descrição, foto, nome da categoria, ordem, visibilidade e o vínculo. Divergências ficam
 // discretas na linha (sem painel de gráficos). "Sincronizar agora" só funciona com a sincronização ligada no servidor.
+// 0059 (09/12/2026): fotos da Eyemobile para comparar/aprovar e produtos novos como rascunhos (FotosERascunhos.tsx).
 import { useMemo, useState } from 'preact/hooks';
 import { RefreshCw, Search, FileText, ChevronRight } from 'lucide-preact';
 import { useConsulta, invalidar } from '../../lib/consulta';
@@ -14,6 +15,7 @@ import { Botao, Cartao, Campo, Situacao, Aviso, type Tom } from '../../ui/base';
 import { Dados, EsqueletoTabela } from '../../ui/estados';
 import { Tabela } from '../../ui/tabela';
 import type { CardapioComercial as Painel, ItemCardapioComercial, SituacaoCardapio, VinculosCardapio } from '../../lib/tipos/estoque';
+import { FotoEyemobileDoItem, FotosEyemobile, Rascunhos } from './FotosERascunhos';
 
 const ROTULO: Record<SituacaoCardapio, [string, Tom]> = {
   sem_vinculo: ['Sem vínculo', 'neutro'],
@@ -75,6 +77,9 @@ export function CardapioComercial({ abrirPdf }: { abrirPdf?: () => void }) {
                 {!p.sincronizacao.ativa && (
                   <Aviso tom="info">Sincronização com a Eyemobile ainda desligada: preços e disponibilidade ficam como estão até ela ser ligada.</Aviso>
                 )}
+                {/* 0059: fotos da Eyemobile para aprovar e produtos novos (rascunhos) */}
+                <FotosEyemobile painel={p} />
+                <Rascunhos painel={p} />
                 <Tabela<ItemCardapioComercial>
                   rotulo="Itens do cardápio"
                   linhas={p.itens}
@@ -188,7 +193,8 @@ function EditarItem({ item, aoFechar }: { item: ItemCardapioComercial | null; ao
         <div class="pilha">
           <Campo rotulo="Nome no cardápio">{(id) => <input id={id} class="entrada" value={forma.nome} maxLength={80} onInput={(e) => setForma({ ...forma, nome: e.currentTarget.value })} />}</Campo>
           <Campo rotulo="Descrição" opcional>{(id) => <textarea id={id} class="entrada" rows={3} value={forma.descricao} maxLength={400} onInput={(e) => setForma({ ...forma, descricao: e.currentTarget.value })} />}</Campo>
-          <Campo rotulo="Foto" opcional ajuda="Endereço público da imagem (o mesmo das fotos atuais do site).">{(id, d) => <input id={id} class="entrada" aria-describedby={d} value={forma.imagem} maxLength={300} onInput={(e) => setForma({ ...forma, imagem: e.currentTarget.value })} />}</Campo>
+          <Campo rotulo="Foto" opcional ajuda="Endereço público (https) de uma foto própria. Vazio = a foto do site.">{(id, d) => <input id={id} class="entrada" aria-describedby={d} value={forma.imagem} maxLength={300} onInput={(e) => setForma({ ...forma, imagem: e.currentTarget.value })} />}</Campo>
+          <FotoEyemobileDoItem item={item} aoMudar={aoFechar} />
           <div class="linha" style={{ gap: '12px' }}>
             <Campo rotulo="Categoria" ajuda="Renomeia a categoria inteira.">{(id, d) => <input id={id} class="entrada" aria-describedby={d} value={forma.categoria} maxLength={60} onInput={(e) => setForma({ ...forma, categoria: e.currentTarget.value })} />}</Campo>
             <Campo rotulo="Ordem">{(id) => <input id={id} class="entrada" type="number" min={1} max={10000} value={forma.ordem} onInput={(e) => setForma({ ...forma, ordem: e.currentTarget.value })} />}</Campo>

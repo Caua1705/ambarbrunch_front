@@ -47,6 +47,14 @@ export const estoque = {
     pedir<{ chave: string; mudou: boolean; campos?: string[] }>(`estoque/cardapio-comercial/${encodeURIComponent(chave)}`, { metodo: 'PATCH', corpo: mudancas }),
   /** Sincronizar agora (só GET na Eyemobile). 409 `sincronizacao_desligada` enquanto AMBAR_EYEMOBILE_CARDAPIO_ATIVO=false. */
   sincronizarCardapio: () => pedir<{ ok: boolean; lidos: number; precos_atualizados: number; identidades_suspensas: number; precos_divergentes: string[]; erros: string[]; sincronizacao: SincronizacaoCardapio }>('estoque/cardapio-comercial/sincronizar', { metodo: 'POST' }),
+  /** 0059: `aprovar` = usa a foto da Eyemobile (uma ou várias); `manter` = fica a atual e esta não pede mais decisão. */
+  decidirFotos: (acao: 'aprovar' | 'manter', chaves: string[]) =>
+    pedir<{ acao: string; feitas: string[]; ignoradas: { chave: string; motivo: string }[] }>('estoque/cardapio-comercial/fotos', { metodo: 'POST', corpo: { acao, chaves } }),
+  /** 0059: rascunho → item do cardápio (visível) numa categoria existente, com vínculo. 409 `nome_ja_no_catalogo` · `ja_vinculado` · `rascunho_descartado`. */
+  publicarRascunho: (eyeProductId: string, corpo: { categoria: string; nome: string; descricao: string | null; usar_foto: boolean }) =>
+    pedir<{ chave: string; eye_product_id: string }>(`estoque/cardapio-comercial/rascunhos/${encodeURIComponent(eyeProductId)}/publicar`, { metodo: 'POST', corpo }),
+  descartarRascunho: (eyeProductId: string, descartar: boolean) =>
+    pedir<{ eye_product_id: string; mudou: boolean }>(`estoque/cardapio-comercial/rascunhos/${encodeURIComponent(eyeProductId)}/descartar`, { metodo: 'POST', corpo: { descartar } }),
   /** Revalida a identidade do id da Eyemobile (tira a suspensão). Sem nome: o nome atual do cadastro. */
   validarIdentidade: (eyeProductId: string, nome?: string) =>
     pedir<{ eye_product_id: string; situacao: string; nome: string | null }>(`estoque/fichas/produto/${encodeURIComponent(eyeProductId)}/identidade`, { metodo: 'POST', corpo: { nome: nome || null } }),

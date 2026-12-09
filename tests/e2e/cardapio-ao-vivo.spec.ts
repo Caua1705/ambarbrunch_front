@@ -83,7 +83,7 @@ test('produto e categoria novos, ordem, imagem e visibilidade aparecem sem deplo
   let ordemCafes: string[] = [];
   let ordemBeber: string[] = [];
   await page.route(API, async (route) => {
-    const c = (await base(route)) as unknown as { categorias: { id: string; nome: string; observacao: string | null; ordem: number; itens: (Item & { descricao: string | null; imagem: string | null; ordem: number })[] }[]; adicionais: { itens: Item[] }[] };
+    const c = (await base(route)) as unknown as { categorias: { id: string; nome: string; observacao: string | null; ordem: number; itens: (Item & { descricao: string | null; imagem: string | null; imagem_miniatura?: string | null; ordem: number })[] }[]; adicionais: { itens: Item[] }[] };
     const cat = (id: string) => c.categorias.find((x) => x.id === id)!;
     const rolls = cat('cinnamon_rolls');
     rolls.itens.splice(1, 0, { id: 'cinnamon_rolls.sabor_novo', nome: 'Sabor Novo', descricao: 'Recheio aprovado no painel', preco_centavos: 2700, disponivel: true, imagem: null, ordem: 0 });
@@ -99,6 +99,8 @@ test('produto e categoria novos, ordem, imagem e visibilidade aparecem sem deplo
     [cat('sucos').ordem, cat('cafes_gelados').ordem] = [cat('cafes_gelados').ordem, cat('sucos').ordem];
     // imagem em produto sem foto no build; imagem que não carrega volta ao ícone
     cafes.itens.find((i) => i.id === 'cafes.cha_matte')!.imagem = 'https://imagens.teste/cha.png';
+    // 0059: foto aprovada da Eyemobile traz miniatura própria (192 px) para a lista; o modal usa a 512
+    Object.assign(cafes.itens.find((i) => i.id === 'cafes.cafe_coado')!, { imagem: 'https://imagens.teste/coado/512.webp', imagem_miniatura: 'https://imagens.teste/coado/192.webp' });
     cat('sucos').itens.find((i) => i.id === 'sucos.pink_limonade')!.imagem = 'https://imagens.teste/quebrada.png';
     // visibilidade: categoria inteira fora do catálogo
     cat('outras_bebidas').itens = [];
@@ -145,6 +147,12 @@ test('produto e categoria novos, ordem, imagem e visibilidade aparecem sem deplo
   // imagem em produto sem foto no build; a que não carrega volta ao ícone
   await expect(linha(page, 'cafes.cha_matte').locator('.prato__foto img')).toHaveAttribute('src', 'https://imagens.teste/cha.png');
   await expect(linha(page, 'cafes.cha_matte')).not.toHaveAttribute('data-sem-foto', /.*/);
+  const coado = linha(page, 'cafes.cafe_coado');
+  await expect(coado.locator('.prato__foto img')).toHaveAttribute('src', 'https://imagens.teste/coado/192.webp');
+  await coado.scrollIntoViewIfNeeded();
+  await coado.getByRole('button').click();
+  await expect(page.locator('[data-modal-foto] img')).toHaveAttribute('src', 'https://imagens.teste/coado/512.webp');
+  await page.locator('[data-modal-fechar]').click();
   const limonada = linha(page, 'sucos.pink_limonade');
   await limonada.scrollIntoViewIfNeeded();
   await expect(limonada.locator('.prato__foto svg')).toHaveCount(1);
