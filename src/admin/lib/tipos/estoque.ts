@@ -654,3 +654,51 @@ export interface CancelamentoEstoque {
   versao: number;
   criado_em: Instante;
 }
+
+/** 0057 — Configurações → Cardápio (GET /admin/estoque/cardapio-comercial). */
+export type SituacaoCardapio = 'sem_vinculo' | 'identidade_suspensa' | 'identidade_nao_validada' | 'nao_lido_no_cardapio'
+  | 'fora_do_cardapio_da_loja' | 'indisponivel_na_loja' | 'preco_diferente';
+export interface ItemCardapioComercial {
+  chave: string;
+  tipo: 'produto' | 'adicional';
+  categoria: string;
+  nome: string;
+  descricao: string | null;
+  imagem: string | null;
+  ordem: number;
+  visivel: boolean;
+  preco_centavos: number;
+  preco_fonte: 'catalogo' | 'eyemobile';
+  preco_sincronizado_em: Instante | null;
+  vinculo: {
+    eye_product_id: string;
+    nome_eyemobile: string | null;
+    preco_loja: Dec | null;
+    /** null = ainda não lido no cardápio da loja. */
+    disponivel: boolean | null;
+    identidade: { nome: string | null; suspensa_em: Instante | null; motivo: string | null; nome_detectado: string | null };
+  } | null;
+  situacao: SituacaoCardapio[];
+}
+export interface SincronizacaoCardapio {
+  ultima_ok_em: Instante | null;
+  ultima_tentativa_em: Instante | null;
+  ultima_status: string | null;
+  ultima_erro: string | null;
+  /** AMBAR_EYEMOBILE_CARDAPIO_ATIVO: desligada, "Sincronizar agora" responde 409. */
+  ativa: boolean;
+}
+export interface CardapioComercial {
+  itens: ItemCardapioComercial[];
+  sincronizacao: SincronizacaoCardapio;
+  visiveis: number;
+  total: number;
+}
+export interface EdicaoCardapio {
+  nome?: string;
+  descricao?: string | null;
+  imagem?: string | null;
+  categoria?: string;
+  ordem?: number;
+  visivel?: boolean;
+}

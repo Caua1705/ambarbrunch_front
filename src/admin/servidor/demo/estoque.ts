@@ -465,6 +465,8 @@ const CATALOGO_DEMO = [
   { catalogo_item_id: 'sanduiches.ragu', nome: 'Sanduíche Ragù', tipo: 'produto', categoria: 'Sanduíches' },
   { catalogo_item_id: 'brunches.american_brunch', nome: 'American Brunch', tipo: 'produto', categoria: 'Brunches' },
 ];
+/** Edições do cardápio comercial na demo (por chave). */
+const cardapioDemo = new Map<string, Record<string, unknown>>();
 const fd = (versao: number, rendimento: number, itens: [string, number, number?, boolean?][], observacao: string | null = null): FichaDemo => ({ versao, rendimento, itens: itens.map(([insumo, quantidade, perda = 0, opcional = false]) => ({ insumo, quantidade, perda, opcional })), versoes: [], observacao, vigente_de: '' });
 const produtos: ProdutoDemo[] = [
   { eye_product_id: '4001', produto: 'Cappuccino', grupo: 'CAFÉS', preco: 14, qtd: 312, ficha: fd(2, 1, [['Café em grãos', 18], ['Leite integral', 150, 5], ['Canela em pó', 1, 0, true]]) },
@@ -1056,6 +1058,31 @@ export const ROTAS_ESTOQUE: Rota[] = [
       .sort((a, b) => Number(b.receita_periodo) - Number(a.receita_periodo) || a.produto.localeCompare(b.produto, 'pt-BR'));
   }],
   // Produto do PDV × catálogo oficial (vinculos.painel): vínculo por id ou até 3 sugestões por nome, nunca aplicadas.
+  // 0057 — Configurações → Cardápio (demo: o catálogo de exemplo; sincronização desligada como em produção hoje).
+  ['GET', /^estoque\/cardapio-comercial$/, GERENCIA, ({ query }) => {
+    const termo = normalizar(query.get('busca') ?? '');
+    const itens = CATALOGO_DEMO.map((c, k) => {
+      const p = produtos.find((x) => x.catalogo === c.catalogo_item_id) ?? null;
+      const extra = cardapioDemo.get(c.catalogo_item_id) ?? {};
+      const item = { chave: c.catalogo_item_id, tipo: c.tipo as 'produto', categoria: c.categoria, nome: c.nome, descricao: null as string | null, imagem: null as string | null, ordem: k + 1, visivel: true, preco_centavos: 3000 + k * 200, preco_fonte: 'catalogo' as const, preco_sincronizado_em: null, ...extra };
+      return {
+        ...item,
+        vinculo: p ? { eye_product_id: p.eye_product_id, nome_eyemobile: p.produto, preco_loja: null, disponivel: p.cardapio ? true : null, identidade: { nome: p.produto, suspensa_em: null, motivo: null, nome_detectado: null } } : null,
+        situacao: p ? [] : ['sem_vinculo' as const],
+      };
+    }).filter((i) => !termo || normalizar(`${i.categoria} ${i.nome}`).includes(termo));
+    return { itens, sincronizacao: { ultima_ok_em: null, ultima_tentativa_em: null, ultima_status: null, ultima_erro: null, ativa: false }, visiveis: itens.filter((i) => i.visivel).length, total: itens.length };
+  }],
+  ['PATCH', /^estoque\/cardapio-comercial\/([\w.]+)$/, GERENCIA, async ({ params, corpo }) => {
+    if (!CATALOGO_DEMO.some((c) => c.catalogo_item_id === params[0])) throw new ErroDemo(404, 'nao_encontrado', 'Item do cardápio não encontrado.');
+    const e = await corpo<Record<string, unknown>>();
+    const campos = Object.keys(e).filter((k) => ['nome', 'descricao', 'imagem', 'categoria', 'ordem', 'visivel'].includes(k));
+    cardapioDemo.set(params[0], { ...(cardapioDemo.get(params[0]) ?? {}), ...Object.fromEntries(campos.map((k) => [k, e[k]])) });
+    return { chave: params[0], mudou: campos.length > 0, campos };
+  }],
+  ['POST', /^estoque\/cardapio-comercial\/sincronizar$/, GERENCIA, () => {
+    throw new ErroDemo(409, 'sincronizacao_desligada', 'A sincronização do cardápio está desligada.');
+  }],
   ['GET', /^estoque\/vinculos-cardapio$/, GERENCIA, () => {
     const ocupados = new Set(produtos.map((p) => p.catalogo).filter(Boolean));
     return {

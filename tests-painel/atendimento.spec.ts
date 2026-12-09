@@ -274,7 +274,9 @@ test('celular: conversa aberta sem rolagem horizontal, com voltar e o interrupto
 });
 
 test('cardápio em PDF em Configurações: a gerência troca a versão sem deploy; o Atendente não troca (07/12)', async ({ page }) => {
-  await abrirConfiguracoes(page);
+  // 08/12: o PDF mora em Configurações → Cardápio (continua acessível com o Atendimento oculto).
+  await entrarDemo(page, 'gerente');
+  await page.goto(`${DEMO}/admin/configuracoes?secao=cardapio`);
   await page.getByRole('button', { name: /Cardápio \(PDF\)/ }).click();
   const g = page.getByRole('dialog', { name: 'Cardápio e capacidades' });
   await expect(g.getByRole('region', { name: 'PDF do cardápio' })).toContainText('Versão');

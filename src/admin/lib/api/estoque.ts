@@ -8,7 +8,7 @@ import type {
   InsumoDetalhe, MovimentoEstoque, ResolucaoItem, ResumoEstoque, SugestaoInsumo, ProdutoAnalise, Ruptura, Reposicao, Cardapio,
   FornecedoresAnalise, CmvAnalise, SugestaoInventario, Inventario, InventarioResumo, ContagemItem, FechamentoInventario, UnidadeBase, EtapaCompra,
   CancelamentoEstoque, SituacaoCancelamento, DecisaoCancelamento, EscopoInventario, StatusInventario, AjusteSaldo, MotivoAjuste, MotivoDiferenca,
-  InsumoCriado, OpcaoInsumo, InsumoSemelhante, Correspondencia, VinculosCardapio,
+  InsumoCriado, OpcaoInsumo, InsumoSemelhante, Correspondencia, VinculosCardapio, CardapioComercial, EdicaoCardapio, SincronizacaoCardapio,
 } from '../tipos/estoque';
 import type { VisaoGeral, RadarInsight } from '../tipos/visao-geral';
 
@@ -40,6 +40,16 @@ export const estoque = {
   /** Vínculo explícito (null desfaz). 422 catalogo_item_inexistente · 409 catalogo_ja_vinculado · 422 taxa_de_servico. */
   vincularCatalogo: (eyeProductId: string, catalogo_item_id: string | null) =>
     pedir<{ eye_product_id: string; catalogo_item_id: string | null; vinculado_em: string | null }>(`estoque/fichas/produto/${encodeURIComponent(eyeProductId)}/catalogo`, { metodo: 'PUT', corpo: { catalogo_item_id } }),
+  /** 0057 — Configurações → Cardápio: catálogo comercial com preço da Eyemobile, disponibilidade, visibilidade e vínculo. */
+  cardapioComercial: (busca?: string) => pedir<CardapioComercial>('estoque/cardapio-comercial', { query: { busca: busca || undefined } }),
+  /** Só o que veio muda; preço não (vem da Eyemobile). `categoria` renomeia o grupo inteiro. */
+  editarCardapio: (chave: string, mudancas: EdicaoCardapio) =>
+    pedir<{ chave: string; mudou: boolean; campos?: string[] }>(`estoque/cardapio-comercial/${encodeURIComponent(chave)}`, { metodo: 'PATCH', corpo: mudancas }),
+  /** Sincronizar agora (só GET na Eyemobile). 409 `sincronizacao_desligada` enquanto AMBAR_EYEMOBILE_CARDAPIO_ATIVO=false. */
+  sincronizarCardapio: () => pedir<{ ok: boolean; lidos: number; precos_atualizados: number; identidades_suspensas: number; precos_divergentes: string[]; erros: string[]; sincronizacao: SincronizacaoCardapio }>('estoque/cardapio-comercial/sincronizar', { metodo: 'POST' }),
+  /** Revalida a identidade do id da Eyemobile (tira a suspensão). Sem nome: o nome atual do cadastro. */
+  validarIdentidade: (eyeProductId: string, nome?: string) =>
+    pedir<{ eye_product_id: string; situacao: string; nome: string | null }>(`estoque/fichas/produto/${encodeURIComponent(eyeProductId)}/identidade`, { metodo: 'POST', corpo: { nome: nome || null } }),
   movimentos: (id: string, antes_de?: number) => pedir<Cursor<MovimentoEstoque>>(`estoque/insumos/${id}/movimentos`, { query: { antes_de, limite: 30 } }),
   /** O que o sistema sugeriria para uma descrição da nota: UM objeto (insumo_id null = sem sugestão). */
   sugestaoInsumo: (texto: string, unidade_fiscal?: string, fornecedor_id?: string | null) =>

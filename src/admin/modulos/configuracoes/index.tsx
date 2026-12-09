@@ -1,11 +1,13 @@
 // Configurações (Proprietário e Gerente), em grupos numa lista ao lado: Conta e aparência; Agenda e ambientes (política
 // e ambientes das reservas, só Proprietário); Equipe e acessos (a equipe só para o Proprietário; os perfis para todos);
-// Atendimento (base de conhecimento da IA e cadastros duplicados, cada um na própria gaveta); Financeiro (os cadastros
+// Cardápio (0057: o catálogo comercial do site numa tabela, o vínculo com a Eyemobile e o PDF do cardápio — fica aqui, fora
+// do Atendimento, para continuar acessível quando o Atendimento estiver oculto: CardapioComercial.tsx); Atendimento (base de
+// conhecimento da IA e cadastros duplicados, cada um na própria gaveta); Financeiro (os cadastros
 // Categorias e Fornecedores, mais atalhos para contas fixas, taxas e contas bancárias: CadastrosFinanceiro.tsx); Ponto (tablets
 // autorizados e auditoria do ponto, só para quem tem ponto.dispositivos ou auditoria.visualizar: Ponto.tsx). Só o que tem
 // contrato no backend: contas novas e senhas só pela CLI, integrações sem rota de configuração — sem formulário de mentira.
 import { useEffect, useState } from 'preact/hooks';
-import { Sun, Moon, Monitor, LogOut, ShieldCheck, Pencil, CalendarCog, UserRound, Users, Wallet, ChevronRight, MessagesSquare, BookOpen, UsersRound, Tablet, FileText } from 'lucide-preact';
+import { Sun, Moon, Monitor, LogOut, ShieldCheck, Pencil, CalendarCog, UserRound, Users, Wallet, ChevronRight, MessagesSquare, BookOpen, UsersRound, Tablet, UtensilsCrossed } from 'lucide-preact';
 import type { ContextoPainel, Papel } from '../../lib/sessao';
 import { NOME_PAPEL } from '../../lib/sessao';
 import { pode, podeVer } from '../../lib/permissoes';
@@ -23,11 +25,12 @@ import { ConfiguracoesPonto, vePonto } from './Ponto';
 import { Conhecimento } from '../atendimento/Conhecimento';
 import { Duplicidades } from '../atendimento/Duplicidades';
 import { Cardapio } from '../atendimento/Cardapio';
+import { CardapioComercial } from './CardapioComercial';
 import { Tabela } from '../../ui/tabela';
 import type { AmbienteConfig, PoliticaReserva } from '../../lib/tipos/reservas';
 
 type Tema = 'claro' | 'escuro' | 'sistema';
-type Secao = 'conta' | 'agenda' | 'equipe' | 'atendimento' | 'financeiro' | 'ponto';
+type Secao = 'conta' | 'agenda' | 'equipe' | 'cardapio' | 'atendimento' | 'financeiro' | 'ponto';
 
 export default function Configuracoes({ contexto }: { contexto: ContextoPainel }) {
   const { usuario, unidade, unidades } = contexto;
@@ -35,6 +38,7 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
   const veFinanceiro = podeVer(usuario.papel, 'financeiro') && contexto.modulos.includes('financeiro');
   const veAtendimento = podeVer(usuario.papel, 'atendimento') && contexto.modulos.includes('atendimento');
   const veDuplicidades = pode(usuario.papel, 'clientes.visualizar');
+  const veCardapio = pode(usuario.papel, 'estoque.catalogo');
   const vePontoAqui = podeVer(usuario.papel, 'equipe') && contexto.modulos.includes('equipe') && vePonto(usuario.papel);
   const [gaveta, setGaveta] = useState<'conhecimento' | 'duplicidades' | 'cardapio' | null>(null);
   const { confirmar, elemento: dialogo } = useConfirmacao();
@@ -42,6 +46,7 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
     { id: 'conta', rotulo: 'Conta e aparência', icone: UserRound },
     ...(veAgenda ? [{ id: 'agenda' as const, rotulo: 'Agenda e ambientes', icone: CalendarCog }] : []),
     { id: 'equipe', rotulo: 'Equipe e acessos', icone: Users },
+    ...(veCardapio ? [{ id: 'cardapio' as const, rotulo: 'Cardápio', icone: UtensilsCrossed }] : []),
     ...(veAtendimento ? [{ id: 'atendimento' as const, rotulo: 'Atendimento', icone: MessagesSquare }] : []),
     ...(veFinanceiro ? [{ id: 'financeiro' as const, rotulo: 'Financeiro', icone: Wallet }] : []),
     ...(vePontoAqui ? [{ id: 'ponto' as const, rotulo: 'Ponto: checklist e auditoria', icone: Tablet }] : []),
@@ -149,6 +154,8 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
       </Cartao>
       )}
 
+      {secao === 'cardapio' && veCardapio && <CardapioComercial abrirPdf={() => setGaveta('cardapio')} />}
+
       {secao === 'atendimento' && veAtendimento && (
         <Cartao titulo="Cadastros do Atendimento" justo>
           <ul class="lista">
@@ -156,13 +163,6 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
               <button type="button" class="lista__item" onClick={() => setGaveta('conhecimento')}>
                 <span class="lista__icone"><BookOpen aria-hidden="true" /></span>
                 <span class="lista__texto"><strong>Base de conhecimento da IA</strong><span>O que o assistente pode afirmar, sempre com a fonte</span></span>
-                <span class="lista__fim"><ChevronRight aria-hidden="true" /></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="lista__item" onClick={() => setGaveta('cardapio')}>
-                <span class="lista__icone"><FileText aria-hidden="true" /></span>
-                <span class="lista__texto"><strong>Cardápio (PDF)</strong><span>Trocar o PDF sem deploy; a versão anterior fica guardada</span></span>
                 <span class="lista__fim"><ChevronRight aria-hidden="true" /></span>
               </button>
             </li>
@@ -185,9 +185,9 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
       </section>
       </div>
       {dialogo}
+      {veCardapio && <Cardapio aberta={gaveta === 'cardapio'} aoFechar={() => setGaveta(null)} podeEditar={pode(usuario.papel, 'atendimento.conhecimento')} />}
       {veAtendimento && (
         <>
-          <Cardapio aberta={gaveta === 'cardapio'} aoFechar={() => setGaveta(null)} podeEditar={pode(usuario.papel, 'atendimento.conhecimento')} />
           <Conhecimento aberta={gaveta === 'conhecimento'} aoFechar={() => setGaveta(null)} podeEditar={pode(usuario.papel, 'atendimento.conhecimento')} confirmar={confirmar} />
           {veDuplicidades && <Duplicidades aberta={gaveta === 'duplicidades'} aoFechar={() => setGaveta(null)} podeVincular={pode(usuario.papel, 'clientes.editar')} confirmar={confirmar} />}
         </>
