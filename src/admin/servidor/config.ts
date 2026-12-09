@@ -2,6 +2,7 @@
 import { PAINEL_MODO, PAINEL_API_URL, PAINEL_CLUBE_CONVITES, PAINEL_MODULOS, PAINEL_API_CHAVE } from 'astro:env/server';
 import type { ModoPainel } from '../lib/sessao';
 import type { Modulo } from '../lib/permissoes';
+import { TODOS_OS_MODULOS } from './liberacao';
 
 /** `false` no build da Vercel (integracao.mjs): lá a demonstração não existe nem no código. */
 export const DEMO_PERMITIDO = import.meta.env.PAINEL_DEMO_PERMITIDO === true;
@@ -35,7 +36,6 @@ export const clubeConvites = () => PAINEL_CLUBE_CONVITES === true;
 /** Chave do servidor do painel junto ao backend (AMBAR_PAINEL_CHAVE). Sem ela, o login segue sem o IP de quem entra. */
 export const chavePainel = (): string | null => PAINEL_API_CHAVE?.trim() || null;
 
-const TODOS_OS_MODULOS: Modulo[] = ['visao-geral', 'reservas', 'atendimento', 'clube', 'financeiro', 'estoque', 'equipe', 'marketing'];
 
 /**
  * Liberação controlada: PAINEL_MODULOS=visao-geral,reservas mostra e libera só esses módulos — no menu, nas páginas e
@@ -49,32 +49,4 @@ export function modulosLiberados(): Modulo[] {
   return TODOS_OS_MODULOS.filter((m) => pedidos.includes(m));
 }
 
-/** Módulo dono de uma rota da API do backend (`reservas/…` → reservas). `null` = rota comum (sessão, unidades). */
-export function moduloDaRota(caminho: string): Modulo | 'arquivos' | null {
-  const raiz = caminho.split('/')[0];
-  // clientes/* continua no backend (sem página no painel desde 02/11/2026): segue a liberação de Reservas, como antes.
-  // A ficha do contato, as duplicidades e os vínculos do Atendimento vêm por atendimento/*.
-  if (raiz === 'reservas' || raiz === 'clientes') return 'reservas';
-  if (raiz === 'atendimento') return 'atendimento';
-  if (raiz === 'clube') return 'clube';
-  if (raiz === 'financeiro') return 'financeiro';
-  if (raiz === 'estoque') return 'estoque';
-  if (raiz === 'ponto') return 'equipe';
-  // checklist de abertura (Modo Operação e consulta em Equipe)
-  if (raiz === 'abertura') return 'equipe';
-  if (raiz === 'visao-geral') return 'visao-geral';
-  if (raiz === 'marketing') return 'marketing';
-  if (raiz === 'julia') return 'financeiro';
-  // documentos (notas e comprovantes) servem o Financeiro e o Estoque
-  if (raiz === 'arquivos') return 'arquivos';
-  return null;
-}
-
-export function rotaLiberada(caminho: string, modulos: Modulo[]): boolean {
-  const dono = moduloDaRota(caminho);
-  if (dono === null) return true;
-  if (dono === 'arquivos') return modulos.includes('financeiro') || modulos.includes('estoque');
-  // a conferência de compras do Estoque lê as categorias e os fornecedores do Financeiro (o backend libera ao operador)
-  if (/^financeiro\/(categorias|fornecedores)(\/|$)/.test(caminho)) return modulos.includes('financeiro') || modulos.includes('estoque');
-  return modulos.includes(dono);
-}
+export { moduloDaRota, rotaLiberada } from './liberacao';
