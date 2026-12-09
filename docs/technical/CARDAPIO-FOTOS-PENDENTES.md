@@ -9,7 +9,7 @@ Catálogo 2026-11-08.1: 57 produtos, 53 com imagem e 4 sem. Sem imagem, a linha 
 | Sanduíches | 4 | 4 | 0 |
 | Bowls | 4 | 4 | 0 |
 | Cheesecakes | 7 | 7 | 0 |
-| Cinnamon Rolls | 4 | 4 | 0 |
+| Cinnamon Rolls | 5 | 5 | 0 |
 | Cafés | 11 | 11 | 0 |
 | Sucos | 6 | 6 | 0 |
 | Cafés gelados | 6 | 6 | 0 |
@@ -43,12 +43,13 @@ Depois, acrescentar o id em `FOTOS_PRODUTO` (`src/data/cardapio.ts`), com `real`
 
 | Origem | Quantidade | Onde |
 |---|---:|---|
-| `rolls_cardapio_ambar_webp.zip`, enviado pelo responsável em 12/11/2026 (1000 × 1000, roll inteiro em fundo branco) | 4 | `cinnamon-rolls/` |
+| `rolls_cardapio_ambar_webp.zip`, enviado pelo responsável em 12/11/2026 (1000 × 1000, roll inteiro em fundo branco) | 1 | `cinnamon-rolls/tradicional.webp` |
+| Imagens de IA (ChatGPT, 1254 × 1254) enviadas pelo responsável em 9/12/2026, para os sabores do catálogo 2026-12-09.1 | 4 | `cinnamon-rolls/` (Red Velvet, Caramelo Salgado, Pistache e Geleia de Frutas Vermelhas, Box 4 Sabores) |
 | `Ambar_Fotos_Finais_Home_e_11_Pendentes_2026-11-06.zip` (IA), revisado item a item | 7 | brunchs, sanduíches, Expresso duplo e Retinol |
 | Recriada por IA em 6/11/2026, a partir da descrição oficial, revisada item a item | 41 | demais produtos |
 | Recriada por IA em 8/11/2026, quando o Antioxidant virou Vitalidade (beterraba, cenoura e laranja) | 1 | `sucos/vitalidade.webp` (id `sucos.antioxidant`) |
 
-Imagem gerada por IA fica sempre como `ilustrativa`: não é foto do produto servido. Os 4 Cinnamon Rolls trocaram em 12/11/2026 os recortes fechados das artes da Roll pelas imagens do zip; o modal usa o arquivo de 1000 × 1000 e a miniatura é a mesma imagem reduzida, sem recorte. O Mood Cheesecake do zip tem massa vermelha, confirmado pelo responsável. As fotos originais da Roll seguem em `roll/`.
+Imagem gerada por IA fica sempre como `ilustrativa`: não é foto do produto servido. Em 9/12/2026 os Cinnamon Rolls passaram aos sabores da Eyemobile: Red Velvet, Caramelo Salgado, Pistache e Geleia de Frutas Vermelhas e Box 4 Sabores ganharam as imagens de IA enviadas pelo responsável (modal 1000 × 1000 e miniatura 320, a mesma imagem reduzida, sem recorte); saíram os arquivos de Mood Cheesecake, Kinder Bueno e Biscoff. O Tradicional segue com a imagem do zip de 12/11. As fotos originais da Roll seguem em `roll/`.
 
 As 42 recriadas substituíram arquivos sem resolução para o modal: faixas de 768 × 260 px, recortes de 320 px e arquivos de 200 a 440 px. Os copos de Cafés gelados foram recriados a partir da arte do PDF do dono,
 que tem cerca de 200 px por copo.
@@ -59,5 +60,4 @@ que tem cerca de 200 px por copo.
 - **Maçã com Crumble:** a imagem mostra uma fatia de maçã com crumble, sem camada de cheesecake (a descrição oficial é “Geleia de maçã caramelizada e crumble crocante.”).
 - **Água e Água com gás:** garrafas genéricas, sem rótulo: não mostram a marca vendida.
 - **Copos de Cafés gelados:** a marca impressa foi reproduzida pelo gerador de imagem. Comparar com o logo oficial.
-- **Cinnamon Rolls:** originais preservados, sem ampliação. A arte do Tradicional tem 488 px; as fotos de Biscoff e Mood Cheesecake têm 696 e 741 px depois do recorte. Em celulares grandes de alta densidade, elas ficam
-  um pouco menos nítidas que as demais. Fotos maiores resolvem.
+- **Cinnamon Rolls:** as imagens de 9/12 são de IA: conferir com a casa se coberturas e confeitos batem com o que é servido (os confeitos do Caramelo Salgado parecem de Natal).
