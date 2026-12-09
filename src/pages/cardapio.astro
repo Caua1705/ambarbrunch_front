@@ -1,6 +1,8 @@
 ---
-// /cardapio — o cardápio completo: produtos, descrições, preços e adicionais vêm do catálogo oficial do backend no build
-// (lib/cardapio/catalogo.ts) e, no navegador, atualizados pela API sem deploy (scripts/cardapio-ao-vivo.js); esta página só apresenta. O PDF em public/cardapio/ é gerado do mesmo catálogo (npm run cardapio:pdf) e
+// /cardapio — o cardápio completo: produtos, descrições, preços e adicionais vêm do catálogo oficial do backend. Na Vercel (build com
+// adaptador), a página é renderizada no servidor a cada 30 s de CDN com o catálogo da API (lib/cardapio/servidor.ts; desde 09/12/2026):
+// o primeiro HTML já sai com o preço vigente. Sem adaptador, do build (lib/cardapio/catalogo.ts). No navegador, scripts/cardapio-ao-vivo.js
+// continua conferindo a API (cópia guardada pelo navegador, voltar/avançar); esta página só apresenta. O PDF em public/cardapio/ é gerado do mesmo catálogo (npm run cardapio:pdf) e
 // mantém o mesmo endereço. Esta URL e o preview são os que o WhatsApp envia: não mudar (docs/technical/PREVIEW-LINKS.md).
 import Base from '../layouts/Base.astro';
 import PageBar from '../components/PageBar.astro';
@@ -8,9 +10,19 @@ import CardapioCompleto from '../sections/CardapioCompleto.astro';
 import Footer from '../sections/Footer.astro';
 import { montarCardapio } from '../data/cardapio';
 import { carregarCatalogo, pdfConfere } from '../lib/cardapio/catalogo';
+import { catalogoDaRequisicao, CDN_FRESCO, CDN_RESERVA } from '../lib/cardapio/servidor';
 import { jsonLd, menuEstruturado } from '../data/seo';
 
-const catalogo = await carregarCatalogo();
+let catalogo;
+if (Astro.isPrerendered) {
+  catalogo = await carregarCatalogo();
+} else {
+  const lido = await catalogoDaRequisicao();
+  catalogo = lido.catalogo;
+  // O navegador sempre pergunta de novo; a CDN da Vercel guarda a página 30 s (5 s quando saiu com a reserva).
+  Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  Astro.response.headers.set('Vercel-CDN-Cache-Control', lido.fresco ? CDN_FRESCO : CDN_RESERVA);
+}
 const cardapio = montarCardapio(catalogo);
 ---
 <Base

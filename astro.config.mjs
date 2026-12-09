@@ -4,6 +4,7 @@ import preact from '@astrojs/preact';
 import node from '@astrojs/node';
 import vercel from '@astrojs/vercel';
 import painel from './src/admin/integracao.mjs';
+import cardapio from './src/lib/cardapio/integracao.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,7 +83,7 @@ export default defineConfig({
   ...(PAINEL ? { adapter: process.env.VERCEL ? vercel() : node({ mode: 'standalone' }) } : {}),
   // a carteira antiga (/clube/membro) virou a área do membro: o endereço velho continua funcionando
   redirects: { '/clube/membro': '/clube/conta/' },
-  integrations: [preact(), podarMidiaNaoReferenciada({ podarCodigo: !PAINEL }), ...(PAINEL ? [painel()] : [])],
+  integrations: [preact(), podarMidiaNaoReferenciada({ podarCodigo: !PAINEL }), cardapio({ aoVivo: PAINEL }), ...(PAINEL ? [painel()] : [])],
   // Lidas pelo servidor do painel em tempo de execução (nunca chegam ao navegador). Ver src/admin/servidor/config.ts.
   env: {
     schema: {

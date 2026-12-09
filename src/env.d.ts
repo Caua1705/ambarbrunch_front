@@ -42,3 +42,9 @@ declare namespace App {
     painelModo?: import('./admin/lib/sessao').ModoPainel;
   }
 }
+
+// Catálogo lido no build, embutido no pacote do servidor como reserva de /cardapio/ (src/lib/cardapio/integracao.mjs).
+declare module 'virtual:ambar-cardapio-reserva' {
+  const catalogo: unknown;
+  export default catalogo;
+}

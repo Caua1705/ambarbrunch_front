@@ -38,10 +38,12 @@ export function CardapioComercial({ abrirPdf }: { abrirPdf?: () => void }) {
     setSincronizando(true);
     try {
       const r = await estoque.sincronizarCardapio();
-      avisar(r.ok ? `Cardápio lido: ${r.lidos} produtos, ${r.precos_atualizados} preço(s) atualizado(s).` : 'A leitura da Eyemobile falhou; o cardápio anterior continua valendo.', r.ok ? 'ok' : 'erro');
+      avisar(r.ok ? `Cardápio lido: ${r.lidos} produtos, ${r.precos_atualizados} preço(s) atualizado(s). O site mostra em até 1 minuto.` : 'A leitura da Eyemobile falhou; o cardápio anterior continua valendo.', r.ok ? 'ok' : 'erro');
       invalidar('estoque/cardapio-comercial');
     } catch (e) {
       if (e instanceof ErroApi && e.codigo === 'sincronizacao_desligada') avisar('A sincronização do cardápio está desligada no servidor.', 'erro');
+      // 09/12/2026: uma leitura por vez — a automática (a cada 5 min) ou outro clique está lendo agora.
+      else if (e instanceof ErroApi && e.codigo === 'sincronizacao_em_andamento') avisar('Uma leitura do cardápio já está em andamento. Aguarde alguns segundos.', 'info');
       else avisarErro(e);
     } finally {
       setSincronizando(false);
