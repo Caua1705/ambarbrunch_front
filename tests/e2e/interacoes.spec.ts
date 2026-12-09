@@ -29,7 +29,9 @@ test('ordem final das seções e títulos aprovados', async ({ page }) => {
   await expect(fornada.locator('.sabores')).toHaveCount(1);
   expect(await fornada.locator('.sabores__lista li').count()).toBeGreaterThan(0);
   await expect(fornada.locator('.sabores__link')).toHaveAttribute('href', '/cardapio/#rolls');
-  await expect(fornada.locator('.sabores__wa')).toHaveText('Pedir pelo WhatsApp da Roll');   // 2026-12-03: pedido com a Roll
+  // 2026-12-08 (finalização): pedido direto no Rapidex, sem passar pelo WhatsApp
+  await expect(fornada.locator('.sabores__wa')).toHaveText('Fazer pedido');
+  await expect(fornada.locator('.sabores__wa')).toHaveAttribute('href', 'https://pederapidex.com/roll');
   await expect(fornada.locator('.anatomia')).not.toContainText('Nutella');
   await expect(fornada).not.toContainText('Os sabores mudam');
   await expect(fornada).not.toContainText('já passaram pela fornada');
