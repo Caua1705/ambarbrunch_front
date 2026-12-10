@@ -34,9 +34,11 @@ interface Opcoes {
   /** injeta o aviso de cookies no corpo da página */
   comAviso?: boolean;
   gpc?: boolean;
+  /** simula o endereço técnico da Vercel (*.vercel.app) */
+  vercel?: boolean;
 }
 
-async function medindo(page: Page, { escolha = { analise: true, publicidade: true }, comAviso = false, gpc = false }: Opcoes = {}) {
+async function medindo(page: Page, { escolha = { analise: true, publicidade: true }, comAviso = false, gpc = false, vercel = false }: Opcoes = {}) {
   const ga: Evento[] = [];
   const terceiros: Chamada[] = [];
   const pedidos: string[] = [];
@@ -54,7 +56,7 @@ async function medindo(page: Page, { escolha = { analise: true, publicidade: tru
       }
       return Array.prototype.push.call(this, a);
     };
-    (function () { var cfg = ${JSON.stringify(CFG)}; ${central} })();
+    (function () { var cfg = ${JSON.stringify(CFG)}; ${vercel ? central.replace('/\\.vercel\\.app$/.test(location.hostname)', "/\\.vercel\\.app$/.test('ambarbrunch-front.vercel.app')") : central} })();
   `);
   const ctx = page.context();
   await ctx.route(/googletagmanager\.com|google-analytics\.com/, (r) => { pedidos.push('google'); return r.fulfill({ contentType: 'text/javascript', body: '' }); });
@@ -170,6 +172,16 @@ test.describe('consentimento', () => {
     await page.waitForTimeout(1500);
     expect(pedidos).toEqual([]);
   });
+});
+
+test('endereço técnico da Vercel (*.vercel.app): nada é medido, mesmo com tudo aceito', async ({ page }) => {
+  expect(central).toContain('/\\.vercel\\.app$/.test(location.hostname)');
+  const { eventos, pedidos } = await medindo(page, { vercel: true });
+  await page.goto('/');
+  await page.waitForTimeout(1500);
+  await clicarSemIr(page, '.hero__foot a[href="#reservar"]');
+  expect(pedidos).toEqual([]);
+  expect(eventos).toHaveLength(0);
 });
 
 test('?ambar_debug=1 liga o DebugView do GA4 na sessão (e só nela); visita comum não tem debug_mode', async ({ page }) => {

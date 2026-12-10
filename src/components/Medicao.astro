@@ -109,8 +109,11 @@ const cfg = {
       clarity: function () { try { window.clarity && clarity('consent', false); } catch (e) {} apagarCookies(/^_cl(ck|sk)$/); },
       meta: function () { try { window.fbq && fbq('consent', 'revoke'); } catch (e) {} apagarCookies(/^_fb[pc]$/); },
     };
+    // 2026-12-10: endereços técnicos da Vercel (*.vercel.app — produção sem domínio e prévias) não são medidos: só o
+    // domínio oficial conta visitas, gravações e conversões (o Clarity mostrava sessões de ambarbrunch-front.vercel.app).
+    var tecnico = /\.vercel\.app$/.test(location.hostname);
     var aplicar = function (e) {
-      var quer = { ga4: !!(cfg.ga4 && e.analise), clarity: !!(cfg.clarity && e.analise), meta: !!(cfg.meta && e.publicidade) };
+      var quer = { ga4: !!(cfg.ga4 && e.analise && !tecnico), clarity: !!(cfg.clarity && e.analise && !tecnico), meta: !!(cfg.meta && e.publicidade && !tecnico) };
       for (var k in quer) {
         if (quer[k] && !ativo[k]) { try { ligar[k](); ativo[k] = true; } catch (x) {} }
         else if (!quer[k] && ativo[k]) { try { desligar[k](); } catch (x) {} ativo[k] = false; }
