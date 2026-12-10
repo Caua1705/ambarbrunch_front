@@ -99,3 +99,29 @@ export function atribuicaoDaVisita(): AtribuicaoReserva | undefined {
     return undefined;
   }
 }
+
+// ---- origem até o Rapidex (2026-12-10) -----------------------------------------------------------------------------
+// O pedido da Roll é no Rapidex (outro domínio): sem isto, a compra chega lá "sem origem". O link de pedido leva a origem
+// desta visita: os utm_* da campanha que trouxe a pessoa ao site (se houver) ou, sem campanha, só o fato verdadeiro —
+// veio do site do Âmbar (utm_source=ambarbrunch.com, utm_medium=referral, utm_content = o ponto do site). Nunca inventa
+// campanha. Ids de clique só com o consentimento de publicidade. O Rapidex grava a origem no pedido (atribuição genérica).
+const RAPIDEX = /^https:\/\/pederapidex\.com\//;
+
+export function linkDePedido(url: string, pontoDoSite?: string | null): string {
+  try {
+    if (!RAPIDEX.test(url)) return url;
+    const u = new URL(url);
+    const utm = new URLSearchParams(utmDaVisita());
+    if ([...utm.keys()].length) utm.forEach((v, k) => u.searchParams.set(k, v));
+    else {
+      u.searchParams.set('utm_source', 'ambarbrunch.com');
+      u.searchParams.set('utm_medium', 'referral');
+      if (pontoDoSite && /^[a-z0-9_-]{1,40}$/.test(pontoDoSite)) u.searchParams.set('utm_content', pontoDoSite);
+    }
+    const a = atribuicaoDaVisita();
+    if (a?.consentimentoMedicao) for (const c of CLIQUES) { const v = a[c]; if (v) u.searchParams.set(c, v); }
+    return u.toString();
+  } catch {
+    return url;
+  }
+}

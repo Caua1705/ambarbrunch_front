@@ -5,7 +5,7 @@ import { initDock } from './sticky-cta.js';
 import { initNavSheet } from './nav-sheet.js';
 import { initStories } from './videos.js';
 import { initVivo } from './vivo.js';
-import { registrarOrigem, utmDaVisita } from '../lib/medicao/utm';
+import { linkDePedido, registrarOrigem, utmDaVisita } from '../lib/medicao/utm';
 
 initMotionPreference();
 initHeroEntrance();
@@ -16,6 +16,10 @@ initVivo();
 utmDaVisita();
 // origem da visita (1ª da sessão) para o backend, junto da reserva — nunca às ferramentas (lib/medicao/utm.ts)
 registrarOrigem();
+// pedido no Rapidex leva a origem da visita (campanha ou "veio do site"), para a compra não chegar lá sem origem
+for (const a of document.querySelectorAll('a[href^="https://pederapidex.com/"]')) {
+  a.setAttribute('href', linkDePedido(a.getAttribute('href') || '', a.getAttribute('data-origem')));
+}
 
 const sheet = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog.sheet'));
 initNavSheet(sheet);

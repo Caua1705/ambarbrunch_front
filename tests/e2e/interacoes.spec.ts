@@ -31,7 +31,8 @@ test('ordem final das seções e títulos aprovados', async ({ page }) => {
   await expect(fornada.locator('.sabores__link')).toHaveAttribute('href', '/cardapio/#rolls');
   // 2026-12-08 (finalização): pedido direto no Rapidex, sem passar pelo WhatsApp
   await expect(fornada.locator('.sabores__wa')).toHaveText('Fazer pedido');
-  await expect(fornada.locator('.sabores__wa')).toHaveAttribute('href', 'https://pederapidex.com/roll');
+  // a origem da visita vai junto (2026-12-10): sem campanha, só "veio do site", com o ponto do site
+  await expect(fornada.locator('.sabores__wa')).toHaveAttribute('href', 'https://pederapidex.com/roll?utm_source=ambarbrunch.com&utm_medium=referral&utm_content=fornada');
   await expect(fornada.locator('.anatomia')).not.toContainText('Nutella');
   await expect(fornada).not.toContainText('Os sabores mudam');
   await expect(fornada).not.toContainText('já passaram pela fornada');

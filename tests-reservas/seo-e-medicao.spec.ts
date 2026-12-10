@@ -170,8 +170,15 @@ test('Roll: pedido direto no Rapidex e todo WhatsApp no número oficial único (
   await page.goto('/');
   const pedido = page.locator('#roll .sabores__wa');
   await expect(pedido).toHaveCount(1);
-  await expect(pedido).toHaveAttribute('href', 'https://pederapidex.com/roll');
+  await expect(pedido).toHaveAttribute('href', 'https://pederapidex.com/roll?utm_source=ambarbrunch.com&utm_medium=referral&utm_content=fornada');
   await expect(pedido).toHaveAttribute('target', '_blank');
+  // vinda de campanha: os utm_* da campanha seguem até o Rapidex (a compra lá fica com a origem verdadeira; nada inventado)
+  await page.goto('/?utm_source=instagram&utm_medium=paid_social&utm_campaign=rolls_dezembro');
+  const comCampanha = new URL((await page.locator('#roll .sabores__wa').getAttribute('href'))!);
+  expect(Object.fromEntries(comCampanha.searchParams)).toEqual({ utm_source: 'instagram', utm_medium: 'paid_social', utm_campaign: 'rolls_dezembro' });
+  // e nenhum id de clique sem o consentimento de publicidade
+  await page.goto('/?utm_source=facebook&fbclid=IwAR0abcdefghij');
+  expect(await page.locator('#roll .sabores__wa').getAttribute('href')).not.toContain('fbclid');
   // todos os links de WhatsApp no número oficial, cada um com a mensagem do seu contexto
   const was = await page.locator('a[data-wa]').all();
   expect(was.length).toBeGreaterThan(0);

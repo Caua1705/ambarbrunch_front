@@ -332,8 +332,8 @@ test('rodapé: logo, assinatura da Roll e os três contatos funcionais (WhatsApp
   }
   // em toda a página, cada Instagram aparece uma vez (o menu não repete); o WhatsApp tem um link por contexto, sempre o número
   // oficial único (2026-12-08); o pedido de rolls vai direto ao Rapidex, uma vez, em Direto da fornada
-  await expect(page.locator('a[href="https://pederapidex.com/roll"]')).toHaveCount(1);
-  await expect(page.locator('#roll a[href="https://pederapidex.com/roll"]')).toHaveCount(1);
+  await expect(page.locator('a[href^="https://pederapidex.com/roll"]')).toHaveCount(1);
+  await expect(page.locator('#roll a[href^="https://pederapidex.com/roll?"]')).toHaveCount(1);
   await expect(page.locator('a[href*="5585958550369"]')).toHaveCount(0);
   for (const href of ['https://www.instagram.com/ambarbrunch/', 'https://www.instagram.com/roll.ofc/']) {
     await expect(page.locator(`a[href="${href}"]`)).toHaveCount(1);
