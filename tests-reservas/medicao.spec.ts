@@ -172,6 +172,23 @@ test.describe('consentimento', () => {
   });
 });
 
+test('?ambar_debug=1 liga o DebugView do GA4 na sessão (e só nela); visita comum não tem debug_mode', async ({ page }) => {
+  await medindo(page);
+  const depuracao = () => page.evaluate(() => (window as unknown as { dataLayer: unknown[][] }).dataLayer
+    .some((a) => a[0] === 'set' && typeof a[1] === 'object' && (a[1] as Record<string, unknown>).debug_mode === true));
+  await page.goto('/');
+  await carregadas(page);
+  expect(await depuracao()).toBe(false);
+  await page.goto('/?ambar_debug=1');
+  await carregadas(page);
+  expect(await depuracao()).toBe(true);
+  // a marca não vai para o endereço medido
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as { dataLayer: unknown[] }).dataLayer))).not.toContain('ambar_debug');
+  await page.goto('/cardapio/');
+  await carregadas(page);
+  expect(await depuracao()).toBe(true);
+});
+
 test.describe('cliques da home', () => {
   test('cada CTA manda UM evento com a seção de origem — reservar, cardápio, WhatsApp, eventos, rota', async ({ page }) => {
     const { eventos } = await medindo(page);
