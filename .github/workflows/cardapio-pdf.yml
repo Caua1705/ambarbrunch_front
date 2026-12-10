@@ -35,8 +35,11 @@ jobs:
         id: mudou
         env:
           ENSAIO: ${{ inputs.ensaio }}
+        # A API fora do ar ou lenta por instantes não vira execução vermelha a cada 15 min: tenta 3 vezes e, se não der,
+        # deixa um aviso e espera a próxima rodada (o site continua escondendo o botão se o PDF não conferir).
         run: |
-          node --input-type=module -e "
+          for tentativa in 1 2 3; do
+            if node --input-type=module -e "
             import fs from 'node:fs';
             import { assinaturaCatalogo, validarCatalogo } from './src/lib/cardapio/contrato.ts';
             import { lerFonte } from './src/lib/cardapio/fonte.ts';
@@ -46,7 +49,11 @@ jobs:
             console.log(mudou ? 'catálogo ' + c.versao + ' diferente do PDF ' + m.versao : 'PDF já é do catálogo vigente');
             const ensaio = process.env.ENSAIO === 'true';
             fs.appendFileSync(process.env.GITHUB_OUTPUT, 'mudou=' + (mudou || ensaio) + '\nensaio=' + ensaio + '\n');
-          "
+            "; then exit 0; fi
+            sleep 20
+          done
+          echo '::warning::Catálogo da API indisponível agora; a próxima rodada tenta de novo.'
+          echo 'mudou=false' >> "$GITHUB_OUTPUT"
       - if: steps.mudou.outputs.mudou == 'true'
         run: npm ci
       - if: steps.mudou.outputs.mudou == 'true'
