@@ -187,7 +187,7 @@ test('endereço técnico da Vercel (*.vercel.app): nada é medido, mesmo com tud
 test('?ambar_debug=1 liga o DebugView do GA4 na sessão (e só nela); visita comum não tem debug_mode', async ({ page }) => {
   await medindo(page);
   const depuracao = () => page.evaluate(() => (window as unknown as { dataLayer: unknown[][] }).dataLayer
-    .some((a) => a[0] === 'set' && typeof a[1] === 'object' && (a[1] as Record<string, unknown>).debug_mode === true));
+    .some((a) => a[0] === 'config' && typeof a[2] === 'object' && (a[2] as Record<string, unknown>).debug_mode === true));
   await page.goto('/');
   await carregadas(page);
   expect(await depuracao()).toBe(false);

@@ -81,7 +81,10 @@ const cfg = {
           if (sessionStorage.getItem('ambar:debug') === '1') onde.debug_mode = true;
         } catch (e) {}
         gtag('set', onde);
-        gtag('config', cfg.ga4, { page_location: onde.page_location, page_referrer: onde.page_referrer, cookie_expires: 34128000 });
+        var conf = { page_location: onde.page_location, page_referrer: onde.page_referrer, cookie_expires: 34128000 };
+        // o gtag só liga o DebugView com debug_mode no config (no 'set' ele é ignorado — conferido em produção)
+        if (onde.debug_mode) conf.debug_mode = true;
+        gtag('config', cfg.ga4, conf);
         script('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(cfg.ga4));
       },
       clarity: function () {
