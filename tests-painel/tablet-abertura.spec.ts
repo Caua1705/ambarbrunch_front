@@ -147,3 +147,22 @@ test('o endereço antigo /ponto leva ao Modo Operação; a câmera só é libera
   expect(manifesto.start_url).toBe('/admin/operacao');
   expect(manifesto.display).toBe('fullscreen');
 });
+
+test('fechamento: sem vídeo e sem "Não feito"; conclui só com todas as tarefas feitas', async ({ page }) => {
+  await entrarDemo(page, 'operador');
+  await page.goto(`${DEMO}/admin/operacao?secao=ponto&ponto=abertura&checklist=fechamento`);
+  await expect(page.getByRole('heading', { name: 'Quem está fechando hoje?' })).toBeVisible();
+  await page.getByRole('button', { name: /Isabela/ }).click();
+  await expect(page.getByText('Responsável: Isabela')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Não feito' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Gravar vídeo' })).toHaveCount(0);
+  const concluir = page.getByRole('button', { name: 'Concluir fechamento' });
+  await expect(concluir).toBeDisabled();
+  const tarefas = page.locator('.op-tarefa');
+  const total = await tarefas.count();
+  for (let i = 0; i < total; i++) await tarefas.nth(i).getByRole('button', { name: 'Feito', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible();
+  await expect(concluir).toBeEnabled();
+  await concluir.click();
+  await expect(page.getByText(/Fechamento concluído/)).toBeVisible();
+});

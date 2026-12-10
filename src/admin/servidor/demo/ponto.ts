@@ -100,8 +100,8 @@ async function concluir(ctx: Contexto) {
   if (c.itens.some((i) => !i.situacao)) throw new ErroDemo(422, 'tarefas_pendentes', 'Marque todas as tarefas antes de concluir.');
   if (c.itens.some((i) => i.situacao === 'nao_feito' && !i.observacao)) throw new ErroDemo(422, 'observacao_obrigatoria', 'Explique nas observações por que a tarefa não foi feita.');
   const motivo = corpo.sem_video_motivo?.trim() || null;
-  if (!c.video && ctx.papel === 'operador') throw new ErroDemo(422, 'video_obrigatorio', 'Grave e envie o vídeo da abertura para concluir.');
-  if (!c.video && (!motivo || motivo.length < 3)) throw new ErroDemo(422, 'video_obrigatorio', 'Diga por que a abertura vai ser concluída sem vídeo.');
+  if (c.tipo !== 'fechamento' && !c.video && ctx.papel === 'operador') throw new ErroDemo(422, 'video_obrigatorio', 'Grave e envie o vídeo da abertura para concluir.');
+  if (c.tipo !== 'fechamento' && !c.video && (!motivo || motivo.length < 3)) throw new ErroDemo(422, 'video_obrigatorio', 'Diga por que a abertura vai ser concluída sem vídeo.');
   c.estado = 'concluido';
   c.concluido_em = new Date().toISOString();
   c.sem_video_motivo = c.video ? null : motivo;

@@ -20,6 +20,8 @@ import { Dados } from '../../ui/estados';
 import { GravadorVideo } from './GravadorVideo';
 
 const chaveDe = (tipo: TipoChecklist) => `abertura:hoje:${tipo}`;
+/** Dono, 10/12/2026: vídeo obrigatório na abertura e na reabertura; o fechamento não tem vídeo e exige todas as tarefas feitas. */
+const comVideo = (tipo: TipoChecklist) => tipo !== 'fechamento';
 const PERGUNTA: Record<TipoChecklist, string> = {
   abertura: 'Quem está abrindo hoje?',
   reabertura: 'Quem está fazendo a reabertura?',
@@ -178,7 +180,8 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
   const marcadas = itens.filter((i) => i.situacao).length;
   const pendentes = itens.length - marcadas;
   const semMotivo = itens.filter((i) => i.situacao === 'nao_feito' && !i.observacao?.trim()).length;
-  const temVideo = !!c.video;
+  const pedeVideo = comVideo(tipo);
+  const temVideo = !!c.video || !pedeVideo;
   const podeConcluir = editavel && !pendentes && !semMotivo && temVideo && salvo === 'salvo';
   const falta = pendentes ? `Falta${pendentes > 1 ? 'm' : ''} ${pendentes} tarefa${pendentes > 1 ? 's' : ''}.`
     : semMotivo ? 'Escreva o motivo de cada tarefa não feita.'
@@ -204,11 +207,11 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
       <div class="op-abertura">
         <div class="op-recibo" role="status">
           <CheckCircle2 aria-hidden="true" />
-          <p class="op-recibo__rotulo">{nome} concluída · {dataCurta(c.data)}</p>
+          <p class="op-recibo__rotulo">{nome} {tipo === 'fechamento' ? 'concluído' : 'concluída'} · {dataCurta(c.data)}</p>
           <h2>{c.responsavel.nome_exibicao}</h2>
           <p class="op-recibo__tipo">{c.resumo.feitos} de {c.resumo.total} tarefas feitas</p>
           {c.nao_feitos.length > 0 && <p>Não feita{c.nao_feitos.length > 1 ? 's' : ''}: {c.nao_feitos.map((n) => n.titulo).join(', ')}</p>}
-          <p class="op-recibo__data">{c.video ? 'Vídeo salvo' : 'Sem vídeo'} · concluída às {hora(c.concluido_em)}</p>
+          <p class="op-recibo__data">{pedeVideo ? `${c.video ? 'Vídeo salvo' : 'Sem vídeo'} · ` : ''}{tipo === 'fechamento' ? 'concluído' : 'concluída'} às {hora(c.concluido_em)}</p>
         </div>
       </div>
     );
@@ -258,9 +261,11 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
                 <button type="button" class="op-marca op-marca--feito" aria-pressed={i.situacao === 'feito'} onClick={() => marcar(i, 'feito')}>
                   <Check aria-hidden="true" /> Feito
                 </button>
-                <button type="button" class="op-marca op-marca--nao" aria-pressed={i.situacao === 'nao_feito'} onClick={() => marcar(i, 'nao_feito')}>
-                  <X aria-hidden="true" /> Não feito
-                </button>
+                {pedeVideo && (
+                  <button type="button" class="op-marca op-marca--nao" aria-pressed={i.situacao === 'nao_feito'} onClick={() => marcar(i, 'nao_feito')}>
+                    <X aria-hidden="true" /> Não feito
+                  </button>
+                )}
               </div>
             </div>
             {i.situacao === 'nao_feito' && (
@@ -283,7 +288,7 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
         ))}
       </ol>
 
-      <section class="op-abertura__video" aria-label={`Vídeo da ${nome.toLowerCase()}`}>
+      {pedeVideo && <section class="op-abertura__video" aria-label={`Vídeo da ${nome.toLowerCase()}`}>
         <h3>Vídeo da {nome.toLowerCase()}</h3>
         {temVideo && !regravar ? (
           <div class="op-feito-video">
@@ -305,7 +310,7 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
             {temVideo && <Botao variante="fantasma" onClick={() => setRegravar(false)}>Manter o vídeo salvo</Botao>}
           </>
         )}
-      </section>
+      </section>}
 
       <div class="op-abertura__fim">
         {falta && <p class="op-abertura__falta" role="status">{falta}</p>}
@@ -313,6 +318,7 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
           {concluindo ? <LoaderCircle class="girando" aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />} Concluir {nome.toLowerCase()}
         </button>
         {!temVideo && <p class="op-abertura__ajuda">Não consegue enviar o vídeo? Avise o gestor.</p>}
+        {!pedeVideo && <p class="op-abertura__ajuda">Marque todas as tarefas como feitas para concluir.</p>}
       </div>
     </div>
   );

@@ -151,10 +151,10 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
             {c.observacao && <div class="pilha pilha--p"><span class="fraco">Observações gerais</span><p>{c.observacao}</p></div>}
             <div class="pilha pilha--p">
               <span class="fraco">Vídeo</span>
-              {c.video ? <PlayerVideo id={c.id} /> : <p>{c.sem_video_motivo ? `Concluída sem vídeo: ${c.sem_video_motivo}` : 'Sem vídeo.'}</p>}
+              {c.video ? <PlayerVideo id={c.id} /> : <p>{c.tipo === 'fechamento' ? 'Fechamento sem vídeo (não exigido).' : c.sem_video_motivo ? `Concluída sem vídeo: ${c.sem_video_motivo}` : 'Sem vídeo.'}</p>}
             </div>
 
-            {c.estado === 'em_andamento' && !c.video && c.data === hojeISO() && (
+            {c.estado === 'em_andamento' && !c.video && c.tipo !== 'fechamento' && c.data === hojeISO() && (
               <div class="pilha pilha--p">
                 <span class="fraco">Recuperação (defeito técnico)</span>
                 {motivo === null ? (
@@ -179,7 +179,7 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
               <div class="pilha pilha--p">
                 <span class="fraco">WhatsApp</span>
                 {!c.whatsapp.status ? (
-                  <p>{c.whatsapp.modo === 'desligado' ? 'Envio ao WhatsApp desligado.' : c.estado === 'concluido' && c.video ? 'Nenhum envio registrado.' : 'Sai quando o checklist for concluído com o vídeo salvo.'}</p>
+                  <p>{c.whatsapp.modo === 'desligado' ? 'Envio ao WhatsApp desligado.' : c.estado === 'concluido' && c.video ? 'Nenhum envio registrado.' : c.tipo === 'fechamento' ? 'Sai quando o fechamento for concluído.' : 'Sai quando o checklist for concluído com o vídeo salvo.'}</p>
                 ) : (
                   <>
                     <Whatsapp w={c.whatsapp} />
