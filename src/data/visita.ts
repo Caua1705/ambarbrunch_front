@@ -21,7 +21,9 @@ export const visita = {
   // 2026-12-08 (finalização Âmbar × Roll): número comercial ÚNICO (Âmbar Café no salão, Roll no delivery), atendido no Rapidex (triagem “Quero pedir” /
   // “Outro assunto”). O antigo, (85) 95855-0369, segue só nas notificações de reserva (docs/ATENDIMENTO-TRANSICAO-ROLL.md do
   // backend) e no canal de privacidade da política vigente (data/privacidade.ts), que só muda com nova versão aprovada.
-  whatsapp: { numero: '(85) 95855-1280', url: 'https://wa.me/5585958551280' },
+  // 2026-12-10 (dono): números SEPARADOS em definitivo. Âmbar Café volta ao número original (assistente próprio e
+  // Atendimento no painel); a Roll fica com o dela (data/roll.ts) e o pedido no Rapidex.
+  whatsapp: { numero: '(85) 95855-0369', url: 'https://wa.me/5585958550369' },
   instagram: { handle: '@ambarbrunch', url: 'https://www.instagram.com/ambarbrunch/' },
   /** Primeira data de VISITA reservável pelo site (decisão do responsável, 29/10/2026), inclusive. O backend aplica a
    *  mesma regra (AMBAR_RESERVAS_ABERTURA); a comanda também a impõe, para nada antes dela ser oferecido nem enviado. */

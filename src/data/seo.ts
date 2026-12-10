@@ -32,8 +32,8 @@ export const seo = {
   abre: '07:30',
   fecha: '18:00',
   cozinha: ['Brunch', 'Café da manhã', 'Cafeteria', 'Café', 'Cinnamon rolls'],
-  /** Telefone público: o WhatsApp oficial (visita.whatsapp) — desde 08/12/2026 o número comercial único (Âmbar Café no salão, Roll no delivery). */
-  telefone: '+55 85 95855-1280',
+  /** Telefone público: o WhatsApp oficial do Âmbar Café (visita.whatsapp) — de volta ao número original em 10/12/2026. */
+  telefone: '+55 85 95855-0369',
   /** O que existe de fato no café (data/ambientes.ts) — vale para “cafeteria com jardim”, sem inventar capacidade. */
   espacos: ['Jardim', 'Salão principal', 'Lounge', 'Sala privativa'],
   /** Página da reserva (uma ação do Google “Reservar” pode apontar para cá). */
