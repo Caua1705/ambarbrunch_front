@@ -8,6 +8,9 @@
 //  - Reservas fechadas pela unidade: 503 {codigo: "reservas_indisponiveis"} em todas as rotas.
 import type { Page, Route } from '@playwright/test';
 
+/** event_id do Schedule que o backend devolve na confirmada (formato real: "r" + 31 hex). */
+export const MEDICAO_ID = 'r0123456789abcdef0123456789abcde';
+
 export const API = 'http://reservas-api.teste.invalid';
 export const SITE = 'http://127.0.0.1:4423';
 export const ABERTURA = '2026-11-09';
@@ -103,7 +106,7 @@ export async function apiFalsa(page: Page, c: Cenario = {}) {
       const chave = req.headers()['idempotency-key'] ?? '';
       const codigo = criadas.get(chave) ?? (criadas.size ? `AMB-${criadas.size + 1}X9P` : 'AMB-7Q2K');
       criadas.set(chave, codigo);
-      return json(r, 201, { codigo, status: envio === 'pendente' ? 'pendente' : 'confirmada', ambienteId: corpo.ambienteId, pessoas: corpo.pessoas, data: corpo.data, hora: corpo.hora, duracaoMin: 180, clube: { convite: envio === 'pendente', url: envio === 'pendente' ? '/clube/' : null } });
+      return json(r, 201, { codigo, status: envio === 'pendente' ? 'pendente' : 'confirmada', ambienteId: corpo.ambienteId, pessoas: corpo.pessoas, data: corpo.data, hora: corpo.hora, duracaoMin: 180, clube: { convite: envio === 'pendente', url: envio === 'pendente' ? '/clube/' : null }, medicaoId: envio === 'pendente' ? null : MEDICAO_ID });
     }
     return json(r, 404, { detail: 'Not Found' });
   });

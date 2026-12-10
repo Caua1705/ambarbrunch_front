@@ -87,7 +87,7 @@ export function medirErroReserva(tipo: string, etapa: string, extra: { codigo?: 
  * Devolve uma promessa que se cumpre quando o GA4 confirma o envio (no máximo ~0,9 s; na hora, sem ferramenta aceita):
  * a comanda espera por ela antes de trocar de página, para a conversão não se perder na navegação.
  */
-export function medirReserva(r: { codigo?: string; status: string; ambienteId: string; pessoas: number; data: string; hora: string }, fuso: string): Promise<void> {
+export function medirReserva(r: { codigo?: string; status: string; ambienteId: string; pessoas: number; data: string; hora: string; medicaoId?: string | null }, fuso: string): Promise<void> {
   // Uma conversão por reserva: a repetição do mesmo envio (mesma chave → o backend devolve a MESMA reserva) não mede de
   // novo. O código só serve de chave local na sessão; nunca vai às ferramentas.
   if (r.codigo && jaMedida(r.codigo)) return Promise.resolve();
@@ -103,6 +103,8 @@ export function medirReserva(r: { codigo?: string; status: string; ambienteId: s
     hora: r.hora,
     antecedencia_dias: antecedencia(r.data, fuso),
     secao: origemDaReserva(),
+    // só a Meta usa (eventID do Schedule = event_id da Conversions API); a central não o passa ao GA4
+    evento_id: nome === 'reservation_confirmed' && r.medicaoId && /^r[0-9a-f]{31}$/.test(r.medicaoId) ? r.medicaoId : undefined,
   });
   return new Promise((pronto) => {
     try {

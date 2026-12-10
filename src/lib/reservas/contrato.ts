@@ -51,6 +51,8 @@ export interface ReservaCriada {
   ambienteId: string; pessoas: number; data: DataISO; hora: Hora;
   duracaoMin?: number;                 // duração da reserva (arquivo de agenda)
   clube?: ConviteClube;
+  /** event_id do Schedule (Pixel no navegador = Conversions API no servidor, deduplicados pela Meta); só na confirmada. */
+  medicaoId?: string | null;
 }
 
 /** Erros normalizados para a interface.

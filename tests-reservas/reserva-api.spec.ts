@@ -196,8 +196,11 @@ test.describe('datas: primeira data 09/11, janela de 60 dias e dias fechados', (
     await expect(botaoMais).toBeDisabled();
     expect(await posicao(), 'o contador não anda quando o “+” some').toBe(x0);
     const passo2 = page.locator('fieldset').filter({ has: page.locator('[id$="-l2"]') });
-    await expect(passo2).not.toContainText(/vão até|equipe|whatsapp|grupo/i);
-    await expect(comanda(page).locator('a[href*="wa.me"]')).toHaveCount(0);
+    // 07/12 (7bab9a5, conversão da reserva): no máximo, o grupo maior tem para onde ir — o WhatsApp oficial, um link só
+    await expect(passo2).toContainText('Mais de 15 pessoas? Fale com a gente no WhatsApp.');
+    await expect(passo2).not.toContainText(/vão até|equipe|grupo/i);
+    await expect(comanda(page).locator('a[href*="wa.me"]')).toHaveCount(1);
+    await expect(comanda(page).locator('a[href*="wa.me"]')).toHaveAttribute('href', /wa\.me\/5585958551280/);
     // o calendário e os horários continuam: com 15 pessoas a reserva segue normalmente
     await escolherData(page, PRIMEIRA);
     await expect(page.getByRole('radiogroup', { name: /horário/i }).getByRole('radio').first()).toBeVisible();
@@ -358,7 +361,9 @@ test.describe('envio: confirmação, clique duplo, erro e horário esgotado', ()
     await expect(page.locator('.ticket__title')).toHaveText('Pedido recebido');
     await expect(page.locator('main')).toContainText('A reserva só vale depois de aprovada pela equipe do Âmbar.');
     const texto = (await page.locator('main').innerText()).toLowerCase();
-    for (const falso of ['mesa reservada', 'garantida', 'whatsapp']) expect(texto, falso).not.toContain(falso);
+    for (const falso of ['mesa reservada', 'garantida']) expect(texto, falso).not.toContain(falso);
+    // 07/12 (7bab9a5): o pendente diz por onde vem a resposta da equipe
+    await expect(page.locator('[data-aviso-whatsapp]')).toHaveText('A resposta da equipe chega pelo WhatsApp do número informado.');
     // na agenda, o pedido pendente diz que aguarda a equipe
     const google = new URL((await page.getByRole('link', { name: 'Adicionar à agenda' }).getAttribute('href'))!);
     expect(google.searchParams.get('details')).toContain('aguardando a aprovação da equipe');
@@ -370,7 +375,8 @@ test.describe('envio: confirmação, clique duplo, erro e horário esgotado', ()
     await preencherEConfirmar(page);
     await page.getByRole('button', { name: 'Confirmar reserva' }).click();
     await expect(page.getByText('Mesa reservada')).toBeVisible();
-    await expect(page.locator('.ticket__actions a')).toHaveText(['Adicionar à agenda', 'Voltar ao início']);
+    // 07/12 (7bab9a5): "Como chegar" (Google Maps) entre a agenda e o início
+    await expect(page.locator('.ticket__actions a')).toHaveText(['Adicionar à agenda', /^Como chegar · /, 'Voltar ao início']);
     await expect(page.getByText(/outros calendários|\.ics/i)).toHaveCount(0);
     expect(context.pages(), 'nada abre sem o toque').toHaveLength(1);
     const botao = page.getByRole('link', { name: 'Adicionar à agenda' });

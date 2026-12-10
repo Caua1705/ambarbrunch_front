@@ -124,7 +124,8 @@ const cfg = {
       click_roll_whatsapp: function () { return ['track', 'Contact', { content_category: 'roll' }]; },
       click_directions: function () { return ['track', 'FindLocation', {}]; },
       begin_reservation: function (p) { return ['trackCustom', 'BeginReservation', { ambiente: p.ambiente }]; },
-      reservation_confirmed: function (p) { return ['track', 'Schedule', { content_category: 'reserva', ambiente: p.ambiente, situacao: p.situacao }]; },
+      // eventID = medicaoId da API: o mesmo event_id do Schedule que o backend manda pela Conversions API (a Meta conta um só)
+      reservation_confirmed: function (p) { return ['track', 'Schedule', { content_category: 'reserva', ambiente: p.ambiente, situacao: p.situacao }, p.evento_id ? { eventID: p.evento_id } : undefined]; },
       view_section: function (p) { return p.secao === 'eventos' ? ['track', 'ViewContent', { content_category: 'eventos' }] : null; },
     };
     // Clarity: os mesmos marcos, para filtrar gravações e mapas (“quem errou na reserva”, “quem pediu orçamento”).
@@ -137,12 +138,12 @@ const cfg = {
       try {
         if (ativo.ga4 && !SO_META[nome]) {
           var p = {};
-          for (var k in params) if (params[k] !== undefined) p[k] = params[k];
+          for (var k in params) if (params[k] !== undefined && k !== 'evento_id') p[k] = params[k];
           if (aoEnviar) { p.event_callback = fim; p.event_timeout = 800; }
           gtag('event', nome, p);
         }
         if (ativo.clarity && CLARITY.test(nome)) { clarity('event', nome); if (PRIORIDADE.test(nome)) clarity('upgrade', nome); }
-        if (ativo.meta && META[nome]) { var m = META[nome](params); if (m) fbq(m[0], m[1], m[2]); }
+        if (ativo.meta && META[nome]) { var m = META[nome](params); if (m) { if (m[3]) fbq(m[0], m[1], m[2], m[3]); else fbq(m[0], m[1], m[2]); } }
       } catch (e) {}
       if (aoEnviar) setTimeout(fim, ativo.ga4 ? 900 : ativo.meta ? 300 : 0);
     };

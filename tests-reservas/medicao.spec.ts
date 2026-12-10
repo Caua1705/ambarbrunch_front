@@ -7,7 +7,7 @@
 // nenhum dado pessoal nos parâmetros; os utm_* da entrada chegando a /reserva-confirmada/; máscara do Clarity.
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import { apiFalsa, relogio, PRIMEIRA_RESERVAVEL as PRIMEIRA, type Cenario } from './api-falsa';
+import { apiFalsa, relogio, MEDICAO_ID, PRIMEIRA_RESERVAVEL as PRIMEIRA, type Cenario } from './api-falsa';
 
 type Evento = { nome: string; params: Record<string, unknown> };
 type Chamada = { ferramenta: 'clarity' | 'meta'; args: unknown[] };
@@ -331,7 +331,11 @@ test.describe('funil da comanda (API falsa: nada é reservado de verdade)', () =
     // o confirmado sai antes da troca de página (no sucesso da API), uma vez só — no GA4, no Clarity e na Meta
     expect(nomes(eventos).filter((n) => n === 'reservation_confirmed')).toHaveLength(1);
     expect(ultimo(eventos, 'reservation_confirmed')!.params).toMatchObject({ ambiente: 'lounge', secao: 'abertura', situacao: 'confirmada' });
-    expect(meta(terceiros).filter((a) => a[1] === 'Schedule')).toEqual([['track', 'Schedule', { content_category: 'reserva', ambiente: 'lounge', situacao: 'confirmada' }]]);
+    // eventID = medicaoId da API: o mesmo event_id que o backend manda pela Conversions API (a Meta deduplica)
+    expect(meta(terceiros).filter((a) => a[1] === 'Schedule')).toEqual([['track', 'Schedule', { content_category: 'reserva', ambiente: 'lounge', situacao: 'confirmada' }, { eventID: MEDICAO_ID }]]);
+    // o id é só da Meta: não vai ao GA4
+    expect(ultimo(eventos, 'reservation_confirmed')!.params).not.toHaveProperty('evento_id');
+    expect(JSON.stringify(eventos.todos)).not.toContain(MEDICAO_ID);
     expect(clarity(terceiros)).toContainEqual(['event', 'reservation_confirmed']);
     // a página de confirmação não mede a reserva de novo
     await page.waitForTimeout(1500);

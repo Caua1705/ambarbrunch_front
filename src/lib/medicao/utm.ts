@@ -43,6 +43,8 @@ export interface AtribuicaoReserva {
   consentimentoMedicao: boolean;
   gclid?: string; fbclid?: string; gbraid?: string; wbraid?: string; msclkid?: string;
   paginaEntrada?: string; referenciador?: string; primeiroAcessoEm?: string;
+  /** Cookies do Pixel, só com consentimento de publicidade: o backend os usa no Schedule da Conversions API e não os grava. */
+  fbp?: string; fbc?: string;
 }
 type Origem = Omit<AtribuicaoReserva, 'consentimentoMedicao'>;
 
@@ -86,6 +88,12 @@ export function atribuicaoDaVisita(): AtribuicaoReserva | undefined {
     const consentimentoMedicao = publicidadeAceita();
     const saida: AtribuicaoReserva = { ...o, consentimentoMedicao };
     if (!consentimentoMedicao) for (const c of CLIQUES) delete saida[c];
+    else {
+      const cookie = (nome: string) => document.cookie.split('; ').find((c) => c.startsWith(nome + '='))?.slice(nome.length + 1);
+      const fbp = cookie('_fbp'), fbc = cookie('_fbc');
+      if (fbp && /^fb\.\d\.\d{10,16}\.\d{1,25}$/.test(fbp)) saida.fbp = fbp;
+      if (fbc && /^fb\.\d\.\d{10,16}\.[A-Za-z0-9_-]{10,500}$/.test(fbc)) saida.fbc = fbc;
+    }
     return saida;
   } catch {
     return undefined;
