@@ -1,4 +1,5 @@
-// Checklist de ABERTURA no tablet (um por dia; sem fechamento). O caminho inteiro, sem modal e sem aprovação:
+// Checklists do tablet: ABERTURA, REABERTURA (13h) e FECHAMENTO — um de cada por dia, a mesma tela para os três (`tipo`).
+// O caminho inteiro, sem modal e sem aprovação:
 //   1. Os nomes das funcionárias ativas aparecem na hora; a pessoa toca no próprio nome e o checklist abre.
 //      (Identificação DECLARADA: o histórico guarda o nome escolhido, a conta do tablet e o horário. Não é biometria.)
 //   2. Cada tarefa: Feito / Não feito (Não feito pede o motivo). Cada toque é salvo sozinho no servidor.
@@ -12,34 +13,45 @@ import { ArrowLeft, Check, CheckCircle2, CloudOff, LoaderCircle, RotateCcw, X } 
 import { ErroApi } from '../../lib/api/cliente';
 import { abertura } from '../../lib/api/operacao';
 import { invalidar, useConsulta } from '../../lib/consulta';
-import type { AberturaHoje, ChecklistAbertura, ItemChecklist, SituacaoItem } from '../../lib/tipos/abertura';
+import { NOME_CHECKLIST, type AberturaHoje, type ChecklistAbertura, type ItemChecklist, type SituacaoItem, type TipoChecklist } from '../../lib/tipos/abertura';
 import { Aviso, Botao } from '../../ui/base';
 import { avisarErro } from '../../ui/camadas';
 import { Dados } from '../../ui/estados';
 import { GravadorVideo } from './GravadorVideo';
 
-const CHAVE = 'abertura:hoje';
+const chaveDe = (tipo: TipoChecklist) => `abertura:hoje:${tipo}`;
+const PERGUNTA: Record<TipoChecklist, string> = {
+  abertura: 'Quem está abrindo hoje?',
+  reabertura: 'Quem está fazendo a reabertura?',
+  fechamento: 'Quem está fechando hoje?',
+};
+const DICA_VIDEO: Record<TipoChecklist, string> = {
+  abertura: 'Grave um vídeo mostrando o salão, vitrines, banheiros, entrada e jardim.',
+  reabertura: 'Grave um vídeo mostrando a entrada, a calçada, as mesas, os banheiros, o balcão e o jardim.',
+  fechamento: 'Grave um vídeo mostrando o salão, o balcão, a cozinha, os equipamentos desligados e as portas.',
+};
 const horaFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit' });
 const hora = (iso: string | null) => (iso ? horaFmt.format(new Date(iso)) : '');
 const dataCurta = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 const minSeg = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 
-export function Abertura({ apiUrl }: { apiUrl: string | null }) {
+export function Abertura({ apiUrl, tipo = 'abertura' }: { apiUrl: string | null; tipo?: TipoChecklist }) {
+  const CHAVE = chaveDe(tipo);
   // Sem releitura periódica: o que está na tela (inclusive o que está sendo digitado) é a fonte até salvar.
-  const consulta = useConsulta(CHAVE, () => abertura.hoje());
+  const consulta = useConsulta(CHAVE, () => abertura.hoje(tipo));
   // null: o checklist. 'lista': voltou aos nomes. <id>: escolheu esse nome — os nomes ficam na tela (com o carregando no
   // nome tocado) até o servidor devolver o checklist já com essa responsável; nunca aparece o nome antigo.
   const [nomes, setNomes] = useState<string | null>(null);
   return (
-    <Dados consulta={consulta} recurso="O checklist de abertura">
+    <Dados consulta={consulta} recurso={`O checklist de ${NOME_CHECKLIST[tipo].toLowerCase()}`}>
       {(hoje) => {
         const c = hoje.checklist;
         const mostrarNomes = !c || (c.estado === 'em_andamento' && nomes !== null
           && (nomes === 'lista' || c.responsavel.funcionario_id !== nomes));
         return mostrarNomes
-          ? <EscolherNome hoje={hoje} aoEscolher={(id) => setNomes(id)} />
-          : <Checklist key={`${c!.id}:${c!.responsavel.funcionario_id}`} inicial={c!} hoje={hoje} apiUrl={apiUrl} aoVoltar={() => setNomes('lista')} />;
+          ? <EscolherNome hoje={hoje} tipo={tipo} aoEscolher={(id) => setNomes(id)} />
+          : <Checklist key={`${c!.id}:${c!.responsavel.funcionario_id}`} inicial={c!} hoje={hoje} tipo={tipo} apiUrl={apiUrl} aoVoltar={() => setNomes('lista')} />;
       }}
     </Dados>
   );
@@ -47,7 +59,8 @@ export function Abertura({ apiUrl }: { apiUrl: string | null }) {
 
 // --- 1. quem está abrindo ------------------------------------------------------------------------
 
-function EscolherNome({ hoje, aoEscolher }: { hoje: AberturaHoje; aoEscolher: (id: string | null) => void }) {
+function EscolherNome({ hoje, tipo, aoEscolher }: { hoje: AberturaHoje; tipo: TipoChecklist; aoEscolher: (id: string | null) => void }) {
+  const CHAVE = chaveDe(tipo);
   const [enviando, setEnviando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const atual = hoje.checklist;
@@ -60,7 +73,7 @@ function EscolherNome({ hoje, aoEscolher }: { hoje: AberturaHoje; aoEscolher: (i
     setErro(null);
     try {
       if (atual) await abertura.trocarResponsavel(atual.id, id);
-      else await abertura.assumirDeclarada(id);
+      else await abertura.assumirDeclarada(id, tipo);
       aoEscolher(id);
       invalidar(CHAVE);
     } catch (e) {
@@ -77,7 +90,7 @@ function EscolherNome({ hoje, aoEscolher }: { hoje: AberturaHoje; aoEscolher: (i
   return (
     <div class="op-abertura">
       <div class="op-abertura__cabeca">
-        <h2>Quem está abrindo hoje?</h2>
+        <h2>{PERGUNTA[tipo]}</h2>
         <p>Toque no seu nome · {dataCurta(hoje.data)}</p>
       </div>
       {erro && <Aviso tom="perigo">{erro}</Aviso>}
@@ -101,7 +114,9 @@ function EscolherNome({ hoje, aoEscolher }: { hoje: AberturaHoje; aoEscolher: (i
 
 type EstadoSalvo = 'salvo' | 'salvando' | 'erro';
 
-function Checklist({ inicial, hoje, apiUrl, aoVoltar }: { inicial: ChecklistAbertura; hoje: AberturaHoje; apiUrl: string | null; aoVoltar: () => void }) {
+function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: ChecklistAbertura; hoje: AberturaHoje; tipo: TipoChecklist; apiUrl: string | null; aoVoltar: () => void }) {
+  const CHAVE = chaveDe(tipo);
+  const nome = NOME_CHECKLIST[tipo];
   const [c, setC] = useState(inicial);
   const [itens, setItens] = useState<ItemChecklist[]>(inicial.itens ?? []);
   const [salvo, setSalvo] = useState<EstadoSalvo>('salvo');
@@ -167,7 +182,7 @@ function Checklist({ inicial, hoje, apiUrl, aoVoltar }: { inicial: ChecklistAber
   const podeConcluir = editavel && !pendentes && !semMotivo && temVideo && salvo === 'salvo';
   const falta = pendentes ? `Falta${pendentes > 1 ? 'm' : ''} ${pendentes} tarefa${pendentes > 1 ? 's' : ''}.`
     : semMotivo ? 'Escreva o motivo de cada tarefa não feita.'
-      : !temVideo ? 'Falta o vídeo da abertura.'
+      : !temVideo ? `Falta o vídeo da ${nome.toLowerCase()}.`
         : salvo !== 'salvo' ? 'Salvando…' : '';
 
   const concluir = async () => {
@@ -189,7 +204,7 @@ function Checklist({ inicial, hoje, apiUrl, aoVoltar }: { inicial: ChecklistAber
       <div class="op-abertura">
         <div class="op-recibo" role="status">
           <CheckCircle2 aria-hidden="true" />
-          <p class="op-recibo__rotulo">Abertura concluída · {dataCurta(c.data)}</p>
+          <p class="op-recibo__rotulo">{nome} concluída · {dataCurta(c.data)}</p>
           <h2>{c.responsavel.nome_exibicao}</h2>
           <p class="op-recibo__tipo">{c.resumo.feitos} de {c.resumo.total} tarefas feitas</p>
           {c.nao_feitos.length > 0 && <p>Não feita{c.nao_feitos.length > 1 ? 's' : ''}: {c.nao_feitos.map((n) => n.titulo).join(', ')}</p>}
@@ -212,7 +227,7 @@ function Checklist({ inicial, hoje, apiUrl, aoVoltar }: { inicial: ChecklistAber
       </button>
       <div class="op-abertura__cabeca op-abertura__cabeca--linha">
         <div>
-          <h2>Abertura · {dataCurta(c.data)}</h2>
+          <h2>{nome} · {dataCurta(c.data)}</h2>
           <p>Responsável: <strong>{c.responsavel.nome_exibicao}</strong></p>
         </div>
         <span class={`op-salvo op-salvo--${salvo}`} role="status">
@@ -268,8 +283,8 @@ function Checklist({ inicial, hoje, apiUrl, aoVoltar }: { inicial: ChecklistAber
         ))}
       </ol>
 
-      <section class="op-abertura__video" aria-label="Vídeo da abertura">
-        <h3>Vídeo da abertura</h3>
+      <section class="op-abertura__video" aria-label={`Vídeo da ${nome.toLowerCase()}`}>
+        <h3>Vídeo da {nome.toLowerCase()}</h3>
         {temVideo && !regravar ? (
           <div class="op-feito-video">
             <CheckCircle2 aria-hidden="true" />
@@ -278,7 +293,7 @@ function Checklist({ inicial, hoje, apiUrl, aoVoltar }: { inicial: ChecklistAber
           </div>
         ) : (
           <>
-            <p>Grave um vídeo mostrando o salão, vitrines, banheiros, entrada e jardim.</p>
+            <p>{DICA_VIDEO[tipo]}</p>
             <GravadorVideo
               checklistId={c.id}
               maxMb={hoje.video.max_mb}
@@ -295,7 +310,7 @@ function Checklist({ inicial, hoje, apiUrl, aoVoltar }: { inicial: ChecklistAber
       <div class="op-abertura__fim">
         {falta && <p class="op-abertura__falta" role="status">{falta}</p>}
         <button type="button" class="op-terminal__principal" disabled={!podeConcluir || concluindo} onClick={concluir}>
-          {concluindo ? <LoaderCircle class="girando" aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />} Concluir abertura
+          {concluindo ? <LoaderCircle class="girando" aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />} Concluir {nome.toLowerCase()}
         </button>
         {!temVideo && <p class="op-abertura__ajuda">Não consegue enviar o vídeo? Avise o gestor.</p>}
       </div>

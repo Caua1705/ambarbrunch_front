@@ -1,5 +1,6 @@
 // Seção Ponto do Modo Operação: "Registrar ponto" (o terminal facial, autenticado pela conta logada — sem código de tablet)
-// e "Checklist de abertura" (sem rosto: a pessoa toca no próprio nome). Quem bate o ponto é sempre o rosto identificado no
+// e "Checklists" — Abertura, Reabertura (13h) e Fechamento, a mesma tela para os três (sem rosto: a pessoa toca no próprio
+// nome). Sem escolha na URL (?checklist=), abre o do horário. Quem bate o ponto é sempre o rosto identificado no
 // backend, nunca a conta do tablet.
 // Sem reconhecimento facial liberado, sem câmera ou sem internet, a tela diz que nada foi registrado e mostra o caminho do
 // gestor (registro pelo painel, com horário, motivo e auditoria).
@@ -8,7 +9,8 @@ import { ClipboardCheck, ScanFace } from 'lucide-preact';
 import { terminal } from '../../lib/api/operacao';
 import { useConsulta } from '../../lib/consulta';
 import { lerParam, gravarParams } from '../../lib/rotas';
-import { Botao } from '../../ui/base';
+import { Botao, Segmentado } from '../../ui/base';
+import { TIPOS_CHECKLIST, tipoPelaHora, type TipoChecklist } from '../../lib/tipos/abertura';
 import { Esqueleto, Vazio } from '../../ui/estados';
 import { RegistrarPonto } from './RegistrarPonto';
 import { Abertura } from './Abertura';
@@ -18,7 +20,11 @@ type Aba = 'registrar' | 'abertura';
 
 export function TerminalPonto({ apiUrl }: { apiUrl: string | null }) {
   const [aba, setAba] = useState<Aba>(() => (lerParam('ponto') === 'abertura' ? 'abertura' : 'registrar'));
-  useEffect(() => gravarParams({ ponto: aba === 'abertura' ? 'abertura' : null }), [aba]);
+  const [tipo, setTipo] = useState<TipoChecklist>(() => {
+    const lido = lerParam('checklist');
+    return TIPOS_CHECKLIST.some((t) => t.valor === lido) ? (lido as TipoChecklist) : tipoPelaHora();
+  });
+  useEffect(() => gravarParams({ ponto: aba === 'abertura' ? 'abertura' : null, checklist: aba === 'abertura' ? tipo : null }), [aba, tipo]);
   // Configuração do terminal (relógio do servidor, biometria liberada): relida a cada 5 min.
   const config = useConsulta('ponto:terminal', () => terminal.configuracao(), { intervalo: 5 * 60_000 });
   const desligado = config.erro?.codigo === 'ponto_desativado';
@@ -30,14 +36,17 @@ export function TerminalPonto({ apiUrl }: { apiUrl: string | null }) {
           <ScanFace aria-hidden="true" /> Registrar ponto
         </button>
         <button type="button" role="tab" id="aba-abertura" class="op-ponto__aba" aria-selected={aba === 'abertura'} aria-controls="painel-ponto" onClick={() => setAba('abertura')}>
-          <ClipboardCheck aria-hidden="true" /> Checklist de abertura
+          <ClipboardCheck aria-hidden="true" /> Checklists
         </button>
       </div>
       <div role="tabpanel" id="painel-ponto" aria-labelledby={`aba-${aba}`} class="op-ponto__painel">
         {desligado ? (
           <Vazio titulo="Controle de ponto desligado">O ponto e o checklist ficam disponíveis quando o módulo for ativado no sistema do Âmbar.</Vazio>
         ) : aba === 'abertura' ? (
-          <Abertura apiUrl={apiUrl} />
+          <div class="pilha">
+            <Segmentado<TipoChecklist> rotulo="Qual checklist" valor={tipo} aoMudar={setTipo} opcoes={TIPOS_CHECKLIST} />
+            <Abertura key={tipo} tipo={tipo} apiUrl={apiUrl} />
+          </div>
         ) : config.dados ? (
           <RegistrarPonto config={config.dados} apiUrl={apiUrl} aoRecarregar={config.recarregar} />
         ) : config.erro ? (

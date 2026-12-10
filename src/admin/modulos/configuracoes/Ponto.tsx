@@ -18,7 +18,7 @@ export const vePonto = (papel: Papel) => pode(papel, 'abertura.configurar') || p
 
 export function ConfiguracoesPonto({ papel }: { papel: Papel }) {
   const itens: { valor: Item; rotulo: string }[] = [
-    ...(pode(papel, 'abertura.configurar') ? [{ valor: 'checklist' as const, rotulo: 'Checklist de abertura' }] : []),
+    ...(pode(papel, 'abertura.configurar') ? [{ valor: 'checklist' as const, rotulo: 'Checklists' }] : []),
     ...(pode(papel, 'auditoria.visualizar') ? [{ valor: 'auditoria' as const, rotulo: 'Auditoria' }] : []),
   ];
   const [item, setItem] = useState<Item>(() => {

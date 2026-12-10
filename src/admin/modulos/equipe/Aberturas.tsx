@@ -1,4 +1,5 @@
-// Equipe → Abertura: os checklists de abertura feitos no tablet, um por dia (Gerente e Proprietário, `abertura.consultar`).
+// Equipe → Checklists: abertura, reabertura (13h) e fechamento feitos no tablet, um de cada por dia (Gerente e
+// Proprietário, `abertura.consultar`). Filtro por tipo (Todos por padrão).
 // Lista do mês e, ao abrir um dia, as tarefas, o vídeo (link assinado de minutos do bucket privado) e o envio ao WhatsApp.
 // A responsável é a pessoa que tocou no próprio nome no tablet: identificação declarada, sem aprovação do gestor.
 // Recuperação supervisionada: a gerência conclui sem vídeo (defeito técnico real, com motivo) e o Proprietário reenvia o
@@ -8,8 +9,8 @@ import { ChevronLeft, ChevronRight, ClipboardCheck, Send, Video, VideoOff } from
 import { abertura, conteudoDoVideo } from '../../lib/api/operacao';
 import { invalidar, useConsulta } from '../../lib/consulta';
 import { dataCurta, dataHora, fimMes, hojeISO, horaDe, inicioMes, mesAno, somarMeses } from '../../lib/formato';
-import type { ChecklistAbertura, WhatsappAbertura } from '../../lib/tipos/abertura';
-import { Aviso, Botao, Cartao, Situacao, type Tom } from '../../ui/base';
+import { NOME_CHECKLIST, TIPOS_CHECKLIST, type ChecklistAbertura, type TipoChecklist, type WhatsappAbertura } from '../../lib/tipos/abertura';
+import { Aviso, Botao, Cartao, Segmentado, Situacao, type Tom } from '../../ui/base';
 import { avisar, avisarErro, Gaveta } from '../../ui/camadas';
 import { Dados, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
@@ -37,11 +38,13 @@ function Whatsapp({ w }: { w?: WhatsappAbertura }) {
 export function Aberturas({ podeReenviar }: { podeReenviar: boolean }) {
   const [mes, setMes] = useState(() => inicioMes(hojeISO()));
   const [aberto, setAberto] = useState<string | null>(null);
-  const chave = `abertura:lista?${mes}`;
-  const consulta = useConsulta(chave, () => abertura.listar(mes, fimMes(mes)));
+  const [tipo, setTipo] = useState<TipoChecklist | 'todos'>('todos');
+  const chave = `abertura:lista?${mes}&${tipo}`;
+  const consulta = useConsulta(chave, () => abertura.listar(mes, fimMes(mes), tipo === 'todos' ? null : tipo));
 
   const colunas: Coluna<ChecklistAbertura>[] = [
     { id: 'data', titulo: 'Data', celula: (c) => <span class="num">{dataCurta(c.data, { semana: true })}</span> },
+    { id: 'tipo', titulo: 'Checklist', celula: (c) => <span>{NOME_CHECKLIST[c.tipo ?? 'abertura']}</span> },
     { id: 'responsavel', titulo: 'Responsável', celula: (c) => <span class="principal-celula">{c.responsavel.nome_exibicao}</span> },
     { id: 'tarefas', titulo: 'Tarefas', celula: (c) => <span class="num">{c.resumo.feitos}/{c.resumo.total}</span> },
     { id: 'nao', titulo: 'Não feitas', prioridade: 'media', celula: (c) => (c.nao_feitos.length ? <span>{c.nao_feitos.map((n) => n.titulo).join(', ')}</span> : <span class="fraco">—</span>) },
@@ -53,10 +56,11 @@ export function Aberturas({ podeReenviar }: { podeReenviar: boolean }) {
   return (
     <div class="pilha">
       <Cartao
-        titulo="Checklists de abertura"
-        descricao="Um por dia, feito no tablet por quem tocou no próprio nome."
+        titulo="Checklists"
+        descricao="Abertura, reabertura e fechamento: um de cada por dia, feitos no tablet por quem tocou no próprio nome."
         acoes={(
-          <div class="linha">
+          <div class="linha" style={{ flexWrap: 'wrap' }}>
+            <Segmentado<TipoChecklist | 'todos'> rotulo="Tipo de checklist" valor={tipo} aoMudar={setTipo} opcoes={[{ valor: 'todos', rotulo: 'Todos' }, ...TIPOS_CHECKLIST]} />
             <Botao tamanho="p" variante="fantasma" so_icone aria-label="Mês anterior" icone={<ChevronLeft aria-hidden="true" />} onClick={() => setMes(somarMeses(mes, -1))} />
             <strong class="num" style={{ minWidth: '9ch', textAlign: 'center' }}>{mesAno(mes)}</strong>
             <Botao tamanho="p" variante="fantasma" so_icone aria-label="Próximo mês" icone={<ChevronRight aria-hidden="true" />} disabled={mes >= inicioMes(hojeISO())} onClick={() => setMes(somarMeses(mes, 1))} />
@@ -64,23 +68,23 @@ export function Aberturas({ podeReenviar }: { podeReenviar: boolean }) {
         )}
         justo
       >
-        <Dados consulta={consulta} recurso="Os checklists de abertura" esqueleto={<EsqueletoTabela />}>
+        <Dados consulta={consulta} recurso="Os checklists" esqueleto={<EsqueletoTabela />}>
           {(p) => (
             <Tabela
-              rotulo="Checklists de abertura"
+              rotulo="Checklists"
               colunas={colunas}
               linhas={p.itens}
               chave={(c) => c.id}
               aoAbrir={(c) => setAberto(c.id)}
               movel={(c) => (
                 <div class="pilha pilha--p">
-                  <div class="linha linha--entre"><strong class="num">{dataCurta(c.data, { semana: true })}</strong>{c.estado === 'concluido' ? <Situacao tom="ok">concluído {horaDe(c.concluido_em)}</Situacao> : <Situacao tom="atencao">não concluído</Situacao>}</div>
+                  <div class="linha linha--entre"><strong class="num">{dataCurta(c.data, { semana: true })} · {NOME_CHECKLIST[c.tipo ?? 'abertura']}</strong>{c.estado === 'concluido' ? <Situacao tom="ok">concluído {horaDe(c.concluido_em)}</Situacao> : <Situacao tom="atencao">não concluído</Situacao>}</div>
                   <span class="principal-celula">{c.responsavel.nome_exibicao}</span>
                   <span class="fraco">{c.resumo.feitos}/{c.resumo.total} feitas{c.nao_feitos.length ? ` · não feitas: ${c.nao_feitos.map((n) => n.titulo).join(', ')}` : ''}{c.video ? ' · com vídeo' : ' · sem vídeo'}</span>
                   <Whatsapp w={c.whatsapp} />
                 </div>
               )}
-              vazio={<Vazio compacto icone={<ClipboardCheck aria-hidden="true" />} titulo="Nenhum checklist neste mês">O checklist é feito no tablet, em Modo Operação → Ponto → Checklist de abertura.</Vazio>}
+              vazio={<Vazio compacto icone={<ClipboardCheck aria-hidden="true" />} titulo="Nenhum checklist neste mês">Os checklists são feitos no tablet, em Modo Operação → Ponto → Checklists.</Vazio>}
             />
           )}
         </Dados>
@@ -115,7 +119,7 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
     try {
       await abertura.concluir(c.id, motivo);
       setMotivo(null);
-      mudou(c, 'Abertura concluída sem vídeo.');
+      mudou(c, `${NOME_CHECKLIST[c.tipo ?? 'abertura']} concluída sem vídeo.`);
     } catch (e) {
       avisarErro(e);
     } finally {
@@ -123,7 +127,7 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
     }
   };
   return (
-    <Gaveta aberta={!!id} aoFechar={aoFechar} largura="media" titulo={consulta.dados ? `Abertura de ${dataCurta(consulta.dados.data, { semana: true })}` : 'Abertura'} subtitulo={consulta.dados ? `Iniciada às ${horaDe(consulta.dados.assumido_em)}` : undefined}>
+    <Gaveta aberta={!!id} aoFechar={aoFechar} largura="media" titulo={consulta.dados ? `${NOME_CHECKLIST[consulta.dados.tipo ?? 'abertura']} de ${dataCurta(consulta.dados.data, { semana: true })}` : 'Checklist'} subtitulo={consulta.dados ? `Iniciada às ${horaDe(consulta.dados.assumido_em)}` : undefined}>
       <Dados consulta={consulta} recurso="O checklist">
         {(c) => (
           <div class="pilha">
@@ -146,7 +150,7 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
             </ol>
             {c.observacao && <div class="pilha pilha--p"><span class="fraco">Observações gerais</span><p>{c.observacao}</p></div>}
             <div class="pilha pilha--p">
-              <span class="fraco">Vídeo da abertura</span>
+              <span class="fraco">Vídeo</span>
               {c.video ? <PlayerVideo id={c.id} /> : <p>{c.sem_video_motivo ? `Concluída sem vídeo: ${c.sem_video_motivo}` : 'Sem vídeo.'}</p>}
             </div>
 
@@ -158,7 +162,7 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
                 ) : (
                   <>
                     <label class="pilha pilha--p">
-                      <span>Por que a abertura fica sem vídeo?</span>
+                      <span>Por que o checklist fica sem vídeo?</span>
                       <input class="entrada" type="text" maxLength={500} value={motivo} onInput={(e) => setMotivo(e.currentTarget.value)} />
                     </label>
                     <span class="linha">
@@ -175,12 +179,12 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
               <div class="pilha pilha--p">
                 <span class="fraco">WhatsApp</span>
                 {!c.whatsapp.status ? (
-                  <p>{c.whatsapp.modo === 'desligado' ? 'Envio ao WhatsApp desligado.' : c.estado === 'concluido' && c.video ? 'Nenhum envio registrado.' : 'Sai quando a abertura for concluída com o vídeo salvo.'}</p>
+                  <p>{c.whatsapp.modo === 'desligado' ? 'Envio ao WhatsApp desligado.' : c.estado === 'concluido' && c.video ? 'Nenhum envio registrado.' : 'Sai quando o checklist for concluído com o vídeo salvo.'}</p>
                 ) : (
                   <>
                     <Whatsapp w={c.whatsapp} />
                     <span class="fraco">
-                      {c.whatsapp.grupo === 'teste' ? 'Grupo de teste' : 'Grupo ADM'}
+                      {c.whatsapp.grupo === 'teste' ? 'Grupo de teste' : 'Grupo Operações'}
                       {c.whatsapp.aceito_em ? ` · aceita às ${horaDe(c.whatsapp.aceito_em)}` : ''}
                       {c.whatsapp.entregue_em ? ` · entregue às ${horaDe(c.whatsapp.entregue_em)}` : ''}
                       {c.whatsapp.envios > 1 ? ` · ${c.whatsapp.envios} envios` : ''}

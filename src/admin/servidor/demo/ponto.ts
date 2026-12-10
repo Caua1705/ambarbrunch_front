@@ -32,7 +32,7 @@ let modelo = [
 
 type Situacao = 'feito' | 'nao_feito' | null;
 interface ChecklistDemo {
-  id: string; data: string; estado: 'em_andamento' | 'concluido'; funcionario: string; assumido_em: string; concluido_em: string | null;
+  id: string; data: string; tipo: string; estado: 'em_andamento' | 'concluido'; funcionario: string; assumido_em: string; concluido_em: string | null;
   confirmado_por: string | null; confirmado_em: string | null; observacao: string | null; sem_video_motivo: string | null;
   video: { mime: string; tamanho_bytes: number; duracao_s: number | null; enviado_em: string } | null;
   itens: { id: string; ordem: number; titulo: string; situacao: Situacao; observacao: string | null; marcado_em: string | null }[];
@@ -44,7 +44,7 @@ const WHATSAPP_DESLIGADO = { status: null, modo: 'desligado', envios: 0, pode_re
 function dados(c: ChecklistDemo, comItens = true, gestao = false) {
   const pessoa = FUNCIONARIAS.find((f) => f.id === c.funcionario);
   return {
-    id: c.id, data: c.data, estado: c.estado,
+    id: c.id, data: c.data, tipo: c.tipo, estado: c.estado,
     responsavel: { funcionario_id: c.funcionario, nome_exibicao: pessoa?.nome_exibicao ?? null, metodo: 'declarada', verificada: !!c.confirmado_por, confirmado_por: c.confirmado_por, confirmado_em: c.confirmado_em },
     assumido_em: c.assumido_em, concluido_em: c.concluido_em, observacao: c.observacao, sem_video_motivo: c.sem_video_motivo,
     resumo: { total: c.itens.length, feitos: c.itens.filter((i) => i.situacao === 'feito').length, nao_feitos: c.itens.filter((i) => i.situacao === 'nao_feito').length, pendentes: c.itens.filter((i) => !i.situacao).length },
@@ -65,11 +65,12 @@ async function assumir(ctx: Contexto) {
   const corpo = await ctx.corpo<{ funcionario_id?: string; sessao_id?: string }>();
   if (corpo.sessao_id) throw new ErroDemo(503, 'identificacao_automatica_desligada', 'Identificação facial desligada. Procure o gestor.');
   const hoje = hojeFortaleza();
-  const existente = checklists.find((c) => c.data === hoje);
-  if (existente) throw new ErroDemo(409, 'abertura_ja_assumida', `A abertura de hoje já foi assumida por ${FUNCIONARIAS.find((f) => f.id === existente.funcionario)?.nome_exibicao}.`);
+  const tipo = ctx.query.get('tipo') ?? 'abertura';
+  const existente = checklists.find((c) => c.data === hoje && c.tipo === tipo);
+  if (existente) throw new ErroDemo(409, 'abertura_ja_assumida', `O checklist de ${tipo} de hoje já foi assumido por ${FUNCIONARIAS.find((f) => f.id === existente.funcionario)?.nome_exibicao}.`);
   if (!FUNCIONARIAS.some((f) => f.id === corpo.funcionario_id)) throw new ErroDemo(404, 'funcionario_nao_encontrado', 'Funcionária não encontrada.');
   const c: ChecklistDemo = {
-    id: uuid(), data: hoje, estado: 'em_andamento', funcionario: corpo.funcionario_id!, assumido_em: new Date().toISOString(), concluido_em: null,
+    id: uuid(), data: hoje, tipo, estado: 'em_andamento', funcionario: corpo.funcionario_id!, assumido_em: new Date().toISOString(), concluido_em: null,
     confirmado_por: null, confirmado_em: null, observacao: null, sem_video_motivo: null, video: null,
     itens: modelo.filter((t) => t.ativo).map((t, i) => ({ id: uuid(), ordem: i + 1, titulo: t.titulo, situacao: null, observacao: null, marcado_em: null })),
   };
@@ -118,11 +119,13 @@ async function receberVideo(ctx: Contexto) {
   return { ...dados(c), repetido: false };
 }
 
-function hoje() {
+// Demonstração: os três checklists (abertura, reabertura, fechamento) usam o mesmo modelo de tarefas.
+function hoje(ctx: Contexto) {
   const data = hojeFortaleza();
-  const c = checklists.find((x) => x.data === data);
+  const tipo = ctx.query.get('tipo') ?? 'abertura';
+  const c = checklists.find((x) => x.data === data && x.tipo === tipo);
   return {
-    data, horario_servidor: new Date().toISOString(), biometria_disponivel: false, video: VIDEO,
+    data, tipo, horario_servidor: new Date().toISOString(), biometria_disponivel: false, video: VIDEO,
     checklist: c ? dados(c) : null,
     funcionarios: FUNCIONARIAS.map((f) => ({ ...f, ponto_hoje: false })),
     ...(c ? {} : { tarefas: modelo.filter((t) => t.ativo).map((t) => t.titulo) }),

@@ -1,19 +1,26 @@
-// Configurações → Ponto → Checklist de abertura: as tarefas que aparecem no tablet todo dia (só o Proprietário,
+// Configurações → Ponto → Checklists: as tarefas de cada checklist (Abertura, Reabertura, Fechamento — escolhido no topo)
+// que aparecem no tablet todo dia (só o Proprietário,
 // `abertura.configurar`; o backend confere de novo). Mudar aqui vale a partir do próximo checklist assumido: o de hoje, já
 // começado, continua com as tarefas que tinha. Tarefa nunca é apagada, só desativada (o histórico continua legível).
 import { useState } from 'preact/hooks';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-preact';
 import { abertura } from '../../lib/api/operacao';
 import { invalidar, useConsulta } from '../../lib/consulta';
-import type { TarefaModelo } from '../../lib/tipos/abertura';
-import { Botao, Cartao, Situacao } from '../../ui/base';
+import { NOME_CHECKLIST, TIPOS_CHECKLIST, type TarefaModelo, type TipoChecklist } from '../../lib/tipos/abertura';
+import { Botao, Cartao, Segmentado, Situacao } from '../../ui/base';
 import { avisar, avisarErro } from '../../ui/camadas';
 import { Dados, EsqueletoTabela } from '../../ui/estados';
 
-const CHAVE = 'abertura:modelo';
+const DESCRICAO: Record<TipoChecklist, string> = {
+  abertura: 'ao abrir o café pela manhã',
+  reabertura: 'na reabertura das 13h',
+  fechamento: 'no fechamento, ao final do expediente',
+};
 
 export function ModeloAbertura() {
-  const consulta = useConsulta(CHAVE, () => abertura.modelo());
+  const [tipo, setTipo] = useState<TipoChecklist>('abertura');
+  const CHAVE = `abertura:modelo:${tipo}`;
+  const consulta = useConsulta(CHAVE, () => abertura.modelo(tipo));
   const [nova, setNova] = useState('');
   const [editando, setEditando] = useState<{ id: string; titulo: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -36,11 +43,15 @@ export function ModeloAbertura() {
     const j = i + passo;
     if (j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
-    void agir(() => abertura.ordenar(ids), 'Ordem atualizada.');
+    void agir(() => abertura.ordenar(ids, tipo), 'Ordem atualizada.');
   };
 
   return (
-    <Cartao titulo="Checklist de abertura" descricao="As tarefas do checklist que a equipe preenche no tablet ao abrir o café. Vale a partir do próximo checklist.">
+    <Cartao
+      titulo={`Checklist de ${NOME_CHECKLIST[tipo].toLowerCase()}`}
+      descricao={`As tarefas que a equipe preenche no tablet ${DESCRICAO[tipo]}. Vale a partir do próximo checklist.`}
+      acoes={<Segmentado<TipoChecklist> rotulo="Qual checklist editar" valor={tipo} aoMudar={(t) => { setEditando(null); setTipo(t); }} opcoes={TIPOS_CHECKLIST} />}
+    >
       <Dados consulta={consulta} recurso="O modelo do checklist" esqueleto={<EsqueletoTabela linhas={8} />}>
         {(tarefas) => {
           const ativas = tarefas.filter((t) => t.ativo);
@@ -69,7 +80,7 @@ export function ModeloAbertura() {
                   </li>
                 ))}
               </ol>
-              <form class="linha" onSubmit={(e) => { e.preventDefault(); const titulo = nova.trim(); if (titulo.length >= 2) void agir(() => abertura.criarTarefa(titulo), 'Tarefa incluída.').then(() => setNova('')); }}>
+              <form class="linha" onSubmit={(e) => { e.preventDefault(); const titulo = nova.trim(); if (titulo.length >= 2) void agir(() => abertura.criarTarefa(titulo, tipo), 'Tarefa incluída.').then(() => setNova('')); }}>
                 <input class="entrada" style={{ flex: 1 }} aria-label="Nova tarefa" placeholder="Nova tarefa (ex.: Ligar a música ambiente)" value={nova} maxLength={160} onInput={(e) => setNova(e.currentTarget.value)} />
                 <Botao type="submit" icone={<Plus aria-hidden="true" />} disabled={nova.trim().length < 2} carregando={ocupado}>Incluir</Botao>
               </form>

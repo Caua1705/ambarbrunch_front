@@ -4,6 +4,20 @@ import type { ConfiguracaoQuiosque, ResultadoCaptura, SessaoAberta } from '../..
 
 export type SituacaoItem = 'feito' | 'nao_feito';
 
+/** Os três checklists do dia (0061, 10/12/2026): abertura (manhã), reabertura (13h) e fechamento. */
+export type TipoChecklist = 'abertura' | 'reabertura' | 'fechamento';
+export const TIPOS_CHECKLIST: { valor: TipoChecklist; rotulo: string }[] = [
+  { valor: 'abertura', rotulo: 'Abertura' },
+  { valor: 'reabertura', rotulo: 'Reabertura' },
+  { valor: 'fechamento', rotulo: 'Fechamento' },
+];
+export const NOME_CHECKLIST: Record<TipoChecklist, string> = { abertura: 'Abertura', reabertura: 'Reabertura', fechamento: 'Fechamento' };
+/** Sugestão pelo horário de Fortaleza: manhã = abertura; 12h–16h = reabertura; depois, fechamento. */
+export function tipoPelaHora(agora = new Date()): TipoChecklist {
+  const h = Number(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', hourCycle: 'h23' }).format(agora));
+  return h < 12 ? 'abertura' : h < 16 ? 'reabertura' : 'fechamento';
+}
+
 export interface ItemChecklist {
   id: string;
   ordem: number;
@@ -51,6 +65,7 @@ export interface WhatsappAbertura {
 export interface ChecklistAbertura {
   id: string;
   data: string;
+  tipo: TipoChecklist;
   estado: 'em_andamento' | 'concluido';
   responsavel: Responsavel;
   assumido_em: string;
@@ -68,6 +83,7 @@ export interface ChecklistAbertura {
 
 export interface AberturaHoje {
   data: string;
+  tipo: TipoChecklist;
   horario_servidor: string;
   biometria_disponivel: boolean;
   video: { max_mb: number; max_segundos: number };
@@ -80,6 +96,7 @@ export interface AberturaHoje {
 
 export interface TarefaModelo {
   id: string;
+  tipo: TipoChecklist;
   ordem: number;
   titulo: string;
   ativo: boolean;

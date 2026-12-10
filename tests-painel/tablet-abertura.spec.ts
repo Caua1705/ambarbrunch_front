@@ -15,8 +15,9 @@ test.use({
 
 const abrirChecklist = async (page: Page) => {
   await page.goto(`${DEMO}/admin/operacao?secao=ponto`);
-  await page.getByRole('tab', { name: 'Checklist de abertura' }).click();
-  await expect(page).toHaveURL(/ponto=abertura/);
+  await page.getByRole('tab', { name: 'Checklists' }).click();
+  await page.getByRole('group', { name: 'Qual checklist' }).getByRole('button', { name: 'Abertura', exact: true }).click();
+  await expect(page).toHaveURL(/ponto=abertura&checklist=abertura/);
 };
 
 const gravar = async (page: Page, ms: number) => {

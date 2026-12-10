@@ -15,6 +15,7 @@ import type {
   SessaoTerminal,
   SituacaoItem,
   TarefaModelo,
+  TipoChecklist,
 } from '../tipos/abertura';
 
 const T = 'ponto/terminal';
@@ -57,8 +58,9 @@ export async function enviarCaptura(sessao: SessaoTerminal, formulario: FormData
 }
 
 export const abertura = {
-  hoje: () => pedir<AberturaHoje>(`${A}/hoje`),
-  assumirDeclarada: (funcionarioId: string) => pedir<ChecklistAbertura>(`${A}/hoje/assumir`, { metodo: 'POST', corpo: { funcionario_id: funcionarioId } }),
+  hoje: (tipo: TipoChecklist = 'abertura') => pedir<AberturaHoje>(`${A}/hoje`, { query: { tipo } }),
+  assumirDeclarada: (funcionarioId: string, tipo: TipoChecklist = 'abertura') =>
+    pedir<ChecklistAbertura>(`${A}/hoje/assumir`, { metodo: 'POST', query: { tipo }, corpo: { funcionario_id: funcionarioId } }),
   /** "Voltar" do checklist: troca o nome enquanto a abertura está em andamento (marcações e vídeo ficam). */
   trocarResponsavel: (id: string, funcionarioId: string) => pedir<ChecklistAbertura>(`${A}/${id}/responsavel`, { metodo: 'PUT', corpo: { funcionario_id: funcionarioId } }),
   salvar: (id: string, itens: { id: string; situacao: SituacaoItem | null; observacao: string | null }[], observacao?: string | null) =>
@@ -68,16 +70,16 @@ export const abertura = {
   concluir: (id: string, semVideoMotivo?: string | null) =>
     pedir<ChecklistAbertura>(`${A}/${id}/concluir`, { metodo: 'POST', corpo: { sem_video_motivo: semVideoMotivo || null } }),
   // consulta (gerência)
-  listar: (de: string, ate: string) => pedir<PaginaAberturas>(A, { query: { de, ate, limite: 200 } }),
+  listar: (de: string, ate: string, tipo?: TipoChecklist | null) => pedir<PaginaAberturas>(A, { query: { de, ate, limite: 200, tipo: tipo ?? undefined } }),
   detalhe: (id: string) => pedir<ChecklistAbertura>(`${A}/${id}`),
   linkVideo: (id: string) => pedir<{ url: string | null; mime: string; expira_em: string }>(`${A}/${id}/video`),
   /** Reenvio controlado do vídeo ao WhatsApp (Proprietário), só depois de uma falha. */
   reenviarWhatsapp: (id: string) => pedir<ChecklistAbertura>(`${A}/${id}/whatsapp/reenviar`, { metodo: 'POST' }),
   // modelo (Proprietário)
-  modelo: () => pedir<TarefaModelo[]>(`${A}/modelo`),
-  criarTarefa: (titulo: string) => pedir<TarefaModelo>(`${A}/modelo`, { metodo: 'POST', corpo: { titulo } }),
+  modelo: (tipo: TipoChecklist = 'abertura') => pedir<TarefaModelo[]>(`${A}/modelo`, { query: { tipo } }),
+  criarTarefa: (titulo: string, tipo: TipoChecklist = 'abertura') => pedir<TarefaModelo>(`${A}/modelo`, { metodo: 'POST', query: { tipo }, corpo: { titulo } }),
   alterarTarefa: (id: string, mudanca: { titulo?: string; ativo?: boolean }) => pedir<TarefaModelo>(`${A}/modelo/${id}`, { metodo: 'PATCH', corpo: mudanca }),
-  ordenar: (ids: string[]) => pedir<void>(`${A}/modelo/ordem`, { metodo: 'PUT', corpo: { ids } }),
+  ordenar: (ids: string[], tipo: TipoChecklist = 'abertura') => pedir<void>(`${A}/modelo/ordem`, { metodo: 'PUT', query: { tipo }, corpo: { ids } }),
 };
 
 /** Endereço para assistir quando o armazenamento não dá link assinado (desenvolvimento): o arquivo pela ponte. */
