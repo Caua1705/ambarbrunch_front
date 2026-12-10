@@ -18,6 +18,9 @@ const MANIFESTO = path.join(RAIZ, 'src/data/cardapio-pdf.json');
 // --demonstracao (08/12/2026): só gera e confere, para aprovação visual do dono. Grava em reports/cardapio-pdf-demonstracao/ e NÃO toca no
 // PDF público nem no manifesto: npm run cardapio:pdf -- --demonstracao
 const DEMONSTRACAO = process.argv.includes('--demonstracao');
+// --se-mudou (10/12/2026, rotina .github/workflows/cardapio-pdf.yml): só gera quando o catálogo da API já não é o do PDF público
+// (preço, nome, descrição, ordem ou versão mudou na Eyemobile/painel). Igual: sai sem tocar em nada.
+const SE_MUDOU = process.argv.includes('--se-mudou');
 const PAGINAS_DIR = path.join(RAIZ, DEMONSTRACAO ? 'reports/cardapio-pdf-demonstracao' : 'reports/cardapio-pdf');
 
 // O PDF público pode ser o entregue pelo dono (npm run cardapio:assinar): gerar por cima dele trocaria a arte aprovada sem ninguém pedir.
@@ -142,6 +145,10 @@ function montarHtml(catalogo, logoRoll) {
 async function main() {
   const catalogo = validarCatalogo(await lerFonte());
   const assinatura = assinaturaCatalogo(catalogo);
+  if (SE_MUDOU && !DEMONSTRACAO && JSON.parse(fs.readFileSync(MANIFESTO, 'utf8')).assinatura === assinatura) {
+    console.log(`O PDF público já é do catálogo vigente (${catalogo.versao}): nada a gerar.`);
+    return;
+  }
   const trabalho = fs.mkdtempSync(path.join(os.tmpdir(), 'cardapio-pdf-'));
   const pdf = path.join(trabalho, 'cardapio.pdf');
   const dados = path.join(trabalho, 'catalogo.json');

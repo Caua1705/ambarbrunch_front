@@ -88,8 +88,11 @@ export function validarCatalogo(bruto: unknown): Catalogo {
 
 /** Assinatura do conteúdo: muda quando muda produto, preço, texto ou ordem. Prende o PDF à versão do catálogo que o gerou. */
 export function assinaturaCatalogo(c: Catalogo): string {
+  // Só o que o PDF imprime (versão, nomes, descrições, preços, ordem e adicionais). A foto (0059) não sai no PDF: aprovar ou trocar foto
+  // no painel não deixa o PDF "desatualizado" nem pede PDF novo (10/12/2026).
   const { atualizado_em: _data, ...conteudo } = c;
-  return createHash('sha256').update(JSON.stringify(conteudo)).digest('hex');
+  const semFotos = { ...conteudo, categorias: conteudo.categorias.map((cat) => ({ ...cat, itens: cat.itens.map(({ imagem: _i, imagem_miniatura: _m, ...item }) => item) })) };
+  return createHash('sha256').update(JSON.stringify(semFotos)).digest('hex');
 }
 
 /** O formato do preço mora em preco.ts (sem Node, para o navegador também usar). */

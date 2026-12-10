@@ -69,6 +69,10 @@ test('assinatura muda com o preço e ignora a data da leitura', () => {
   b.categorias[1].itens[0].preco_centavos = 1200;
   expect(assinaturaCatalogo(data)).toBe(assinaturaCatalogo(a));
   expect(assinaturaCatalogo(validarCatalogo(b))).not.toBe(assinaturaCatalogo(a));
+  // a foto não sai no PDF: aprovar a da Eyemobile no painel não pede PDF novo
+  const comFoto = base();
+  comFoto.categorias[1].itens[0].imagem = 'https://api.ambarbrunch.com/cardapio/fotos/x/512.webp';
+  expect(assinaturaCatalogo(validarCatalogo(comFoto))).toBe(assinaturaCatalogo(a));
 });
 
 test('categoria sem apresentação no site e foto de produto que saiu do catálogo derrubam o build', () => {

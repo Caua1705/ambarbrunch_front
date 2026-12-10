@@ -1,0 +1,60 @@
+# PDF do cardápio sempre do catálogo vigente (decisão do dono, 10/12/2026: "o PDF acompanha os preços vigentes").
+# A cada 15 min lê o catálogo público da API (o mesmo do site). Se o que o PDF imprime mudou (preço, nome, descrição, ordem, versão),
+# gera o PDF novo com o gerador e a conferência de sempre (npm run cardapio:pdf: nome e preço de cada item, texto cortado) e faz commit
+# na main: a Vercel publica PDF e manifesto juntos. Enquanto isso, o site esconde o botão do PDF (o manifesto não confere) — nunca
+# mostra PDF com preço velho. Conferência falhou = nada publicado e a execução fica vermelha no GitHub.
+name: PDF do cardápio
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cardapio-pdf
+  cancel-in-progress: false
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: O catálogo mudou?
+        id: mudou
+        run: |
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            import { assinaturaCatalogo, validarCatalogo } from './src/lib/cardapio/contrato.ts';
+            import { lerFonte } from './src/lib/cardapio/fonte.ts';
+            const c = validarCatalogo(await lerFonte());
+            const m = JSON.parse(fs.readFileSync('src/data/cardapio-pdf.json', 'utf8'));
+            const mudou = m.assinatura !== assinaturaCatalogo(c);
+            console.log(mudou ? 'catálogo ' + c.versao + ' diferente do PDF ' + m.versao : 'PDF já é do catálogo vigente');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'mudou=' + mudou + '\n');
+          "
+      - if: steps.mudou.outputs.mudou == 'true'
+        run: npm ci
+      - if: steps.mudou.outputs.mudou == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.mudou.outputs.mudou == 'true'
+        uses: astral-sh/setup-uv@v6
+      - if: steps.mudou.outputs.mudou == 'true'
+        name: Gerar e conferir o PDF
+        run: npm run cardapio:pdf -- --se-mudou
+      - if: steps.mudou.outputs.mudou == 'true'
+        name: Publicar (commit na main)
+        run: |
+          git config user.name 'cardapio-pdf[bot]'
+          git config user.email 'cardapio-pdf@users.noreply.github.com'
+          git add public/cardapio/cardapio-ambar.pdf src/data/cardapio-pdf.json
+          if git diff --cached --quiet; then echo 'nada mudou'; exit 0; fi
+          git commit -m "chore(cardápio): PDF do catálogo $(node -p "require('./src/data/cardapio-pdf.json').versao") (preços vigentes)"
+          git pull --rebase origin main
+          git push origin HEAD:main

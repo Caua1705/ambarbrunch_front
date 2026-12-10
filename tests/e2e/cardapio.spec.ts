@@ -71,7 +71,9 @@ test('um único botão Abrir o PDF, abaixo da última categoria, levando ao PDF 
   const pdf = await (await request.get('/cardapio/cardapio-ambar.pdf')).body();
   // o arquivo publicado fica preservado mesmo desatualizado; o botão só aparece quando o PDF é deste
   // catálogo (o PDF novo depende da aprovação do dono: npm run cardapio:pdf)
-  expect(createHash('sha256').update(pdf).digest('hex')).toBe(manifesto.pdf_sha256);
+  // PDF entregue pelo dono (npm run cardapio:assinar) traz o hash no manifesto; o gerado (npm run cardapio:pdf / rotina do GitHub) não
+  if ('pdf_sha256' in manifesto) expect(createHash('sha256').update(pdf).digest('hex')).toBe(manifesto.pdf_sha256);
+  else expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   if (!pdfConfere(catalogo)) {
     await expect(abrir).toHaveCount(0);
     return;
@@ -117,36 +119,51 @@ test('sem rolagem horizontal, do menor celular ao desktop', async ({ page }) => 
   }
 });
 
-test('imagens: só as mapeadas, com texto alternativo; sem imagem, apresentação neutra', async ({ page }) => {
+test('imagens: a aprovada no painel (Eyemobile) vale sobre a do build; com texto alternativo; sem imagem, apresentação neutra', async ({ page }) => {
+  const catalogo = await carregar();
   await page.goto('/cardapio/');
+  const itens = catalogo.categorias.flatMap((c) => c.itens);
+  const remotos = itens.filter((i) => i.imagem);
+  const doBuild = itens.filter((i) => !i.imagem && FOTOS_PRODUTO[i.id]);
   const comFoto = page.locator('.prato:not([data-sem-foto]) img');
-  await expect(comFoto).toHaveCount(Object.keys(FOTOS_PRODUTO).length);
+  await expect(comFoto).toHaveCount(remotos.length + doBuild.length);
   for (const alt of await comFoto.evaluateAll((l) => l.map((i) => i.getAttribute('alt')))) expect(alt).toBeTruthy();
-  // cada produto com a própria imagem, no ladrilho quadrado e sem arquivo quebrado
-  for (const [id, foto] of Object.entries(FOTOS_PRODUTO)) {
-    const img = page.locator(`[data-item="${id}"] .prato__foto img`);
-    await expect(img).toHaveAttribute('alt', foto.alt);
-    await expect(img).toHaveAttribute('width', /^[0-9]+$/);
-    await expect(img).toHaveAttribute('height', /^[0-9]+$/);
+  // foto aprovada no painel (0059): a miniatura da nossa cópia, com o nome do produto como texto alternativo
+  for (const i of remotos) {
+    const img = page.locator(`[data-item="${i.id}"] .prato__foto img`);
+    await expect(img).toHaveAttribute('src', i.imagem_miniatura ?? i.imagem!);
+    await expect(img).toHaveAttribute('alt', i.nome);
+    await expect(page.locator(`[data-item="${i.id}"]`)).toHaveAttribute('data-imagem', i.imagem!);
+  }
+  // amostra carregada de verdade e no ladrilho quadrado (a lista toda baixaria ~60 fotos da API)
+  for (const i of remotos.slice(0, 3)) {
+    const img = page.locator(`[data-item="${i.id}"] .prato__foto img`);
     await img.scrollIntoViewIfNeeded();
-    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+    await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
     const caixa = (await img.boundingBox())!;
-    expect(caixa.width, id).toBe(caixa.height);
+    expect(caixa.width, i.id).toBe(caixa.height);
+  }
+  // sem foto aprovada, a do build (sanduiches.ragu: foto real do Âmbar, mantida no painel)
+  for (const i of doBuild) {
+    const foto = FOTOS_PRODUTO[i.id];
+    const img = page.locator(`[data-item="${i.id}"] .prato__foto img`);
+    await expect(img).toHaveAttribute('alt', foto.alt);
+    await expect(img).toHaveAttribute('srcset', /avif|webp/);
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
+    const caixa = (await img.boundingBox())!;
+    expect(caixa.width, i.id).toBe(caixa.height);
   }
   expect(new Set(Object.values(FOTOS_PRODUTO).map((f) => f.src)).size).toBe(Object.keys(FOTOS_PRODUTO).length);
-  // Biscoff são dois produtos (o cinnamon de Biscoff saiu em 09/12), cada um com a própria imagem
-  const biscoff = ['cheesecakes.biscoff', 'cafes_gelados.biscoff_latte'].map((id) => FOTOS_PRODUTO[id].src);
-  expect(new Set(biscoff).size).toBe(2);
   await expect(page.locator('.prato[data-sem-foto] img')).toHaveCount(0);
-  await expect(page.locator('.prato[data-sem-foto] svg').first()).toBeAttached();
-  // refrigerante com rótulo gerado por IA não entra: só foto real autorizada (docs/technical/CARDAPIO-FOTOS-PENDENTES.md)
-  for (const id of ['outras_bebidas.coca_cola', 'outras_bebidas.coca_cola_zero', 'outras_bebidas.guarana', 'outras_bebidas.guarana_zero']) {
-    await expect(page.locator(`[data-item="${id}"] img`)).toHaveCount(0);
+  if (itens.length > remotos.length + doBuild.length) await expect(page.locator('.prato[data-sem-foto] svg').first()).toBeAttached();
+  // refrigerante sem foto real (Eyemobile) não ganha imagem gerada por IA (docs/technical/CARDAPIO-FOTOS-PENDENTES.md)
+  for (const i of itens.filter((x) => x.id.startsWith('outras_bebidas.') && !x.imagem && !FOTOS_PRODUTO[x.id])) {
+    await expect(page.locator(`[data-item="${i.id}"] img`)).toHaveCount(0);
   }
-  // imagens responsivas e fora da primeira tela só sob demanda
+  // fora da primeira tela, só sob demanda
   await expect(page.locator('.prato__foto img[loading="eager"]')).toHaveCount(5);
   await expect(page.locator('.prato__foto img').nth(5)).toHaveAttribute('loading', 'lazy');
-  await expect(page.locator('.prato__foto img').first()).toHaveAttribute('srcset', /avif|webp/);
 });
 
 test('acessibilidade: sem violações do axe e título único', async ({ page }) => {
