@@ -3,7 +3,7 @@
 import { pedir, converterErro, ErroApi, unidadeDaPagina } from './cliente';
 import type {
   CampanhaEntrada, CampanhaMarketing, ExportacaoPublico, FichaContato, FiltrosPublico, ListaContatos, Marca, OrdemClientes,
-  PublicoMarketing, ReservasPorOrigem, TamanhoPublico, VisaoMarketing, Classificacao, OrigemContato, FiltroPermissao,
+  PublicoMarketing, ReservasPorOrigem, PedidosPorOrigem, TamanhoPublico, VisaoMarketing, Classificacao, OrigemContato, FiltroPermissao,
   FiltroInteresse, CanalCompra, Interesse,
 } from '../tipos/marketing';
 
@@ -37,6 +37,7 @@ export const limparFiltros = (f: FiltrosPublico): FiltrosPublico =>
 export const marketing = {
   visaoGeral: (marca: FiltroMarca, de: string, ate: string) => pedir<VisaoMarketing>('marketing/visao-geral', { query: { marca: m(marca), de, ate } }),
   reservasOrigem: (de: string, ate: string) => pedir<ReservasPorOrigem>('marketing/reservas-origem', { query: { de, ate } }),
+  pedidosOrigem: (de: string, ate: string) => pedir<PedidosPorOrigem>('marketing/pedidos-origem', { query: { de, ate } }),
   clientes: (marca: FiltroMarca, f: FiltroClientes = {}) =>
     pedir<ListaContatos>('marketing/clientes', { query: {
       marca: m(marca), ...f, recorrente: f.recorrente || undefined, conversou_sem_comprar: f.conversou_sem_comprar || undefined,

@@ -17,6 +17,11 @@ test('Gerente: base única sem escolher marca, lista mascarada, sem ficha nem ex
   await expect(base.locator('.indicador', { hasText: 'Contatos' }).locator('.indicador__valor')).toHaveText('6');
   await expect(page.getByText(/não é conversão de campanha/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Reservas do site por origem' })).toBeVisible();
+  // pedidos pagos da Roll pela origem gravada no Rapidex (10/12/2026): sem origem = "sem dado", nunca campanha
+  const pedidos = page.getByRole('table', { name: 'Pedidos da Roll por origem' });
+  await expect(pedidos).toContainText('instagram · paid_social · rolls_demo');
+  await expect(pedidos).toContainText('site do Âmbar');
+  await expect(pedidos.getByText('sem dado')).toBeVisible();
   // Faturamento pela apuração do Financeiro: Delivery sem integração é "—", nunca R$ 0,00.
   const fat = page.getByRole('list', { name: 'Faturamento por origem' });
   await expect(fat.locator('.lista__item', { hasText: 'Delivery' }).locator('.lista__fim')).toHaveText('—');

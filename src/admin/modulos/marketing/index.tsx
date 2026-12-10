@@ -124,6 +124,7 @@ function VisaoGeral() {
   const de = somarDias(ate, -(Number(periodo) - 1));
   const consulta = useConsulta(`marketing/visao-geral:${marca}:${de}:${ate}`, () => marketing.visaoGeral(marca || null, de, ate));
   const origem = useConsulta(marca !== 'roll' ? `marketing/reservas-origem:${de}:${ate}` : null, () => marketing.reservasOrigem(de, ate));
+  const pedidos = useConsulta(marca !== 'ambar' ? `marketing/pedidos-origem:${de}:${ate}` : null, () => marketing.pedidosOrigem(de, ate));
   return (
     <>
       <div class="filtros">
@@ -194,6 +195,22 @@ function VisaoGeral() {
                         { id: 'pessoas', titulo: 'Pessoas', numero: true, prioridade: 'baixa', celula: (i) => <span class="num">{inteiro(i.pessoas)}</span> },
                       ]} />
                   ) : <Vazio compacto titulo="Nenhuma reserva do site no período" />}
+                </Dados>
+              </Cartao>
+            )}
+            {marca !== 'ambar' && (
+              <Cartao titulo="Pedidos da Roll por origem" descricao="Pedidos pagos no Rapidex, pela origem gravada no pedido (sem dado = sem atribuição; nunca campanha)">
+                <Dados consulta={pedidos} recurso="Os pedidos por origem" esqueleto={<Esqueleto linhas={4} />} compacto>
+                  {(r) => r.total ? (
+                    <Tabela rotulo="Pedidos da Roll por origem" linhas={r.itens} chave={(i) => `${i.origem}:${i.utm_source}:${i.utm_medium}:${i.utm_campaign}`}
+                      ordemInicial={{ coluna: 'pedidos', desc: true }}
+                      colunas={[
+                        { id: 'origem', titulo: 'Origem', celula: (i) => (i.origem === 'sem_dado' ? <Situacao tom="apagado">sem dado</Situacao> : i.origem === 'site_ambar' ? 'site do Âmbar' : i.origem) },
+                        { id: 'campanha', titulo: 'Campanha', celula: (i) => [i.utm_source, i.utm_medium, i.utm_campaign].filter(Boolean).join(' · ') || '—' },
+                        { id: 'pedidos', titulo: 'Pedidos', numero: true, ordenar: (i) => i.pedidos, celula: (i) => <span class="num">{inteiro(i.pedidos)}</span> },
+                        { id: 'faturado', titulo: 'Faturado', numero: true, prioridade: 'media', ordenar: (i) => Number(i.faturado), celula: (i) => <span class="num">{moeda(Number(i.faturado))}</span> },
+                      ]} />
+                  ) : <Vazio compacto titulo="Nenhum pedido pago no período" />}
                 </Dados>
               </Cartao>
             )}

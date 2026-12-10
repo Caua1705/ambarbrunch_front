@@ -113,6 +113,14 @@ export const ROTAS_MARKETING: Rota[] = [
       campanhas: camp, publicos: PUBLICOS.filter((p) => !p.arquivado && (!marca || !p.marca || p.marca === marca)).length, ultimas_exportacoes: [], ve_contato: veContato(papel),
     };
   }],
+  ['GET', /^marketing\/pedidos-origem$/, GERENCIA, ({ query }) => ({
+    de: query.get('de'), ate: query.get('ate'), total: 4, por_origem: { pago: 2, site_ambar: 1, sem_dado: 1 },
+    itens: [
+      { origem: 'pago', utm_source: 'instagram', utm_medium: 'paid_social', utm_campaign: 'rolls_demo', pedidos: 2, faturado: '100.00' },
+      { origem: 'site_ambar', utm_source: 'ambarbrunch.com', utm_medium: 'referral', utm_campaign: null, pedidos: 1, faturado: '30.00' },
+      { origem: 'sem_dado', utm_source: null, utm_medium: null, utm_campaign: null, pedidos: 1, faturado: '20.00' },
+    ],
+  })],
   ['GET', /^marketing\/reservas-origem$/, GERENCIA, ({ query }) => ({
     de: query.get('de'), ate: query.get('ate'), total: 3, por_origem: { pago: 2, sem_dado: 1 },
     itens: [

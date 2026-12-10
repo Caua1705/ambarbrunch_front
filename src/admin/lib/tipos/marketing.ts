@@ -200,6 +200,15 @@ export interface CampanhaEntrada {
   resultados?: CampanhaMarketing['resultados'];
 }
 
+/** Pedidos faturados do Rapidex (Roll) pela origem gravada no próprio pedido (10/12/2026). `sem_dado` = sem origem gravada. */
+export interface PedidosPorOrigem {
+  de: Data;
+  ate: Data;
+  total: number;
+  por_origem: Record<string, number>;
+  itens: { origem: string; utm_source: string | null; utm_medium: string | null; utm_campaign: string | null; pedidos: number; faturado: string | number }[];
+}
+
 export interface ReservasPorOrigem {
   de: Data;
   ate: Data;
