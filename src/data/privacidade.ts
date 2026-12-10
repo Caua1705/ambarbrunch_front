@@ -149,9 +149,29 @@ export const medicao = {
   aprovada: true,
   // v2 (06/12/2026): a origem da visita saiu daqui para "Dados da reserva" da política (que virou 2026-12-v1).
   versao: 'Versão 2026-12-v2',
+  // Conversions API da Meta (backend reservas/meta_capi.py, desligada): o servidor avisa a Meta da reserva confirmada.
+  // Muda o que a política diz (a origem da visita "não vai à Meta"; o IP e o navegador não saem do sistema), por isso só
+  // entra no site — e o backend só pode ligar AMBAR_META_CAPI_ATIVO — depois que o responsável aprovar este texto
+  // (2026-12-v3): `aprovada: true` aqui e `app.cli aprovar-privacidade --unidade ambar_cafe --versao 2026-12-v3`.
+  // Até lá o texto aparece só no build de revisão, com as notas.
+  capi: { aprovada: false, versao: 'Versão 2026-12-v3' },
 };
 
-export interface FerramentasLigadas { ga4: boolean; clarity: boolean; meta: boolean }
+export interface FerramentasLigadas { ga4: boolean; clarity: boolean; meta: boolean; capi?: boolean }
+
+/** Frase de "Dados da reserva" que deixa de ser verdade com a Conversions API (o _fbc leva o identificador do clique). */
+const ORIGEM_SEM_META = 'Esses dados não vão ao Google, à Microsoft nem à Meta.';
+const ORIGEM_COM_CAPI = 'Esses dados não vão ao Google nem à Microsoft. À Meta vai só o identificador de clique de anúncio, no aviso de reserva confirmada descrito em “Cookies, medição e publicidade”, e só se você aceitou a publicidade.';
+
+/** As seções da política com a Conversions API ligada (ou na prévia de revisão). */
+export function comConversionsApi(secoes: Secao[]): Secao[] {
+  return secoes.map((s) => s.id !== 'reserva-dados' ? s : {
+    ...s,
+    itens: s.itens.map((i) => isRevisar(i) && i.texto.includes(ORIGEM_SEM_META)
+      ? revisar(i.texto.replace(ORIGEM_SEM_META, ORIGEM_COM_CAPI), 'Conversions API da Meta (versão 2026-12-v3): conferir e aprovar')
+      : i),
+  });
+}
 
 /** Seção “Cookies…” com as ferramentas que estão no site (todas, na prévia do build de revisão). */
 export function secaoMedicao(f: FerramentasLigadas): Secao {
@@ -165,6 +185,11 @@ export function secaoMedicao(f: FerramentasLigadas): Secao {
   if (f.ga4) itens.push('Medição — Google Analytics 4 (Google): conta as visitas e de onde as pessoas chegam (busca do Google, Google Maps, Instagram, campanhas), as páginas vistas, o aparelho, o navegador, a cidade aproximada, a rolagem e os toques nos botões (reservar, cardápio, WhatsApp, como chegar). Grava no seu navegador os cookies _ga e _ga_…, com um número aleatório, que vencem em até 13 meses. Os sinais de publicidade e de personalização de anúncios do Google ficam desligados.');
   if (f.clarity) itens.push('Medição — Microsoft Clarity (Microsoft): mapas de calor e gravações da navegação (movimentos, toques e rolagem), para encontrar o que atrapalha o uso do site, como um botão que não responde. O nome, o telefone, o e-mail e as observações da reserva ficam mascarados e não aparecem nas gravações. Grava os cookies _clck e _clsk, que vencem em até 1 ano.');
   if (f.meta) itens.push('Publicidade — Meta Pixel (Meta Platforms): mede quantas pessoas que viram um anúncio do Âmbar no Instagram ou no Facebook visitaram o site, falaram com a gente ou reservaram, e ajuda a mostrar os anúncios a quem tem mais interesse. Grava o cookie _fbp, que vence em até 90 dias. Se você estiver conectado ao Instagram ou ao Facebook neste navegador, a Meta pode associar a visita à sua conta, conforme a política de privacidade dela.');
+  // fatos conferidos em giardini_back app/modulos/reservas/meta_capi.py + api_publica.py (10/12/2026): só status
+  // "confirmada" na hora do pedido, só com consentimentoMedicao, IP/User-Agent da própria requisição (não guardados),
+  // _fbp/_fbc validados, event_id = o do navegador, custom_data = categoria e ambiente
+  if (f.meta && f.capi) itens.push(revisar('Publicidade — API de Conversões da Meta: se você aceitou a publicidade e a sua reserva feita pelo site foi confirmada na hora, o servidor do Âmbar também avisa a Meta dessa reserva, com o mesmo código do aviso enviado pelo navegador (para não contar duas vezes). Vão nesse aviso o endereço IP e o navegador usados no pedido, os cookies _fbp e _fbc (o _fbc guarda o identificador do clique no anúncio), o ambiente e a página da reserva — nunca nome, telefone, e-mail, observações ou o código da reserva. Sem o aceite de publicidade, nada é enviado.',
+    'Conversions API (versão 2026-12-v3): mesma base legal do Pixel (consentimento, art. 7º, I); conferir e aprovar antes de ligar AMBAR_META_CAPI_ATIVO'));
   itens.push(
     'O que nunca enviamos a essas ferramentas: seu nome, telefone, e-mail, observações e o código da reserva. De uma reserva feita pelo site, elas recebem só a situação, o ambiente, o número de pessoas, o dia da semana, o horário e a antecedência — sem valores.' + (f.ga4 ? ' Ao Google, os endereços das páginas vão sem parâmetros, exceto os de campanha (utm_).' : ''),
     revisar('A base legal é o seu consentimento (Lei 13.709/2018, art. 7º, I), que você pode retirar quando quiser, tão facilmente quanto deu.',

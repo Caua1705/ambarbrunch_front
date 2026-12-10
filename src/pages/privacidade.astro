@@ -8,7 +8,7 @@
 import Base from '../layouts/Base.astro';
 import PageBar from '../components/PageBar.astro';
 import Footer from '../sections/Footer.astro';
-import { privacidade, medicao, secaoMedicao, isRevisar } from '../data/privacidade';
+import { privacidade, medicao, secaoMedicao, comConversionsApi, isRevisar } from '../data/privacidade';
 import { REVISAO, isPendente } from '../lib/conteudo';
 import { FERRAMENTAS, MEDICAO_LIGADA } from '../lib/medicao/config';
 
@@ -20,11 +20,15 @@ const mostrar = privacidade.aprovada || rascunho || provisoria;
 // medição — só com as ferramentas ligadas — substitui a de cookies e a versão da política é a dela. Antes de aprovada,
 // ela aparece só no build de revisão (com as três ferramentas), marcada como rascunho e com as notas.
 const previaMedicao = REVISAO && !medicao.aprovada;
-const comMedicao = MEDICAO_LIGADA || previaMedicao;
-const secaoNova = secaoMedicao(MEDICAO_LIGADA ? FERRAMENTAS : { ga4: true, clarity: true, meta: true });
-const secoes = comMedicao ? privacidade.secoes.map((s) => (s.id === secaoNova.id ? secaoNova : s)) : privacidade.secoes;
-const versao = MEDICAO_LIGADA ? medicao.versao : privacidade.versao;
-const notas = (secao: { id: string }) => rascunho || (previaMedicao && secao === secaoNova);
+// Conversions API (10/12/2026): o texto novo aparece no build de revisão até o responsável aprovar (medicao.capi)
+const previaCapi = REVISAO && !medicao.capi.aprovada;
+const comMedicao = MEDICAO_LIGADA || previaMedicao || previaCapi;
+const capi = MEDICAO_LIGADA ? !!FERRAMENTAS.capi : previaCapi;
+const secaoNova = secaoMedicao(MEDICAO_LIGADA ? FERRAMENTAS : { ga4: true, clarity: true, meta: true, capi });
+const base = comMedicao ? privacidade.secoes.map((s) => (s.id === secaoNova.id ? secaoNova : s)) : privacidade.secoes;
+const secoes = capi ? comConversionsApi(base) : base;
+const versao = MEDICAO_LIGADA ? (FERRAMENTAS.capi ? medicao.capi.versao : medicao.versao) : privacidade.versao;
+const notas = (secao: { id: string }) => rascunho || ((previaMedicao || previaCapi) && (secao === secaoNova || (capi && secao.id === 'reserva-dados')));
 ---
 <Base titulo="Privacidade — Âmbar Brunch" home={false} indexar={false}>
   <PageBar nome="Âmbar Brunch" voltar prioridade />

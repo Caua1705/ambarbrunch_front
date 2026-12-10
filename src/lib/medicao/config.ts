@@ -41,6 +41,8 @@ export const FERRAMENTAS = {
   ga4: pode && !!GA4_ID,
   clarity: pode && !!CLARITY_ID,
   meta: pode && !!META_PIXEL_ID,
+  // aviso de reserva confirmada pelo servidor (Conversions API): só descrito na política depois do texto aprovado
+  capi: pode && !!META_PIXEL_ID && medicao.capi.aprovada,
 };
 /** Categorias de consentimento oferecidas: “medição” (GA4 e Clarity) e “publicidade” (Meta Pixel). */
 export const CATEGORIAS = {
