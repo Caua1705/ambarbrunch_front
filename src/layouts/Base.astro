@@ -140,12 +140,16 @@ const fontes = `${fontesTardias ? iniciais : completas}
           try { var face = new FontFace(f[0], 'url(' + f[1] + ') format("woff2")', f[2]); face.load().then(function () { document.fonts.add(face); }, function () {}); } catch (e) {}
         });
       };
+      // 2026-12-11: depois do 1º quadro E do load — a foto de capa (o LCP) termina antes; os recortes já desenham igual
+      var pintou = false, carregou = document.readyState === 'complete';
+      var talvez = function () { if (pintou && carregou) requestAnimationFrame(function () { setTimeout(carregar, 0); }); };
+      if (!carregou) addEventListener('load', function () { carregou = true; talvez(); }, { once: true });
       try {
         if (PerformanceObserver.supportedEntryTypes.indexOf('paint') < 0) throw 0;
-        var po = new PerformanceObserver(function (l) { if (l.getEntriesByName('first-contentful-paint').length) { po.disconnect(); carregar(); } });
+        var po = new PerformanceObserver(function (l) { if (l.getEntriesByName('first-contentful-paint').length) { po.disconnect(); pintou = true; talvez(); } });
         po.observe({ type: 'paint', buffered: true });
-      } catch (e) { requestAnimationFrame(function () { setTimeout(carregar, 0); }); }
-      setTimeout(carregar, 2500);
+      } catch (e) { pintou = true; talvez(); }
+      setTimeout(carregar, 3000);
     })();
     </script>
   </>)}

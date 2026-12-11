@@ -3,6 +3,7 @@
 // manda mensagem: só lê a página e os links.
 import { test, expect } from '@playwright/test';
 import { linkWhatsApp, NUMEROS } from '../../src/data/whatsapp';
+import { categoriasVisiveis } from '../../src/data/delivery';
 
 const texto = (href: string) => new URL(href).searchParams.get('text');
 
@@ -95,6 +96,29 @@ test('/delivery/: pedido no Rapidex em nova aba, sem horário do salão nem cat�
   await expect(page.locator('main')).not.toContainText('07h30');
   await expect(page.locator('main')).not.toContainText(/R\$\s?\d/);
   await expect(page.locator('main [data-cta-trigger]')).toHaveText(/Fazer meu pedido/);
+});
+
+test('/delivery/: um card por categoria de data/delivery.ts, cada um direto à loja com a própria origem, sem preço', async ({ page }) => {
+  await page.goto('/delivery/');
+  const cats = categoriasVisiveis();
+  const cards = page.locator('.dlv-cat__lista > li');
+  await expect(cards).toHaveCount(cats.length);
+  for (const [i, c] of cats.entries()) {
+    const card = cards.nth(i);
+    await expect(card).toHaveId(`delivery-${c.id}`);
+    await expect(card.locator('.dlv-cat__nome')).toHaveText(c.nome);
+    const a = card.locator('a');
+    await expect(a).toHaveAttribute('target', '_blank');
+    const href = new URL((await a.getAttribute('href'))!);
+    expect(href.origin + href.pathname).toBe('https://pederapidex.com/roll');
+    expect(href.searchParams.get('utm_content')).toBe(`delivery_${c.id.replace(/-/g, '_')}`);
+    // foto real e carregável
+    await expect(card.locator('img')).toHaveAttribute('alt', c.foto.alt);
+  }
+  // a capa diz o que se vende a partir das mesmas categorias
+  await expect(page.locator('.capa__sub')).toContainText(cats[0].nome);
+  // sem destaque vigente, a seção nem existe
+  await expect(page.locator('.dlv-dest')).toHaveCount(0);
 });
 
 test('/eventos/: ação principal é pedir orçamento; sem menus e preços antigos; capacidade só marcada como prévia', async ({ page }) => {

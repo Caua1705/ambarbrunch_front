@@ -70,10 +70,10 @@
 .dlv-ajuda .wa { font-weight: 600; color: var(--wine); }
 .dlv-ajuda .wa svg { display: none; }
 /* categorias (data/delivery.ts): a grade se ajusta a quantas houver — 1 coluna no celular, lado a lado a partir de ~600 px;
-   com até 2 categorias, a grade fica centrada e mais estreita para os cards não esticarem */
+   com até 2 categorias, a grade fica mais estreita (alinhada ao título) para os cards não esticarem */
 .dlv-cat__cabeca { margin-bottom: var(--ed-s-56); }
 .dlv-cat__lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--s-34) var(--s-24); }
-.dlv-cat__lista:not(:has(> li:nth-child(3))) { max-width: var(--dlv-largura-dupla); margin-inline: auto; }
+.dlv-cat__lista:not(:has(> li:nth-child(3))) { max-width: var(--dlv-largura-dupla); }
 .dlv-cat__lista a, .dlv-dest__lista a { display: grid; text-decoration: none; color: inherit; }
 .dlv-cat__foto { aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--ed-raio-foto); }
 .dlv-cat__foto img, .dlv-dest__foto img { transition: scale var(--ed-dur-revela) var(--ed-ease); }

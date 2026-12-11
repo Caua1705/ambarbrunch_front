@@ -26,7 +26,8 @@ const ld = {
     <section class="rcapa" data-origem="capa" aria-labelledby="rcapa-titulo">
       <div class="rcapa__midia">
         <VideoCapa id="reservarCapa" sizes="100vw" class="rcapa__largo" />
-        <VideoCapa id="reservarCapaRetrato" sizes="100vw" class="rcapa__alto" />
+        <!-- a versão em retrato é a capa do celular (o LCP): prioridade alta; a larga (desktop) segue lazy -->
+        <VideoCapa id="reservarCapaRetrato" sizes="100vw" class="rcapa__alto" prioridade />
       </div>
       <div class="rcapa__texto">
         <h1 class="capa__titulo" id="rcapa-titulo">{r.capa.titulo}</h1>
