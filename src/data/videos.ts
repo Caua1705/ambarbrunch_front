@@ -46,8 +46,8 @@ export const composicoes = {
   },
   deliveryCapa: {
     nome: 'delivery-capa', formato: 'retrato', producao: true,
-    alt: 'Cinnamon rolls de red velvet e uma bandeja de cinnamon rolls recém-saídos do forno',
-    takes: ['Dgf9cgZi65L 0–1,4 s', 'DgxeriRxKuN 2,6–5,3 s', 'Dgf9cgZi65L 1,5–2,55 s', 'DgxeriRxKuN 8,25–9,85 s'],
+    alt: 'Sanduíches do Âmbar sendo montados e cortados, e cinnamon rolls de red velvet recém-saídos do forno',
+    takes: ['DgktlWWxh6d 14,4–15,75 s (sanduíche cortado; é a capa)', 'Dgf9cgZi65L 0–1,4 s (red velvet)', 'DgktlWWxh6d 8,4–10,5 s (molho de ervas)', 'DgxeriRxKuN 2,6–5,3 s (bandeja de rolls)', 'DgDh66QiYVZ 3,05–4,4 s (ragù)', 'DgNYKBExkr_ 5,5–6,8 s (brie e blueberry)'],
   },
   experiencia: {
     nome: 'experiencia', formato: 'retrato', producao: false, revisao: true,

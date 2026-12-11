@@ -69,6 +69,29 @@
 .dlv-ajuda { margin-top: var(--s-18); font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
 .dlv-ajuda .wa { font-weight: 600; color: var(--wine); }
 .dlv-ajuda .wa svg { display: none; }
+/* categorias (data/delivery.ts): a grade se ajusta a quantas houver — 1 coluna no celular, lado a lado a partir de ~600 px;
+   com até 2 categorias, a grade fica centrada e mais estreita para os cards não esticarem */
+.dlv-cat__cabeca { margin-bottom: var(--ed-s-56); }
+.dlv-cat__lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--s-34) var(--s-24); }
+.dlv-cat__lista:not(:has(> li:nth-child(3))) { max-width: var(--dlv-largura-dupla); margin-inline: auto; }
+.dlv-cat__lista a, .dlv-dest__lista a { display: grid; text-decoration: none; color: inherit; }
+.dlv-cat__foto { aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--ed-raio-foto); }
+.dlv-cat__foto img, .dlv-dest__foto img { transition: scale var(--ed-dur-revela) var(--ed-ease); }
+.dlv-cat__lista a:hover .dlv-cat__foto img, .dlv-dest__lista a:hover .dlv-dest__foto img { scale: 1.04; }
+.dlv-cat__nome { margin-top: var(--s-16); font: var(--t-ed-cartao); font-variation-settings: var(--fvs-editorial); }
+.dlv-cat__texto { margin-top: var(--s-6); max-width: 40ch; font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
+.dlv-acao { justify-self: start; margin-top: var(--s-12); padding-bottom: var(--s-6); border-bottom: 1px solid currentColor; font: var(--t-ed-rotulo); letter-spacing: var(--track-ed-rotulo); text-transform: uppercase; color: var(--wine); }
+.dlv-cat__lista [data-ed-revela] { transition-delay: calc(var(--i, 0) * var(--stagger)); }
+@media (min-width: 600px) { .dlv-cat__foto { aspect-ratio: 4 / 5; } }
+/* destaques de campanha (só aparecem quando há algum vigente) */
+.dlv-dest__lista { display: grid; gap: var(--s-30); }
+.dlv-dest__foto { aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--ed-raio-foto); }
+.dlv-dest__texto { display: grid; align-content: center; gap: var(--s-10); margin-top: var(--s-18); }
+.dlv-dest__titulo { font: var(--t-ed-titulo); font-variation-settings: var(--fvs-editorial); color: var(--ed-texto); }
+@media (min-width: 900px) {
+  .dlv-dest__lista a { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ed-s-56); }
+  .dlv-dest__texto { margin-top: 0; }
+}
 
 /* Cardápio · topo editorial e ação de delivery ------------------------------------------------------------------- */
 .carta__acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-12) var(--s-22); margin-top: var(--s-18); }

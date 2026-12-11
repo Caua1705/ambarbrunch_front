@@ -26,6 +26,7 @@ const F = {
   gelado: [PASTA_IG('04_CAFES_BRUNCH_E_GASTRONOMIA'), '2026-12-11_Dgz_vsLRAyJ.mp4'],
   sanduiche: [PASTA_IG('04_CAFES_BRUNCH_E_GASTRONOMIA'), '2026-12-05_DgktlWWxh6d.mp4'],
   brie: [PASTA_IG('04_CAFES_BRUNCH_E_GASTRONOMIA'), '2026-11-26_DgNYKBExkr_.mp4'],
+  ragu: [PASTA_IG('04_CAFES_BRUNCH_E_GASTRONOMIA'), '2026-11-22_DgDh66QiYVZ.mp4'],
   croissant: [PASTA_IG('04_CAFES_BRUNCH_E_GASTRONOMIA'), '2026-11-24_DgIRisPRmLj.mp4'],
   fimDeTarde: [PASTA_IG('04_CAFES_BRUNCH_E_GASTRONOMIA'), '2026-12-08_DgsYvA0iGv7.mp4'],
   rolls: [PASTA_IG('05_CINNAMON_ROLLS'), '2026-12-10_DgxeriRxKuN.mp4'],
@@ -54,6 +55,10 @@ const T = {
   sanduichePesto: { f: 'sanduiche', ss: 7.3, t: 2.5, fy: 0.45 },
   sanduicheMontagem: { f: 'sanduiche', ss: 17.35, t: 1.45, fy: 0.5 },
   brie: { f: 'brie', ss: 5.5, t: 1.3, fy: 0.5 },
+  // delivery (2026-12-11): planos medidos com o detector de cena — carne 14,31–15,81 · 8,24–14,31; ragù 2,97–4,47
+  sanduicheCorte: { f: 'sanduiche', ss: 14.4, t: 1.35, fy: 0.5 },
+  sanduicheErvas: { f: 'sanduiche', ss: 8.4, t: 2.1, fy: 0.5 },
+  raguClose: { f: 'ragu', ss: 3.05, t: 1.35, fy: 0.45 },
   rollsBandeja: { f: 'rolls', ss: 2.6, t: 2.7, fy: 0.45 },
   rollsAbrindo: { f: 'rolls', ss: 8.25, t: 1.6, fy: 0.5 },
   redVelvet: { f: 'delivery', ss: 0.0, t: 1.4, fy: 0.42 },
@@ -85,8 +90,9 @@ const COMPOSICOES = [
   // Eventos · capa: o lugar e o serviço (28/11). A versão de revisão soma a apresentação dos ambientes de 30/11 (criador).
   { nome: 'eventos-capa', formato: 'retrato', autorizada: true, takes: ['xadrez', 'salaoQuente', 'espressoServico', 'lounge'] },
   { nome: 'eventos-capa', formato: 'retrato', autorizada: false, takes: ['ambSalao', 'xadrez', 'ambJardim', 'espressoServico', 'ambMesas'] },
-  // Delivery · capa: só o que o Rapidex vende hoje (cinnamon rolls), sem embalagem com marca.
-  { nome: 'delivery-capa', formato: 'retrato', autorizada: true, takes: ['redVelvet', 'rollsBandeja', 'redVelvetBandeja', 'rollsAbrindo'] },
+  // Delivery · capa (2026-12-11): sanduíches e cinnamon rolls, o que o Rapidex vende hoje; sem embalagem com marca nem
+  // rosto. Abre no sanduíche cortado na tábua (é a capa/pôster).
+  { nome: 'delivery-capa', formato: 'retrato', autorizada: true, takes: ['sanduicheCorte', 'redVelvet', 'sanduicheErvas', 'rollsBandeja', 'raguClose', 'brie'] },
   // Home · experiência (só revisão): @_magall e o fim de tarde — pessoas vivendo o café. Produção usa fotos.
   { nome: 'experiencia', formato: 'retrato', autorizada: false, takes: ['magallLounge', 'fimDeTardeLeitura', 'magallSalao', 'fimDeTardeCroissant', 'magallMesa'] },
 ];

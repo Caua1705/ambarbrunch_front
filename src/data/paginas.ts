@@ -19,7 +19,7 @@ export const home = {
       { nome: 'Cafés', ancora: 'cafes', foto: 'gastronomia/espresso-extracao.webp', alt: 'Espresso caindo na xícara, na máquina do Âmbar' },
       { nome: 'Croissants', ancora: 'croissants', foto: 'gastronomia/croissant-prato-azul.webp', alt: 'Croissant em prato azul' },
       { nome: 'Brunchs', ancora: 'brunchs', foto: 'gastronomia/bruschetta-brunch.webp', alt: 'Torrada coberta vista de cima, com xícara de café ao lado' },
-      { nome: 'Cinnamon rolls', ancora: 'rolls', foto: 'video/delivery-capa.webp', alt: 'Cinnamon rolls de red velvet' },
+      { nome: 'Cinnamon rolls', ancora: 'rolls', foto: 'delivery/rolls-red-velvet.webp', alt: 'Cinnamon rolls de red velvet' },
     ],
     cta: 'Conhecer nosso cardápio',
     secundario: 'Pedir delivery',
@@ -60,19 +60,22 @@ export const reservar = {
 export const delivery = {
   capa: {
     titulo: 'O Âmbar, onde você estiver.',
-    sub: 'Peça para receber em casa ou para retirar. O pedido, o pagamento e o acompanhamento são feitos no Rapidex.',
+    /** vem depois das categorias (data/delivery.ts → “Sanduíches e cinnamon rolls”) */
+    sub: 'para receber em casa ou retirar. O pedido, o pagamento e o acompanhamento são feitos no Rapidex.',
     cta: 'Fazer meu pedido',
   },
-  /** O que está à venda no delivery HOJE (conferir no Rapidex antes de acrescentar qualquer item). */
-  disponiveis: {
-    rotulo: 'No delivery hoje',
-    titulo: 'Cinnamon rolls da fornada do Âmbar.',
-    texto: 'Fermentação lenta, manteiga, açúcar mascavo e canela, com glacê por cima. Os sabores disponíveis aparecem no catálogo do pedido.',
+  /** Categorias e destaques vêm de data/delivery.ts; aqui só o texto do bloco. */
+  categorias: {
+    rotulo: 'No delivery',
+    titulo: 'O que você pode pedir.',
+    texto: 'Os itens, os preços e a disponibilidade do momento estão no catálogo do pedido.',
+    acao: 'Ver no pedido',
   },
   passos: {
     rotulo: 'Como pedir',
+    titulo: 'Do catálogo à sua porta.',
     itens: [
-      { titulo: 'Escolha', texto: 'Abra o catálogo e veja os sabores e as opções disponíveis no momento.' },
+      { titulo: 'Escolha', texto: 'Abra o catálogo e veja os itens e as opções disponíveis no momento.' },
       { titulo: 'Entrega ou retirada', texto: 'Receba em casa ou escolha a retirada. Taxas e horários de entrega aparecem no próprio pedido.' },
       { titulo: 'Acompanhe', texto: 'Pagamento e acompanhamento do pedido acontecem no Rapidex.' },
     ],

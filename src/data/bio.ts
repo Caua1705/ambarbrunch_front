@@ -23,7 +23,7 @@ export const linksBio: LinkBio[] = [
   { id: 'reservar', titulo: 'Reservar uma mesa', subtitulo: 'Escolha o ambiente, o dia e o horário', destino: destinos.reservar, visivel: true, destaque: true,
     foto: { src: 'ambientes/salao-principal.webp', alt: 'Salão principal do Âmbar' } },
   { id: 'delivery', titulo: 'Pedir delivery', subtitulo: 'Delivery e retirada pelo Rapidex', destino: destinos.pedido, visivel: true,
-    foto: { src: 'video/delivery-capa.webp', alt: 'Cinnamon rolls do Âmbar' } },
+    foto: { src: 'delivery/rolls-red-velvet.webp', alt: 'Cinnamon rolls do Âmbar' } },
   { id: 'eventos', titulo: 'Confraternizações e eventos', subtitulo: 'Peça um orçamento', destino: destinos.eventos, visivel: true,
     foto: { src: 'video/eventos-capa.webp', alt: 'Mesa no salão do Âmbar' } },
   { id: 'cardapio', titulo: 'Ver cardápio', destino: destinos.cardapio, visivel: true },

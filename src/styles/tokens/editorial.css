@@ -5,7 +5,7 @@
 
 :root {
   /* Família romana da Fraunces (a itálica é --serif). Mesma cadeia de reserva com as métricas ajustadas. */
-  --serif-roman: "Fraunces", "Fraunces Fallback", Georgia, serif;
+  --serif-roman: "Fraunces", "Fraunces Inicial", "Fraunces Fallback", Georgia, serif;
   --fvs-editorial: "opsz" 144;
 
   /* Cor — papéis editoriais ------------------------------------------------------------------------------------- */
@@ -50,6 +50,7 @@
   --ed-margem: clamp(20px, 5vw, 56px);    /* margem lateral */
   --ed-largura: 1200px;
   --ed-largura-texto: 620px;
+  --dlv-largura-dupla: 860px;            /* delivery: grade com até 2 categorias */
   --ed-cabecalho-h: 64px;
 
   /* Forma -------------------------------------------------------------------------------------------------------- */

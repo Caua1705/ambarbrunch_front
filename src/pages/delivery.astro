@@ -1,18 +1,24 @@
 ---
-// /delivery/ (2026-12-11): página comercial compacta do delivery do Âmbar Café — não é loja. Catálogo, carrinho, checkout,
-// pagamento, cupons e acompanhamento ficam no Rapidex (destinos.pedido). Só anuncia o que o Rapidex vende HOJE
-// (data/paginas.ts → delivery.disponiveis); a comunicação é do Âmbar, pronta para outros produtos quando entrarem lá.
-// Links de campanha de compra podem ir direto ao Rapidex, sem passar por aqui. Nenhum horário presencial nesta página:
-// o delivery tem horário próprio, mostrado no pedido.
+// /delivery/ (2026-12-11): página comercial compacta do delivery do Âmbar Café — não é loja. Catálogo, preços,
+// disponibilidade, carrinho, pagamento e acompanhamento ficam no Rapidex (destinos.pedido): todo botão e todo card levam
+// direto à loja, cada um com a sua origem na medição (utm_content=delivery_<ponto>).
+// O que se vende vem de data/delivery.ts: categorias (com foto real) e destaques de campanha. Categoria nova ou destaque
+// novo é só dado — a página se arranja sozinha (a grade se ajusta a 1, 2, 3 ou mais cards).
+// Nenhum horário presencial nesta página: o delivery tem horário próprio, mostrado no pedido.
 import Base from '../layouts/Base.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import VideoCapa from '../components/VideoCapa.astro';
+import Foto from '../components/Foto.astro';
 import WhatsApp from '../components/WhatsApp.astro';
 import Footer from '../sections/Footer.astro';
 import { delivery as d } from '../data/paginas';
+import { categoriasVisiveis, destaquesVigentes, categoriasEmTexto } from '../data/delivery';
 import { destinos } from '../data/canais';
 import { jsonLd, SITE } from '../data/seo';
 
+const categorias = categoriasVisiveis();
+const destaques = destaquesVigentes();
+const oQue = categoriasEmTexto();
 const ld = {
   '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${SITE}/delivery/#pagina`, url: `${SITE}/delivery/`,
   name: 'Delivery do Âmbar Café', inLanguage: 'pt-BR', isPartOf: { '@id': `${SITE}/#site` }, about: { '@id': `${SITE}/#cafe` },
@@ -20,7 +26,7 @@ const ld = {
 };
 const seta = 'M5 12h13M12.5 6.5 18 12l-5.5 5.5';
 ---
-<Base pagina="delivery" titulo="Delivery — Âmbar Café, Fortaleza" descricao="Peça o Âmbar Café em casa: delivery e retirada pelo Rapidex. Cinnamon rolls da fornada do Âmbar, no Meireles, em Fortaleza." social={{ titulo: 'Delivery — Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça pelo Rapidex.', imagem: '/og/delivery.jpg', alt: 'Logo do Âmbar Café sobre creme, entre cinnamon rolls de red velvet e uma bandeja deles' }}>
+<Base pagina="delivery" titulo="Delivery — Âmbar Café, Fortaleza" descricao={`Peça o Âmbar Café em casa: delivery e retirada pelo Rapidex. ${oQue} do Âmbar, no Meireles, em Fortaleza.`} social={{ titulo: 'Delivery — Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça pelo Rapidex.', imagem: '/og/delivery.jpg', alt: 'Logo do Âmbar Café sobre creme, entre um sanduíche cortado na tábua e cinnamon rolls de red velvet' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <SiteHeader pagina="delivery" />
   <main class="pg pg--delivery" id="conteudo">
@@ -29,23 +35,66 @@ const seta = 'M5 12h13M12.5 6.5 18 12l-5.5 5.5';
         <div class="capa__texto">
           <p class="rotulo">Delivery e retirada</p>
           <h1 class="capa__titulo" id="dlv-titulo">{d.capa.titulo}</h1>
-          <p class="capa__sub">{d.capa.sub}</p>
+          <p class="capa__sub">{oQue} {d.capa.sub}</p>
           <div class="acoes">
             <a class="bt bt--cheio" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_capa" data-cta-trigger data-posicao="1">{d.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
           </div>
           <p class="dlv-ajuda">{d.ajuda} <WhatsApp contexto="delivery" origem="capa" variante="nu" data-posicao="2">Fale com a equipe</WhatsApp></p>
         </div>
         <div class="capa__midia">
-          <VideoCapa id="deliveryCapa" sizes="(min-width: 900px) 44vw, 92vw" eager />
+          <VideoCapa id="deliveryCapa" sizes="(min-width: 900px) 44vw, 92vw" prioridade />
         </div>
       </div>
     </section>
 
-    <section class="bloco quente papel" aria-labelledby="dlv-hoje" data-origem="disponiveis">
+    {destaques.length > 0 && (
+      <section class="bloco dlv-dest" aria-label="Destaques do delivery" data-origem="destaques">
+        <div class="bloco__in">
+          <ul class="dlv-dest__lista">
+            {destaques.map((x, i) => (
+              <li data-ed-revela>
+                <a href={destinos.pedido} target="_blank" rel="noopener" data-origem={`delivery_destaque_${x.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
+                  <span class="dlv-dest__foto foto-ed"><Foto src={x.foto.src} alt={x.foto.alt} sizes="(min-width: 900px) 40vw, 92vw" widths={[360, 540, 720]} /></span>
+                  <span class="dlv-dest__texto">
+                    <span class="rotulo">{x.selo}</span>
+                    <span class="dlv-dest__titulo">{x.titulo}</span>
+                    <span class="texto">{x.texto}</span>
+                    <span class="dlv-acao">{d.categorias.acao}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )}
+
+    <section class="bloco dlv-cat" aria-labelledby="dlv-cat-titulo" data-origem="categorias">
       <div class="bloco__in">
-        <p class="rotulo">{d.disponiveis.rotulo}</p>
-        <h2 class="titulo" id="dlv-hoje">{d.disponiveis.titulo}</h2>
-        <p class="texto">{d.disponiveis.texto}</p>
+        <div class="dlv-cat__cabeca">
+          <p class="rotulo">{d.categorias.rotulo}</p>
+          <h2 class="titulo" id="dlv-cat-titulo">{d.categorias.titulo}</h2>
+          <p class="texto">{d.categorias.texto}</p>
+        </div>
+        <ul class="dlv-cat__lista">
+          {categorias.map((c, i) => (
+            <li id={`delivery-${c.id}`} data-ed-revela style={`--i:${i}`}>
+              <a href={destinos.pedido} target="_blank" rel="noopener" data-origem={`delivery_${c.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
+                <span class="dlv-cat__foto foto-ed"><Foto src={c.foto.src} alt={c.foto.alt} sizes="(min-width: 900px) 34vw, 92vw" widths={[360, 540, 720]} /></span>
+                <span class="dlv-cat__nome">{c.nome}</span>
+                <span class="dlv-cat__texto">{c.texto}</span>
+                <span class="dlv-acao">{d.categorias.acao}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section class="bloco quente papel" aria-labelledby="dlv-como" data-origem="como_pedir">
+      <div class="bloco__in">
+        <p class="rotulo">{d.passos.rotulo}</p>
+        <h2 class="titulo" id="dlv-como">{d.passos.titulo}</h2>
         <ol class="passos">
           {d.passos.itens.map((p) => <li data-ed-revela><span><strong class="passos__titulo">{p.titulo}</strong><span class="passos__texto">{p.texto}</span></span></li>)}
         </ol>
