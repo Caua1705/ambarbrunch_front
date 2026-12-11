@@ -3,13 +3,14 @@
 // para o número, a mensagem e a medição (data-wa + data-origem, lidos por components/Medicao.astro) nunca divergirem.
 // Variantes: `link` (texto sublinhado com ícone, ação discreta), `botao` (botão cheio, ação principal da seção) e `icone`
 // (quadrado só com o ícone, junto do botão fixo “Reservar mesa”).
-import { linkWhatsApp, marcaWhatsApp, type ContextoWhatsApp } from '../data/whatsapp';
+import { linkWhatsApp, linhaWhatsApp, type ContextoWhatsApp } from '../data/whatsapp';
 
 interface Props {
   contexto: ContextoWhatsApp;
   /** seção de origem do clique, para a medição (abertura, reserva, eventos, rodape, botao_fixo…) */
   origem: string;
-  variante?: 'link' | 'botao' | 'icone';
+  /** `nu`: só o link e o ícone, sem estilo próprio — quem usa dá a forma (ex.: .bt das páginas editoriais) */
+  variante?: 'link' | 'botao' | 'icone' | 'nu';
   class?: string;
   /** rótulo acessível quando o texto visível não basta (variante `icone`) */
   rotulo?: string;
@@ -19,8 +20,8 @@ interface Props {
 const { contexto, origem, variante = 'link', class: classe, rotulo, ...resto } = Astro.props;
 const ICONE_WHATSAPP = 'M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5zM9 8.2c.4-.5 1.2-.5 1.5 0l.8 1.5c.2.3.1.7-.2 1l-.5.5c.6 1.2 1.6 2.2 2.8 2.8l.5-.5c.3-.3.7-.4 1-.2l1.5.8c.5.3.5 1.1 0 1.5-.8.7-2 .9-3.4.2a9 9 0 0 1-4.2-4.2C8.1 10.2 8.3 9 9 8.2z';
 ---
-<a class:list={['wa', `wa--${variante}`, classe]} href={linkWhatsApp(contexto)} target="_blank" rel="noopener"
-  data-wa={contexto} data-marca={marcaWhatsApp(contexto)} data-origem={origem} aria-label={rotulo} {...resto}>
+<a class:list={['wa', variante !== 'nu' && `wa--${variante}`, classe]} href={linkWhatsApp(contexto)} target="_blank" rel="noopener"
+  data-wa={contexto} data-marca={linhaWhatsApp(contexto)} data-origem={origem} aria-label={rotulo} {...resto}>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONE_WHATSAPP} /></svg>
   {variante !== 'icone' && <span><slot /></span>}
 </a>

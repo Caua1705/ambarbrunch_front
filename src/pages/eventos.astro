@@ -1,83 +1,137 @@
 ---
-// /eventos — aniversários, confraternizações, chás de bebê e reuniões (2026-12-03). Uma página só, com conteúdo real:
-// para quem busca onde comemorar em Fortaleza e quer orçamento (intenção diferente da mesa do dia a dia, que é a
-// /reservar/). Uma ação: “Solicitar orçamento pelo WhatsApp” (mensagem de evento, reconhecida pelo pré-atendimento).
-// Mesmas regras da seção da home: sem preço, capacidade nem exclusividade prometida (data/eventos.ts).
+// /eventos/ (2026-12-11): landing comercial de eventos e confraternizações. Ação principal em toda a página: solicitar
+// orçamento pelo WhatsApp (contexto "evento"), nunca “reservar mesa”. Conteúdo em data/eventos.ts: sem preço, capacidade,
+// prato ou condição que não tenha sido confirmada. O novo menu de confraternização e as capacidades por ambiente aparecem
+// só no build de revisão, marcados como pendentes, até a confirmação do dono.
 import Base from '../layouts/Base.astro';
-import PageBar from '../components/PageBar.astro';
-import MegaTitle from '../components/MegaTitle.astro';
-import Spiral from '../components/Spiral.astro';
-import Stamp from '../components/Stamp.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import VideoCapa from '../components/VideoCapa.astro';
 import Foto from '../components/Foto.astro';
 import WhatsApp from '../components/WhatsApp.astro';
 import Footer from '../sections/Footer.astro';
-import { ambientes } from '../data/ambientes';
-import { eventos as e, paginaEventos as p } from '../data/eventos';
-import { secoes } from '../data/secoes';
+import { capacidadeEventos, listaAmbientes } from '../data/ambientes';
+import { eventos as e, menuConfraternizacao as menu } from '../data/eventos';
+import { destinos } from '../data/canais';
+import { REVISAO } from '../lib/conteudo';
 import { jsonLd, SITE } from '../data/seo';
 
-const espacos = [ambientes.jardim, ambientes.salao, ambientes.lounge, ambientes.privativa];
+const mostrarCapacidade = capacidadeEventos.confirmada || REVISAO;
 const ld = {
   '@context': 'https://schema.org',
   '@graph': [
     {
-      '@type': 'WebPage', '@id': `${SITE}/eventos/#pagina`, url: `${SITE}/eventos/`, name: p.titulo, description: p.descricao, inLanguage: 'pt-BR',
+      '@type': 'WebPage', '@id': `${SITE}/eventos/#pagina`, url: `${SITE}/eventos/`, name: e.titulo, description: e.descricao, inLanguage: 'pt-BR',
       isPartOf: { '@id': `${SITE}/#site` }, about: { '@id': `${SITE}/#cafe` },
       breadcrumb: { '@type': 'BreadcrumbList', itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Âmbar', item: `${SITE}/` },
+        { '@type': 'ListItem', position: 1, name: 'Âmbar Café', item: `${SITE}/` },
         { '@type': 'ListItem', position: 2, name: 'Eventos', item: `${SITE}/eventos/` },
       ] },
     },
     {
-      '@type': 'Service', '@id': `${SITE}/eventos/#servico`, name: 'Eventos e confraternizações no Âmbar',
-      serviceType: 'Eventos, confraternizações e coffee breaks sob orçamento', description: p.abertura,
+      '@type': 'Service', '@id': `${SITE}/eventos/#servico`, name: 'Eventos e confraternizações no Âmbar Café',
+      serviceType: 'Eventos, confraternizações e coffee breaks sob orçamento', description: e.capa.sub,
       provider: { '@id': `${SITE}/#cafe` }, areaServed: { '@type': 'City', name: 'Fortaleza - CE' },
-      audience: { '@type': 'Audience', audienceType: e.tipos.join(', ') },
+      audience: { '@type': 'Audience', audienceType: e.ocasioes.itens.map((o) => o.nome).join(', ') },
     },
   ],
 };
 ---
-<Base titulo={p.titulo} descricao={p.descricao} home={false} social={{ titulo: 'Eventos no Âmbar', descricao: 'Aniversários, confraternizações e encontros no Âmbar Café & Brunch. Peça seu orçamento.', imagem: '/og/home.jpg', alt: 'Logo do Âmbar Café & Brunch entre as fotos de um prato com café e do lounge' }}>
+<Base pagina="eventos" titulo={e.titulo} descricao={e.descricao} social={{ titulo: 'Eventos e confraternizações — Âmbar Café', descricao: 'Celebre à mesa: confraternizações, aniversários e encontros no Âmbar. Peça seu orçamento.', imagem: '/og/eventos.jpg', alt: 'Logo do Âmbar Café sobre creme, entre o salão principal e um tabuleiro de xadrez' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
-  <PageBar nome="Âmbar Brunch" voltar prioridade />
-  <main class="evp" data-origem="eventos_pagina">
-    <section class="eventos evp__topo" aria-labelledby="evp-titulo">
-      <Spiral class="eventos__spiral" />
-      <div class="eventos__cabeca">
-        <MegaTitle as="h1" linhas={[...secoes.eventos.linhas]} id="evp-titulo" tom="wine" scribble={secoes.eventos.sub} reveal="" />
-        <Stamp class="eventos__carimbo">{e.carimbo}</Stamp>
+  <SiteHeader pagina="eventos" />
+  <main class="pg pg--eventos" id="conteudo" data-origem="eventos_pagina">
+    <section class="capa capa--eventos papel" data-origem="capa" aria-labelledby="ev-titulo">
+      <div class="capa__in">
+        <div class="capa__texto">
+          <p class="rotulo">Eventos e confraternizações</p>
+          <h1 class="capa__titulo" id="ev-titulo">{e.capa.titulo}</h1>
+          <p class="capa__sub">{e.capa.sub}</p>
+          <div class="acoes">
+            <WhatsApp contexto="evento" origem="capa" variante="nu" class="bt bt--cheio" data-cta-trigger data-posicao="1">{e.capa.cta}</WhatsApp>
+            <a class="lk" href="#ocasioes" data-posicao="2">Como funciona</a>
+          </div>
+        </div>
+        <div class="capa__midia">
+          <VideoCapa id="eventosCapa" sizes="(min-width: 900px) 44vw, 92vw" eager />
+        </div>
       </div>
-      <div class="eventos__corpo">
-        <p class="eventos__texto">{p.abertura}</p>
-        <ul class="eventos__tipos" aria-label="Para que tipo de encontro">
-          {e.tipos.map((t) => <li>{t}</li>)}
+    </section>
+
+    <section class="bloco" id="ocasioes" aria-labelledby="ocas-titulo" data-origem="ocasioes">
+      <div class="bloco__in">
+        <p class="rotulo">{e.ocasioes.rotulo}</p>
+        <h2 class="titulo" id="ocas-titulo">{e.ocasioes.titulo}</h2>
+        <ul class="ocas">
+          {e.ocasioes.itens.map((o) => <li data-ed-revela><strong>{o.nome}</strong><span>{o.texto}</span></li>)}
         </ul>
-        <WhatsApp contexto="evento" origem="eventos_pagina" variante="botao" class="eventos__cta">{e.cta}</WhatsApp>
       </div>
     </section>
 
-    <section class="evp__bloco" aria-labelledby="evp-espacos">
-      <h2 class="evp__h2" id="evp-espacos">{p.espacos.titulo}</h2>
-      <p class="evp__texto">{p.espacos.texto}</p>
-      <ul class="evp__espacos">
-        {espacos.map((a) => (
-          <li>
-            <figure>
-              <Foto src={a.foto} alt={a.alt} sizes="(min-width: 960px) 25vw, (min-width: 600px) 46vw, 92vw" widths={[360, 540, 720]} />
-              <figcaption><strong>{a.nome}</strong> {a.clima}</figcaption>
-            </figure>
-          </li>
-        ))}
-      </ul>
+    <section class="bloco quente papel" id="menus" aria-labelledby="menus-titulo" data-origem="menus">
+      <div class="bloco__in duas">
+        <div data-ed-revela>
+          <p class="rotulo">{e.menus.rotulo}</p>
+          <h2 class="titulo" id="menus-titulo">{e.menus.titulo}</h2>
+          <p class="texto">{e.menus.texto}</p>
+          {(menu.confirmado || REVISAO) && (
+            <div class="menu-prev">
+              <h3>{menu.nome}</h3>
+              <p>{menu.preco}</p>
+              {!menu.confirmado && (
+                <div class="aviso-revisao">
+                  <strong>Só na prévia · aguarda confirmação</strong>
+                  Esta seção está pronta, mas só vai ao ar depois de confirmados:
+                  <ul>{menu.falta.map((f) => <li>{f}</li>)}</ul>
+                </div>
+              )}
+            </div>
+          )}
+          <div class="acoes">
+            <WhatsApp contexto="evento" origem="menus" variante="nu" class="bt bt--cheio" data-posicao="1">Pedir a proposta</WhatsApp>
+          </div>
+        </div>
+        <figure class="duas__foto" data-ed-revela>
+          <Foto src="gastronomia/bruschetta-brunch.webp" alt="Torrada coberta vista de cima, com xícara de café ao lado" sizes="(min-width: 900px) 44vw, 92vw" widths={[360, 540, 720, 960]} />
+        </figure>
+      </div>
     </section>
 
-    <section class="evp__bloco evp__bloco--como" aria-labelledby="evp-como">
-      <h2 class="evp__h2" id="evp-como">{p.passos.titulo}</h2>
-      <ol class="evp__passos">
-        {p.passos.itens.map((t) => <li>{t}</li>)}
-      </ol>
-      <WhatsApp contexto="evento" origem="eventos_pagina" variante="botao" class="eventos__cta evp__cta">{e.cta}</WhatsApp>
-      <p class="evp__mesa">{p.mesa} <a href="/reservar/">Reserve pelo site</a> ou veja o <a href="/cardapio/">cardápio</a>.</p>
+    <section class="bloco" id="espacos" aria-labelledby="esp-titulo" data-origem="espacos">
+      <div class="bloco__in">
+        <p class="rotulo">{e.espacos.rotulo}</p>
+        <h2 class="titulo" id="esp-titulo">{e.espacos.titulo}</h2>
+        <p class="texto">{e.espacos.texto}</p>
+        <ul class="esp">
+          {listaAmbientes.map((a) => (
+            <li data-ed-revela>
+              <figure>
+                <span class="foto-ed"><Foto src={a.foto} alt={a.alt} sizes="(min-width: 900px) 24vw, 46vw" widths={[240, 360, 540]} /></span>
+                <figcaption><strong>{a.nome}</strong>{a.clima}{mostrarCapacidade && <span class="esp__cap">{capacidadeEventos.porAmbiente[a.id]}</span>}</figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+        {mostrarCapacidade && !capacidadeEventos.confirmada && (
+          <div class="aviso-revisao">
+            <strong>Só na prévia · capacidades a confirmar</strong>
+            Números do briefing de 11/12. {capacidadeEventos.divergencia}. Em produção, nenhuma capacidade aparece até a confirmação.
+          </div>
+        )}
+      </div>
+    </section>
+
+    <section class="bloco escuro final" id="orcamento" aria-labelledby="orc-titulo" data-origem="como_funciona">
+      <div class="bloco__in">
+        <p class="rotulo">Como funciona</p>
+        <h2 class="titulo" id="orc-titulo">Conte sua ideia. A equipe monta a proposta.</h2>
+        <ol class="passos">
+          {e.passos.itens.map((t) => <li data-ed-revela><span class="passos__texto">{t}</span></li>)}
+        </ol>
+        <div class="acoes">
+          <WhatsApp contexto="evento" origem="como_funciona" variante="nu" class="bt bt--claro" data-posicao="1">{e.cta}</WhatsApp>
+        </div>
+        <p class="mesa-link">{e.mesa} <a href={destinos.reservar}>Reserve uma mesa</a> ou veja o <a href={destinos.cardapio}>cardápio</a>.</p>
+      </div>
     </section>
   </main>
   <Footer />

@@ -1,0 +1,23 @@
+---
+// A ÚNICA ação flutuante da página (2026-12-11), definida por página em data/canais.ts (ctaFixo): Reservar mesa na home e
+// no cardápio, Reservar agora nas reservas (até a comanda chegar), Solicitar orçamento nos eventos, Fazer pedido no
+// delivery e nenhuma na bio. Aparece quando o botão principal da capa ([data-cta-trigger]) sai da tela e some sobre a
+// comanda, com o menu aberto e com o teclado na tela (scripts/sticky-cta.js).
+import { ctaFixo, type PaginaSite } from '../data/canais';
+import { linkWhatsApp, linhaWhatsApp } from '../data/whatsapp';
+
+interface Props { pagina: PaginaSite }
+const { pagina } = Astro.props;
+const cta = ctaFixo[pagina];
+const wa = cta?.href.startsWith('whatsapp:') ? (cta.href.slice(9) as 'evento') : undefined;
+const externo = !!wa || !!cta?.href.startsWith('http');
+---
+{cta && (
+  <a class:list={['cta-fixo', `cta-fixo--${cta.tipo}`]} href={wa ? linkWhatsApp(wa) : cta.href}
+    data-sticky-cta data-origem="botao_fixo" aria-hidden="true" tabindex="-1"
+    data-wa={wa} data-marca={wa ? linhaWhatsApp(wa) : undefined}
+    target={externo ? '_blank' : undefined} rel={externo ? 'noopener' : undefined}>
+    <span>{cta.texto}</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5" /></svg>
+  </a>
+)}

@@ -1,0 +1,49 @@
+// Destinos comerciais do site num lugar só (2026-12-11): páginas, pedido no Rapidex, mapa e redes. Componentes nunca
+// escrevem URL de canal à mão — importam daqui (e o WhatsApp, de data/whatsapp.ts).
+import { visita } from './visita';
+
+export const destinos = {
+  inicio: '/',
+  reservar: '/reservar/',
+  /** direto na comanda (pula a capa e os ambientes) */
+  formulario: '/reservar/#reservar',
+  ambientes: '/reservar/#ambientes',
+  cardapio: '/cardapio/',
+  delivery: '/delivery/',
+  eventos: '/eventos/',
+  bio: '/bio/',
+  visite: '/#visite',
+  /** Pedido no Rapidex (delivery e retirada). O slug técnico “roll” continua enquanto este for o endereço válido do
+   *  catálogo — a identidade pública é Âmbar Café. Links de campanha podem apontar direto para cá (sem passar pelo site).
+   *  scripts/site.js acrescenta a origem da visita (utm_*) a todo link para este domínio (lib/medicao/utm.ts). */
+  pedido: 'https://pederapidex.com/roll',
+  mapa: visita.mapaUrl,
+  instagram: visita.instagram.url,
+} as const;
+
+/** Menu principal — o mesmo no cabeçalho (desktop) e na folha do menu (celular). */
+export const menuPrincipal = [
+  { texto: 'Início', href: destinos.inicio, pagina: 'inicio' },
+  { texto: 'Reservas', href: destinos.reservar, pagina: 'reservar' },
+  { texto: 'Cardápio', href: destinos.cardapio, pagina: 'cardapio' },
+  { texto: 'Delivery', href: destinos.delivery, pagina: 'delivery' },
+  { texto: 'Eventos', href: destinos.eventos, pagina: 'eventos' },
+  // Contato: o rodapé de cada página (endereço, horário, WhatsApp e Instagram)
+  { texto: 'Contato', href: '#contato', pagina: 'contato' },
+] as const;
+
+export type PaginaSite = 'inicio' | 'reservar' | 'cardapio' | 'delivery' | 'eventos' | 'bio' | 'outra';
+
+/**
+ * Ação principal fixa de cada página (no máximo UMA flutuante por página). `null` = nenhuma (bio, reserva já na tela).
+ * Reservas: “Reservar agora” leva à comanda e some quando ela chega na tela (scripts/sticky-cta.js).
+ */
+export const ctaFixo: Record<PaginaSite, { texto: string; href: string; tipo: 'reserva' | 'orcamento' | 'pedido' } | null> = {
+  inicio: { texto: 'Reservar mesa', href: destinos.reservar, tipo: 'reserva' },
+  reservar: { texto: 'Reservar agora', href: '#reservar', tipo: 'reserva' },
+  cardapio: { texto: 'Reservar mesa', href: destinos.reservar, tipo: 'reserva' },
+  delivery: { texto: 'Fazer pedido', href: destinos.pedido, tipo: 'pedido' },
+  eventos: { texto: 'Solicitar orçamento', href: 'whatsapp:evento', tipo: 'orcamento' },
+  bio: null,
+  outra: { texto: 'Reservar mesa', href: destinos.reservar, tipo: 'reserva' },
+};

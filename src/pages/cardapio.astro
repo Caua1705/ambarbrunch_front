@@ -5,7 +5,7 @@
 // continua conferindo a API (cópia guardada pelo navegador, voltar/avançar); esta página só apresenta. O PDF em public/cardapio/ é gerado do mesmo catálogo (npm run cardapio:pdf) e
 // mantém o mesmo endereço. Esta URL e o preview são os que o WhatsApp envia: não mudar (docs/technical/PREVIEW-LINKS.md).
 import Base from '../layouts/Base.astro';
-import PageBar from '../components/PageBar.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import CardapioCompleto from '../sections/CardapioCompleto.astro';
 import Footer from '../sections/Footer.astro';
 import { montarCardapio } from '../data/cardapio';
@@ -26,18 +26,18 @@ if (Astro.isPrerendered) {
 const cardapio = montarCardapio(catalogo);
 ---
 <Base
+  pagina="cardapio"
   titulo="Cardápio — Âmbar Café, cafeteria e brunch no Meireles, Fortaleza"
-  descricao="Cardápio completo do Âmbar Café & Brunch, no Meireles, em Fortaleza: croissants, brunchs, sanduíches, bowls, cafés, cinnamon rolls e cheesecakes, com preços."
-  home={false}
+  descricao="Cardápio completo do Âmbar Café & Brunch, no Meireles, em Fortaleza: croissants, brunchs, sanduíches, bowls, cafés, cinnamon rolls e cheesecakes, com os preços do salão."
   social={{
-    titulo: 'Cardápio — Âmbar Brunch',
-    descricao: 'Confira o cardápio do Âmbar Café & Brunch.',
+    titulo: 'Cardápio — Âmbar Café',
+    descricao: 'Cafés, brunchs, croissants, sanduíches e cinnamon rolls. Confira o cardápio do Âmbar Café.',
     imagem: '/og/cardapio.jpg',
-    alt: 'Logo do Âmbar Café & Brunch com o título Cardápio',
+    alt: 'Logo do Âmbar Café sobre creme com o título Cardápio',
   }}
 >
   <script is:inline slot="head">if(location.hash)document.documentElement.style.scrollBehavior='auto';</script>
-  <PageBar nome="Âmbar Brunch" voltar prioridade />
+  <SiteHeader pagina="cardapio" prioridade />
   <CardapioCompleto cardapio={cardapio} pdfAtual={pdfConfere(catalogo)} />
   <Footer />
   <script is:inline type="application/ld+json" set:html={jsonLd(menuEstruturado(cardapio))} />

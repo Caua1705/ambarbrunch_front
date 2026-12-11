@@ -1,0 +1,36 @@
+/* Rodapé (2026-12-11): logo, quatro colunas curtas e a linha legal. Fundo creme com papel, linha fina no topo. */
+.rod {
+  padding: var(--ed-s-72) var(--ed-margem) calc(var(--s-30) + 72px);
+  background: var(--ed-fundo-alt) var(--paper-fibers); color: var(--ed-texto);
+  border-top: 1px solid var(--ed-linha);
+}
+.rod > * { max-width: var(--ed-largura); margin-left: auto; margin-right: auto; }
+.rod__topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-18) var(--s-40); padding-bottom: var(--s-40); border-bottom: 1px solid var(--ed-linha); }
+.rod__marca { line-height: 0; }
+.rod__marca img { width: 188px; height: auto; }
+.rod__frase { font: var(--t-ed-italico); color: var(--ed-texto-suave); }
+.rod__grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-34) var(--s-24); padding: var(--s-40) 0; }
+.rod__titulo { margin-bottom: var(--s-12); font: var(--t-ed-rotulo); letter-spacing: var(--track-ed-rotulo); text-transform: uppercase; color: var(--caramel-dk); }
+.rod__texto { font: var(--t-ed-pequeno); font-style: normal; color: var(--ed-texto-suave); }
+.rod__texto + .rod__texto { margin-top: var(--s-8); }
+.rod__forte { font-weight: 600; color: var(--ed-texto); }
+.rod__lista { display: grid; gap: var(--s-8); }
+.rod__lista a, .rod__link { font: var(--t-ed-pequeno); color: var(--ed-texto); text-decoration: none; }
+.rod__lista a:hover, .rod__link:hover { color: var(--wine); text-decoration: underline; text-underline-offset: 4px; }
+.rod__link { display: inline-block; margin-top: var(--s-10); font-weight: 600; color: var(--wine); }
+.rod__link--seta::after { content: " ↗"; }
+.rod__base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-12) var(--s-24); padding-top: var(--s-24); border-top: 1px solid var(--ed-linha); font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
+.rod__legal { display: flex; flex-wrap: wrap; gap: var(--s-8) var(--s-22); }
+.rod__legal a, .rod__legal button { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rod__legal a:hover, .rod__legal button:hover { color: var(--wine); }
+@media (min-width: 900px) {
+  .rod { padding-bottom: var(--s-34); }
+  .rod__grade { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* Clube: só a linha da política */
+.rodape-min { padding: var(--s-24) var(--ed-margem); text-align: center; font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
+.rodape-min a { color: inherit; }
+
+/* Folha do menu: rodapé com endereço e horário */
+.sheet__pe { margin-top: var(--s-24); font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
+.sheet__nav a[aria-current="page"] { color: var(--wine); }

@@ -6,7 +6,8 @@ const graves = (r: Awaited<ReturnType<AxeBuilder['analyze']>>) =>
   r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help} (${v.nodes.length}× · ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')})`);
 
 // /clube/#cadastro: a etapa 2 da página do Clube (a ficha), aberta direto pela URL (2026-10-23)
-for (const url of ['/', '/reservar/', '/privacidade/', '/clube/', '/clube/#cadastro', '/clube/ativar/', '/clube/entrar/', '/clube/cadastro/', '/clube/conta/', '/clube/historico/', '/clube/recompensas/']) {
+// 2026-12-11: + páginas da experiência nova (eventos, delivery, bio, cardápio)
+for (const url of ['/', '/reservar/', '/eventos/', '/delivery/', '/bio/', '/cardapio/', '/privacidade/', '/clube/', '/clube/#cadastro', '/clube/ativar/', '/clube/entrar/', '/clube/cadastro/', '/clube/conta/', '/clube/historico/', '/clube/recompensas/']) {
   test(`axe ${url}`, async ({ page }) => {
     await page.goto(url);
     const total = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -20,14 +21,16 @@ for (const url of ['/', '/reservar/', '/privacidade/', '/clube/', '/clube/#cadas
 
 test('axe com o menu aberto', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.menu-btn--hero').click();
+  await page.locator('.cab__menu').click();
   await expect(page.locator('dialog#menu')).toBeVisible();
   const r = await new AxeBuilder({ page }).include('dialog#menu').analyze();
   expect(graves(r)).toEqual([]);
 });
 
 test('imagens com texto alternativo e dimensões declaradas (sem salto de layout)', async ({ page }) => {
-  await page.goto('/');
+  for (const url of ['/', '/reservar/', '/eventos/', '/delivery/', '/bio/']) {
+  await page.goto(url);
   const ruins = await page.$$eval('img', (imgs) => imgs.filter((i) => !i.hasAttribute('alt') || !i.getAttribute('width') || !i.getAttribute('height')).map((i) => i.outerHTML.slice(0, 80)));
-  expect(ruins).toEqual([]);
+  expect(ruins, url).toEqual([]);
+  }
 });

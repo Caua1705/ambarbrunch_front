@@ -11,15 +11,15 @@ import type { Cardapio } from './cardapio';
 export const SITE = `https://${visita.dominio}`;
 
 export const seo = {
-  // 2026-12-09 (decisão definitiva do dono): a transição para “Roll Café” foi SUSPENSA. Presencial, reservas e eventos são
-  // “Âmbar Café”; a Roll é só a marca do delivery (Rapidex/iFood). O Perfil da Empresa no Google fica “Âmbar Café” (NAP igual).
+  // 2026-12-11: marca única “Âmbar Café” (presencial, reservas, eventos e delivery); a Roll deixou de ser operação comercial
+  // própria. O Perfil da Empresa no Google fica “Âmbar Café” (NAP igual).
   nome: 'Âmbar Café',
   // o domínio, o Instagram e as páginas mais antigas usam “Âmbar Brunch”; o logo diz “âmbar café & brunch”
   nomesAlternativos: ['Âmbar', 'Âmbar Brunch', 'Âmbar Café & Brunch'],
   /** Título e descrição da home: o que aparece no resultado do Google (com “cafeteria” e “brunch”, o que se busca). */
   titulo: 'Âmbar Café — cafeteria e brunch no Meireles, Fortaleza',
   // 2026-12-03: o que as pessoas buscam sem saber o nome — café da manhã, brunch, cinnamon rolls, jardim — em frases reais
-  descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e os cinnamon rolls da Roll, no salão ou no jardim. Terça a domingo, 07h30–18h.',
+  descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e cinnamon rolls, no salão ou no jardim. Terça a domingo, 07h30–18h.',
   endereco: {
     rua: visita.endereco,
     bairro: 'Meireles',
@@ -38,7 +38,7 @@ export const seo = {
   espacos: ['Jardim', 'Salão principal', 'Lounge', 'Sala privativa'],
   /** Página da reserva (uma ação do Google “Reservar” pode apontar para cá). */
   reservar: `${SITE}/reservar/`,
-  // sameAs = o mesmo negócio em outro lugar: só o Instagram do Âmbar (a Roll é outra marca)
+  // sameAs = o mesmo negócio em outro lugar: só o Instagram do Âmbar
   perfis: [visita.instagram.url],
 } as const;
 
@@ -108,7 +108,7 @@ export const jsonLd = (dados: unknown) => JSON.stringify(dados).replace(/</g, '\
  */
 export async function imagensSeo() {
   const salao = imagem('ambientes/salao-principal.webp');
-  const logo = imagem('brand/logo-ambar.png');
+  const logo = imagem('brand/logo-ambar-cafe.png');
   const abs = (src: string) => new URL(src, SITE).href;
   return {
     capa: salao && abs((await getImage({ src: salao, width: 1200, height: 630, fit: 'cover', position: 'center', format: 'jpg', quality: 80 })).src),

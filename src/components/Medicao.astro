@@ -104,6 +104,8 @@ const cfg = {
         fbq('init', cfg.meta);
         fbq('track', 'PageView');
         if (/^\/cardapio\/?$/.test(location.pathname)) fbq('track', 'ViewContent', { content_category: 'cardapio' });
+        // 2026-12-11: eventos têm página própria (antes, seção da home: view_section 'eventos')
+        if (/^\/eventos\/?$/.test(location.pathname)) fbq('track', 'ViewContent', { content_category: 'eventos' });
         script('https://connect.facebook.net/en_US/fbevents.js');
       },
     };
@@ -138,14 +140,17 @@ const cfg = {
       begin_reservation: function (p) { return ['trackCustom', 'BeginReservation', { ambiente: p.ambiente }]; },
       // eventID = medicaoId da API: o mesmo event_id do Schedule que o backend manda pela Conversions API (a Meta conta um só)
       reservation_confirmed: function (p) { return ['track', 'Schedule', { content_category: 'reserva', ambiente: p.ambiente, situacao: p.situacao }, p.evento_id ? { eventID: p.evento_id } : undefined]; },
-      view_section: function (p) { return p.secao === 'eventos' ? ['track', 'ViewContent', { content_category: 'eventos' }] : null; },
     };
     // Clarity: os mesmos marcos, para filtrar gravações e mapas (“quem errou na reserva”, “quem pediu orçamento”).
     var CLARITY = /^(click_|begin_reservation|select_|reservation_)/;
     var PRIORIDADE = /^(reservation_error|reservation_confirmed|reservation_pending|click_event_whatsapp|click_roll_whatsapp)$/;
     var SO_META = { view_content: 1 };
+    // 2026-12-11: todo evento leva a página onde aconteceu (body[data-pagina]: inicio, reservar, cardapio, delivery,
+    // eventos, bio, outra) — o mesmo clique na home e na bio é lido separado, sem evento novo.
+    var PAGINA = (document.body && document.body.getAttribute('data-pagina')) || 'outra';
     window.ambarMedir = function (nome, params, aoEnviar) {
       params = params || {};
+      if (params.pagina === undefined) params.pagina = PAGINA;
       var feito = false, fim = function () { if (!feito) { feito = true; try { aoEnviar && aoEnviar(); } catch (x) {} } };
       try {
         if (ativo.ga4 && !SO_META[nome]) {
@@ -186,11 +191,12 @@ const cfg = {
     }
 
     // ---- cliques: um evento por clique, com a seção de origem (data-origem do link ou a seção onde ele está) -------
-    var SECOES = { 'quem-provou': 'reacoes', gastronomia: 'para_sua_mesa', roll: 'fornada', ambientes: 'ambientes', reservar: 'reserva', eventos: 'eventos', clube: 'clube' };
+    // ids de seção → nome no relatório (2026-12-11: seções da home nova; as antigas saíram com a home de 8 blocos)
+    var SECOES = { gastronomia: 'gastronomia', experiencia: 'experiencia', visite: 'visite', ambientes: 'ambientes', reservar: 'reserva', clube: 'clube' };
     var secaoDe = function (el) {
       var o = el.closest('[data-origem]');
       if (o) return o.getAttribute('data-origem');
-      if (el.closest('.hero')) return 'abertura';
+      if (el.closest('.cab')) return 'cabecalho';
       if (el.closest('.sheet')) return 'menu';
       if (el.closest('footer')) return 'rodape';
       var sec = el.closest('section[id]');
@@ -203,24 +209,31 @@ const cfg = {
       if (!a) return;
       var h = a.getAttribute('href') || '';
       var secao = secaoDe(a);
+      // posição do botão no bloco (data-posicao: 1 = ação principal) — para comparar a mesma ação em lugares diferentes
+      var posicao = a.getAttribute('data-posicao') || undefined;
       if (a.hasAttribute('data-wa') || /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(h)) {
         var contexto = a.getAttribute('data-wa') || 'geral';
-        // marca do número: o oficial do Âmbar, o da Roll (2026-12-03, evento próprio) ou outro
-        var marca = a.getAttribute('data-marca') || (/5585958550369/.test(h) ? 'ambar' : /5585958551280/.test(h) ? 'roll' : 'outro');
-        if (marca === 'roll') ambarMedir('click_roll_whatsapp', { secao: secao, marca: 'roll' });
-        else ambarMedir(contexto === 'evento' ? 'click_event_whatsapp' : 'click_whatsapp', { secao: secao, contexto: contexto, marca: marca });
-      } else if (/(^|\/)#reservar$|^\/reservar\/?$/.test(h)) {
+        // linha do número (data/whatsapp.ts): 'ambar' (original) ou 'rapidex' (delivery, até a troca para número único).
+        // 2026-12-11: a Roll deixou de ser operação própria — click_roll_whatsapp não é mais disparado.
+        var marca = a.getAttribute('data-marca') || (/5585958550369/.test(h) ? 'ambar' : /5585958551280/.test(h) ? 'rapidex' : 'outro');
+        ambarMedir(contexto === 'evento' ? 'click_event_whatsapp' : 'click_whatsapp', { secao: secao, posicao: posicao, contexto: contexto, marca: marca });
+      } else if (/^(\/reservar\/?(#[\w-]+)?|\/?#reservar)$/.test(h)) {
         // a comanda lê a origem para o begin_reservation e o reservation_confirmed (lib/medicao/eventos.ts)
         window.__ambarOrigemReserva = secao;
-        ambarMedir('click_reserve', { secao: secao });
+        ambarMedir('click_reserve', { secao: secao, posicao: posicao, destino: h.indexOf('#ambientes') >= 0 ? 'ambientes' : h.indexOf('#') >= 0 ? 'comanda' : 'pagina_reservas' });
         if (a.hasAttribute('data-ambiente')) ambarMedir('select_environment', { secao: secao, ambiente: a.getAttribute('data-ambiente') });
       } else if (/^\/cardapio\/?(#[\w-]+)?$/.test(h)) {
-        ambarMedir('click_menu', { secao: secao, destino: h.split('#')[1] || 'cardapio' });
-      } else if (/^https:\/\/pederapidex\.com\/roll(\/|\?|$)/.test(h)) {
+        ambarMedir('click_menu', { secao: secao, posicao: posicao, destino: h.split('#')[1] || 'cardapio' });
+      } else if (/^https:\/\/pederapidex\.com(\/|\?|$)/.test(h)) {
         // 2026-12-08: pedido direto no Rapidex (GA4 e Clarity; nenhum evento novo na Meta — a compra só o Rapidex sabe)
-        ambarMedir('click_order', { secao: secao, destino: 'rapidex' });
+        ambarMedir('click_order', { secao: secao, posicao: posicao, destino: 'rapidex' });
+      } else if (/^\/delivery\/?$/.test(h)) {
+        // 2026-12-11: ida à página de delivery (intenção de pedido, ainda dentro do site) — o mesmo click_order
+        ambarMedir('click_order', { secao: secao, posicao: posicao, destino: 'pagina_delivery' });
+      } else if (/^\/eventos\/?$/.test(h)) {
+        ambarMedir('click_events', { secao: secao, posicao: posicao });
       } else if (/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/.test(h)) {
-        ambarMedir('click_directions', { secao: secao });
+        ambarMedir('click_directions', { secao: secao, posicao: posicao });
       } else if (/calendar\.google\.com/.test(h)) {
         ambarMedir('adicionar_agenda');
       } else if (/instagram\.com/.test(h)) {
@@ -251,7 +264,7 @@ const cfg = {
           ambarMedir('view_section', { secao: e.target.tagName === 'FOOTER' ? 'rodape' : (SECOES[e.target.id] || e.target.id) });
         });
       }, { rootMargin: '0px 0px -40% 0px' });
-      document.querySelectorAll('main section[id], footer#visite').forEach(function (s) { io.observe(s); });
+      document.querySelectorAll('main section[id], footer#contato').forEach(function (s) { io.observe(s); });
     };
     document.readyState === 'loading' ? addEventListener('DOMContentLoaded', observarSecoes, { once: true }) : observarSecoes();
   } catch (e) {}

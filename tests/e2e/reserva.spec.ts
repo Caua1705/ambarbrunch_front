@@ -3,8 +3,9 @@
 //  - :4322 (build de testes): modo “simulado” do contrato proposto — sempre com aviso visível de simulação.
 import { test, expect, type Page } from '@playwright/test';
 
-const SIM = 'http://127.0.0.1:4322/';
-const irParaComanda = async (page: Page, url = '/') => {
+// 2026-12-11: a comanda mora só em /reservar/ (a home nova não tem mais a seção de reserva)
+const SIM = 'http://127.0.0.1:4322/reservar/';
+const irParaComanda = async (page: Page, url = '/reservar/') => {
   await page.goto(url);
   await page.locator('#reservar').evaluate((el) => el.scrollIntoView());
   await page.locator('#reservar .data-campo').waitFor();
@@ -79,9 +80,10 @@ test.describe('modo indisponível (padrão)', () => {
     await expect(campo).toBeFocused();
   });
 
-  test('rota /reservar mostra a mesma comanda', async ({ page }) => {
+  test('rota /reservar: capa com h1 e a comanda logo abaixo, com título próprio', async ({ page }) => {
     await irParaComanda(page, '/reservar/');
-    await expect(page.locator('h1#reserva-titulo')).toBeVisible();
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('h2#reserva-titulo')).toBeVisible();
     await expect(page.locator('.ticket .btn')).toBeDisabled();
   });
 });

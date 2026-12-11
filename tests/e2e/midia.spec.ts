@@ -1,26 +1,25 @@
-// Carregamento de mídia: só a 1ª tela com prioridade, o resto preguiçoso; vídeos sob demanda e um por vez.
+// Carregamento de mídia (2026-12-11): a 1ª tela com prioridade, o resto preguiçoso; vídeos cinematográficos só depois do
+// `load`, quando chegam perto da tela e com movimento liberado — fora da tela, pausados; mudos, sem som licenciado.
 import { test, expect } from '@playwright/test';
 
-test('prioridade só na 1ª tela; demais imagens lazy; formatos modernos', async ({ page }) => {
-  await page.goto('/');
-  // exceções eager de propósito: o hero inteiro, o logo do menu (pequeno; a folha não abre com o logo em branco) e as
-  // seções com cartões/abas que o site antecipa quando chegam perto da tela ([data-antecipar], scripts/site.js)
-  const imgs = await page.$$eval('img', (els) => els.map((i) => ({ lazy: i.loading === 'lazy', alta: i.getAttribute('fetchpriority') === 'high', livre: !!i.closest('.hero, .sheet, [data-antecipar]'), src: i.currentSrc || i.src })));
-  const prioritarias = imgs.filter((i) => i.alta);
-  expect(prioritarias.length).toBeLessThanOrEqual(2);
-  for (const i of imgs.filter((x) => !x.livre)) expect(i.lazy, i.src).toBe(true);
-  for (const i of imgs.filter((x) => x.src)) expect(i.src).toMatch(/\.(avif|webp)(\?|$)/);
-});
+for (const url of ['/', '/reservar/', '/eventos/', '/delivery/']) {
+  test(`${url}: no máximo duas imagens prioritárias; demais lazy; formatos modernos`, async ({ page }) => {
+    await page.goto(url);
+    // exceções eager de propósito: a 1ª tela (logo e capa do vídeo) e o logo da folha do menu
+    const imgs = await page.$$eval('img', (els) => els.map((i) => ({ lazy: i.loading === 'lazy', alta: i.getAttribute('fetchpriority') === 'high', livre: !!i.closest('.cab, .capa, .rcapa, .sheet, [data-antecipar]'), src: i.currentSrc || i.src })));
+    expect(imgs.filter((i) => i.alta).length).toBeLessThanOrEqual(2);
+    for (const i of imgs.filter((x) => !x.livre)) expect(i.lazy, i.src).toBe(true);
+    for (const i of imgs.filter((x) => x.src && !/\.(png)(\?|$)/.test(x.src))) expect(i.src).toMatch(/\.(avif|webp)(\?|$)/);
+  });
+}
 
-test('vídeos: preload none, mudos, sem baixar nada antes de chegar perto', async ({ page }) => {
+test('movimento reduzido: nenhum vídeo baixado; capas paradas; vídeos com preload none e mudos', async ({ page }) => {
   const videos: string[] = [];
   page.on('request', (r) => { if (r.url().endsWith('.mp4')) videos.push(r.url()); });
   await page.goto('/', { waitUntil: 'load' });
-  // 'networkidle' às vezes não chega no WebKit com testes em paralelo; uma janela fixa basta para ver se algum vídeo foi pedido
-  await page.waitForTimeout(2000);
-  const n = await page.locator('video').count();
-  test.skip(n === 0, 'sem vídeos neste build (autorização pendente fora do modo de revisão)');
-  expect(videos, 'nenhum vídeo baixado na 1ª tela').toEqual([]);
+  await page.locator('#experiencia').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1500);
+  expect(videos).toEqual([]);
   for (const v of await page.locator('video').all()) {
     expect(await v.getAttribute('preload')).toBe('none');
     expect(await v.evaluate((el: HTMLVideoElement) => el.muted)).toBe(true);
@@ -29,13 +28,23 @@ test('vídeos: preload none, mudos, sem baixar nada antes de chegar perto', asyn
 
 test.describe('reprodução', () => {
   test.use({ reducedMotion: 'no-preference' });
-  test('toca no máximo um vídeo por vez', async ({ page }) => {
+  test('nada antes do load; toca o que está na tela, pausa o que saiu; botão de pausa funciona', async ({ page }) => {
+    const pedidos: { url: string; antesDoLoad: boolean }[] = [];
+    let carregou = false;
+    page.on('load', () => { carregou = true; });
+    page.on('request', (r) => { if (r.url().endsWith('.mp4')) pedidos.push({ url: r.url(), antesDoLoad: !carregou }); });
     await page.goto('/');
-    await page.locator('#roll .stories').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await expect.poll(() => page.$$eval('video', (vs) => vs.filter((v) => !(v as HTMLVideoElement).paused).length), { timeout: 8000 }).toBe(1);
-    // botão do card pausa
-    const tocando = page.locator('.story[data-state="playing"] .story__toggle');
-    await tocando.click();
-    await expect.poll(() => page.$$eval('video', (vs) => vs.filter((v) => !(v as HTMLVideoElement).paused).length)).toBe(0);
+    await expect.poll(() => page.locator('.capa--home [data-vcapa]').evaluate((b) => b.hasAttribute('data-tocando')), { timeout: 8000 }).toBe(true);
+    expect(pedidos.filter((p) => p.antesDoLoad)).toEqual([]);
+    // vídeo da experiência (longe) ainda não pedido
+    expect(pedidos.some((p) => /experiencia/.test(p.url))).toBe(false);
+    await page.locator('#visite').scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator('.capa--home video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    const pausa = page.locator('.capa--home [data-vcapa-pausa]');
+    await expect.poll(() => page.locator('.capa--home video').evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
+    await pausa.click();
+    await expect.poll(() => page.locator('.capa--home video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    await expect(pausa).toHaveAttribute('aria-label', 'Tocar vídeo');
   });
 });

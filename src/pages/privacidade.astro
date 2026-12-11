@@ -6,7 +6,7 @@
 // avisa que o texto aguarda a aprovação do responsável pela empresa — sem os itens pendentes e sem dizer que a política
 // foi aprovada (nem que passou por validação jurídica: decisão do controlador, 29/10/2026).
 import Base from '../layouts/Base.astro';
-import PageBar from '../components/PageBar.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import Footer from '../sections/Footer.astro';
 import { privacidade, medicao, secaoMedicao, comConversionsApi, isRevisar } from '../data/privacidade';
 import { REVISAO, isPendente } from '../lib/conteudo';
@@ -30,9 +30,9 @@ const secoes = capi ? comConversionsApi(base) : base;
 const versao = MEDICAO_LIGADA ? (FERRAMENTAS.capi ? medicao.capi.versao : medicao.versao) : privacidade.versao;
 const notas = (secao: { id: string }) => rascunho || ((previaMedicao || previaCapi) && (secao === secaoNova || (capi && secao.id === 'reserva-dados')));
 ---
-<Base titulo="Privacidade — Âmbar Brunch" home={false} indexar={false}>
-  <PageBar nome="Âmbar Brunch" voltar prioridade />
-  <main class="doc">
+<Base titulo="Privacidade — Âmbar Café" indexar={false}>
+  <SiteHeader pagina="outra" prioridade />
+  <main class="doc" id="conteudo">
     <article class="ticket">
       <h1>Privacidade</h1>
       {mostrar ? (

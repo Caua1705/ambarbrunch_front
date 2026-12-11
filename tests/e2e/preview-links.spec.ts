@@ -8,10 +8,14 @@ import { lerFonte } from '../../src/lib/cardapio/fonte';
 const pdfConfere = (c: ReturnType<typeof validarCatalogo>) => assinaturaCatalogo(c) === manifesto.assinatura;
 
 const ROBO = { 'User-Agent': 'WhatsApp/2.23.20.0 A' };
+// 2026-12-11: marca única Âmbar Café, logo nova e uma arte por página (scripts/gerar-previews.mjs)
 const PAGINAS = [
-  { rota: '/', titulo: 'Âmbar Café — cafeteria e brunch no Meireles, Fortaleza', descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e os cinnamon rolls da Roll, no salão ou no jardim. Terça a domingo, 07h30–18h.', imagem: '/og/home.jpg' },
-  { rota: '/reservar/', titulo: 'Reservar mesa — Âmbar Brunch', descricao: 'Reserve sua mesa no Âmbar Café & Brunch.', imagem: '/og/reservar.jpg' },
-  { rota: '/cardapio/', titulo: 'Cardápio — Âmbar Brunch', descricao: 'Confira o cardápio do Âmbar Café & Brunch.', imagem: '/og/cardapio.jpg' },
+  { rota: '/', titulo: 'Âmbar Café — cafeteria e brunch no Meireles, Fortaleza', descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e cinnamon rolls, no salão ou no jardim. Terça a domingo, 07h30–18h.', imagem: '/og/home.jpg' },
+  { rota: '/reservar/', titulo: 'Reservar mesa — Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar.jpg' },
+  { rota: '/cardapio/', titulo: 'Cardápio — Âmbar Café', descricao: 'Cafés, brunchs, croissants, sanduíches e cinnamon rolls. Confira o cardápio do Âmbar Café.', imagem: '/og/cardapio.jpg' },
+  { rota: '/eventos/', titulo: 'Eventos e confraternizações — Âmbar Café', descricao: 'Celebre à mesa: confraternizações, aniversários e encontros no Âmbar. Peça seu orçamento.', imagem: '/og/eventos.jpg' },
+  { rota: '/delivery/', titulo: 'Delivery — Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça pelo Rapidex.', imagem: '/og/delivery.jpg' },
+  { rota: '/bio/', titulo: 'Âmbar Café', descricao: 'Reservas, delivery, eventos e cardápio.', imagem: '/og/bio.jpg' },
 ];
 
 const meta = (html: string, nome: string) => {

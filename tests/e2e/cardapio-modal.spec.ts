@@ -15,7 +15,7 @@ test('cada produto do catálogo abre pelo clique na linha, com os dados oficiais
   test.setTimeout(240_000);
   const catalogo = validarCatalogo(await lerFonte());
   await page.goto('/cardapio/');
-  await page.addStyleTag({ content: '.sticky-cta{display:none!important}' });
+  await page.addStyleTag({ content: '.cta-fixo{display:none!important}' });
   for (const c of catalogo.categorias) {
     const centavos = temCentavos(c.itens);
     for (const i of c.itens) {
@@ -336,7 +336,7 @@ test('se a imagem falhar não há carregamento infinito: abre só o texto e a pr
 
 test('gestos acidentais: toque duplo não fecha, arrastar do texto para o fundo não fecha', async ({ page }) => {
   await page.goto('/cardapio/');
-  await page.addStyleTag({ content: '.sticky-cta{display:none!important}' });
+  await page.addStyleTag({ content: '.cta-fixo{display:none!important}' });
   // a linha fica fora da caixa do modal: o segundo clique cai no fundo escurecido
   const l = linha(page, 'brunches.green_morning');
   await l.scrollIntoViewIfNeeded();

@@ -2,7 +2,7 @@
 
 .reserva {
   position: relative; isolation: isolate;
-  padding: var(--rhythm-d) var(--gutter) calc(var(--rhythm-d) + var(--rhythm-tail));
+  padding: var(--ed-secao) var(--gutter) calc(var(--ed-secao) + var(--rhythm-tail));
   background: var(--wine); color: var(--butter);
   overflow: hidden;
 }
@@ -26,9 +26,11 @@
 /* marcador de revisão: com respiro sob a comanda e na mesma largura dela */
 .reserva__pending { max-width: 480px; margin: var(--s-26) auto 0; }
 
-@media (min-width: 960px) {
-  .reserva > .mega { max-width: var(--container-m); margin: 0 auto; }
-}
+/* cabeçalho editorial (2026-12-11) */
+.reserva__cabeca { max-width: 520px; margin: 0 auto; text-align: center; }
+.reserva__cabeca .rotulo { justify-content: center; color: var(--caramel-lt); }
+.reserva__cabeca .titulo { color: var(--cream); }
+.reserva__cabeca .texto { margin: var(--s-14) auto 0; color: var(--ed-texto-claro-suave); }
 
 
 /* /reserva-confirmada/: só o cartão, no mesmo vinho com grão da reserva; sem o título grande da landing, o respiro de
@@ -47,5 +49,5 @@
 [data-comanda-sozinha] main > :not(.reserva, .reserva-marca) { display: none !important; }
 [data-comanda-sozinha] .page-bar.reserva-marca { display: flex; }
 [data-comanda-sozinha] .reserva { min-height: 100svh; padding-top: var(--s-14); }
-[data-comanda-sozinha] .reserva > .mega { display: none; }
+[data-comanda-sozinha] .reserva__cabeca { display: none; }
 [data-comanda-sozinha] .reserva .ticket { margin-top: 0; }

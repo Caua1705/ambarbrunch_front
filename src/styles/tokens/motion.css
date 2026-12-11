@@ -7,8 +7,6 @@
   --ease-out: var(--ease);
   --ease-paper: cubic-bezier(.34, 1.4, .64, 1); /* assentar com leve overshoot */
   --ease-in: cubic-bezier(.4, 0, 1, 1);
-  --ease-fold: cubic-bezier(.45, 0, .25, 1);   /* dobrar/recolher (cartão do cardápio, ficha): começa e termina macio — a
-                                                saída com --ease perdia ~40% da altura no 1º quadro e parecia sumir de uma vez */
   --ease-sheet: cubic-bezier(.22, 1, .36, 1);  /* folha do menu: desacelera forte e assenta SEM passar do ponto (ancorada na base,
                                                 um overshoot abria um vão embaixo — ajuste de 2026-10-18) */
 
@@ -22,8 +20,6 @@
   --dur-cta-fade: 300ms; /* opacidade do CTA fixo ao entrar (v1) */
   --dur-m: 420ms;
   --dur-cta-in: 500ms;   /* CTA fixo subindo (v1) */
-  --dur-card-in: 320ms;  /* cartão do cardápio se desdobrando */
-  --dur-card-out: 340ms; /* cartão se dobrando de volta, com a altura encolhendo junto (sem salto do que vem abaixo) */
   --dur-l: 640ms;
   --dur-reveal: 700ms;   /* revelação do v1 */
   --dur-loop-busy: 1.6s; /* esqueleto de horários e carimbo girando durante o envio */
@@ -38,14 +34,9 @@
   --dur-roll: 1100ms;              /* anatomia do roll: a foto gira para o lugar (massa sendo enrolada) */
   --dur-draw-long: 1500ms;         /* espiral grande da anatomia se desenhando */
   --reveal-delay-notes: 550ms;     /* notas da anatomia entram depois que a foto assenta */
-  --dur-espiral-fade: 900ms;       /* capa da espiral sumindo quando o vídeo começa (o vídeo entra por baixo, sem salto) */
   --reveal-delay-stamp: 260ms;
   --sheet-items-delay: 80ms;       /* itens do menu depois da folha */
   --dur-sheet-out: 340ms;          /* saída do menu: folha desce, itens e fundo somem juntos (scripts/nav-sheet.js) */
-  --cascade: 35ms;                 /* pílulas do cardápio caindo uma a uma */
-  --card-delay-photo: 60ms;        /* foto do cartão estala logo depois do papel */
-  --card-delay-items: 80ms;        /* itens do cartão começam depois da foto… */
-  --card-stagger: 40ms;            /* …um a um */
   --shake: 6px;                    /* amplitude da tremida de campo inválido */
   --slide: 28px;                   /* painéis de ambiente entrando pela diagonal */
 
@@ -55,7 +46,6 @@
   --float-period-b: 8.6s; /* segunda fase, para as peças não boiarem juntas */
   --float-amp: 6px;
   --selo-period: 36s;    /* selo “fornada” girando */
-  --dur-convite: 1.4s;   /* “+” da 1ª etiqueta do cardápio pulsando (duas vezes, depois de uma pausa igual) */
   --dur-destaque: 900ms; /* chip do ambiente escolhido pelos cards de “Escolha seu lugar” pulsando na comanda… */
   --destaque-delay: 650ms;   /* …depois que a rolagem até a reserva assenta */
   --stagger-out: 12ms;   /* itens do menu saindo, de baixo para cima */

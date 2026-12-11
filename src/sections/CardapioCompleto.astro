@@ -7,7 +7,8 @@
 import Foto from '../components/Foto.astro';
 import IconeCardapio from '../components/IconeCardapio.astro';
 import type { Cardapio, CategoriaVista, GrupoVista } from '../data/cardapio';
-import { secoes } from '../data/secoes';
+import { cardapio as textos } from '../data/paginas';
+import { destinos } from '../data/canais';
 import { imagem } from '../lib/media';
 import { API_CARDAPIO } from '../lib/cardapio/endereco';
 
@@ -26,10 +27,16 @@ const temAdicionais = cardapio.adicionaisBebidas.length > 0;
 const MINIATURAS_IMEDIATAS = 5;
 const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapio.comer[0] && n < MINIATURAS_IMEDIATAS;
 ---
-<main class="carta" data-fonte={FONTE}>
+<main class="carta" id="conteudo" data-fonte={FONTE}>
   <header class="carta__topo">
     <h1>Cardápio</h1>
-    <p class="carta__sub">{secoes.mesa.sub}</p>
+    <p class="carta__sub">{textos.sub}</p>
+    <!-- 2026-12-11: ação principal = Reservar mesa (botão fixo); secundária = delivery, com os preços separados -->
+    <div class="carta__acoes">
+      <a class="bt bt--cheio" href={destinos.reservar} data-origem="cardapio_topo" data-posicao="1" data-cta-trigger>Reservar mesa</a>
+      <a class="lk" href={destinos.delivery} data-origem="cardapio_topo" data-posicao="2">{textos.ctaDelivery}</a>
+    </div>
+    <p class="carta__nota-dlv">{textos.notaDelivery}</p>
   </header>
 
   <nav class="carta__nav" aria-label="Categorias do cardápio" data-carta-nav>

@@ -40,7 +40,7 @@ export function initMotionPreference() {
 
 /** Revelação ao rolar, uma vez por elemento (v1). Sem IntersectionObserver ou com movimento reduzido, tudo aparece. */
 export function initReveal(scope = document) {
-  const items = scope.querySelectorAll('[data-reveal], [data-draw]');
+  const items = scope.querySelectorAll('[data-reveal], [data-draw], [data-ed-revela]');
   if (prefersReducedMotion() || !('IntersectionObserver' in window)) {
     items.forEach((el) => el.classList.add('is-in'));
     return;

@@ -1,0 +1,75 @@
+/* Âmbar Café — tokens · EDITORIAL (2026-12-11, nova experiência digital).
+   A mesma paleta, as mesmas famílias e a mesma textura de papel do Conceito B, usadas com mais respiro: títulos em
+   Fraunces (romana e itálica), texto e rótulos em Bricolage com peso moderado, fotos grandes e poucos elementos por tela.
+   Os papéis daqui servem às páginas públicas novas (home, bio, reservas, eventos, delivery) e ao cabeçalho/rodapé. */
+
+:root {
+  /* Família romana da Fraunces (a itálica é --serif). Mesma cadeia de reserva com as métricas ajustadas. */
+  --serif-roman: "Fraunces", "Fraunces Fallback", Georgia, serif;
+  --fvs-editorial: "opsz" 144;
+
+  /* Cor — papéis editoriais ------------------------------------------------------------------------------------- */
+  --ed-fundo: var(--cream);
+  --ed-fundo-alt: var(--glaze);
+  --ed-fundo-quente: var(--butter);
+  --ed-escuro: var(--cacao);
+  --ed-texto: var(--ink);
+  --ed-texto-suave: rgba(36, 21, 15, .72);          /* 6,6:1 sobre creme */
+  --ed-texto-claro: var(--cream);
+  --ed-texto-claro-suave: rgba(244, 238, 227, .78); /* 7,9:1 sobre cacau */
+  --ed-linha: rgba(36, 21, 15, .14);
+  --ed-linha-clara: rgba(244, 238, 227, .22);
+  /* véu sobre vídeo: o texto claro da capa fica ≥ 4,5:1 mesmo com quadro claro atrás */
+  --ed-veu-video: linear-gradient(180deg, rgba(36, 21, 15, 0) 38%, rgba(36, 21, 15, .62) 78%, rgba(36, 21, 15, .82));
+  --ed-sombra-foto: 0 30px 60px -34px rgba(36, 21, 15, .55);
+  --ed-sombra-botao: 0 10px 24px -12px rgba(58, 34, 24, .55);
+  --ed-cabecalho: rgba(244, 238, 227, .9);
+
+  /* Tipografia --------------------------------------------------------------------------------------------------- */
+  --t-ed-display: 400 clamp(44px, 9.4vw, 96px)/1 var(--serif-roman);    /* título da capa */
+  --t-ed-titulo: 400 clamp(34px, 6.6vw, 64px)/1.04 var(--serif-roman);   /* título de bloco */
+  --fs-ed-capa-home: clamp(52px, 5.4vw, 84px);                            /* título da capa da home no desktop */
+  --t-ed-subtitulo: 400 clamp(24px, 3.6vw, 34px)/1.12 var(--serif-roman);
+  --t-ed-cartao: 400 clamp(22px, 2.6vw, 28px)/1.12 var(--serif-roman);
+  --t-ed-italico: italic 400 clamp(20px, 2.6vw, 26px)/1.25 var(--serif);
+  --t-ed-lead: 400 clamp(17px, 1.6vw, 19px)/1.55 var(--display);
+  --t-ed-corpo: 400 16px/1.6 var(--display);
+  --t-ed-pequeno: 400 14px/1.5 var(--display);
+  --t-ed-rotulo: 600 12.5px/1.2 var(--display);                         /* sobretítulo em caixa alta */
+  --t-ed-nav: 500 15px/1 var(--display);
+  --t-ed-botao: 650 15.5px/1 var(--display);
+  --t-ed-link-bio: 600 17px/1.2 var(--display);
+  --track-ed-rotulo: .16em;
+  --track-ed-display: -.02em;
+
+  /* Espaço — respiro das seções ---------------------------------------------------------------------------------- */
+  --ed-s-56: 56px;
+  --ed-s-72: 72px;
+  --ed-s-96: 96px;
+  --ed-secao: clamp(72px, 11vw, 140px);   /* topo e base de cada bloco */
+  --ed-margem: clamp(20px, 5vw, 56px);    /* margem lateral */
+  --ed-largura: 1200px;
+  --ed-largura-texto: 620px;
+  --ed-cabecalho-h: 64px;
+
+  /* Forma -------------------------------------------------------------------------------------------------------- */
+  --ed-raio-foto: 4px;
+  --ed-raio-cartao: 18px;
+  --ed-raio-botao: 999px;
+  --ed-arco: 999px 999px 4px 4px;         /* janela em arco (capas) */
+  --ed-altura-botao: 52px;
+
+  /* Movimento ---------------------------------------------------------------------------------------------------- */
+  --ed-dur-revela: 900ms;
+  --ed-dur-hover: 260ms;
+  --ed-dur-video: 700ms;
+  --ed-ease: cubic-bezier(.22, .61, .36, 1);
+  --ed-deslize: 18px;
+}
+
+/* Cardápio · modal do produto (valores que já estavam em sections/cardapio.css, movidos para tokens em 2026-12-11) */
+:root {
+  --branco-arte: #fff;            /* fundo das artes de copo, que vêm do PDF com branco */
+  --fs-modal-fechar: 26px;        /* “×” do modal */
+  --fs-modal-titulo: 1.35rem;     /* nome do produto no modal */
+}

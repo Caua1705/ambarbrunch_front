@@ -28,7 +28,6 @@
   --shadow-offset-s: 3px 3px 0 var(--cacao);      /* chip selecionado, selos de menu */
   --shadow-offset-xs: 2px 2px 0 var(--cacao);     /* estado pressionado */
   --shadow-photo: 0 16px 26px -14px rgba(0, 0, 0, .55);
-  --shadow-photo-deep: 0 16px 26px -14px rgba(0, 0, 0, .7);
   --shadow-board: 0 18px 30px -18px rgba(36, 21, 15, .55);
   --shadow-sticker: 0 10px 18px -8px rgba(0, 0, 0, .45);
   --shadow-strip: 0 10px 20px -10px rgba(0, 0, 0, .4);
@@ -41,7 +40,6 @@
   --drop-ficha: drop-shadow(0 16px 22px rgba(36, 21, 15, .16)) drop-shadow(0 2px 3px rgba(36, 21, 15, .1));
   --drop-carteira: drop-shadow(4px 4px 0 var(--cacao)) drop-shadow(0 22px 22px rgba(36, 21, 15, .35));
   --shadow-lift: 0 22px 34px -18px rgba(0, 0, 0, .6);  /* card ativo do carrossel de criadores, levemente erguido */
-  --glow-ativo: 0 0 0 9px color-mix(in srgb, var(--wine) 14%, transparent);   /* card com som ligado no carrossel de criadores (cabe no respiro do trilho) */
   /* anéis (box-shadow sem desfoque): moldura do vídeo e campo inválido */
   --ring-media: 0 0 0 4px;                        /* + cor: var(--caramel) | var(--butter) */
   --ring-invalid: inset 0 0 0 1px var(--wine);

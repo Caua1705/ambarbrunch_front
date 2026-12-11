@@ -17,7 +17,7 @@
 .consent[hidden] { display: none; }
 .consent.is-in { translate: none; opacity: 1; }
 /* com o “Reservar mesa” fixo na tela, o aviso sobe e fica logo acima dele (62 px do botão + 10 px de respiro) */
-html:has(.sticky-cta.is-visible) .consent { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px + 10px); }
+html:has(.cta-fixo.is-visible) .consent { bottom: calc(max(var(--s-16), env(safe-area-inset-bottom)) + 54px + 10px); }
 /* campo em foco (teclado aberto): o aviso sai da frente até o foco sair */
 .consent.consent--recolhido { translate: 0 calc(100% + 120px); opacity: 0; pointer-events: none; }
 
@@ -49,6 +49,6 @@ html:has(.sticky-cta.is-visible) .consent { bottom: calc(max(12px, env(safe-area
 
 @media (min-width: 720px) {
   .consent { right: auto; left: 20px; bottom: 20px; width: 400px; }
-  html:has(.sticky-cta.is-visible) .consent { bottom: calc(20px + 62px + 10px); }
+  html:has(.cta-fixo.is-visible) .consent { bottom: calc(var(--s-24) + 54px + 10px); }
 }
 @media (prefers-reduced-motion: reduce) { .consent { transition: none; } }

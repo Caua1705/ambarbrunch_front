@@ -1,0 +1,19 @@
+---
+// Logo oficial do Âmbar Café (2026-12-11): a arte entregue pelo responsável, sem redesenho — só sem as margens e com o
+// fundo transparente (scripts/marca-logo.mjs). `completa` = ÂMBAR + CAFÉ & BRUNCH; `palavra` = só ÂMBAR (cabeçalho e
+// usos pequenos). Vinho sobre superfície clara: a logo nunca vai direto sobre vídeo ou foto escura.
+import Foto from './Foto.astro';
+
+interface Props {
+  versao?: 'completa' | 'palavra';
+  /** largura exibida (px) — define as larguras geradas (1×, 2×, 3×) */
+  largura: number;
+  class?: string;
+  prioridade?: boolean;
+  eager?: boolean;
+  alt?: string;
+}
+const { versao = 'completa', largura, class: cls, prioridade = false, eager = false, alt = 'Âmbar Café & Brunch' } = Astro.props;
+const src = versao === 'completa' ? 'brand/logo-ambar-cafe.png' : 'brand/logo-ambar-palavra.png';
+---
+<Foto src={src} alt={alt} class:list={['logo', `logo--${versao}`, cls]} sizes={`${largura}px`} widths={[largura, largura * 2, Math.min(largura * 3, 640)]} qualidade={84} prioridade={prioridade} eager={eager} />

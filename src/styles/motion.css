@@ -227,8 +227,7 @@
   .js .anatomia .anatomia__selo { scale: 1; }
   .js .anatomia .anatomia__nota { opacity: 1; translate: none; }
   /* CTA, doca e folha: só opacidade (a transição é religada de propósito, curta) */
-  .sticky-cta, .sticky-wa, .menu-btn--fixo { transform: none !important; transition: opacity var(--dur-reduced) linear !important; }
-  .menu-btn--fixo { rotate: 8deg; }
+  .cta-fixo { transition: opacity var(--dur-reduced) linear !important; }
 }
 
 /* 6 · Clube Âmbar (2026-10-20) — tudo decorativo; o conteúdo é legível desde o primeiro quadro.

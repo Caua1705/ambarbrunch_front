@@ -1,26 +1,47 @@
-// WhatsApp oficial do Âmbar no site (2026-12-02, pedido do responsável): um link por contexto, sempre o número oficial
-// (visita.whatsapp) e uma mensagem pré-preenchida que diz de onde a pessoa veio. Exceção: o contexto "roll" (2026-12-03)
-// usa o WhatsApp oficial da Roll (roll.whatsapp), com a mensagem definida pelo responsável.
-// As frases foram conferidas contra o roteamento do pré-atendimento (giardini_back, atendimento/conhecimento.py `ROTAS`):
-//  - evento: “evento” cai na rota "evento" → o robô pergunta data/horário, pessoas e tipo e passa para a equipe;
-//  - reserva: “dúvida sobre reservas” NÃO casa com a rota "reserva" (que só devolve o link do site — quem veio do site
-//    pedindo ajuda voltaria para o mesmo lugar) nem com "consulta_reserva": a dúvida segue para a conversa;
-//  - geral: conversa comum.
+// WhatsApp do Âmbar Café no site — ÚNICO lugar com números e mensagens (2026-12-11, nova experiência digital).
+// Um link por contexto, sempre com a mensagem pré-preenchida daquele contexto (nunca a genérica em tudo).
 // Nada aqui leva dado da pessoa: só o texto fixo de cada contexto.
-import { visita } from './visita';
-import { roll } from './roll';
+//
+// Números hoje (dono, 10/12/2026):
+//  - `ambar`  (85) 95855-0369: o número original do Âmbar — atendimento, reservas, eventos e cardápio presencial;
+//  - `rapidex` (85) 95855-1280: o número conectado ao Rapidex (pedidos do delivery).
+// A migração para UM número comercial “Âmbar Café” no Rapidex está em andamento. A troca definitiva só acontece depois
+// de confirmado que o Rapidex está pronto e que as confirmações e os lembretes de reserva saem pelo número escolhido.
+// Para trocar: preencher NUMERO_UNICO com 'ambar' ou 'rapidex' (ou mudar o número em NUMEROS). Nenhum componente tem
+// número próprio: todos passam por linkWhatsApp() (components/WhatsApp.astro, rodapé, bio).
+//
+// Frases conferidas contra o roteamento do pré-atendimento (giardini_back, atendimento/conhecimento.py `ROTAS`):
+// “eventos e confraternizações” cai na rota "evento" (o robô pergunta data, pessoas e tipo e passa para a equipe);
+// “dúvida sobre reservas” não casa com a rota "reserva" (que só devolveria o link do site) e segue para a conversa.
 
-export type ContextoWhatsApp = 'geral' | 'reserva' | 'evento' | 'roll';
+export const NUMEROS = {
+  ambar: { numero: '(85) 95855-0369', e164: '5585958550369' },
+  rapidex: { numero: '(85) 95855-1280', e164: '5585958551280' },
+} as const;
+export type LinhaWhatsApp = keyof typeof NUMEROS;
+
+/** null = cada contexto no número de hoje. Com o número único confirmado: 'ambar' ou 'rapidex' — vale para todos. */
+export const NUMERO_UNICO: LinhaWhatsApp | null = null;
+
+export type ContextoWhatsApp = 'geral' | 'reserva' | 'evento' | 'delivery' | 'cardapio';
 
 export const mensagensWhatsApp: Record<ContextoWhatsApp, string> = {
-  geral: 'Olá! Vim pelo site do Âmbar Café e gostaria de tirar uma dúvida.',
-  reserva: 'Olá! Vim pelo site do Âmbar Café e tenho uma dúvida sobre reservas.',
-  evento: 'Olá! Vim pelo site do Âmbar Café e gostaria de solicitar um orçamento para um evento.',
-  roll: 'Olá! Gostaria de conhecer os sabores disponíveis da Roll e fazer um pedido.',
+  geral: 'Olá! Gostaria de informações sobre o Âmbar Café.',
+  reserva: 'Olá! Gostaria de tirar uma dúvida sobre reservas de mesa.',
+  evento: 'Olá! Gostaria de informações sobre eventos e confraternizações no Âmbar Café.',
+  delivery: 'Olá! Gostaria de fazer um pedido no Âmbar Café.',
+  cardapio: 'Olá! Gostaria de informações sobre o cardápio presencial do Âmbar Café.',
 };
 
-/** de quem é o número de cada contexto: o do Âmbar ou o da Roll (a medição separa os dois, components/Medicao.astro) */
-export const marcaWhatsApp = (contexto: ContextoWhatsApp) => (contexto === 'roll' ? 'roll' : 'ambar');
+/** Número de cada contexto enquanto não há número único: o delivery fica com o do Rapidex, onde os pedidos são atendidos. */
+const LINHA: Record<ContextoWhatsApp, LinhaWhatsApp> = { geral: 'ambar', reserva: 'ambar', evento: 'ambar', cardapio: 'ambar', delivery: 'rapidex' };
 
-/** https://wa.me/5585958550369?text=… — o mesmo formato abre o app no Android e no iOS e o WhatsApp Web no computador. */
-export const linkWhatsApp = (contexto: ContextoWhatsApp) => `${marcaWhatsApp(contexto) === 'roll' ? roll.whatsapp.url : visita.whatsapp.url}?text=${encodeURIComponent(mensagensWhatsApp[contexto])}`;
+/** Linha (número) usada por um contexto — a medição a registra como `marca` (components/Medicao.astro). */
+export const linhaWhatsApp = (contexto: ContextoWhatsApp): LinhaWhatsApp => NUMERO_UNICO ?? LINHA[contexto];
+
+/** Número do atendimento geral, para exibir (rodapé, Visite). */
+export const numeroPrincipal = NUMEROS[linhaWhatsApp('geral')];
+
+/** https://wa.me/55…?text=… — o mesmo formato abre o app no Android e no iOS e o WhatsApp Web no computador. */
+export const linkWhatsApp = (contexto: ContextoWhatsApp) =>
+  `https://wa.me/${NUMEROS[linhaWhatsApp(contexto)].e164}?text=${encodeURIComponent(mensagensWhatsApp[contexto])}`;

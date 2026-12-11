@@ -3,10 +3,13 @@
 import '../styles/index.css';
 import bricolage from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2?url';
 import fraunces from '@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2?url';
+// 2026-12-11: a romana da Fraunces assina os títulos editoriais (tokens/editorial.css)
+import frauncesRomana from '@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2?url';
 import bricolageInicial from '../assets/fontes/bricolage-inicial.woff2?url';
 import frauncesInicial from '../assets/fontes/fraunces-inicial.woff2?url';
 import { E_COMERCIAL, MAIUSCULAS, faixaUnicode } from '../lib/fontes';
-import Dock from '../components/Dock.astro';
+import CtaFixo from '../components/CtaFixo.astro';
+import type { PaginaSite } from '../data/canais';
 import NavSheet from '../components/NavSheet.astro';
 import Medicao from '../components/Medicao.astro';
 import Consentimento from '../components/Consentimento.astro';
@@ -18,7 +21,7 @@ interface Props {
   titulo?: string;
   descricao?: string;
   indexar?: boolean;
-  /** Na home as âncoras são locais; nas páginas internas apontam para a home. */
+  /** (sem efeito desde 2026-12-11: o menu aponta para páginas, não para âncoras da home) */
   home?: boolean;
   /** Página só com o próprio conteúdo (confirmação da reserva): sem “pular para a reserva”, barra de progresso, botão
    *  fixo “Reservar mesa” nem menu. */
@@ -28,15 +31,17 @@ interface Props {
   /** Home (desempenho, 2026-12-03): a 1ª pintura usa só os recortes das fontes (maiúsculas da Bricolage e o “&” da
    *  Fraunces, ~32 KB); as famílias completas entram logo depois do 1º quadro, sem disputar a rede com o logo (o LCP). */
   fontesTardias?: boolean;
+  /** página do site (2026-12-11): define a ação fixa (data/canais.ts ctaFixo), o item ativo do menu e a medição */
+  pagina?: PaginaSite;
 }
 const {
   titulo = seo.titulo,
   descricao = seo.descricao,
   indexar = !REVISAO,
-  home = true,
   enxuta = false,
   social,
   fontesTardias = false,
+  pagina = 'outra',
 } = Astro.props;
 // SEO (2026-10-30): endereço canônico sempre no domínio oficial — o mesmo HTML também responde em *.vercel.app, e o
 // Google deve contar só o ambarbrunch.com. Imagem de compartilhamento: o salão principal, 1200 × 630.
@@ -49,9 +54,11 @@ const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U
 // Faces completas (Bricolage e Fraunces). Na home elas não vão no CSS: o script abaixo as acrescenta depois do 1º quadro.
 const DESC_BRICOLAGE = { style: 'normal', weight: '200 800', stretch: '75% 100%', unicodeRange: LATIN, display: 'swap' };
 const DESC_FRAUNCES = { style: 'italic', weight: '100 900', unicodeRange: LATIN, display: 'swap' };
+const DESC_FRAUNCES_ROMANA = { style: 'normal', weight: '100 900', unicodeRange: LATIN, display: 'swap' };
 const completas = `
 @font-face{font-family:"Bricolage Grotesque";font-style:normal;font-display:swap;font-weight:200 800;font-stretch:75% 100%;src:url(${bricolage}) format("woff2");unicode-range:${LATIN}}
-@font-face{font-family:"Fraunces";font-style:italic;font-display:swap;font-weight:100 900;src:url(${fraunces}) format("woff2");unicode-range:${LATIN}}`;
+@font-face{font-family:"Fraunces";font-style:italic;font-display:swap;font-weight:100 900;src:url(${fraunces}) format("woff2");unicode-range:${LATIN}}
+@font-face{font-family:"Fraunces";font-style:normal;font-display:swap;font-weight:100 900;src:url(${frauncesRomana}) format("woff2");unicode-range:${LATIN}}`;
 // Recortes da 1ª pintura (só na home): famílias próprias, logo depois das completas na pilha (tokens/primitives.css) —
 // enquanto as completas não existem, a abertura sai com o mesmo desenho; quando chegam, elas assumem tudo.
 const iniciais = `
@@ -90,14 +97,14 @@ const fontes = `${fontesTardias ? iniciais : completas}
   {imagemSocial && <meta property="og:image:alt" content={social?.alt ?? 'Salão do Âmbar, com paredes cor de âmbar e luminárias acesas'} />}
   <meta name="twitter:card" content={imagemSocial ? 'summary_large_image' : 'summary'} />
   {medir && <Medicao />}
-  <!-- ícone oficial: o logo do Âmbar Brunch sobre creme -->
+  <!-- ícone oficial (2026-12-11): a palavra ÂMBAR da logo nova sobre creme -->
   <link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48" />
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="preload" href={fontesTardias ? bricolageInicial : bricolage} as="font" type="font/woff2" crossorigin />
-  <!-- a Fraunces também é pré-carregada: o “&” do título usa essa fonte, e a troca tardia empurrava a colagem (CLS) -->
-  <link rel="preload" href={fontesTardias ? frauncesInicial : fraunces} as="font" type="font/woff2" crossorigin />
+  <!-- a romana da Fraunces é a dos títulos (2026-12-11): pré-carregada para o título da capa não trocar de fonte à vista -->
+  <link rel="preload" href={fontesTardias ? frauncesInicial : frauncesRomana} as="font" type="font/woff2" crossorigin />
   <style set:html={fontes}></style>
   {fontesTardias && <noscript><style set:html={completas}></style></noscript>}
   <!-- Entrada do hero em TODO carregamento (F5 incluso): o recarregamento volta ao topo e tira a âncora que um clique
@@ -107,18 +114,18 @@ const fontes = `${fontesTardias ? iniciais : completas}
   <!-- extras de uma página no <head> (ex.: /clube/ativar: referrer e captura do link antes de qualquer pintura) -->
   <slot name="head" />
 </head>
-<body>
-  {!enxuta && <a class="skip-link" href={home ? '#reservar' : '/reservar/'}>Pular para a reserva</a>}
+<body data-pagina={pagina}>
+  {!enxuta && <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>}
   {!enxuta && <div class="progresso" aria-hidden="true"></div>}
   <slot />
   {medir && <Consentimento />}
-  {!enxuta && <Dock href={home ? '#reservar' : '/reservar/'} />}
-  {!enxuta && <NavSheet base={home ? '' : '/'} />}
+  {!enxuta && <CtaFixo pagina={pagina} />}
+  {!enxuta && pagina !== 'bio' && <NavSheet pagina={pagina} />}
   <script>import '../scripts/site.js';</script>
   {fontesTardias && (<>
     <!-- Famílias completas depois do 1º quadro (first-contentful-paint): entram já baixadas (FontFace API), então nada
          some nem pisca; até lá, o que não é caixa alta só existe fora da 1ª tela. Sem Paint Timing: no próximo quadro. -->
-    <script is:inline define:vars={{ faces: [['Bricolage Grotesque', bricolage, DESC_BRICOLAGE], ['Fraunces', fraunces, DESC_FRAUNCES]] }}>
+    <script is:inline define:vars={{ faces: [['Bricolage Grotesque', bricolage, DESC_BRICOLAGE], ['Fraunces', fraunces, DESC_FRAUNCES], ['Fraunces', frauncesRomana, DESC_FRAUNCES_ROMANA]] }}>
     (function () {
       var feito = false;
       var carregar = function () {

@@ -2,7 +2,7 @@
 // Barra do logo das páginas fora da landing (reservar, privacidade, confirmação) e da revisão da comanda.
 // `nome` é o texto do logo e do link de volta; `voltar` mostra o "← início"; `prioridade` marca o logo como LCP da
 // página (na comanda, dentro da landing, ele só é eager para não disputar com o hero).
-import Foto from './Foto.astro';
+import Logo from './Logo.astro';
 
 interface Props {
   nome: 'Âmbar Brunch' | 'Âmbar Café';
@@ -15,6 +15,6 @@ interface Props {
 const { nome, voltar = false, prioridade = false, adiada = false, class: cls } = Astro.props;
 ---
 <header class:list={['page-bar', cls]}>
-  <a href="/" aria-label={`${nome} — voltar ao início`}><span class="label"><Foto src="brand/logo-ambar.png" alt={nome} sizes="122px" widths={[122, 244, 366]} prioridade={prioridade} eager={!prioridade && !adiada} qualidade={80} /></span></a>
+  <a href="/" aria-label={`${nome} — voltar ao início`}><span class="page-bar__logo"><Logo versao="palavra" largura={104} alt={nome} prioridade={prioridade} eager={!prioridade && !adiada} /></span></a>
   {voltar && <a class="page-back" href="/">← início</a>}
 </header>

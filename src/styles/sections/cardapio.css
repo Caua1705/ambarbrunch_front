@@ -113,17 +113,17 @@ html:has(.produto-modal[open]) { overflow: hidden; }
 .produto-modal__fechar {
   position: absolute; top: var(--s-10); right: var(--s-10); z-index: var(--z-1);
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--wine); color: var(--butter); font: var(--t-band); font-size: 26px; line-height: 1; cursor: pointer;
+  background: var(--wine); color: var(--butter); font: var(--t-band); font-size: var(--fs-modal-fechar); line-height: 1; cursor: pointer;
 }
 .produto-modal__foto { display: grid; place-items: center; background: color-mix(in srgb, var(--butter) 45%, var(--cream)); }
 .produto-modal__foto[hidden] { display: none; }
-.produto-modal__foto:has(img[src*="copo-"]) { background: #fff; }   /* os copos vêm da arte do PDF, com fundo branco */
+.produto-modal__foto:has(img[src*="copo-"]) { background: var(--branco-arte); }   /* os copos vêm da arte do PDF, com fundo branco */
 /* --natural: a imagem cresce até o tamanho do arquivo, sem esticar além disso. --proporcao vem do arquivo: a moldura não muda quando a imagem chega */
 .produto-modal__quadro { position: relative; width: min(100%, var(--natural)); max-height: 62dvh; aspect-ratio: var(--proporcao); overflow: hidden; }
 .produto-modal__foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .produto-modal__texto { display: grid; gap: var(--s-8); padding: var(--s-18) var(--s-18) var(--s-22); }
 .produto-modal__foto[hidden] + .produto-modal__texto { padding-top: var(--s-22); padding-right: 70px; }
-.produto-modal__texto h2 { font: var(--t-band); font-size: 1.35rem; color: var(--wine); line-height: 1.15; overflow-wrap: anywhere; }
+.produto-modal__texto h2 { font: var(--t-band); font-size: var(--fs-modal-titulo); color: var(--wine); line-height: 1.15; overflow-wrap: anywhere; }
 .produto-modal__descricao { font: var(--t-body-s); color: var(--text-muted); }
 .produto-modal__descricao[hidden] { display: none; }
 .produto-modal__preco { font: var(--t-band); font-variant-numeric: tabular-nums; color: var(--wine); }

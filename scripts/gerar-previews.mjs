@@ -1,4 +1,5 @@
-// Imagens de compartilhamento (WhatsApp e redes) da home, de /reservar e de /cardapio: node scripts/gerar-previews.mjs
+// Imagens de compartilhamento (WhatsApp e redes) de cada página pública: node scripts/gerar-previews.mjs
+// 2026-12-11: logo oficial nova (brand/logo-ambar-cafe.png, scripts/marca-logo.mjs) e um cartão por página.
 // Para refazer só uma arte, passe o arquivo: node scripts/gerar-previews.mjs home.jpg
 // Saída em public/og/, 1200 × 630, em JPEG leve e num endereço fixo (sem hash de build). Só rodar de novo ao mudar a arte; o
 // resultado fica versionado. O WhatsApp recorta a imagem em quadrado no centro em alguns tamanhos de cartão: logo e título
@@ -19,14 +20,17 @@ const LATERAL = (LARGURA - QUADRADO) / 2;
 const CARTOES = [
   // Home: sem título, só o logo, maior. Comida de um lado e ambiente do outro.
   { arquivo: 'home.jpg', fotos: ['gastronomia/bruschetta-brunch.webp', 'ambientes/sala-01-lounge.webp'] },
-  { arquivo: 'reservar.jpg', titulo: 'Reserve sua mesa', fotos: ['ambientes/salao-principal.webp', 'ambientes/sala-04-jardim.webp'] },
-  { arquivo: 'cardapio.jpg', titulo: 'Cardápio', fotos: ['gastronomia/croissant-prato-azul.webp', 'roll/roll-espiral.webp'] },
+  { arquivo: 'reservar.jpg', titulo: 'Reserve sua mesa', fotos: ['ambientes/salao-principal.webp', 'ambientes/jardim-mesas.webp'] },
+  { arquivo: 'cardapio.jpg', titulo: 'Cardápio', fotos: ['gastronomia/croissant-prato-azul.webp', 'gastronomia/espresso-extracao.webp'] },
+  { arquivo: 'eventos.jpg', titulo: 'Eventos', fotos: ['ambientes/salao-principal.webp', 'video/eventos-capa.webp'] },
+  { arquivo: 'delivery.jpg', titulo: 'Delivery', fotos: ['video/delivery-capa.webp', 'roll/bandeja-red-velvet.webp'] },
+  { arquivo: 'bio.jpg', fotos: ['ambientes/jardim-mesas.webp', 'gastronomia/bruschetta-brunch.webp'] },
 ];
 
 const dataUri = (buffer, tipo) => `data:${tipo};base64,${buffer.toString('base64')}`;
 const lateral = async (foto) => dataUri(await sharp(path.join(MIDIA, foto)).resize(LATERAL, ALTURA, { fit: 'cover' }).jpeg({ quality: 90 }).toBuffer(), 'image/jpeg');
 
-const logo = dataUri(fs.readFileSync(path.join(MIDIA, 'brand/logo-ambar.png')), 'image/png');
+const logo = dataUri(fs.readFileSync(path.join(MIDIA, 'brand/logo-ambar-cafe.png')), 'image/png');
 const fraunces = dataUri(fs.readFileSync(path.join(RAIZ, 'node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2')), 'font/woff2');
 
 const html = (titulo, esquerda, direita) => `<!doctype html><meta charset="utf-8"><style>

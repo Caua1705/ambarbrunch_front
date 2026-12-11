@@ -54,7 +54,6 @@
   --fs-fine: 12.5px;
   --fs-micro: 12px;       /* mínimo para texto informativo */
   --fs-nota: 15px;       /* notas em serifa itálica: dica dos ambientes, ajuda da reserva, como pedir o orçamento */
-  --fs-cta-longo: 14.5px; /* botão de texto longo no celular (“Solicitar orçamento pelo WhatsApp”) */
   --fs-consent-btn: 14px; /* botões do aviso de cookies: os três cabem numa linha em 360 px */
   --fs-cal-mes: 20px;     /* nome do mês no calendário da comanda */
   --fs-tagline-s: 22px;   /* tagline menor (polaroide da sala privativa) */
@@ -74,20 +73,16 @@
   --fs-tag-s: 14px;       /* pílulas do Clube e “Como chegar” do minimapa (--t-tag menor) */
   --fs-tag-split: clamp(14px, 1.1vw, 16px);           /* pílulas do Clube na meia coluna */
   /* rodapé compacto (2026-10-23) */
-  --fs-rodape: 15px;      /* endereço e horários */
-  --fs-rodape-contato: clamp(13px, 3.6vw, 14px);      /* fileira de contatos: cabe em 360 px */
 
   /* Fraunces itálica (voz manuscrita) ------------------------------------------------------------ */
   --t-hero-amp: italic 500 .78em/1 var(--serif);     /* o “&” do hero, relativo ao título */
   --t-scribble: italic 500 24px/1.1 var(--serif);
-  --t-call: italic 500 22px/1.05 var(--serif);       /* chamada final da Roll */
   --t-kicker: italic 500 22px/1 var(--serif);
   --t-note: italic 500 19px/1.05 var(--serif);
   --t-caption: italic 500 16px/1 var(--serif);
   --t-stamp-l: italic 600 16px/1.05 var(--serif);    /* carimbo grande (Novo capítulo) */
   --t-tag: italic 500 15px/1 var(--serif);
   --t-stamp: italic 600 15px/1 var(--serif);
-  --t-sig: italic 500 14px/1 var(--serif);
   --t-stamp-s: italic 600 12.5px/1.05 var(--serif);  /* carimbo de duas linhas (erro) */
   --t-fine-serif: italic 400 12.5px/1.25 var(--serif);
   --t-chip-small: italic 500 12px/1 var(--serif);

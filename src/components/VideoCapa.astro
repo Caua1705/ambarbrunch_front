@@ -1,0 +1,40 @@
+---
+// Vídeo cinematográfico de página (data/videos.ts): a capa (poster) é uma foto responsiva de verdade — aparece na hora,
+// serve de fallback quando o autoplay não roda e é tudo o que existe com movimento reduzido. O vídeo só baixa quando o
+// bloco chega perto da tela e o movimento está liberado (scripts/capa-video.js); toca mudo, em loop, e pausa fora da tela.
+// Botão de pausa sempre disponível (vídeo com mais de 5 s em movimento automático).
+// Sem versão disponível para este build (ex.: a de revisão no build de produção), renderiza o slot `alternativa`.
+import Foto from './Foto.astro';
+import { composicoes, type IdComposicao } from '../data/videos';
+import { REVISAO } from '../lib/conteudo';
+import { imagem, video } from '../lib/media';
+
+interface Props {
+  id: IdComposicao;
+  sizes: string;
+  /** capa é o maior elemento da 1ª tela (LCP): carrega já, com prioridade alta */
+  prioridade?: boolean;
+  eager?: boolean;
+  class?: string;
+  /** rótulo acessível do botão de pausa (padrão: “Pausar vídeo”) */
+  rotulo?: string;
+}
+const { id, sizes, prioridade = false, eager = false, class: cls, rotulo = 'Pausar vídeo' } = Astro.props;
+const c = composicoes[id];
+// revisão: a versão com material pendente de autorização substitui a de produção, se os arquivos existirem localmente
+const pasta = REVISAO && 'revisao' in c && c.revisao && video(`revisao/video/${c.nome}`) && imagem(`revisao/video/${c.nome}.webp`) ? 'revisao/video' : c.producao ? 'video' : null;
+const src = pasta && (pasta === 'video' ? video(c.nome) : video(`${pasta}/${c.nome}`));
+const capa = pasta && `${pasta}/${c.nome}.webp`;
+const larguras = c.formato === 'paisagem' ? [640, 960, 1280] : [360, 540, 720];
+---
+{src && capa ? (
+  <div class:list={['vcapa', `vcapa--${c.formato}`, cls]} data-vcapa data-revisao={pasta === 'revisao/video' ? '' : undefined}>
+    <Foto src={capa} alt={c.alt} sizes={sizes} widths={larguras} prioridade={prioridade} eager={eager} qualidade={70} class="vcapa__capa" />
+    <video class="vcapa__video" data-src={src} muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture></video>
+    <button class="vcapa__pausa" type="button" data-vcapa-pausa aria-label={rotulo} aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="vcapa__i-pausa" d="M8 5v14M16 5v14" /><path class="vcapa__i-tocar" d="M8 5.5v13l11-6.5z" /></svg>
+    </button>
+  </div>
+) : (
+  <slot name="alternativa" />
+)}

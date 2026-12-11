@@ -3,7 +3,7 @@
 import { initMotionPreference, initReveal, initHeroEntrance, initHeroDescida, motionAllowed } from './motion.js';
 import { initDock } from './sticky-cta.js';
 import { initNavSheet } from './nav-sheet.js';
-import { initStories } from './videos.js';
+import { initCapasVideo } from './capa-video.js';
 import { initVivo } from './vivo.js';
 import { linkDePedido, registrarOrigem, utmDaVisita } from '../lib/medicao/utm';
 
@@ -18,24 +18,22 @@ utmDaVisita();
 registrarOrigem();
 // pedido no Rapidex leva a origem da visita (campanha ou "veio do site"), para a compra não chegar lá sem origem
 for (const a of document.querySelectorAll('a[href^="https://pederapidex.com/"]')) {
-  a.setAttribute('href', linkDePedido(a.getAttribute('href') || '', a.getAttribute('data-origem')));
+  // ponto do site: o data-origem do link ou o do bloco onde ele está (ex.: 'bio') — só sem utm_* da visita
+  const ponto = a.getAttribute('data-origem') || a.closest('[data-origem]')?.getAttribute('data-origem');
+  a.setAttribute('href', linkDePedido(a.getAttribute('href') || '', ponto));
 }
 
 const sheet = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog.sheet'));
 initNavSheet(sheet);
+// 2026-12-11: UMA ação fixa por página (components/CtaFixo.astro): entra quando o botão principal da capa sai da tela
+// e some sobre a comanda de reserva
 initDock({
   cta: document.querySelector('[data-sticky-cta]'),
-  wa: document.querySelector('[data-sticky-wa]'),
-  // 2026-12-02: o fixo entra quando o botão da abertura sai da tela (antes, só a partir de “Direto da fornada”)
   trigger: document.querySelector('[data-cta-trigger]'),
   reserva: document.querySelector('[data-reserva]'),
-  menuFixo: document.querySelector('.menu-btn--fixo'),
-  heroMenu: document.querySelector('.menu-btn--hero'),
   sheet,
 });
-// vídeos da Roll (bastidores); o carrossel de criadores tem a própria lógica (scripts/carrossel.js)
-const bastidores = document.getElementById('roll');
-if (bastidores) initStories(bastidores);
+initCapasVideo();
 
 // Toque num ambiente (“Escolha seu lugar”): avisa a comanda (ilha Preact), mesmo que ela ainda não tenha carregado,
 // e rola suave até a reserva — sem deixar “#reservar” na URL (a âncora velha atrapalhava o F5).

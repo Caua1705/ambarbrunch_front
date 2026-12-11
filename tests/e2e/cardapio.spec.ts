@@ -79,7 +79,8 @@ test('um único botão Abrir o PDF, abaixo da última categoria, levando ao PDF 
     return;
   }
   await expect(abrir).toHaveCount(1);
-  await expect(page.locator('.carta__topo a')).toHaveCount(0);
+  // o topo tem só as ações do cardápio (Reservar mesa, Pedir delivery — 2026-12-11), nunca o PDF
+  await expect(page.locator('.carta__topo a[href$=".pdf"]')).toHaveCount(0);
   const ultima = (await page.locator('[data-carta-secao]').last().boundingBox())!;
   expect((await abrir.boundingBox())!.y).toBeGreaterThan(ultima.y + ultima.height - 1);
   for (const link of await abrir.all()) {
@@ -185,40 +186,27 @@ test('SEO: canônico e cardápio estruturado com os preços do catálogo', async
   expect(menu.hasMenuSection.flatMap((s: { hasMenuItem: unknown[] }) => s.hasMenuItem)).toHaveLength(catalogo.categorias.flatMap((c) => c.itens).length);
 });
 
-// 2026-12-02: as categorias voltam à home só como ATALHOS para o cardápio (links /cardapio/#…), nunca como produtos ou preços
-test('home: sem produtos nem preços; categorias só como atalhos para o cardápio completo', async ({ page }) => {
+// 2026-12-11: na home nova, a Gastronomia mostra quatro atalhos com foto real para o cardápio (links /cardapio/#…), nunca
+// produtos ou preços; o cardápio completo é a ação do bloco
+test('home: sem produtos nem preços; atalhos com foto levando às categorias do cardápio', async ({ page }) => {
   await page.goto('/');
   const secao = page.locator('#gastronomia');
-  await expect(secao.getByRole('button')).toHaveCount(0);
+  // nenhum botão de produto (o único botão é o de pausar o vídeo do bloco)
+  await expect(secao.locator('button:not([data-vcapa-pausa])')).toHaveCount(0);
   await expect(page.locator('main [data-item], main [data-preco]')).toHaveCount(0);
-  await expect(secao).not.toContainText(/pra comer|pra beber/i);
-  const atalhos = secao.locator('.mesa__atalhos a');
-  await expect(atalhos).toHaveText(['Brunchs', 'Croissants', 'Sanduíches', 'Bowls', 'Cheesecakes', 'Cinnamon rolls', 'Cafés']);
-  for (const href of await atalhos.evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/cardapio\/#[a-z_]+$/);
-  for (const nome of ['Sucos', 'Cafés gelados', 'Outras bebidas']) await expect(secao.getByText(nome, { exact: true })).toHaveCount(0);
-  const completo = secao.getByRole('link', { name: 'Ver cardápio completo' });
+  await expect(page.locator('main')).not.toContainText(/R\$\s?\d/);
+  const atalhos = secao.locator('.gastro__lista a');
+  await expect(atalhos.locator('.gastro__nome')).toHaveText(['Cafés', 'Croissants', 'Brunchs', 'Cinnamon rolls']);
+  expect(await atalhos.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/cardapio/#cafes', '/cardapio/#croissants', '/cardapio/#brunchs', '/cardapio/#rolls']);
+  for (const img of await atalhos.locator('img').all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
+  }
+  const completo = secao.getByRole('link', { name: /Conhecer nosso cardápio/ });
   await expect(completo).toHaveAttribute('href', '/cardapio/');
   await completo.click();
   await expect(page).toHaveURL(/\/cardapio\/$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Cardápio' })).toBeVisible();
-});
-
-test('home: croissant com a foto original, brunch e bebidas aprovados e a mesma composição', async ({ page }) => {
-  await page.goto('/');
-  const fotos = page.locator('#gastronomia .board__item img');
-  await expect(fotos).toHaveCount(3);
-  const fontes = await fotos.evaluateAll((l) => l.map((i) => (i as HTMLImageElement).src));
-  expect(fontes[0]).toContain('brunch-home');
-  expect(fontes[1]).toContain('croissant-prato-azul');
-  expect(fontes[2]).toContain('bebida-chocolate-creme');
-  await expect(page.locator('#gastronomia .tape')).toHaveCount(3);
-  await expect(page.locator('#gastronomia .note')).toHaveText(['brunch', 'croissant', /bebidas\s*geladas/]);
-  await expect(page.locator('#gastronomia .arrow')).toHaveCount(3);
-  for (const i of [0, 1, 2]) {
-    const foto = fotos.nth(i);
-    await foto.scrollIntoViewIfNeeded();
-    await expect.poll(() => foto.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
-  }
 });
 
 test('links oficiais de reserva e cardápio continuam no ar', async ({ request }) => {

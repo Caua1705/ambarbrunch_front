@@ -19,8 +19,8 @@ test('home com o Clube oculto (pré-lançamento): sem convite, sem item no menu 
   await page.goto('/');
   await expect(page.locator('#clube, .clube-convite')).toHaveCount(0);
   const ids = await page.locator('main > section').evaluateAll((s) => s.map((e) => e.id));
-  // 2026-12-02: Eventos fecha a home (antes, a reserva)
-  expect(ids.at(-1), 'Eventos fecha a home').toBe('eventos');
+  // 2026-12-11: home em quatro blocos; Visite o Âmbar fecha a home
+  expect(ids.at(-1), 'Visite fecha a home').toBe('visite');
   await expect(page.locator('a[href^="/clube"], a[href*="#clube"]')).toHaveCount(0);
   await expect(page.locator('#menu .sheet__nav a', { hasText: 'Clube' })).toHaveCount(0);
   // a página do Clube não foi apagada: segue acessível pelo endereço direto, em pré-lançamento
@@ -179,5 +179,8 @@ test('a prévia local e a simulação não existem no build publicado; a carteir
 test('reserva continua acessível a partir das páginas do Clube', async ({ page }) => {
   await page.goto('/clube/');
   await page.getByRole('link', { name: /voltar ao início/ }).click();
+  // 2026-12-11: a reserva tem página própria; da home, a ação principal leva até ela
+  await page.locator('[data-cta-trigger]').click();
+  await expect(page).toHaveURL(/\/reservar\/$/);
   await expect(page.locator('#reservar .ticket')).toBeVisible();
 });

@@ -1,0 +1,29 @@
+---
+// Cabeçalho das páginas públicas (2026-12-11): a logo (só ÂMBAR) à esquerda e o menu principal — inline no desktop, na
+// folha do menu (components/NavSheet) no celular. Sem botão de ação aqui: a ação principal de cada página é a dela
+// (capa + botão fixo contextual), nunca dois chamarizes competindo.
+import Logo from './Logo.astro';
+import { menuPrincipal, type PaginaSite } from '../data/canais';
+
+interface Props {
+  pagina: PaginaSite;
+  /** a logo do cabeçalho é o LCP da página (páginas sem foto grande na 1ª tela) */
+  prioridade?: boolean;
+}
+const { pagina, prioridade = false } = Astro.props;
+---
+<header class="cab" data-cabecalho>
+  <a class="cab__marca" href="/" aria-label="Âmbar Café — página inicial" data-origem="cabecalho">
+    <Logo versao="palavra" largura={104} alt="Âmbar Café" prioridade={prioridade} eager={!prioridade} />
+  </a>
+  <nav class="cab__nav" aria-label="Principal">
+    <ul>
+      {menuPrincipal.map((i) => (
+        <li><a href={i.href} aria-current={i.pagina === pagina ? 'page' : undefined} data-origem="cabecalho">{i.texto}</a></li>
+      ))}
+    </ul>
+  </nav>
+  <button class="cab__menu" type="button" data-menu-open="menu" aria-label="Abrir menu" aria-expanded="false">
+    <span aria-hidden="true"></span><span aria-hidden="true"></span>
+  </button>
+</header>

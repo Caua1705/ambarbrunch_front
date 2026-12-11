@@ -1,32 +1,23 @@
 ---
-// Folha do menu (<dialog> modal nativo): logo, seções, “Reservar mesa” (o único botão cheio) e fechar.
-// Rodada final: sem endereço, horário e contatos (endereço, horário, WhatsApp e Instagrams ficam no rodapé, que leva o id “visite”). Entrada e saída animadas em scripts/nav-sheet.js.
-import Foto from './Foto.astro';
+// Folha do menu no celular (<dialog> modal nativo): logo, as seis páginas do menu principal e fechar. Sem botão de ação:
+// cada página já tem a sua (2026-12-11). Entrada e saída animadas em scripts/nav-sheet.js.
+import Logo from './Logo.astro';
 import MenuButton from './MenuButton.astro';
-import { CLUBE_NA_HOME } from '../lib/clube/modo';
+import { menuPrincipal, type PaginaSite } from '../data/canais';
+import { visita } from '../data/visita';
 
-interface Props { base?: string }
-const { base = '' } = Astro.props;   // '' na home (âncoras locais), '/' nas páginas internas
-// 2026-12-02: na ordem da home nova; saiu “Café + Roll” (seção removida) e entrou “Eventos”
-const itens = [
-  { href: '/cardapio/', texto: 'Cardápio' },
-  { href: `${base}#quem-provou`, texto: 'Reações reais' },
-  { href: `${base}#roll`, texto: 'Fornada' },
-  { href: `${base}#ambientes`, texto: 'Ambientes' },
-  { href: `${base}#eventos`, texto: 'Eventos' },
-  ...(CLUBE_NA_HOME ? [{ href: `${base}#clube`, texto: 'Clube Âmbar' }] : []),   // só com a seção do Clube na home
-  { href: `${base}#visite`, texto: 'Visite' },
-];
+interface Props { pagina?: PaginaSite }
+const { pagina = 'outra' } = Astro.props;
 ---
 <dialog class="sheet" id="menu" aria-label="Menu">
   <div class="sheet__head">
-    <Foto src="brand/logo-ambar.png" alt="Âmbar Brunch" class="sheet__logo" sizes="132px" widths={[122, 244, 366]} qualidade={80} eager />
+    <Logo versao="palavra" largura={112} alt="Âmbar Café" class="sheet__logo" />
     <MenuButton variante="close" />
   </div>
-  <nav aria-label="Seções do site">
+  <nav aria-label="Páginas do site">
     <ol class="sheet__nav">
-      {itens.map((i) => <li><a href={i.href} data-origem="menu">{i.texto}</a></li>)}
+      {menuPrincipal.map((i) => <li><a href={i.href} data-origem="menu" aria-current={i.pagina === pagina ? 'page' : undefined}>{i.texto}</a></li>)}
     </ol>
   </nav>
-  <a class="btn btn--wine btn--block sheet__cta" href={base ? '/reservar/' : '#reservar'} data-origem="menu">Reservar mesa <span aria-hidden="true">→</span></a>
+  <p class="sheet__pe">{visita.endereco} · {visita.bairro}<br />{visita.horarioHero} · segunda fechado</p>
 </dialog>

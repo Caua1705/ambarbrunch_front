@@ -3,7 +3,6 @@
 // O modo vem do ambiente de build. Produção: PUBLIC_RESERVAS_MODO=api + PUBLIC_RESERVAS_API_URL — a API decide datas,
 // horários e se as reservas estão abertas (fechadas, a comanda mostra um aviso discreto). Sem API configurada,
 // “indisponível”: comanda ilustrativa, nada é coletado. Ver docs/technical/RESERVAS-LANCAMENTO.md.
-import MegaTitle from '../components/MegaTitle.astro';
 import PageBar from '../components/PageBar.astro';
 import ReservaFlow from '../islands/ReservaFlow';
 import WhatsApp from '../components/WhatsApp.astro';
@@ -16,11 +15,17 @@ const modo = modoEnv === 'simulado' ? 'simulado' : modoEnv === 'api' && apiUrl ?
 interface Props { titulo?: 'h1' | 'h2' }
 const { titulo = 'h2' } = Astro.props;
 const s = secoes.reserva;
+// 2026-12-11: título editorial (mesma copy) no lugar do mega título; a comanda, a lógica e a API não mudaram.
+const Titulo = titulo;
 ---
 <!-- barra do logo da revisão da reserva: só aparece com a comanda sozinha na tela (ReservaFlow, html[data-comanda-sozinha]) -->
 <PageBar nome="Âmbar Café" class="reserva-marca" adiada />
 <section class="reserva" id={s.id} aria-labelledby="reserva-titulo" data-reserva data-vivo tabindex="-1">
-  <MegaTitle linhas={[...s.linhas]} id="reserva-titulo" tom="light" scribble={s.sub} as={titulo} />
+  <div class="reserva__cabeca">
+    <p class="rotulo">Reserva de mesa</p>
+    <Titulo class="titulo" id="reserva-titulo">{s.linhas.join(' ')}.</Titulo>
+    <p class="texto">{s.sub}</p>
+  </div>
   <ReservaFlow client:visible={{ rootMargin: '400px' }} modo={modo} apiUrl={apiUrl} ambientes={reservaveis.opcoes} privacidadeUrl="/privacidade/" />
   <!-- 2026-12-02: ajuda para quem trava na reserva — FORA da comanda (a comanda continua sem link externo), com a mensagem
        de dúvida sobre reservas (data/whatsapp.ts). -->

@@ -8,13 +8,9 @@
   /* Containers do desktop (≥ 960 px) */
   --container-m: 980px;    /* quadro, faixas, reserva, eventos, rodapé */
   --container-l: 1100px;   /* ambientes */
-  --container-xl: 1240px;  /* Mesa cheia, cabeçalho da Roll */
 
   /* Ritmo vertical das seções: a base é sempre o topo + 8 px */
   --rhythm-a: 76px;   /* mesa */
-  --rhythm-b: 84px;   /* climas */
-  --rhythm-c: 88px;   /* roll */
-  --rhythm-d: 92px;   /* reserva */
   --rhythm-tail: 8px;
 
   /* Camadas ---------------------------------------------------------------------------------- */
@@ -34,15 +30,12 @@
   /* Unidade do protótipo ----------------------------------------------------------------------
      As colagens foram desenhadas em 390 px. Cada palco declara `--u` = 1 px do protótipo,
      calculado com unidades de contêiner. Em 390 px, --u = 1px. */
-  --stage-hero-w: 358;   /* largura da colagem do hero em 390 px */
-  --stage-hero-h: 330;
-  --stage-board-w: 358;  /* largura do quadro da Mesa em 390 px */
 }
 
 /* Home no celular e no tablet (2026-12-02, página mais curta): respiro das seções menor, mesma proporção entre elas.
    Só nas seções da home (main.home); o desktop e as páginas internas seguem com o ritmo acima. */
 @media (max-width: 959px) {
-  .home { --rhythm-a: 56px; --rhythm-b: 60px; --rhythm-c: 64px; --rhythm-d: 68px; }
+  .home { --rhythm-a: 56px; }
 }
 
 /* tablet (600–959): margem maior; o desenho continua o do mobile, com composições contidas */

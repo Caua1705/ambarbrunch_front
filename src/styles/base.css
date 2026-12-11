@@ -9,7 +9,9 @@ body {
   font: var(--t-body);
   font-variation-settings: var(--fvs-text); font-stretch: var(--stretch-body);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  /* clip, não hidden (2026-12-11): com o menu aberto o html trava (overflow: hidden) e um body hidden virava contêiner de
+     rolagem próprio — a página voltava ao topo ao abrir o menu */
+  overflow-x: clip;
 }
 img, video, svg { display: block; max-width: 100%; }
 /* <picture> usa display: contents (o CSS do v1 estiliza o <img>): os <source> nunca podem virar caixa de grid/flex */
