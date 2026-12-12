@@ -2,12 +2,11 @@
 // Layout base: <head>, fontes auto-hospedadas, skip link, doca (menu + CTA fixo), folha do menu e scripts.
 import '../styles/index.css';
 import bricolage from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2?url';
-import fraunces from '@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2?url';
-// 2026-12-11: a romana da Fraunces assina os títulos editoriais (tokens/editorial.css)
-import frauncesRomana from '@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2?url';
+// 2026-12-12: a Fraunces é servida em duas INSTÂNCIAS ESTÁTICAS (títulos e itálico), iguais em todo navegador — a família
+// variável fazia o WebKit encavalar as letras dos títulos (investigação em scripts/fontes-iniciais.mjs)
+import frauncesTitulo from '../assets/fontes/fraunces-titulo.woff2?url';
+import frauncesItalico from '../assets/fontes/fraunces-italico.woff2?url';
 import bricolageInicial from '../assets/fontes/bricolage-inicial.woff2?url';
-import frauncesInicial from '../assets/fontes/fraunces-inicial.woff2?url';
-import frauncesRomanaInicial from '../assets/fontes/fraunces-romana-inicial.woff2?url';
 import { TEXTO_INICIAL, faixaUnicode } from '../lib/fontes';
 import CtaFixo from '../components/CtaFixo.astro';
 import type { PaginaSite } from '../data/canais';
@@ -55,21 +54,19 @@ const medir = MEDICAO_LIGADA && paginaMedida(Astro.url.pathname);
 const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
 // Faces completas (Bricolage e Fraunces). Na home elas não vão no CSS: o script abaixo as acrescenta depois do 1º quadro.
 const DESC_BRICOLAGE = { style: 'normal', weight: '200 800', stretch: '75% 100%', unicodeRange: LATIN, display: 'swap' };
-const DESC_FRAUNCES = { style: 'italic', weight: '100 900', unicodeRange: LATIN, display: 'swap' };
-const DESC_FRAUNCES_ROMANA = { style: 'normal', weight: '100 900', unicodeRange: LATIN, display: 'swap' };
 const completas = `
-@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-display:swap;font-weight:200 800;font-stretch:75% 100%;src:url(${bricolage}) format("woff2");unicode-range:${LATIN}}
-@font-face{font-family:"Fraunces";font-style:italic;font-display:swap;font-weight:100 900;src:url(${fraunces}) format("woff2");unicode-range:${LATIN}}
-@font-face{font-family:"Fraunces";font-style:normal;font-display:swap;font-weight:100 900;src:url(${frauncesRomana}) format("woff2");unicode-range:${LATIN}}`;
-// Recortes da 1ª pintura: famílias próprias, logo depois das completas na pilha (tokens/primitives.css e editorial.css) —
-// enquanto as completas não existem, o texto sai com o mesmo desenho; quando chegam, elas assumem tudo. Os eixos dos
-// recortes seguem o que o site usa (scripts/fontes-iniciais.mjs): romana fixa em 400/opsz 144, itálica de 400 a 600.
+@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-display:swap;font-weight:200 800;font-stretch:75% 100%;src:url(${bricolage}) format("woff2");unicode-range:${LATIN}}`;
+// Fraunces estática: títulos (romana) e itálico, já na 1ª pintura, sem troca depois. A faixa de peso declarada cobre todo
+// uso: o arquivo tem um peso só, e assim o navegador nunca sintetiza negrito.
+const fraunces = `
+@font-face{font-family:"Fraunces";font-style:normal;font-display:swap;font-weight:100 900;src:url(${frauncesTitulo}) format("woff2");unicode-range:${LATIN}}
+@font-face{font-family:"Fraunces";font-style:italic;font-display:swap;font-weight:100 900;src:url(${frauncesItalico}) format("woff2");unicode-range:${LATIN}}`;
+// Recorte da Bricolage para a 1ª pintura: família própria, logo depois da completa na pilha (tokens/primitives.css) —
+// enquanto a completa não existe, o texto sai com o mesmo desenho; quando ela chega, assume tudo.
 const INICIAL = faixaUnicode(TEXTO_INICIAL);
 const iniciais = `
-@font-face{font-family:"Bricolage Inicial";font-style:normal;font-display:swap;font-weight:400 800;font-stretch:75% 100%;src:url(${bricolageInicial}) format("woff2");unicode-range:${INICIAL}}
-@font-face{font-family:"Fraunces Inicial";font-style:italic;font-display:swap;font-weight:400 600;src:url(${frauncesInicial}) format("woff2");unicode-range:${INICIAL}}
-@font-face{font-family:"Fraunces Inicial";font-style:normal;font-display:swap;font-weight:400;src:url(${frauncesRomanaInicial}) format("woff2");unicode-range:${INICIAL}}`;
-const fontes = `${fontesTardias ? iniciais : completas}
+@font-face{font-family:"Bricolage Inicial";font-style:normal;font-display:swap;font-weight:400 800;font-stretch:75% 100%;src:url(${bricolageInicial}) format("woff2");unicode-range:${INICIAL}}`;
+const fontes = `${fontesTardias ? iniciais : completas}${fraunces}
 @font-face{font-family:"Bricolage Fallback";src:local("Arial"),local("ArialMT"),local("Roboto"),local("Helvetica");size-adjust:90.9%;ascent-override:102.3%;descent-override:29.7%;line-gap-override:0%;unicode-range:${LATIN}}
 @font-face{font-family:"Fraunces Fallback";font-style:italic;src:local("Georgia Italic"),local("Georgia-Italic"),local("Georgia");size-adjust:85.1%;ascent-override:115.2%;descent-override:30.6%;line-gap-override:0%;unicode-range:${LATIN}}`;
 // Fontes de reserva (auditoria I-20): Arial/Roboto e Georgia com as métricas da Bricolage e da Fraunces (medidas no navegador:
@@ -108,9 +105,9 @@ const fontes = `${fontesTardias ? iniciais : completas}
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="preload" href={fontesTardias ? bricolageInicial : bricolage} as="font" type="font/woff2" crossorigin />
-  {fontesTardias && <link rel="preload" href={frauncesInicial} as="font" type="font/woff2" crossorigin />}
-  <!-- a romana da Fraunces é a dos títulos (2026-12-11): pré-carregada para o título da capa não trocar de fonte à vista -->
-  <link rel="preload" href={fontesTardias ? frauncesRomanaInicial : frauncesRomana} as="font" type="font/woff2" crossorigin />
+  <!-- Fraunces estática (títulos e itálico, 2026-12-12), pré-carregada: o título da capa nunca troca de fonte à vista -->
+  <link rel="preload" href={frauncesTitulo} as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href={frauncesItalico} as="font" type="font/woff2" crossorigin />
   <style set:html={fontes}></style>
   {fontesTardias && <noscript><style set:html={completas}></style></noscript>}
   <!-- Entrada do hero em TODO carregamento (F5 incluso): o recarregamento volta ao topo e tira a âncora que um clique
@@ -131,7 +128,7 @@ const fontes = `${fontesTardias ? iniciais : completas}
   {fontesTardias && (<>
     <!-- Famílias completas depois do 1º quadro (first-contentful-paint): entram já baixadas (FontFace API), então nada
          some nem pisca; até lá, o que não é caixa alta só existe fora da 1ª tela. Sem Paint Timing: no próximo quadro. -->
-    <script is:inline define:vars={{ faces: [['Bricolage Grotesque', bricolage, DESC_BRICOLAGE], ['Fraunces', fraunces, DESC_FRAUNCES], ['Fraunces', frauncesRomana, DESC_FRAUNCES_ROMANA]] }}>
+    <script is:inline define:vars={{ faces: [['Bricolage Grotesque', bricolage, DESC_BRICOLAGE]] }}>
     (function () {
       var feito = false;
       var carregar = function () {

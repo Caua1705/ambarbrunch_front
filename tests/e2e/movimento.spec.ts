@@ -13,12 +13,12 @@ test.describe('com movimento normal', () => {
     await expect(page.locator('[data-motion-toggle]')).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveAttribute('data-motion', 'paused');
     expect(await page.evaluate(() => localStorage.getItem('ambar:motion'))).toBeNull();
-    for (const sel of ['.capa__titulo', '.capa__logo img']) expect(Number(await page.locator(sel).evaluate((e) => getComputedStyle(e).opacity)), sel).toBe(1);
+    for (const sel of ['.hcapa__titulo', '.hcapa__logo img']) expect(Number(await page.locator(sel).evaluate((e) => getComputedStyle(e).opacity)), sel).toBe(1);
   });
 
   test('blocos se revelam ao entrar na tela e ficam inteiros', async ({ page }) => {
     await page.goto('/');
-    const card = page.locator('.gastro__lista [data-ed-revela]').first();
+    const card = page.locator('.gastro__grade [data-ed-revela]').first();
     await card.scrollIntoViewIfNeeded();
     await expect.poll(() => card.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(1);
   });

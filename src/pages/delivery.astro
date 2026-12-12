@@ -1,15 +1,17 @@
 ---
-// /delivery/ (2026-12-11): página comercial compacta do delivery do Âmbar Café — não é loja. Catálogo, preços,
-// disponibilidade, carrinho, pagamento e acompanhamento ficam no Rapidex (destinos.pedido): todo botão e todo card levam
-// direto à loja, cada um com a sua origem na medição (utm_content=delivery_<ponto>).
-// O que se vende vem de data/delivery.ts: categorias (com foto real) e destaques de campanha. Categoria nova ou destaque
-// novo é só dado — a página se arranja sozinha (a grade se ajusta a 1, 2, 3 ou mais cards).
+// /delivery/ (2026-12-11; refinada em 2026-12-12): página comercial do delivery do Âmbar Café — não é loja. Catálogo,
+// preços, carrinho e pagamento ficam no Rapidex (destinos.pedido): todo botão e todo card levam direto à loja, cada um
+// com a sua origem na medição (utm_content=delivery_<ponto>). Clique no Rapidex é intenção de pedido (click_order),
+// nunca compra.
+// Ordem: capa com vídeo → categorias com loop do produto (data/delivery.ts) → “Quem prova, entende.” (reações reais, bloco
+// vinho) → chamada final. Sem “como pedir” nem explicação do Rapidex (2026-12-12): o botão basta.
 // Nenhum horário presencial nesta página: o delivery tem horário próprio, mostrado no pedido.
 import Base from '../layouts/Base.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import VideoCapa from '../components/VideoCapa.astro';
 import Foto from '../components/Foto.astro';
 import WhatsApp from '../components/WhatsApp.astro';
+import QuemProva from '../sections/QuemProva.astro';
 import Footer from '../sections/Footer.astro';
 import { delivery as d } from '../data/paginas';
 import { categoriasVisiveis, destaquesVigentes, categoriasEmTexto } from '../data/delivery';
@@ -33,13 +35,11 @@ const seta = 'M5 12h13M12.5 6.5 18 12l-5.5 5.5';
     <section class="capa dlv-capa" data-origem="capa" aria-labelledby="dlv-titulo">
       <div class="capa__in">
         <div class="capa__texto">
-          <p class="rotulo">Delivery e retirada</p>
           <h1 class="capa__titulo" id="dlv-titulo">{d.capa.titulo}</h1>
-          <p class="capa__sub">{oQue} {d.capa.sub}</p>
+          <p class="capa__sub">{d.capa.sub}</p>
           <div class="acoes">
             <a class="bt bt--cheio" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_capa" data-cta-trigger data-posicao="1">{d.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
           </div>
-          <p class="dlv-ajuda">{d.ajuda} <WhatsApp contexto="delivery" origem="capa" variante="nu" data-posicao="2">Fale com a equipe</WhatsApp></p>
         </div>
         <div class="capa__midia">
           <VideoCapa id="deliveryCapa" sizes="(min-width: 900px) 44vw, 92vw" prioridade />
@@ -71,19 +71,26 @@ const seta = 'M5 12h13M12.5 6.5 18 12l-5.5 5.5';
 
     <section class="bloco dlv-cat" aria-labelledby="dlv-cat-titulo" data-origem="categorias">
       <div class="bloco__in">
-        <div class="dlv-cat__cabeca">
-          <p class="rotulo">{d.categorias.rotulo}</p>
-          <h2 class="titulo" id="dlv-cat-titulo">{d.categorias.titulo}</h2>
-          <p class="texto">{d.categorias.texto}</p>
-        </div>
+        <h2 class="titulo dlv-cat__titulo" id="dlv-cat-titulo" data-ed-revela>{d.categorias.titulo}</h2>
         <ul class="dlv-cat__lista">
           {categorias.map((c, i) => (
-            <li id={`delivery-${c.id}`} data-ed-revela style={`--i:${i}`}>
-              <a href={destinos.pedido} target="_blank" rel="noopener" data-origem={`delivery_${c.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
-                <span class="dlv-cat__foto foto-ed"><Foto src={c.foto.src} alt={c.foto.alt} sizes="(min-width: 900px) 34vw, 92vw" widths={[360, 540, 720]} /></span>
-                <span class="dlv-cat__nome">{c.nome}</span>
-                <span class="dlv-cat__texto">{c.texto}</span>
-                <span class="dlv-acao">{d.categorias.acao}</span>
+            <li class="dlv-cat__item" id={`delivery-${c.id}`} data-ed-revela style={`--i:${i}`}>
+              <!-- o link cobre o card inteiro (::after); o botão de pausa do vídeo fica por cima, fora do link -->
+              <div class="dlv-cat__midia">
+                {c.video ? (
+                  <VideoCapa id={c.video} sizes="(min-width: 900px) 40vw, 92vw" rotulo={`Pausar vídeo: ${c.nome.toLowerCase()}`}>
+                    <Foto slot="alternativa" src={c.foto.src} alt={c.foto.alt} sizes="(min-width: 900px) 40vw, 92vw" widths={[360, 540, 720]} />
+                  </VideoCapa>
+                ) : (
+                  <Foto src={c.foto.src} alt={c.foto.alt} sizes="(min-width: 900px) 40vw, 92vw" widths={[360, 540, 720]} />
+                )}
+              </div>
+              <a class="dlv-cat__rodape" href={destinos.pedido} target="_blank" rel="noopener" data-origem={`delivery_${c.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
+                <span>
+                  <span class="dlv-cat__nome">{c.nome}</span>
+                  <span class="dlv-cat__texto">{c.texto}</span>
+                </span>
+                <span class="dlv-acao" aria-hidden="true">{d.categorias.acao}</span>
               </a>
             </li>
           ))}
@@ -91,17 +98,20 @@ const seta = 'M5 12h13M12.5 6.5 18 12l-5.5 5.5';
       </div>
     </section>
 
-    <section class="bloco quente papel" aria-labelledby="dlv-como" data-origem="como_pedir">
-      <div class="bloco__in">
-        <p class="rotulo">{d.passos.rotulo}</p>
-        <h2 class="titulo" id="dlv-como">{d.passos.titulo}</h2>
-        <ol class="passos">
-          {d.passos.itens.map((p) => <li data-ed-revela><span><strong class="passos__titulo">{p.titulo}</strong><span class="passos__texto">{p.texto}</span></span></li>)}
-        </ol>
+    <QuemProva id={d.provas.id} titulo={d.provas.titulo} sub={d.provas.sub}>
+      <div class="provou__final">
+        <a class="bt bt--claro" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_provas" data-posicao="1">{d.final.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
+      </div>
+    </QuemProva>
+
+    <section class="bloco dlv-final" data-cta-oculta aria-labelledby="dlv-final-titulo" data-origem="final">
+      <div class="bloco__in dlv-final__in">
+        <h2 class="titulo" id="dlv-final-titulo">{d.final.titulo}</h2>
         <div class="acoes">
-          <a class="bt bt--cheio" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_como" data-posicao="1">{d.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
-          <a class="lk" href={destinos.cardapio} data-posicao="2">Ver o cardápio do salão</a>
+          <a class="bt bt--cheio" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_final" data-posicao="1">{d.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
+          <a class="lk" href={destinos.cardapio} data-posicao="2">Ver o cardápio</a>
         </div>
+        <p class="dlv-ajuda">{d.ajuda} <WhatsApp contexto="delivery" origem="final" variante="nu" data-posicao="3">Fale com a equipe</WhatsApp></p>
       </div>
     </section>
   </main>

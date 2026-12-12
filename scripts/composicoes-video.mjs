@@ -34,6 +34,19 @@ const F = {
   espacos: [PASTA_IG('07_EVENTOS_E_CONFRATERNIZACOES'), '2026-11-28_DgSROPcxVUD.mp4'],
   ambientes: [PASTA_IG('08_CLIENTES_E_INFLUENCIADORAS'), '2026-11-30_DgYTrpRiTU5.mp4'],
   magall: [PASTA_IG('08_CLIENTES_E_INFLUENCIADORAS'), '2026-12-03_DggP2Duu-S0.mp4'],
+  // 2026-12-12: o mesmo reel de 30/11 no arquivo original (1080 × 1920, HEVC), melhor que a versão pública de 720 p
+  ambientesHQ: [path.join(ACERVO, '08_CLIENTES_E_INFLUENCIADORAS', 'reel_ambar_DgYTrpRiTU5', 'bruto'), 'IMG_9393.MOV'],
+};
+// Fotos reais recentes (27/11/2026 e 01/11/2026), já tratadas por scripts/curadoria-imagens.mjs: entram como takes com
+// aproximação lenta (o piano, o jardim de dia e o salão só existem em foto no acervo).
+const FOTOS = {
+  jardimDia: 'src/assets/media/ambientes/jardim-dia.webp',
+  loungeDia: 'src/assets/media/ambientes/lounge-dia.webp',
+  salaoMesaLonga: 'src/assets/media/ambientes/salao-mesa-longa.webp',
+  salaPiano: 'src/assets/media/ambientes/sala-piano.webp',
+  piano: 'src/assets/media/ambientes/piano.webp',
+  fachada: 'src/assets/media/ambientes/fachada.webp',
+  salaoJanela: 'src/assets/media/ambientes/salao-janela.webp',
 };
 
 // Formatos de saída. Retrato 4:5: painéis da capa (celular e desktop). Paisagem 16:9: capa larga (só de fontes horizontais).
@@ -68,7 +81,29 @@ const T = {
   escada: { f: 'espacos', ss: 8.1, t: 1.9, fx: 0.5 },
   xadrez: { f: 'espacos', ss: 18.1, t: 1.85, fx: 0.5 },
   espressoServico: { f: 'espacos', ss: 20.1, t: 1.9, fx: 0.4, gamma: 1.08 },
+  // 2026-12-12 · refinamento: planos novos (prancha de contato de 1 quadro/s de cada reel)
+  sanduicheFatia: { f: 'sanduiche', ss: 14.35, t: 1.45, fy: 0.5 },          // a faca atravessa o pão (preparo)
+  sanduichePrato: { f: 'sanduiche', ss: 16.75, t: 1.3, fy: 0.5 },           // o sanduíche servido, inteiro e reconhecível
+  sanduicheMetades: { f: 'sanduiche', ss: 18.0, t: 1.2, fy: 0.45 },        // as metades levantadas: recheio à vista
+  croissantPrato: { f: 'croissant', ss: 6.0, t: 1.8, fy: 0.5 },
+  brieCorte: { f: 'brie', ss: 5.0, t: 1.7, fy: 0.5 },
+  rollsPuxando: { f: 'rolls', ss: 8.2, t: 1.7, fy: 0.5 },                  // a massa abrindo nas mãos (sem o texto gravado)
+  redVelvetClose: { f: 'delivery', ss: 0.0, t: 1.35, fy: 0.4 },
+  salaoPessoas: { f: 'espacos', ss: 4.0, t: 1.8, fx: 0.48 },               // salão de luz baixa, gente ao fundo (sem rosto)
+  // fotos com aproximação lenta (zoom de 1 a 1,07; foco 0–1)
+  fJardim: { foto: 'jardimDia', t: 2.1, fx: 0.5, fy: 0.55 },
+  fPiano: { foto: 'piano', t: 2.0, fx: 0.72, fy: 0.55 },
+  fSalaPiano: { foto: 'salaPiano', t: 2.0, fx: 0.5, fy: 0.55 },
+  fSalao: { foto: 'salaoMesaLonga', t: 2.0, fx: 0.5, fy: 0.55 },
+  fLounge: { foto: 'loungeDia', t: 2.0, fx: 0.5, fy: 0.55 },
+  fSalaoJanela: { foto: 'salaoJanela', t: 2.0, fx: 0.5, fy: 0.5 },
+  fFachada: { foto: 'fachada', t: 2.0, fx: 0.5, fy: 0.45 },
   // só revisão (criadores / pessoas sem autorização de imagem registrada)
+  mulherCafe: { f: 'ambientesHQ', ss: 22.9, t: 2.0, fy: 0.45 },            // a criadora tomando café no salão (30/11)
+  hqJardim: { f: 'ambientesHQ', ss: 27.6, t: 2.4, fy: 0.55 },
+  hqSalao: { f: 'ambientesHQ', ss: 11.8, t: 1.9, fy: 0.5 },
+  hqLounge: { f: 'ambientesHQ', ss: 14.2, t: 1.8, fy: 0.5 },
+  hqEntrada: { f: 'ambientesHQ', ss: 4.3, t: 1.6, fy: 0.5 },
   ambSalao: { f: 'ambientes', ss: 11.6, t: 1.85, fy: 0.5 },
   ambJardim: { f: 'ambientes', ss: 27.6, t: 2.6, fy: 0.55 },
   ambMesas: { f: 'ambientes', ss: 15.6, t: 1.85, fy: 0.55 },
@@ -80,24 +115,29 @@ const T = {
 };
 
 const COMPOSICOES = [
-  // Home · capa: café sendo feito → bebida → croissant → sanduíche → cinnamon rolls → o lugar. ~12 s.
-  { nome: 'home-capa', formato: 'retrato', autorizada: true, takes: ['croissant', 'espressoExtracao', 'sanduichePesto', 'rollsBandeja', 'lounge'] },
-  // Home · gastronomia: do prato ao grão. Sem o copo gelado (embalagem “Âmbar × Roll” em destaque).
-  { nome: 'gastronomia', formato: 'retrato', autorizada: true, takes: ['brie', 'croissantMesa', 'espressoMoagem', 'sanduicheMontagem'] },
-  // Reservas · capa: os ambientes (vídeo de 28/11, horizontal) em 16:9 e o mesmo corte em 4:5 para o celular.
-  { nome: 'reservar-capa', formato: 'paisagem', autorizada: true, takes: ['lounge', 'salaoQuente', 'escada', 'xadrez'] },
-  { nome: 'reservar-capa-retrato', formato: 'retrato', autorizada: true, takes: ['lounge', 'salaoQuente', 'escada', 'xadrez'] },
-  // Eventos · capa: o lugar e o serviço (28/11). A versão de revisão soma a apresentação dos ambientes de 30/11 (criador).
-  { nome: 'eventos-capa', formato: 'retrato', autorizada: true, takes: ['xadrez', 'salaoQuente', 'espressoServico', 'lounge'] },
-  { nome: 'eventos-capa', formato: 'retrato', autorizada: false, takes: ['ambSalao', 'xadrez', 'ambJardim', 'espressoServico', 'ambMesas'] },
-  // Delivery · capa (2026-12-11): sanduíches e cinnamon rolls, o que o Rapidex vende hoje; sem embalagem com marca nem
-  // rosto. Abre no sanduíche cortado na tábua (é a capa/pôster).
-  { nome: 'delivery-capa', formato: 'retrato', autorizada: true, takes: ['sanduicheCorte', 'redVelvet', 'sanduicheErvas', 'rollsBandeja', 'raguClose', 'brie'] },
-  // Home · experiência (só revisão): @_magall e o fim de tarde — pessoas vivendo o café. Produção usa fotos.
-  { nome: 'experiencia', formato: 'retrato', autorizada: false, takes: ['magallLounge', 'fimDeTardeLeitura', 'magallSalao', 'fimDeTardeCroissant', 'magallMesa'] },
+  // 2026-12-12 · refinamento. Narrativa da capa da home: o preparo → o produto → a experiência → o espaço.
+  { nome: 'home-capa', formato: 'retrato', autorizada: true, takes: ['espressoExtracao', 'sanduicheFatia', 'croissantPrato', 'redVelvetClose', 'salaoPessoas', 'fJardim'] },
+  { nome: 'home-capa', formato: 'retrato', autorizada: false, takes: ['espressoExtracao', 'sanduicheFatia', 'croissantPrato', 'redVelvetClose', 'mulherCafe', 'hqJardim'] },
+  // Home · ambientes e experiência: o lugar de dia, o piano e as pessoas (produção: fotos + salão; revisão: + criadora)
+  { nome: 'experiencia', formato: 'retrato', autorizada: true, takes: ['fJardim', 'fLounge', 'fPiano', 'salaoPessoas', 'fSalao'] },
+  { nome: 'experiencia', formato: 'retrato', autorizada: false, takes: ['mulherCafe', 'hqEntrada', 'hqLounge', 'fPiano', 'hqJardim', 'magallLounge'] },
+  // Reservas · capa: os ambientes como são hoje — jardim, lounge, salão, o piano, o salão à noite
+  { nome: 'reservar-capa', formato: 'paisagem', autorizada: true, takes: ['fSalao', 'fJardim', 'fLounge', 'fPiano', 'lounge'] },
+  { nome: 'reservar-capa-retrato', formato: 'retrato', autorizada: true, takes: ['fSalao', 'fJardim', 'fLounge', 'fPiano', 'salaoPessoas'] },
+  { nome: 'reservar-capa-retrato', formato: 'retrato', autorizada: false, takes: ['hqJardim', 'hqLounge', 'hqSalao', 'fPiano', 'mulherCafe'] },
+  // Eventos · capa: mesas para reunir gente — a mesa longa do salão, a sala do piano, o jardim e o serviço
+  { nome: 'eventos-capa', formato: 'retrato', autorizada: true, takes: ['fSalao', 'fSalaPiano', 'espressoServico', 'fJardim', 'salaoPessoas'] },
+  { nome: 'eventos-capa', formato: 'retrato', autorizada: false, takes: ['fSalao', 'hqSalao', 'fSalaPiano', 'hqJardim', 'mulherCafe'] },
+  // Delivery · capa: pão, recheio e cobertura — sanduíche cortado, servido, metades, brie, rolls puxando e red velvet
+  { nome: 'delivery-capa', formato: 'retrato', autorizada: true, takes: ['sanduicheFatia', 'redVelvetClose', 'sanduicheMetades', 'rollsPuxando', 'brieCorte'] },
+  // Delivery · categorias (loops curtos, um por categoria)
+  { nome: 'dlv-sanduiches', formato: 'retrato', autorizada: true, takes: ['sanduichePrato', 'sanduicheMetades', 'brieCorte'] },
+  { nome: 'dlv-rolls', formato: 'retrato', autorizada: true, takes: ['redVelvetClose', 'rollsPuxando', 'rollsBandeja'] },
+  // Home · gastronomia: só produto
+  { nome: 'gastronomia', formato: 'retrato', autorizada: true, takes: ['sanduichePrato', 'brieCorte', 'rollsPuxando', 'croissantMesa', 'raguClose'] },
 ];
 
-const FUSAO = 0.4;
+const FUSAO = 0.35;
 const ffmpeg = (args) => {
   const r = spawnSync('ffmpeg', ['-hide_banner', '-v', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
   if (r.status !== 0) throw new Error(`ffmpeg falhou: ${args.join(' ').slice(0, 300)}`);
@@ -120,6 +160,15 @@ function filtroTake(take, fonte, fmt) {
   return `crop=${cw}:${ch}:${x}:${y},scale=${fmt.w}:${fmt.h}:flags=lanczos,setsar=1,fps=30,format=yuv420p,${COR}${exp}`;
 }
 
+/** take de FOTO: recorte na proporção de saída (pelo foco), 3× maior para a aproximação não tremer, zoom 1 → 1,07 */
+function filtroFoto(take, fmt) {
+  const n = Math.round(take.t * 30);
+  const W = fmt.w * 3, H = fmt.h * 3;
+  return `scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H}:(iw-${W})*${take.fx ?? 0.5}:(ih-${H})*${take.fy ?? 0.5},` +
+    `zoompan=z='1+0.07*on/${n}':x='(iw-iw/zoom)*${take.fx ?? 0.5}':y='(ih-ih/zoom)*${take.fy ?? 0.5}':d=1:s=${fmt.w}x${fmt.h}:fps=30,` +
+    `setsar=1,format=yuv420p,${COR}`;
+}
+
 const so = process.argv.slice(2);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ambar-video-'));
 for (const c of COMPOSICOES) {
@@ -129,6 +178,13 @@ for (const c of COMPOSICOES) {
   const entradas = [];
   const filtros = [];
   takes.forEach((tk, i) => {
+    if (tk.foto) {
+      const foto = path.join(ROOT, FOTOS[tk.foto]);
+      if (!fs.existsSync(foto)) throw new Error(`foto não encontrada: ${foto} (rode scripts/curadoria-imagens.mjs)`);
+      entradas.push('-loop', '1', '-framerate', '30', '-t', String(tk.t), '-i', foto);
+      filtros.push(`[${i}:v]${filtroFoto(tk, fmt)},trim=duration=${tk.t},settb=AVTB,setpts=PTS-STARTPTS[v${i}]`);
+      return;
+    }
     const fonte = path.join(...F[tk.f]);
     if (!fs.existsSync(fonte)) throw new Error(`fonte não encontrada: ${fonte}`);
     entradas.push('-ss', String(tk.ss), '-t', String(tk.t), '-i', fonte);

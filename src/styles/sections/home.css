@@ -1,76 +1,108 @@
-/* Home (2026-12-11): capa · gastronomia · experiência · visite. Componentes em components/editorial.css. */
+/* Home (2026-12-11; refinada em 2026-12-12): capa cinematográfica · gastronomia · ambientes (vinho) · reações.
+   Componentes em components/editorial.css. */
 
 /* Capa ------------------------------------------------------------------------------------------------------------ */
-.capa--home { background: var(--ed-fundo) var(--paper-fibers); }
-.capa__logo { margin-bottom: var(--s-26); line-height: 0; }
-.capa__logo img { width: min(300px, 68vw); height: auto; }
-.capa--home .capa__midia { max-width: 560px; width: 100%; margin: 0 auto; }
-@media (max-width: 899px) {
-  .capa--home { padding-top: var(--s-10); }
-  .capa--home .capa__in { text-align: center; justify-items: center; gap: var(--s-26); }
-  .capa--home .capa__texto { display: grid; justify-items: center; }
-  .capa--home .capa__logo { order: -2; margin-bottom: var(--s-18); }
-  .capa--home .capa__midia { order: -1; width: min(100%, 440px); }
-  .capa--home .capa__midia .vcapa { aspect-ratio: 4 / 4.4; }
-  .capa--home .acoes { justify-content: center; }
-  /* a logo grande vem antes do vídeo: no celular ela é a 1ª coisa da página */
-  .capa--home .capa__in { display: flex; flex-direction: column; }
-  .capa--home .capa__texto { display: contents; }
+.hcapa { background: var(--ed-fundo); }
+.hcapa__in { display: flex; flex-direction: column; }
+.hcapa__logo { display: grid; place-items: center; padding: var(--s-6) var(--ed-margem) var(--s-14); line-height: 0; }
+.hcapa__logo img { width: min(240px, 62vw); height: auto; }
+.hcapa__palco { position: relative; }
+/* o vídeo ocupa a largura toda e cabe na 1ª tela com a logo: o botão “Reservar mesa” nunca fica abaixo da dobra */
+.hcapa__video.vcapa { aspect-ratio: auto; height: min(125vw, calc(100svh - var(--ed-cabecalho-h) - 128px)); min-height: 380px; }
+.hcapa__video::before {
+  content: ""; position: absolute; inset: 0; z-index: var(--z-1); pointer-events: none; background: var(--ed-veu-capa);
+}
+.hcapa__sobre {
+  position: absolute; z-index: var(--z-2); left: 0; right: 0; bottom: 0;
+  padding: 0 var(--ed-margem) var(--s-22); color: var(--cream);
+}
+.hcapa__titulo {
+  max-width: 13ch; font: var(--t-ed-display); font-size: clamp(36px, 10.4vw, 60px); letter-spacing: var(--track-ed-display);
+  color: var(--cream); text-wrap: balance; text-shadow: 0 1px 24px rgba(36, 21, 15, .35);
+}
+.hcapa__sobre .acoes { margin-top: var(--s-18); gap: var(--s-6) var(--s-22); }
+.hcapa__sobre .lk { color: var(--cream); }
+.hcapa__sobre .bt--cheio { box-shadow: none; }
+.hcapa__nota { padding: var(--s-14) var(--ed-margem) var(--s-18); text-align: center; font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
+.hcapa__nota strong { font-weight: 600; color: var(--ed-texto); }
+@media (min-width: 600px) and (max-width: 899px) {
+  .hcapa__video.vcapa { height: min(90vw, calc(100svh - var(--ed-cabecalho-h) - 140px)); }
 }
 @media (min-width: 900px) {
-  .capa--home .capa__titulo { font-size: var(--fs-ed-capa-home); }
+  .hcapa__in {
+    display: grid; max-width: var(--ed-largura); margin: 0 auto; padding: var(--ed-s-56) var(--ed-margem) var(--ed-secao);
+    grid-template-columns: minmax(0, 1fr) minmax(0, .92fr); grid-template-rows: auto auto 1fr;
+    grid-template-areas: "logo video" "sobre video" "nota video"; column-gap: clamp(40px, 6vw, 96px); align-items: start;
+  }
+  .hcapa__palco { display: contents; }
+  .hcapa__logo { grid-area: logo; place-items: start; padding: var(--s-26) 0 var(--s-34); }
+  .hcapa__logo img { width: 280px; }
+  .hcapa__video { grid-area: video; }
+  .hcapa__video.vcapa { height: auto; min-height: 0; aspect-ratio: 4 / 5; max-height: calc(100svh - var(--ed-cabecalho-h) - 80px); border-radius: var(--ed-raio-midia); box-shadow: var(--ed-sombra-foto); }
+  .hcapa__video::before { display: none; }
+  .hcapa__sobre { grid-area: sobre; position: static; padding: 0; color: var(--ed-texto); }
+  .hcapa__titulo { font-size: var(--fs-ed-capa-home); color: var(--ed-texto); text-shadow: none; }
+  .hcapa__sobre .acoes { margin-top: var(--s-30); }
+  .hcapa__sobre .lk { color: var(--wine); }
+  .hcapa__sobre .bt--cheio { box-shadow: var(--ed-sombra-botao); }
+  .hcapa__nota { grid-area: nota; padding: var(--s-30) 0 0; text-align: left; }
 }
 
 /* Gastronomia ------------------------------------------------------------------------------------------------------ */
-.gastro__in { display: grid; gap: var(--s-40); }
-.gastro__video .vcapa { border-radius: var(--ed-raio-foto); box-shadow: var(--ed-sombra-foto); }
-.gastro__lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-14); }
-.gastro__lista a { display: block; text-decoration: none; color: inherit; }
-.gastro__foto { display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--ed-raio-foto); }
-.gastro__foto img { transition: scale var(--ed-dur-revela) var(--ed-ease); }
-.gastro__lista a:hover .gastro__foto img { scale: 1.04; }
-.gastro__nome { display: flex; justify-content: space-between; gap: var(--s-8); margin-top: var(--s-12); font: var(--t-ed-cartao); font-variation-settings: var(--fvs-editorial); }
-.gastro__nome::after { content: "→"; font: var(--t-ed-corpo); color: var(--wine); transition: translate var(--ed-dur-hover) var(--ed-ease); }
-.gastro__lista a:hover .gastro__nome::after { translate: 4px 0; }
-.gastro__lista [data-ed-revela] { transition-delay: calc(var(--i, 0) * var(--stagger)); }
+.gastro__grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-10); }
+.gastro__video { grid-column: 1 / -1; }
+.gastro__video .vcapa { aspect-ratio: 4 / 4.2; border-radius: var(--ed-raio-midia); }
+.gastro__item a { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--ed-raio-foto); color: var(--cream); text-decoration: none; isolation: isolate; }
+.gastro__item img { width: 100%; height: 100%; object-fit: cover; transition: scale var(--ed-dur-revela) var(--ed-ease); }
+.gastro__item a::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 52%, rgba(36, 21, 15, .72)); pointer-events: none; }
+.gastro__item a:hover img { scale: 1.04; }
+.gastro__nome {
+  position: absolute; z-index: var(--z-1); left: var(--s-14); right: var(--s-14); bottom: var(--s-12);
+  display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-8);
+  font: var(--t-ed-cartao); color: var(--cream);
+}
+.gastro__nome::after { content: "→"; font: var(--t-ed-corpo); transition: translate var(--ed-dur-hover) var(--ed-ease); }
+.gastro__item a:hover .gastro__nome::after { translate: 4px 0; }
+.gastro__grade [data-ed-revela] { transition-delay: calc(var(--i, 0) * var(--stagger)); }
 @media (min-width: 900px) {
-  .gastro__in { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); grid-template-areas: "cabeca video" "lista lista"; column-gap: clamp(40px, 6vw, 96px); row-gap: var(--ed-s-72); align-items: center; }
-  .gastro__cabeca { grid-area: cabeca; }
-  .gastro__video { grid-area: video; }
-  .gastro__lista { grid-area: lista; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-24); }
+  .gastro__grade { grid-template-columns: 1.25fr 1fr 1fr; grid-template-rows: repeat(2, auto); gap: var(--s-18); }
+  .gastro__video { grid-column: 1; grid-row: 1 / 3; }
+  .gastro__video .vcapa { aspect-ratio: auto; height: 100%; }
 }
 
-/* Experiência ------------------------------------------------------------------------------------------------------ */
-.exp__in { display: grid; gap: var(--ed-s-56); align-items: center; }
-.exp__fotos { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto auto; }
-.exp__f { overflow: hidden; border-radius: var(--ed-raio-foto); box-shadow: var(--ed-sombra-foto); }
-.exp__f--a { grid-column: 1 / 9; grid-row: 1 / 3; aspect-ratio: 4 / 5; }
-.exp__f--a .vcapa { width: 100%; height: 100%; aspect-ratio: auto; }
-.exp__f--b { grid-column: 8 / 13; grid-row: 1; aspect-ratio: 3 / 4; margin-top: var(--ed-s-56); z-index: var(--z-1); }
-.exp__f--c { grid-column: 7 / 12; grid-row: 2; aspect-ratio: 4 / 5; margin-top: var(--s-18); z-index: var(--z-2); align-self: start; }
-.exp__f img { height: 100%; }
+/* Ambientes e experiência (bloco vinho) --------------------------------------------------------------------------- */
+.exp__in { display: grid; gap: var(--s-40); align-items: center; }
+.exp__midia { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto auto; }
+.exp__video { grid-column: 1 / 9; grid-row: 1 / 3; }
+.exp__video .vcapa { border-radius: var(--ed-raio-midia); }
+.exp__f { overflow: hidden; border-radius: var(--ed-raio-foto); box-shadow: 0 18px 40px -18px rgba(20, 8, 6, .6); }
+.exp__f img { width: 100%; height: 100%; object-fit: cover; }
+.exp__f--a { grid-column: 8 / 13; grid-row: 1; aspect-ratio: 3 / 4; margin-top: var(--s-40); z-index: var(--z-1); }
+.exp__f--b { grid-column: 7 / 12; grid-row: 2; aspect-ratio: 4 / 5; margin-top: var(--s-14); z-index: var(--z-2); align-self: start; }
 @media (min-width: 900px) {
   .exp__in { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(48px, 7vw, 112px); }
 }
 
-/* Visite ------------------------------------------------------------------------------------------------------------- */
-.visite__in { display: grid; gap: var(--s-44); align-items: center; }
-.visite__horas { margin: var(--s-26) 0 0; display: grid; gap: var(--s-8); }
-.visite__horas div { display: flex; gap: var(--s-12); max-width: 360px; justify-content: space-between; padding-bottom: var(--s-8); border-bottom: 1px solid var(--ed-linha-clara); }
-.visite__horas dt { font: var(--t-ed-corpo); color: var(--ed-texto-claro-suave); }
-.visite__horas dd { margin: 0; font: var(--t-ed-corpo); font-weight: 600; }
-.visite__wa svg { display: none; }
-.visite__mapa { display: block; aspect-ratio: 3 / 2; overflow: hidden; border-radius: var(--ed-raio-cartao); background: var(--cream); }
-.visite__mapa svg { width: 100%; height: 100%; }
-.visite__mapa .mapa__quadra { fill: var(--butter); }
-.visite__mapa .mapa__rua { fill: none; stroke: var(--glaze); stroke-width: 7; }
-.visite__mapa .mapa__rua--larga { stroke-width: 12; }
-.visite__mapa .mapa__pino path { fill: var(--wine); }
-.visite__mapa .mapa__pino circle { fill: var(--cream); }
-@media (min-width: 900px) {
-  .visite__in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(48px, 7vw, 112px); }
+/* Quem prova, entende (prévia na home: só as capas) --------------------------------------------------------------- */
+.hprovas__lista { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-10); }
+.hprovas__lista a { position: relative; display: block; aspect-ratio: 9 / 14; overflow: hidden; border-radius: var(--ed-raio-foto); background: var(--cacao); }
+.hprovas__lista img { width: 100%; height: 100%; object-fit: cover; transition: scale var(--ed-dur-revela) var(--ed-ease); }
+.hprovas__lista a:hover img { scale: 1.04; }
+.hprovas__play {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center;
+  width: 44px; height: 44px; border-radius: var(--radius-round); background: rgba(244, 238, 227, .92); color: var(--wine);
 }
-/* tablet em pé: vídeo menor, para logo, título e “Reservar mesa” caberem na 1ª tela */
-@media (min-width: 600px) and (max-width: 899px) {
-  .capa--home .capa__midia { width: min(100%, 340px); }
+.hprovas__play svg { width: 18px; height: 18px; fill: currentColor; translate: 1px 0; }
+.hprovas__lista .marca-revisao { left: 6px; top: 6px; padding: 3px 7px; font-size: 9px; }
+.hprovas__lista [data-ed-revela] { transition-delay: calc(var(--i, 0) * var(--stagger)); }
+@media (min-width: 900px) {
+  .hprovas__lista { gap: var(--s-18); }
+}
+/* as fotos sobrepostas cobrem o canto direito do vídeo: a pausa dele fica embaixo, à esquerda */
+.exp__video .vcapa__pausa { right: auto; top: auto; left: var(--s-12); bottom: var(--s-12); }
+@media (max-width: 420px) { .gastro__nome { font-size: 19px; } }
+@media (min-width: 900px) {
+  .hprovas .bloco__in { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(40px, 6vw, 96px); align-items: center; }
+  .hprovas .cabeca { display: grid; justify-items: start; margin-bottom: 0; }
+  .hprovas__lista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

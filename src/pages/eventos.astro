@@ -3,6 +3,7 @@
 // orçamento pelo WhatsApp (contexto "evento"), nunca “reservar mesa”. Conteúdo em data/eventos.ts: sem preço, capacidade,
 // prato ou condição que não tenha sido confirmada. O novo menu de confraternização e as capacidades por ambiente aparecem
 // só no build de revisão, marcados como pendentes, até a confirmação do dono.
+// 2026-12-12: página curta — capa, ocasiões em etiquetas, menus, ambientes e uma faixa final vinho; sem “como funciona”.
 import Base from '../layouts/Base.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import VideoCapa from '../components/VideoCapa.astro';
@@ -40,15 +41,14 @@ const ld = {
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <SiteHeader pagina="eventos" />
   <main class="pg pg--eventos" id="conteudo" data-origem="eventos_pagina">
-    <section class="capa capa--eventos papel" data-origem="capa" aria-labelledby="ev-titulo">
+    <section class="capa capa--eventos" data-origem="capa" aria-labelledby="ev-titulo">
       <div class="capa__in">
         <div class="capa__texto">
-          <p class="rotulo">Eventos e confraternizações</p>
+          <p class="rotulo">Eventos</p>
           <h1 class="capa__titulo" id="ev-titulo">{e.capa.titulo}</h1>
           <p class="capa__sub">{e.capa.sub}</p>
           <div class="acoes">
             <WhatsApp contexto="evento" origem="capa" variante="nu" class="bt bt--cheio" data-cta-trigger data-posicao="1">{e.capa.cta}</WhatsApp>
-            <a class="lk" href="#ocasioes" data-posicao="2">Como funciona</a>
           </div>
         </div>
         <div class="capa__midia">
@@ -59,18 +59,16 @@ const ld = {
 
     <section class="bloco" id="ocasioes" aria-labelledby="ocas-titulo" data-origem="ocasioes">
       <div class="bloco__in">
-        <p class="rotulo">{e.ocasioes.rotulo}</p>
         <h2 class="titulo" id="ocas-titulo">{e.ocasioes.titulo}</h2>
-        <ul class="ocas">
-          {e.ocasioes.itens.map((o) => <li data-ed-revela><strong>{o.nome}</strong><span>{o.texto}</span></li>)}
+        <ul class="ocas" aria-label="Ocasiões">
+          {e.ocasioes.itens.map((o) => <li data-ed-revela>{o.nome}</li>)}
         </ul>
       </div>
     </section>
 
-    <section class="bloco quente papel" id="menus" aria-labelledby="menus-titulo" data-origem="menus">
+    <section class="bloco alt" id="menus" aria-labelledby="menus-titulo" data-origem="menus">
       <div class="bloco__in duas">
         <div data-ed-revela>
-          <p class="rotulo">{e.menus.rotulo}</p>
           <h2 class="titulo" id="menus-titulo">{e.menus.titulo}</h2>
           <p class="texto">{e.menus.texto}</p>
           {(menu.confirmado || REVISAO) && (
@@ -91,16 +89,14 @@ const ld = {
           </div>
         </div>
         <figure class="duas__foto" data-ed-revela>
-          <Foto src="gastronomia/bruschetta-brunch.webp" alt="Torrada coberta vista de cima, com xícara de café ao lado" sizes="(min-width: 900px) 44vw, 92vw" widths={[360, 540, 720, 960]} />
+          <Foto src="gastronomia/croissant-caprese.webp" alt="Croissant caprese com tomate, pesto e muçarela de búfala" sizes="(min-width: 900px) 44vw, 92vw" widths={[360, 540, 720]} />
         </figure>
       </div>
     </section>
 
     <section class="bloco" id="espacos" aria-labelledby="esp-titulo" data-origem="espacos">
       <div class="bloco__in">
-        <p class="rotulo">{e.espacos.rotulo}</p>
         <h2 class="titulo" id="esp-titulo">{e.espacos.titulo}</h2>
-        <p class="texto">{e.espacos.texto}</p>
         <ul class="esp">
           {listaAmbientes.map((a) => (
             <li data-ed-revela>
@@ -120,17 +116,14 @@ const ld = {
       </div>
     </section>
 
-    <section class="bloco escuro final" id="orcamento" aria-labelledby="orc-titulo" data-origem="como_funciona">
-      <div class="bloco__in">
-        <p class="rotulo">Como funciona</p>
-        <h2 class="titulo" id="orc-titulo">Conte sua ideia. A equipe monta a proposta.</h2>
-        <ol class="passos">
-          {e.passos.itens.map((t) => <li data-ed-revela><span class="passos__texto">{t}</span></li>)}
-        </ol>
+    <section class="bloco vinho final" id="orcamento" data-cta-oculta aria-labelledby="orc-titulo" data-origem="final">
+      <div class="bloco__in final__in">
+        <h2 class="titulo" id="orc-titulo">{e.final.titulo}</h2>
+        <p class="texto">{e.final.texto}</p>
         <div class="acoes">
-          <WhatsApp contexto="evento" origem="como_funciona" variante="nu" class="bt bt--claro" data-posicao="1">{e.cta}</WhatsApp>
+          <WhatsApp contexto="evento" origem="final" variante="nu" class="bt bt--claro" data-posicao="1">{e.cta}</WhatsApp>
         </div>
-        <p class="mesa-link">{e.mesa} <a href={destinos.reservar}>Reserve uma mesa</a> ou veja o <a href={destinos.cardapio}>cardápio</a>.</p>
+        <p class="mesa-link">{e.mesa} <a href={destinos.reservar}>Reserve uma mesa</a>.</p>
       </div>
     </section>
   </main>

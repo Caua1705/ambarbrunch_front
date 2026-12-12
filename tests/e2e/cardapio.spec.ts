@@ -195,14 +195,15 @@ test('home: sem produtos nem preços; atalhos com foto levando às categorias do
   await expect(secao.locator('button:not([data-vcapa-pausa])')).toHaveCount(0);
   await expect(page.locator('main [data-item], main [data-preco]')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText(/R\$\s?\d/);
-  const atalhos = secao.locator('.gastro__lista a');
-  await expect(atalhos.locator('.gastro__nome')).toHaveText(['Cafés', 'Croissants', 'Brunchs', 'Cinnamon rolls']);
-  expect(await atalhos.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/cardapio/#cafes', '/cardapio/#croissants', '/cardapio/#brunchs', '/cardapio/#rolls']);
+  // 2026-12-12: Sanduíches no lugar de Brunchs (o que o cardápio e o delivery mais mostram)
+  const atalhos = secao.locator('.gastro__item a');
+  await expect(atalhos.locator('.gastro__nome')).toHaveText(['Cafés', 'Croissants', 'Sanduíches', 'Cinnamon rolls']);
+  expect(await atalhos.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/cardapio/#cafes', '/cardapio/#croissants', '/cardapio/#sanduiches', '/cardapio/#rolls']);
   for (const img of await atalhos.locator('img').all()) {
     await img.scrollIntoViewIfNeeded();
     await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
   }
-  const completo = secao.getByRole('link', { name: /Conhecer nosso cardápio/ });
+  const completo = secao.getByRole('link', { name: /^Ver cardápio/ });
   await expect(completo).toHaveAttribute('href', '/cardapio/');
   await completo.click();
   await expect(page).toHaveURL(/\/cardapio\/$/);

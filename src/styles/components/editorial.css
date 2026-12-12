@@ -1,5 +1,7 @@
-/* Âmbar Café — componentes editoriais (2026-12-11): botões, cabeçalho, vídeo de capa, ação fixa e blocos de página.
-   Tokens em tokens/editorial.css. Poucos elementos por tela, muito respiro, fotos grandes. */
+/* Âmbar Café — componentes editoriais (2026-12-11; refinados em 2026-12-12 para a logo nova): botões, cabeçalho,
+   vídeo de capa, ação fixa e blocos de página. Tokens em tokens/editorial.css. Uma linguagem só em todas as páginas:
+   botão em pílula vinho, mídia com cantos de 22 px (cards de 14 px), títulos em Fraunces encorpada, fundos limpos
+   (creme e branco-quente) e o vinho como cor de bloco onde a página quer atenção. Textura só como detalhe. */
 
 /* ---- Botões ---------------------------------------------------------------------------------------------------- */
 .bt {
@@ -17,13 +19,14 @@
 .bt--contorno { border-color: currentColor; color: var(--wine); background: transparent; }
 .bt--contorno:hover { background: var(--wine); border-color: var(--wine); color: var(--cream); }
 .bt--claro { background: var(--cream); color: var(--wine); }
-.bt--claro:hover { background: var(--butter); }
+.bt--claro:hover { background: var(--glaze); translate: 0 -1px; }
 .bt--contorno-claro { border-color: var(--ed-linha-clara); color: var(--cream); }
 .bt--contorno-claro:hover { border-color: var(--cream); background: var(--ed-linha-clara); }
 .bt:active { scale: var(--press-scale); }
+.bt .wa__icone, .bt > svg.wa-ic { display: none; }
 /* link de texto com seta (ação secundária discreta) */
 .lk {
-  display: inline-flex; align-items: center; gap: var(--s-8); padding: var(--s-6) 0;
+  display: inline-flex; align-items: center; gap: var(--s-8); padding: var(--s-6) 0; min-height: 44px;
   font: var(--t-ed-botao); color: var(--wine); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px;
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   transition: text-decoration-color var(--ed-dur-hover) var(--ed-ease);
@@ -32,19 +35,19 @@
 .lk::after { content: "→"; text-decoration: none; display: inline-block; transition: translate var(--ed-dur-hover) var(--ed-ease); }
 .lk:hover::after { translate: 3px 0; }
 .lk--claro { color: var(--cream); }
-.acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-14) var(--s-24); }
+.acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-10) var(--s-24); }
 
-/* ---- Cabeçalho ------------------------------------------------------------------------------------------------- */
+/* ---- Cabeçalho (sólido, compacto) -------------------------------------------------------------------------------- */
 .cab {
   position: sticky; top: 0; z-index: var(--z-dock);
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-24);
   height: var(--ed-cabecalho-h); padding: 0 var(--ed-margem);
-  background: var(--ed-cabecalho); backdrop-filter: saturate(1.2) blur(10px); -webkit-backdrop-filter: saturate(1.2) blur(10px);
-  border-bottom: 1px solid var(--ed-linha);
+  background: var(--ed-cabecalho); border-bottom: 1px solid var(--ed-linha);
 }
-.cab__marca { display: block; line-height: 0; }
-.cab__marca img { width: 104px; height: auto; }
-.cab--sem-marca .cab__marca { visibility: hidden; }
+.cab__marca { display: block; line-height: 0; transition: opacity var(--ed-dur-hover) var(--ed-ease); }
+.cab__marca img { width: 96px; height: auto; }
+/* home: a logo grande da capa já assina a 1ª tela — a do cabeçalho entra quando ela sai (scripts/site.js) */
+.cab--sem-marca .cab__marca { opacity: 0; pointer-events: none; }
 .cab__nav { display: none; }
 .cab__nav ul { display: flex; gap: clamp(18px, 2.4vw, 34px); }
 .cab__nav a {
@@ -66,6 +69,10 @@
   .cab__nav { display: block; }
   .cab__menu { display: none; }
 }
+/* âncoras: o título de destino nunca fica embaixo do cabeçalho grudado */
+/* (scroll-margin nos destinos, não scroll-padding no html: com scroll-padding o Chrome rolava a página ao focar o
+   botão do menu, que fica dentro do cabeçalho grudado) */
+:where(.pg section[id], .pg li[id], footer[id]) { scroll-margin-top: calc(var(--ed-cabecalho-h) + 12px); }
 
 /* ---- Vídeo de capa ----------------------------------------------------------------------------------------------- */
 .vcapa { position: relative; overflow: hidden; background: var(--cacao); isolation: isolate; }
@@ -78,8 +85,8 @@
 .vcapa__video { inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); }
 .vcapa[data-pronto][data-tocando] .vcapa__video { opacity: 1; }
 .vcapa__pausa {
-  position: absolute; z-index: var(--z-3); right: var(--s-14); bottom: var(--s-14);
-  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  position: absolute; z-index: var(--z-3); right: var(--s-12); top: var(--s-12);
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   border: 1px solid var(--ed-linha-clara); border-radius: var(--radius-round);
   background: var(--overlay-ink-soft); color: var(--cream); cursor: pointer;
   opacity: .78; transition: opacity var(--ed-dur-hover) var(--ed-ease);
@@ -90,17 +97,18 @@
 .vcapa__pausa[aria-pressed="true"] .vcapa__i-tocar { display: block; fill: currentColor; }
 .vcapa__pausa[aria-pressed="true"] .vcapa__i-pausa { display: none; }
 /* revisão: material ainda sem autorização de uso comercial — marcado só na prévia */
-.vcapa[data-revisao]::after {
-  content: "prévia · aguarda autorização"; position: absolute; z-index: var(--z-3); left: var(--s-12); bottom: var(--s-12);
+.vcapa[data-revisao]::after { content: "prévia · aguarda autorização"; }
+.vcapa[data-revisao]::after, .marca-revisao {
+  position: absolute; z-index: var(--z-3); left: var(--s-12); top: var(--s-12);
   padding: var(--s-6) var(--s-10); border-radius: var(--radius-pill); background: var(--berry); color: var(--cream);
-  font: var(--t-review-flag); letter-spacing: var(--track-review-flag); text-transform: uppercase;
+  font: var(--t-review-flag); letter-spacing: var(--track-review-flag); text-transform: uppercase; pointer-events: none;
 }
 
 /* ---- Ação fixa (uma por página) --------------------------------------------------------------------------------- */
 .cta-fixo {
-  position: fixed; z-index: var(--z-dock); left: 50%; bottom: max(var(--s-16), env(safe-area-inset-bottom));
+  position: fixed; z-index: var(--z-dock); left: 50%; bottom: calc(var(--s-14) + env(safe-area-inset-bottom, 0px));
   display: inline-flex; align-items: center; gap: var(--s-12);
-  min-height: 54px; padding: 0 var(--s-24) 0 var(--s-26); border-radius: var(--ed-raio-botao);
+  min-height: 52px; padding: 0 var(--s-22) 0 var(--s-24); border-radius: var(--ed-raio-botao);
   background: var(--wine); color: var(--cream); box-shadow: var(--ed-sombra-botao), 0 0 0 1px var(--ed-linha-clara);
   font: var(--t-ed-botao); text-decoration: none; white-space: nowrap;
   translate: -50% calc(100% + 40px); opacity: 0; pointer-events: none;
@@ -117,43 +125,56 @@
   .cta-fixo { transition: opacity var(--dur-reduced) linear; translate: -50% 0; }
   @media (min-width: 900px) { .cta-fixo { translate: 0 0; } }
 }
+/* com a ação fixa na página, o fim do conteúdo guarda o espaço dela (nada fica embaixo do botão no fim da rolagem) */
+body:has(.cta-fixo) .rod { padding-bottom: calc(var(--s-24) + 76px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 900px) { body:has(.cta-fixo) .rod { padding-bottom: var(--s-30); } }
 
 /* ---- Blocos de página ------------------------------------------------------------------------------------------- */
 .pg { background: var(--ed-fundo); color: var(--ed-texto); }
 .bloco { padding: var(--ed-secao) var(--ed-margem); }
 .bloco__in { max-width: var(--ed-largura); margin: 0 auto; }
 .rotulo {
-  display: flex; align-items: center; gap: var(--s-12); margin-bottom: var(--s-22);
-  font: var(--t-ed-rotulo); letter-spacing: var(--track-ed-rotulo); text-transform: uppercase; color: var(--caramel-dk);
+  display: flex; align-items: center; gap: var(--s-10); margin-bottom: var(--s-14);
+  font: var(--t-ed-rotulo); letter-spacing: var(--track-ed-rotulo); text-transform: uppercase; color: var(--wine);
 }
-.rotulo::before { content: ""; width: 28px; height: 1px; background: currentColor; }
+.rotulo::before { content: ""; width: 6px; height: 6px; border-radius: var(--radius-round); background: currentColor; }
 .titulo {
-  font: var(--t-ed-titulo); font-variation-settings: var(--fvs-editorial); letter-spacing: var(--track-ed-display);
+  font: var(--t-ed-titulo); letter-spacing: var(--track-ed-display);
   color: var(--ed-texto); text-wrap: balance;
 }
 .titulo em { font-family: var(--serif); font-style: italic; color: var(--wine); }
-.texto { max-width: var(--ed-largura-texto); margin-top: var(--s-22); font: var(--t-ed-lead); color: var(--ed-texto-suave); text-wrap: pretty; }
-.bloco .acoes { margin-top: var(--s-34); }
+.texto { max-width: var(--ed-largura-texto); margin-top: var(--s-14); font: var(--t-ed-lead); color: var(--ed-texto-suave); text-wrap: pretty; }
+.bloco .acoes { margin-top: var(--s-26); }
+.cabeca { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--s-14) var(--s-34); margin-bottom: var(--s-30); }
+.cabeca .acoes { margin-top: 0; }
 .escuro { background: var(--ed-escuro); color: var(--ed-texto-claro); --focus-ring: var(--butter); }
 .escuro .titulo { color: var(--ed-texto-claro); }
 .escuro .texto { color: var(--ed-texto-claro-suave); }
 .escuro .rotulo { color: var(--caramel-lt); }
+/* bloco vinho: a cor da logo como área de cor (prova social, chamadas finais) */
+.vinho { background: var(--ed-vinho); color: var(--cream); --focus-ring: var(--butter); }
+.vinho .titulo { color: var(--cream); }
+.vinho .texto { color: var(--ed-texto-vinho-suave); }
+.vinho .rotulo { color: var(--butter); }
+.vinho .lk { color: var(--cream); }
+.alt { background: var(--ed-fundo-alt); }
 .quente { background: var(--ed-fundo-quente); }
+/* textura: só onde a página pede (2026-12-12: saiu das capas, do rodapé e da bio) */
 .papel { background-image: var(--paper-fibers); }
 .foto-ed img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--ed-raio-foto); }
 
-/* Capa dividida (texto + vídeo em retrato) — home, eventos e delivery */
-.capa { padding: var(--s-24) var(--ed-margem) var(--ed-secao); }
-.capa__in { max-width: var(--ed-largura); margin: 0 auto; display: grid; gap: var(--s-34); align-items: center; }
+/* Capa dividida (texto + vídeo em retrato) — eventos e delivery */
+.capa { padding: var(--s-18) var(--ed-margem) var(--ed-secao); }
+.capa__in { max-width: var(--ed-largura); margin: 0 auto; display: grid; gap: var(--s-26); align-items: center; }
 .capa__midia { order: -1; }
-.capa__midia .vcapa { border-radius: var(--ed-arco); box-shadow: var(--ed-sombra-foto); }
+.capa__midia .vcapa { border-radius: var(--ed-raio-midia); box-shadow: var(--ed-sombra-foto); }
 .capa__titulo {
-  font: var(--t-ed-display); font-variation-settings: var(--fvs-editorial); letter-spacing: var(--track-ed-display);
+  font: var(--t-ed-display); letter-spacing: var(--track-ed-display);
   color: var(--ed-texto); text-wrap: balance;
 }
-.capa__sub { margin-top: var(--s-18); max-width: 30ch; font: var(--t-ed-italico); color: var(--ed-texto-suave); }
-.capa .acoes { margin-top: var(--s-30); }
-.capa__nota { margin-top: var(--s-26); font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
+.capa__sub { margin-top: var(--s-12); max-width: 30ch; font: var(--t-ed-italico); color: var(--ed-texto-suave); }
+.capa .acoes { margin-top: var(--s-22); }
+.capa__nota { margin-top: var(--s-18); font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
 .capa__nota strong { font-weight: 600; color: var(--ed-texto); }
 @media (min-width: 900px) {
   .capa { padding-top: var(--ed-s-56); }
@@ -176,3 +197,5 @@ html.js [data-ed-revela].is-in { opacity: 1; translate: 0 0; }
 @media (prefers-reduced-motion: reduce) { html.js [data-ed-revela] { opacity: 1; translate: none; transition: none; } }
 /* área do membro do Clube: as abas da base são a navegação dela — a ação fixa não aparece por cima */
 html:has(.area-abas--base) .cta-fixo { display: none; }
+/* com um <dialog> aberto (menu, modal do cardápio, consentimento) o fixo sai */
+html:has(dialog[open]) .cta-fixo { opacity: 0; pointer-events: none; }

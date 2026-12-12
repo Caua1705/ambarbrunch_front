@@ -20,14 +20,14 @@ export interface LinkBio {
 }
 
 export const linksBio: LinkBio[] = [
-  { id: 'reservar', titulo: 'Reservar uma mesa', subtitulo: 'Escolha o ambiente, o dia e o horário', destino: destinos.reservar, visivel: true, destaque: true,
-    foto: { src: 'ambientes/salao-principal.webp', alt: 'Salão principal do Âmbar' } },
-  { id: 'delivery', titulo: 'Pedir delivery', subtitulo: 'Delivery e retirada pelo Rapidex', destino: destinos.pedido, visivel: true,
-    foto: { src: 'delivery/rolls-red-velvet.webp', alt: 'Cinnamon rolls do Âmbar' } },
-  { id: 'eventos', titulo: 'Confraternizações e eventos', subtitulo: 'Peça um orçamento', destino: destinos.eventos, visivel: true,
-    foto: { src: 'video/eventos-capa.webp', alt: 'Mesa no salão do Âmbar' } },
+  { id: 'reservar', titulo: 'Reservar mesa', subtitulo: 'Jardim, salão, lounge ou sala privativa', destino: destinos.reservar, visivel: true, destaque: true,
+    foto: { src: 'ambientes/jardim-mesas.webp', alt: 'Jardim do Âmbar' } },
+  { id: 'delivery', titulo: 'Pedir delivery', subtitulo: 'Em casa ou para retirada', destino: destinos.pedido, visivel: true,
+    foto: { src: 'gastronomia/sanduiche-prato.webp', alt: 'Sanduíche do Âmbar' } },
+  { id: 'eventos', titulo: 'Eventos e confraternizações', subtitulo: 'Peça um orçamento', destino: destinos.eventos, visivel: true,
+    foto: { src: 'ambientes/salao-mesa-longa.webp', alt: 'Salão do Âmbar com a mesa longa' } },
   { id: 'cardapio', titulo: 'Ver cardápio', destino: destinos.cardapio, visivel: true },
-  { id: 'whatsapp', titulo: 'Fale com nossa equipe', destino: 'whatsapp:geral', visivel: true },
+  { id: 'whatsapp', titulo: 'Fale com a equipe', destino: 'whatsapp:geral', visivel: true },
   { id: 'mapa', titulo: 'Como chegar', destino: destinos.mapa, visivel: true },
 ];
 

@@ -1,0 +1,67 @@
+/* “Quem prova, entende.” (/delivery/, 2026-12-12) — o palco em laço de 2026-10-18 (referência Zuzzi), agora sobre o
+   bloco vinho. O central inteiro e maior; um vizinho cortado pela borda de cada lado, sempre — sem ponta vazia.
+   Cada card fica no meio do palco e vai para o seu lugar só com transform (data-pos: 0 central, ±1 vizinhos, ±2 fora da
+   tela e invisíveis). Durante o arraste o JS escreve --x/--s/--o no card (sem transição) e, ao soltar, devolve à CSS.
+   touch-action: pan-y = a rolagem vertical da página segue nativa; o gesto horizontal é do carrossel. */
+.provou { padding: var(--ed-secao) 0; overflow: hidden; }
+.provou__head { padding: 0 var(--ed-margem); text-align: center; }
+.provou__head .titulo, .provou__head .texto { margin-left: auto; margin-right: auto; }
+.stories--provou {
+  --gap: 12px;
+  --card: min(56vw, 250px);
+  --s-centro: 1;                    /* lidos também pelo JS (arraste) */
+  --s-lado: .84;
+  --o-lado: .55;
+  --passo: calc(var(--card) * (var(--s-centro) + var(--s-lado)) / 2 + var(--gap));   /* centro → vizinho */
+  --passo2: calc(var(--passo) + var(--card) * var(--s-lado) + var(--gap));            /* centro → 2º da fila */
+  position: relative; display: block;
+  height: calc(var(--card) * 16 / 9 * var(--s-centro) + 2 * var(--s-14));
+  margin-top: var(--s-26); padding: 0;
+  overflow: visible; scroll-snap-type: none;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.stories--provou[data-arrastando] { cursor: grabbing; }
+.stories--provou .story {
+  position: absolute; left: 50%; top: 50%;
+  flex: none; width: var(--card); margin: 0;
+  border-radius: var(--ed-raio-midia);
+  translate: -50% -50%;
+  transform: translateX(var(--x, 0px)) scale(var(--s, var(--s-lado)));
+  opacity: var(--o, 0);
+  box-shadow: none; background: var(--cacao);
+  transition: transform var(--dur-m) var(--ease), opacity var(--dur-m) var(--ease), box-shadow var(--dur-m) var(--ease);
+  -webkit-user-drag: none;
+}
+.stories--provou .story:nth-child(even) { margin-top: 0; }
+.stories--provou .story[data-pos="0"] { --x: 0px; --s: var(--s-centro); --o: 1; z-index: 3; box-shadow: 0 26px 48px -22px rgba(20, 6, 6, .8); }
+.stories--provou .story[data-pos="-1"] { --x: calc(-1 * var(--passo)); --o: var(--o-lado); z-index: 2; }
+.stories--provou .story[data-pos="1"] { --x: var(--passo); --o: var(--o-lado); z-index: 2; }
+.stories--provou .story[data-pos="-2"] { --x: calc(-1 * var(--passo2)); z-index: 1; }
+.stories--provou .story[data-pos="2"] { --x: var(--passo2); z-index: 1; }
+.stories--provou[data-arrastando] .story, .stories--provou .story[data-salto] { transition: none; }
+.stories--provou[data-unico] .story { --x: 0px; --s: 1; --o: 1; }
+.stories--provou .story[data-som-ligado] { box-shadow: 0 0 0 2px var(--butter), 0 26px 48px -22px rgba(20, 6, 6, .8); }
+.stories--provou .story[data-pos="1"] .story__som { right: auto; left: 6px; }
+.stories--provou .story--wide { height: calc(var(--card) * 16 / 9); aspect-ratio: auto; padding: var(--s-12) var(--s-10); gap: 0; }
+.stories--provou .marca-revisao { left: 8px; top: auto; bottom: 8px; padding: 3px 8px; font-size: 9px; z-index: 3; }
+
+/* convite “Ouvir com som”: só quando o navegador recusou a voz e o vídeo central tem voz (scripts/carrossel.js) */
+.provou__ouvir {
+  display: none; align-items: center; gap: var(--s-8); margin: var(--s-14) auto 0;
+  min-height: 44px; padding: 0 var(--s-18); border: 0; border-radius: var(--radius-pill);
+  background: var(--cream); color: var(--wine); font: var(--t-ed-botao); cursor: pointer;
+}
+.provou__ouvir svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.provou[data-convite]:has(.story[data-pos="0"][data-audio]) .provou__ouvir { display: flex; }
+
+/* Pontos: o ativo vira uma pílula. Alvo de toque de 32 px, desenho de 8 px. */
+.provou__pontos { display: flex; justify-content: center; gap: 2px; margin-top: var(--s-10); }
+.provou__ponto { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.provou__ponto i { display: block; width: 8px; height: 8px; border-radius: var(--radius-pill); background: rgba(244, 238, 227, .35); transition: width var(--dur-m) var(--ease), background-color var(--dur-m) var(--ease); }
+.provou__ponto[aria-current="true"] i { width: 26px; background: var(--cream); }
+@media (hover: hover) { .provou__ponto:hover i { background: rgba(244, 238, 227, .7); } }
+.provou__final { display: flex; justify-content: center; margin-top: var(--s-22); padding: 0 var(--ed-margem); }
+
+@media (min-width: 960px) {
+  .stories--provou { --card: 270px; --gap: var(--s-24); --o-lado: .7; }
+}

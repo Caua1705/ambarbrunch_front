@@ -13,17 +13,21 @@
 // Sem `inicio` (páginas sem a seção), vale a regra antiga: o CTA aparece quando o botão de reserva do hero (`trigger`) sai.
 // 2026-12-07: página sem abertura nem `inicio` (cardápio, eventos, privacidade) mostra o fixo desde o início — antes
 //   ele nunca aparecia nelas, e o cardápio ficava sem nenhum caminho para a reserva.
+// 2026-12-12: também some sobre as zonas marcadas com [data-cta-oculta] (cards de ambiente, reações em vídeo, chamada
+//   final com o mesmo botão): o fixo nunca cobre uma escolha nem duplica um botão igual que já está na tela. Com um
+//   <dialog> aberto (menu, modal do cardápio) a CSS o esconde (components/editorial.css).
 
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select';
 
 /**
  * @param {{ cta: HTMLElement | null, wa?: HTMLElement | null, inicio?: Element | null, trigger?: Element | null, reserva?: Element | null,
+ *           ocultas?: Iterable<Element>,
  *           menuFixo?: HTMLElement | null, heroMenu?: Element | null, sheet?: HTMLDialogElement | null }} opts
  */
-export function initDock({ cta, wa = null, inicio = null, trigger = null, reserva = null, menuFixo = null, heroMenu = null, sheet = null }) {
+export function initDock({ cta, wa = null, inicio = null, trigger = null, reserva = null, ocultas = [], menuFixo = null, heroMenu = null, sheet = null }) {
   if (!cta || !('IntersectionObserver' in window)) return;
   // /reservar/ (a comanda é a página) continua sem o fixo, como antes
-  const s = { chegou: !(inicio || trigger) && !reserva, reserva: false, heroMenu: true, typing: false, sheet: false, navegando: false };
+  const s = { chegou: !(inicio || trigger) && !reserva, reserva: false, zonas: 0, heroMenu: true, typing: false, sheet: false, navegando: false };
 
   /** @param {HTMLElement} el @param {boolean} show */
   const setVisible = (el, show) => {
@@ -32,7 +36,7 @@ export function initDock({ cta, wa = null, inicio = null, trigger = null, reserv
     el.tabIndex = show ? 0 : -1;
   };
   const update = () => {
-    const mostrar = s.chegou && !s.reserva && !s.typing && !s.sheet && !s.navegando;
+    const mostrar = s.chegou && !s.reserva && !s.zonas && !s.typing && !s.sheet && !s.navegando;
     setVisible(cta, mostrar);
     if (wa) setVisible(wa, mostrar);
     if (menuFixo) setVisible(menuFixo, !s.heroMenu && !s.sheet);
@@ -61,6 +65,14 @@ export function initDock({ cta, wa = null, inicio = null, trigger = null, reserv
     s.reserva = e.intersectionRect.height >= Math.min(240, window.innerHeight * 0.3);
     update();
   }, { threshold: [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1] }).observe(reserva);
+  // zonas sem o fixo: contam quando cruzam a faixa de baixo da tela, onde o botão fica (os 30% inferiores)
+  const naFaixa = new Set();
+  const zonas = new IntersectionObserver((es) => {
+    es.forEach((e) => { if (e.isIntersecting) naFaixa.add(e.target); else naFaixa.delete(e.target); });
+    s.zonas = naFaixa.size;
+    update();
+  }, { rootMargin: '-70% 0px 0px 0px', threshold: 0 });
+  for (const z of ocultas) zonas.observe(z);
   if (menuFixo) {
     if (heroMenu) new IntersectionObserver(([e]) => { s.heroMenu = e.isIntersecting; update(); }, { threshold: 0 }).observe(heroMenu);
     else s.heroMenu = false;

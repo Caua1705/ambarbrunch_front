@@ -1,12 +1,10 @@
 ---
-// RODAPÉ (2026-12-11, nova experiência digital): simples, elegante e funcional. Logo oficial, onde fica e quando abre,
-// as páginas do site, contato (WhatsApp e Instagram oficial), privacidade e preferências de cookies. Leva o id “contato”
-// (item “Contato” do menu). Sem referência comercial separada da Roll: tudo é Âmbar Café.
+// RODAPÉ (2026-12-11; compacto desde 2026-12-12, em cacau): onde fica (Como chegar) e o horário do salão, e uma linha
+// secundária com Instagram, WhatsApp, privacidade, preferências de cookies e ©. Sem a lista de páginas (já está no
+// cabeçalho) e sem a logo grande. Leva o id “contato”. Tudo é Âmbar Café.
 // `minimo` (Clube): só “Âmbar Café · Política de Privacidade · © ano”.
-import Logo from '../components/Logo.astro';
 import { visita as v } from '../data/visita';
-import { destinos } from '../data/canais';
-import { linkWhatsApp, linhaWhatsApp, numeroPrincipal } from '../data/whatsapp';
+import { linkWhatsApp, linhaWhatsApp } from '../data/whatsapp';
 import { MEDICAO_LIGADA } from '../lib/medicao/config';
 
 interface Props { minimo?: boolean }
@@ -20,45 +18,25 @@ const endereco = v.endereco.replace(', ', ', ');
 </footer>
 ) : (
 <footer class="rod" id="contato" tabindex="-1" data-origem="rodape">
-  <div class="rod__topo">
-    <a class="rod__marca" href="/" aria-label="Âmbar Café — página inicial"><Logo largura={188} alt="Âmbar Café & Brunch" /></a>
-    <p class="rod__frase">Café, brunch e bons encontros no Meireles.</p>
-  </div>
-
   <div class="rod__grade">
     <section class="rod__col" aria-labelledby="rod-visite">
       <h2 class="rod__titulo" id="rod-visite">Visite</h2>
-      <address class="rod__texto">{endereco}<br />{v.cidade}</address>
-      <a class="rod__link rod__link--seta" href={v.mapaUrl} target="_blank" rel="noopener">Como chegar</a>
+      <address class="rod__texto">{endereco}, {v.cidade.replace(' - CE', '')}</address>
+      <a class="rod__link" href={v.mapaUrl} target="_blank" rel="noopener">Como chegar</a>
     </section>
     <section class="rod__col" aria-labelledby="rod-horario">
       <h2 class="rod__titulo" id="rod-horario">Horário do salão</h2>
-      {v.horarios.map((h) => <p class="rod__texto">{h.dias}<br /><span class="rod__forte">{h.horas}</span></p>)}
-    </section>
-    <nav class="rod__col" aria-labelledby="rod-paginas">
-      <h2 class="rod__titulo" id="rod-paginas">Âmbar</h2>
-      <ul class="rod__lista">
-        <li><a href={destinos.reservar}>Reservas</a></li>
-        <li><a href={destinos.cardapio}>Cardápio</a></li>
-        <li><a href={destinos.delivery}>Delivery</a></li>
-        <li><a href={destinos.eventos}>Eventos</a></li>
-      </ul>
-    </nav>
-    <section class="rod__col" aria-labelledby="rod-contato">
-      <h2 class="rod__titulo" id="rod-contato">Contato</h2>
-      <ul class="rod__lista">
-        <li><a href={linkWhatsApp('geral')} target="_blank" rel="noopener" data-wa="geral" data-marca={linhaWhatsApp('geral')}>WhatsApp {numeroPrincipal.numero}</a></li>
-        <li><a href={v.instagram.url} target="_blank" rel="noopener">Instagram {v.instagram.handle}</a></li>
-      </ul>
+      <p class="rod__texto">{v.horarios.map((h, i) => <>{i > 0 && <br />}{h.dias} <span class="rod__forte">{h.horas}</span></>)}</p>
     </section>
   </div>
-
   <div class="rod__base">
-    <p>© {ano} Âmbar Café · antigo Giardini Café</p>
-    <nav class="rod__legal" aria-label="Privacidade">
+    <nav class="rod__legal" aria-label="Redes, contato e privacidade">
+      <a href={v.instagram.url} target="_blank" rel="noopener">Instagram</a>
+      <a href={linkWhatsApp('geral')} target="_blank" rel="noopener" data-wa="geral" data-marca={linhaWhatsApp('geral')}>WhatsApp</a>
       <a href="/privacidade/">Privacidade</a>
       {MEDICAO_LIGADA && <button type="button" data-abrir-consentimento>Preferências de cookies</button>}
     </nav>
+    <p>© {ano} Âmbar Café</p>
   </div>
 </footer>
 )}

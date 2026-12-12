@@ -147,3 +147,17 @@ html:has(.produto-modal[open]) { overflow: hidden; }
 .carta li[data-item][hidden] { display: none; }
 /* categoria sem produto visível (cardapio-ao-vivo.js) some com a etiqueta */
 .carta [data-carta-secao][hidden], .carta__nav li[hidden] { display: none; }
+
+/* 2026-12-12 · identidade nova no cardápio (só tipografia e hierarquia; estrutura, dados e modal intocados): título e
+   categorias na Fraunces dos títulos do site, sem caixa-alta condensada; o rótulo do grupo vira o rótulo vinho do site;
+   a frase de apoio sai do itálico caramelo para o itálico de leitura. */
+.carta__topo h1 { font: var(--t-ed-display); letter-spacing: var(--track-ed-display); font-variation-settings: normal; text-transform: none; color: var(--ed-texto); }
+.carta__sub { margin-top: var(--s-8); font: var(--t-ed-italico); color: var(--ed-texto-suave); }
+.carta__rotulo {
+  display: flex; align-items: center; gap: var(--s-10);
+  font: var(--t-ed-rotulo); letter-spacing: var(--track-ed-rotulo); text-transform: uppercase; color: var(--wine);
+}
+.carta__rotulo::before { content: ""; width: 6px; height: 6px; border-radius: var(--radius-round); background: currentColor; }
+.categoria__topo h2 { font: var(--t-ed-titulo); font-size: clamp(30px, 6vw, 44px); letter-spacing: var(--track-ed-display); text-transform: none; color: var(--ed-texto); }
+.prato__texto h3, .prato__preco { color: var(--ed-texto); }
+.prato__preco { color: var(--wine); }

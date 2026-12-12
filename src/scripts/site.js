@@ -31,9 +31,17 @@ initDock({
   cta: document.querySelector('[data-sticky-cta]'),
   trigger: document.querySelector('[data-cta-trigger]'),
   reserva: document.querySelector('[data-reserva]'),
+  ocultas: document.querySelectorAll('[data-cta-oculta]'),
   sheet,
 });
 initCapasVideo();
+
+// Home: a logo do cabeçalho entra quando a logo grande da capa sai da tela (as duas nunca juntas)
+const marcaCapa = document.querySelector('[data-marca-capa]');
+const cabecalho = document.querySelector('[data-cabecalho]');
+if (marcaCapa && cabecalho && 'IntersectionObserver' in window) {
+  new IntersectionObserver(([e]) => cabecalho.classList.toggle('cab--sem-marca', e.isIntersecting), { rootMargin: '-58px 0px 0px 0px' }).observe(marcaCapa);
+}
 
 // Toque num ambiente (“Escolha seu lugar”): avisa a comanda (ilha Preact), mesmo que ela ainda não tenha carregado,
 // e rola suave até a reserva — sem deixar “#reservar” na URL (a âncora velha atrapalhava o F5).

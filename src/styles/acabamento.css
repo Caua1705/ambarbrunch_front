@@ -5,8 +5,9 @@
 /* 1 · Papel nas superfícies claras ----------------------------------------------------------------------------------
    Fibras + manchas de tom em todo creme e manteiga; nas folhas de creme, os rabiscos de padaria por cima.
    O corpo carrega o papel das seções transparentes (Mesa cheia, páginas internas). As escuras já têm o grão (base.css). */
-body { background-image: var(--paper-doodles), var(--paper-fibers); }
-:is(.provou, .climas) { background-image: var(--paper-fibers); }
+/* 2026-12-12: só nas páginas fora do site editorial (Clube, privacidade): o site público ficou com fundos limpos */
+body[data-pagina="outra"] { background-image: var(--paper-doodles), var(--paper-fibers); }
+.climas { background-image: var(--paper-fibers); }
 /* rodapé só com as fibras (2026-10-23): os rabiscos competiam com endereço, horários e contatos */
 .footer { background-image: var(--paper-fibers); }
 

@@ -1,74 +1,71 @@
 ---
-// Home (2026-12-11, nova experiência digital): apresentação institucional curta, em quatro blocos + rodapé.
-//  1. Capa cinematográfica — logo, “Bons momentos começam à mesa.”, Reservar mesa / Ver cardápio, onde fica.
-//  2. Gastronomia — do primeiro café à última mordida (vídeo + quatro atalhos para o cardápio).
-//  3. Experiência Âmbar — o lugar e as pessoas (vídeo de clientes só na revisão; em produção, fotos dos ambientes).
-//  4. Visite o Âmbar — endereço, horário, mapa e WhatsApp.
-// Eventos, reserva completa e delivery têm páginas próprias (menu, rodapé e /bio/). Links antigos com âncora da home
-// (#reservar, #ambientes, #eventos, #roll…) seguem para a página nova correspondente (script abaixo).
+// Home (2026-12-11; refinada em 2026-12-12: menos texto, mais gastronomia). Quatro blocos curtos + rodapé compacto:
+//  1. Capa cinematográfica — a logo nova em destaque e o vídeo do preparo ao espaço, com o título sobre ele.
+//  2. Gastronomia — “Do primeiro café à última mordida.”: vídeo + quatro atalhos com foto para o cardápio.
+//  3. Ambientes e experiência (bloco vinho) — o lugar de dia, o piano e as pessoas.
+//  4. Quem prova, entende — três reações reais (só as capas, leves), que levam ao carrossel completo do delivery.
+// Endereço e horário ficam no rodapé (a seção “Visite” saiu). Links antigos com âncora da home (#reservar, #ambientes,
+// #eventos, #roll…) seguem para a página nova correspondente (script abaixo).
 import Base from '../layouts/Base.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import Logo from '../components/Logo.astro';
 import VideoCapa from '../components/VideoCapa.astro';
 import Foto from '../components/Foto.astro';
-import WhatsApp from '../components/WhatsApp.astro';
 import Footer from '../sections/Footer.astro';
 import { home as h } from '../data/paginas';
 import { destinos } from '../data/canais';
-import { ambientes } from '../data/ambientes';
 import { visita } from '../data/visita';
+import { provasVisiveis } from '../data/criadores';
 import { dadosEstruturados, imagensSeo, jsonLd, seo } from '../data/seo';
 
 const ld = dadosEstruturados(await imagensSeo());
 const seta = 'M5 12h13M12.5 6.5 18 12l-5.5 5.5';
+// três reações (as primeiras do carrossel do delivery): só a capa de cada uma, sem vídeo na home
+const reacoes = provasVisiveis().slice(0, 3);
 ---
 <Base pagina="inicio" social={{ titulo: seo.titulo, descricao: seo.descricao, imagem: '/og/home.jpg', alt: 'Logo do Âmbar Café sobre creme, entre um prato de brunch e o lounge' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <!-- links antigos (âncoras da home de antes de 11/12/2026) → páginas novas, sem passar pela capa -->
-  <script is:inline slot="head">(function(m){var d={'#reservar':'/reservar/#reservar','#ambientes':'/reservar/#ambientes','#eventos':'/eventos/','#roll':'/delivery/','#quem-provou':'/#experiencia','#clube':'/clube/'}[m];if(d&&d.charAt(1)!=='#')location.replace(d+location.search);else if(d)history.replaceState(null,'',d);})(location.hash);</script>
-  <SiteHeader pagina="inicio" />
+  <script is:inline slot="head">(function(m){var d={'#reservar':'/reservar/#reservar','#ambientes':'/reservar/#ambientes','#eventos':'/eventos/','#roll':'/delivery/','#quem-provou':'/delivery/#provas','#clube':'/clube/','#visite':'/#contato'}[m];if(d&&d.charAt(1)!=='#')location.replace(d+location.search);else if(d)history.replaceState(null,'',d);})(location.hash);</script>
+  <SiteHeader pagina="inicio" marcaTardia />
   <main class="pg pg--home" id="conteudo">
 
-    <section class="capa capa--home" data-origem="capa" aria-labelledby="capa-titulo">
-      <div class="capa__in">
-        <div class="capa__texto">
-          <h1 class="capa__logo" id="capa-titulo">
-            <Logo largura={300} eager alt="Âmbar Café & Brunch" />
-            <span class="visually-hidden">— café e brunch no Meireles, Fortaleza</span>
-          </h1>
-          <p class="capa__titulo">{h.capa.titulo}</p>
-          <p class="capa__sub">{h.capa.sub}</p>
-          <div class="acoes">
-            <a class="bt bt--cheio" href={destinos.reservar} data-cta-trigger data-posicao="1">{h.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
-            <a class="lk" href={destinos.cardapio} data-posicao="2">{h.capa.secundario}</a>
+    <section class="hcapa" data-origem="capa" aria-labelledby="capa-titulo">
+      <!-- celular: logo grande → vídeo de borda a borda com o título e os botões por cima (véu escuro na base);
+           desktop: a capa vira duas colunas (logo, título e botões à esquerda; o vídeo à direita) — a mesma marcação -->
+      <div class="hcapa__in">
+        <p class="hcapa__logo" data-marca-capa><Logo largura={240} eager alt="Âmbar Café & Brunch" /></p>
+        <div class="hcapa__palco">
+          <VideoCapa id="homeCapa" sizes="(min-width: 900px) 46vw, 100vw" prioridade class="hcapa__video" />
+          <div class="hcapa__sobre">
+            <h1 class="hcapa__titulo" id="capa-titulo">{h.capa.titulo}</h1>
+            <div class="acoes">
+              <a class="bt bt--cheio" href={destinos.reservar} data-cta-trigger data-posicao="1">{h.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
+              <a class="lk" href={destinos.cardapio} data-posicao="2">{h.capa.secundario}</a>
+            </div>
           </div>
-          <p class="capa__nota"><strong>{visita.bairro}</strong> · {visita.horarioHero} · segunda fechado</p>
         </div>
-        <div class="capa__midia">
-          <VideoCapa id="homeCapa" sizes="(min-width: 900px) 44vw, 92vw" prioridade />
-        </div>
+        <p class="hcapa__nota"><strong>{visita.bairro}</strong> · {visita.horarioHero}</p>
       </div>
     </section>
 
-    <section class="bloco gastro" id={h.gastronomia.id} aria-labelledby="gastro-titulo" data-origem="gastronomia">
-      <div class="bloco__in gastro__in">
-        <div class="gastro__cabeca" data-ed-revela>
-          <p class="rotulo">{h.gastronomia.rotulo}</p>
+    <section class="bloco gastro alt" id={h.gastronomia.id} aria-labelledby="gastro-titulo" data-origem="gastronomia">
+      <div class="bloco__in">
+        <div class="cabeca" data-ed-revela>
           <h2 class="titulo" id="gastro-titulo">{h.gastronomia.titulo}</h2>
-          <p class="texto">{h.gastronomia.texto}</p>
           <div class="acoes">
             <a class="bt bt--cheio" href={destinos.cardapio} data-posicao="1">{h.gastronomia.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
             <a class="lk" href={destinos.delivery} data-posicao="2">{h.gastronomia.secundario}</a>
           </div>
         </div>
-        <div class="gastro__video" data-ed-revela>
-          <VideoCapa id="gastronomia" sizes="(min-width: 900px) 34vw, 92vw" />
-        </div>
-        <ul class="gastro__lista" aria-label="Destaques do cardápio">
+        <ul class="gastro__grade" aria-label="Destaques do cardápio">
+          <li class="gastro__video" data-ed-revela>
+            <VideoCapa id="gastronomia" sizes="(min-width: 900px) 36vw, 50vw" />
+          </li>
           {h.gastronomia.destaques.map((d, i) => (
-            <li data-ed-revela style={`--i:${i}`}>
+            <li class="gastro__item" data-ed-revela style={`--i:${i}`}>
               <a href={`${destinos.cardapio}#${d.ancora}`} data-posicao={String(i + 3)}>
-                <span class="gastro__foto foto-ed"><Foto src={d.foto} alt={d.alt} sizes="(min-width: 900px) 15vw, 44vw" widths={[200, 300, 420, 540]} /></span>
+                <Foto src={d.foto} alt={d.alt} sizes="(min-width: 900px) 24vw, 50vw" widths={[220, 320, 440, 560]} />
                 <span class="gastro__nome">{d.nome}</span>
               </a>
             </li>
@@ -77,56 +74,50 @@ const seta = 'M5 12h13M12.5 6.5 18 12l-5.5 5.5';
       </div>
     </section>
 
-    <section class="bloco exp quente papel" id={h.experiencia.id} aria-labelledby="exp-titulo" data-origem="experiencia">
+    <section class="bloco exp vinho" id={h.experiencia.id} aria-labelledby="exp-titulo" data-origem="experiencia">
       <div class="bloco__in exp__in">
-        <div class="exp__fotos">
-          <figure class="exp__f exp__f--a foto-ed" data-ed-revela>
-            <VideoCapa id="experiencia" sizes="(min-width: 900px) 30vw, 60vw">
-              <Foto slot="alternativa" src={ambientes.salao.foto} alt={ambientes.salao.alt} sizes="(min-width: 900px) 30vw, 60vw" widths={[360, 540, 720]} />
-            </VideoCapa>
+        <div class="exp__midia">
+          <div class="exp__video" data-ed-revela>
+            <VideoCapa id="experiencia" sizes="(min-width: 900px) 34vw, 62vw" />
+          </div>
+          <figure class="exp__f exp__f--a" data-ed-revela>
+            <Foto src="ambientes/piano.webp" alt="Sala com sofás, mesa redonda de madeira e um piano junto à parede" sizes="(min-width: 900px) 18vw, 38vw" widths={[240, 360, 480]} />
           </figure>
-          <figure class="exp__f exp__f--b foto-ed" data-ed-revela>
-            <Foto src="ambientes/jardim-plantas.webp" alt="Canto do jardim com plantas, piso de pedra e mesas ao fundo" sizes="(min-width: 900px) 22vw, 44vw" widths={[300, 450, 600]} />
-          </figure>
-          <figure class="exp__f exp__f--c foto-ed" data-ed-revela>
-            <Foto src={ambientes.lounge.foto} alt={ambientes.lounge.alt} sizes="(min-width: 900px) 18vw, 40vw" widths={[240, 360, 480]} />
+          <figure class="exp__f exp__f--b" data-ed-revela>
+            <Foto src="ambientes/jardim-mesas.webp" alt="Jardim com mesas e cadeiras de madeira entre bananeiras e plantas" sizes="(min-width: 900px) 18vw, 38vw" widths={[240, 360, 480]} />
           </figure>
         </div>
         <div class="exp__texto" data-ed-revela>
-          <p class="rotulo">{h.experiencia.rotulo}</p>
           <h2 class="titulo" id="exp-titulo">{h.experiencia.titulo}</h2>
           <p class="texto">{h.experiencia.texto}</p>
           <div class="acoes">
-            <a class="bt bt--contorno" href={destinos.ambientes} data-posicao="1">{h.experiencia.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
+            <a class="bt bt--claro" href={destinos.ambientes} data-posicao="1">{h.experiencia.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="bloco visite escuro" id={h.visite.id} aria-labelledby="visite-titulo" data-origem="visite" tabindex="-1">
-      <div class="bloco__in visite__in">
-        <div data-ed-revela>
-          <p class="rotulo">{h.visite.rotulo}</p>
-          <h2 class="titulo" id="visite-titulo">{h.visite.titulo}</h2>
-          <p class="texto">{h.visite.texto}</p>
-          <dl class="visite__horas">
-            {visita.horarios.map((x) => (<div><dt>{x.dias}</dt><dd>{x.horas}</dd></div>))}
-          </dl>
-          <div class="acoes">
-            <a class="bt bt--claro" href={visita.mapaUrl} target="_blank" rel="noopener" data-posicao="1">{h.visite.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
-            <WhatsApp contexto="geral" origem="visite" variante="nu" class="lk lk--claro visite__wa" data-posicao="2">{h.visite.secundario}</WhatsApp>
+    {reacoes.length > 0 && (
+      <section class="bloco hprovas" id={h.provas.id} aria-labelledby="hprovas-titulo" data-origem="reacoes">
+        <div class="bloco__in">
+          <div class="cabeca" data-ed-revela>
+            <h2 class="titulo" id="hprovas-titulo">{h.provas.titulo}</h2>
+            <a class="lk" href={`${destinos.delivery}#provas`} data-posicao="1">{h.provas.cta}</a>
           </div>
+          <ul class="hprovas__lista">
+            {reacoes.map((r, i) => (
+              <li data-ed-revela style={`--i:${i}`}>
+                <a href={`${destinos.delivery}#provas`} data-posicao={String(i + 2)} aria-label={`Assistir: ${r.descricao}`}>
+                  <Foto src={r.poster} alt="" sizes="(min-width: 900px) 260px, 31vw" widths={[160, 240, 320]} qualidade={60} />
+                  <span class="hprovas__play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" /></svg></span>
+                  {!r.autorizado && <span class="marca-revisao">prévia</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
         </div>
-        <a class="visite__mapa" href={visita.mapaUrl} target="_blank" rel="noopener" data-posicao="3" aria-label={`Abrir ${visita.endereco} no Google Maps`}>
-          <svg viewBox="40 0 300 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <path class="mapa__quadra" d="M-10 30h96l14 52H-10zM120 -10h88l-10 70h-92zM228 -10h122v86H214zM-10 112h118l16 98H-10zM146 104h70l8 106h-92zM246 108h104v102H254z" />
-            <path class="mapa__rua mapa__rua--larga" d="M-10 96C80 92 180 96 350 92" />
-            <path class="mapa__rua" d="M112 -10L132 210M232 -10l10 220" />
-            <g class="mapa__pino" transform="translate(236 96)"><path d="M0 0C-12-16-18-24-18-33a18 18 0 0 1 36 0c0 9-6 17-18 33z" /><circle cy="-33" r="7" /></g>
-          </svg>
-        </a>
-      </div>
-    </section>
+      </section>
+    )}
   </main>
   <Footer />
 </Base>

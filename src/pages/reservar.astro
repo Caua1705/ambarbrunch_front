@@ -3,6 +3,8 @@
 // (tocar num ambiente já o escolhe na comanda) e a comanda de sempre (ilha ReservaFlow: disponibilidade real da API,
 // idempotência, consentimento, erros e atribuição — nada da lógica mudou). Ninguém precisa ver vídeo nem ambientes para
 // reservar: “Reservar agora” leva direto à comanda (#reservar), e o botão fixo some quando ela chega na tela.
+// 2026-12-12: textos curtos (título, “Reservar agora” e o nome + uma frase por ambiente); o botão fixo também some sobre
+// os cards de ambiente (data-cta-oculta) — ele nunca cobre a escolha.
 import Base from '../layouts/Base.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import VideoCapa from '../components/VideoCapa.astro';
@@ -31,7 +33,6 @@ const ld = {
       </div>
       <div class="rcapa__texto">
         <h1 class="capa__titulo" id="rcapa-titulo">{r.capa.titulo}</h1>
-        <p class="capa__sub">{r.capa.sub}</p>
         <div class="acoes">
           <a class="bt bt--claro" href="#reservar" data-cta-trigger data-posicao="1">{r.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5" /></svg></a>
           <a class="lk lk--claro" href="#ambientes" data-posicao="2">Ver os ambientes</a>
@@ -39,12 +40,10 @@ const ld = {
       </div>
     </section>
 
-    <section class="bloco ramb" id={r.ambientes.id} aria-labelledby="ramb-titulo" data-origem="ambientes" tabindex="-1">
+    <section class="bloco ramb" id={r.ambientes.id} aria-labelledby="ramb-titulo" data-origem="ambientes" tabindex="-1" data-cta-oculta>
       <div class="bloco__in">
         <div class="ramb__cabeca">
-          <p class="rotulo">{r.ambientes.rotulo}</p>
           <h2 class="titulo" id="ramb-titulo">{r.ambientes.titulo}</h2>
-          <p class="texto">{r.ambientes.dica}</p>
         </div>
         <ul class="ramb__lista">
           {listaAmbientes.map((a, i) => (

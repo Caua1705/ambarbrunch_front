@@ -1,7 +1,7 @@
-/* Páginas internas editoriais (2026-12-11): reservas, eventos, delivery e cardápio (topo). */
+/* Páginas internas editoriais (2026-12-11; refinadas em 2026-12-12): reservas, eventos, delivery e cardápio (topo). */
 
 /* Reservas · capa sobre o vídeo dos ambientes ---------------------------------------------------------------------- */
-.rcapa { position: relative; display: grid; min-height: min(78svh, 760px); background: var(--cacao); color: var(--cream); overflow: hidden; }
+.rcapa { position: relative; display: grid; min-height: min(calc(100svh - var(--ed-cabecalho-h) - 40px), 720px); background: var(--cacao); color: var(--cream); overflow: hidden; }
 .rcapa__midia, .rcapa__texto { grid-area: 1 / 1; }
 .rcapa__midia .vcapa { width: 100%; height: 100%; aspect-ratio: auto; }
 .rcapa__midia::after { content: ""; position: absolute; inset: 0; background: var(--ed-veu-video); pointer-events: none; }
@@ -10,41 +10,45 @@
 .rcapa__texto { position: relative; z-index: var(--z-2); align-self: end; padding: var(--ed-s-96) var(--ed-margem) var(--ed-s-56); max-width: calc(var(--ed-largura) + 2 * var(--ed-margem)); width: 100%; margin: 0 auto; }
 .rcapa .capa__titulo { color: var(--cream); max-width: 14ch; }
 .rcapa .capa__sub { color: var(--ed-texto-claro-suave); }
+.rcapa__texto { padding-top: var(--ed-s-56); padding-bottom: var(--s-34); }
 .rcapa { --focus-ring: var(--butter); }
 @media (min-width: 720px) {
   .rcapa__largo { display: block; }
   .rcapa__alto { display: none; }
 }
 
-.ramb__cabeca { margin-bottom: var(--ed-s-56); }
-.ramb__lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-30) var(--s-14); }
-.ramb__lista a { display: grid; text-decoration: none; color: inherit; }
-.ramb__foto { aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--ed-raio-foto); }
-.ramb__foto img { transition: scale var(--ed-dur-revela) var(--ed-ease); }
+.ramb .titulo { margin-bottom: var(--s-26); }
+.ramb__lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-12); }
+/* card de ambiente: a foto inteira, nome e frase por cima (véu na base), “Escolher” como pílula */
+.ramb__lista a { position: relative; display: grid; align-content: end; aspect-ratio: 3 / 4.2; overflow: hidden; border-radius: var(--ed-raio-foto); text-decoration: none; color: var(--cream); isolation: isolate; }
+.ramb__foto { position: absolute; inset: 0; z-index: -1; }
+.ramb__foto img { width: 100%; height: 100%; object-fit: cover; transition: scale var(--ed-dur-revela) var(--ed-ease); }
+.ramb__foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(36, 21, 15, .55) 55%, rgba(36, 21, 15, .88)); }
 .ramb__lista a:hover .ramb__foto img { scale: 1.04; }
-.ramb__nome { margin-top: var(--s-14); font: var(--t-ed-cartao); font-variation-settings: var(--fvs-editorial); }
-.ramb__clima { margin-top: var(--s-6); font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
-.ramb__escolher { justify-self: start; margin-top: var(--s-12); font: var(--t-ed-rotulo); letter-spacing: var(--track-ed-rotulo); text-transform: uppercase; color: var(--wine); border-bottom: 1px solid currentColor; padding-bottom: var(--s-6); }
+.ramb__nome, .ramb__clima, .ramb__escolher { margin-left: var(--s-14); margin-right: var(--s-14); }
+.ramb__nome { font: var(--t-ed-cartao); }
+.ramb__clima { margin-top: var(--s-4, 4px); font: var(--t-ed-pequeno); color: var(--ed-texto-claro-suave); }
+.ramb__escolher {
+  justify-self: start; margin-top: var(--s-10); margin-bottom: var(--s-14); padding: var(--s-6) var(--s-12); border-radius: var(--radius-pill);
+  background: var(--cream); color: var(--wine); font: var(--t-ed-rotulo); letter-spacing: var(--track-ed-rotulo); text-transform: uppercase;
+}
 .ramb__lista [data-ed-revela] { transition-delay: calc(var(--i, 0) * var(--stagger)); }
 @media (min-width: 900px) { .ramb__lista { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-24); } }
 
 /* Eventos -------------------------------------------------------------------------------------------------------- */
-.ocas { display: grid; gap: 0; margin-top: var(--ed-s-56); border-top: 1px solid var(--ed-linha); }
-.ocas li { display: grid; gap: var(--s-6); padding: var(--s-22) 0; border-bottom: 1px solid var(--ed-linha); }
-.ocas strong { font: var(--t-ed-subtitulo); font-weight: 400; font-variation-settings: var(--fvs-editorial); }
-.ocas span { font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
-@media (min-width: 900px) {
-  .ocas li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; }
-}
+/* ocasiões em etiquetas: lê-se num relance */
+.ocas { display: flex; flex-wrap: wrap; gap: var(--s-10); margin-top: var(--s-26); }
+.ocas li { padding: var(--s-10) var(--s-18); border: 1.5px solid var(--ed-linha-forte, rgba(110, 27, 36, .28)); border-radius: var(--radius-pill); font: var(--t-ed-corpo); font-weight: 600; color: var(--wine); }
 .duas { display: grid; gap: var(--ed-s-56); align-items: center; }
 .duas__foto { aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--ed-raio-foto); box-shadow: var(--ed-sombra-foto); }
 .duas__foto img { height: 100%; }
 @media (min-width: 900px) { .duas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(48px, 7vw, 112px); } .duas--inv .duas__foto { order: -1; } }
-.esp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-24) var(--s-14); margin-top: var(--ed-s-56); }
+.esp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-24) var(--s-12); margin-top: var(--s-26); }
 .esp figure { display: grid; gap: var(--s-12); }
-.esp .foto-ed { aspect-ratio: 1; overflow: hidden; border-radius: var(--ed-raio-foto); }
+.esp .foto-ed { aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--ed-raio-foto); }
+.esp .foto-ed img { width: 100%; height: 100%; object-fit: cover; }
 .esp figcaption { font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
-.esp figcaption strong { display: block; font: var(--t-ed-cartao); font-variation-settings: var(--fvs-editorial); color: var(--ed-texto); }
+.esp figcaption strong { display: block; font: var(--t-ed-cartao); color: var(--ed-texto); }
 .esp__cap { display: block; margin-top: var(--s-6); font-weight: 600; color: var(--wine); }
 @media (min-width: 900px) { .esp { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-24); } }
 .passos { display: grid; gap: var(--s-24); margin-top: var(--ed-s-56); counter-reset: passo; }
@@ -58,31 +62,43 @@
 .menu-prev { margin-top: var(--s-30); padding: var(--s-26); border: 1px solid var(--ed-linha); border-radius: var(--ed-raio-cartao); background: var(--ed-fundo-alt); }
 .menu-prev h3 { font: var(--t-ed-cartao); font-variation-settings: var(--fvs-editorial); }
 .menu-prev p { margin-top: var(--s-6); font: var(--t-ed-italico); color: var(--wine); }
-.mesa-link { margin-top: var(--s-30); font: var(--t-ed-pequeno); color: var(--ed-texto-claro-suave); }
+.mesa-link { margin-top: var(--s-22); font: var(--t-ed-pequeno); color: var(--ed-texto-vinho-suave); }
 .mesa-link a { color: var(--cream); font-weight: 600; }
 .final { text-align: center; }
+.final__in { max-width: 640px; }
 .final .titulo, .final .texto { margin-left: auto; margin-right: auto; }
 .final .acoes { justify-content: center; }
 
 /* Delivery ------------------------------------------------------------------------------------------------------- */
-.dlv-capa { background: var(--ed-fundo) var(--paper-fibers); }
+.dlv-capa { background: var(--ed-fundo); }
 .dlv-ajuda { margin-top: var(--s-18); font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
 .dlv-ajuda .wa { font-weight: 600; color: var(--wine); }
 .dlv-ajuda .wa svg { display: none; }
 /* categorias (data/delivery.ts): a grade se ajusta a quantas houver — 1 coluna no celular, lado a lado a partir de ~600 px;
    com até 2 categorias, a grade fica mais estreita (alinhada ao título) para os cards não esticarem */
-.dlv-cat__cabeca { margin-bottom: var(--ed-s-56); }
-.dlv-cat__lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--s-34) var(--s-24); }
-.dlv-cat__lista:not(:has(> li:nth-child(3))) { max-width: var(--dlv-largura-dupla); }
-.dlv-cat__lista a, .dlv-dest__lista a { display: grid; text-decoration: none; color: inherit; }
-.dlv-cat__foto { aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--ed-raio-foto); }
-.dlv-cat__foto img, .dlv-dest__foto img { transition: scale var(--ed-dur-revela) var(--ed-ease); }
-.dlv-cat__lista a:hover .dlv-cat__foto img, .dlv-dest__lista a:hover .dlv-dest__foto img { scale: 1.04; }
-.dlv-cat__nome { margin-top: var(--s-16); font: var(--t-ed-cartao); font-variation-settings: var(--fvs-editorial); }
-.dlv-cat__texto { margin-top: var(--s-6); max-width: 40ch; font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
-.dlv-acao { justify-self: start; margin-top: var(--s-12); padding-bottom: var(--s-6); border-bottom: 1px solid currentColor; font: var(--t-ed-rotulo); letter-spacing: var(--track-ed-rotulo); text-transform: uppercase; color: var(--wine); }
+.dlv-cat__titulo { margin-bottom: var(--s-26); }
+.dlv-cat__lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s-18); }
+@media (min-width: 900px) { .dlv-cat__midia { aspect-ratio: 4 / 3.3; } }
+/* card de categoria: loop do produto em cima, nome e “Pedir” embaixo; o link cobre o card todo (::after), o botão de
+   pausa do vídeo fica por cima dele */
+.dlv-cat__item { position: relative; overflow: hidden; border-radius: var(--ed-raio-midia); background: var(--ed-fundo-alt); }
+.dlv-cat__midia { aspect-ratio: 4 / 4.4; overflow: hidden; }
+.dlv-cat__midia .vcapa { width: 100%; height: 100%; aspect-ratio: auto; }
+.dlv-cat__midia > img { width: 100%; height: 100%; object-fit: cover; }
+.dlv-cat__midia .vcapa__pausa { z-index: var(--z-3); }
+.dlv-cat__rodape { display: flex; align-items: center; justify-content: space-between; gap: var(--s-14); padding: var(--s-18) var(--s-18) var(--s-22); text-decoration: none; color: inherit; }
+.dlv-cat__rodape::after { content: ""; position: absolute; inset: 0; z-index: var(--z-2); }
+.dlv-cat__nome { display: block; font: var(--t-ed-subtitulo); }
+.dlv-cat__texto { display: block; margin-top: var(--s-4, 4px); font: var(--t-ed-pequeno); color: var(--ed-texto-suave); }
+.dlv-acao { flex: none; padding: var(--s-10) var(--s-18); border-radius: var(--radius-pill); background: var(--wine); color: var(--cream); font: var(--t-ed-botao); transition: background-color var(--ed-dur-hover) var(--ed-ease); }
+.dlv-cat__item:hover .dlv-acao { background: var(--cacao); }
 .dlv-cat__lista [data-ed-revela] { transition-delay: calc(var(--i, 0) * var(--stagger)); }
-@media (min-width: 600px) { .dlv-cat__foto { aspect-ratio: 4 / 5; } }
+.dlv-dest__lista a { display: grid; text-decoration: none; color: inherit; }
+.dlv-dest__foto img { transition: scale var(--ed-dur-revela) var(--ed-ease); }
+.dlv-dest__lista a:hover .dlv-dest__foto img { scale: 1.04; }
+.dlv-final { text-align: center; }
+.dlv-final__in { max-width: 560px; }
+.dlv-final .acoes { justify-content: center; }
 /* destaques de campanha (só aparecem quando há algum vigente) */
 .dlv-dest__lista { display: grid; gap: var(--s-30); }
 .dlv-dest__foto { aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--ed-raio-foto); }
@@ -97,7 +113,6 @@
 .carta__acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-12) var(--s-22); margin-top: var(--s-18); }
 .carta__nota-dlv { max-width: 44ch; margin: var(--s-12) auto 0; font: var(--t-ed-pequeno); color: var(--ed-texto-suave); text-align: center; }
 .final .rotulo { justify-content: center; }
-.final .passos { text-align: left; }
 .rcapa .acoes { margin-top: var(--s-26); }
 /* no cardápio quem gruda no topo é a barra de categorias (sections/cardapio.css): o cabeçalho rola junto com a página */
 body[data-pagina="cardapio"] .cab { position: relative; }

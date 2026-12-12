@@ -18,8 +18,12 @@ interface Props {
   arquivo: string; poster: string; tag: string; descricao: string;
   autor?: string | Pendente; tipo: 'roll' | 'criador'; quando?: string;
   formato?: 'vertical' | 'horizontal'; audio?: boolean; carrossel?: boolean; pos?: number;
+  /** id do vídeo na medição (video_start / video_unmute, scripts/carrossel.js) */
+  id?: string;
+  /** só na prévia: material ainda sem autorização confirmada (marcado no card) */
+  autorizado?: boolean;
 }
-const { arquivo, poster, tag, descricao, autor, tipo, formato = 'vertical', audio = false, carrossel = false, pos = 0 } = Astro.props;
+const { id, autorizado = true, arquivo, poster, tag, descricao, autor, tipo, formato = 'vertical', audio = false, carrossel = false, pos = 0 } = Astro.props;
 const src = video(arquivo);
 const meta = imagem(poster);
 const posterUrl = meta ? (await getImage({ src: meta, width: formato === 'horizontal' ? 640 : 480, format: 'webp', quality: 64 })).src : undefined;
@@ -35,7 +39,7 @@ const deQuem = carrossel || !quem ? `(${descricao})` : `de ${quem}`;
 ---
 {src && carrossel && (
   <li class:list={['story', 'story--feed', formato === 'horizontal' && 'story--wide']} data-tipo={tipo} data-audio={audio ? '' : undefined}
-    data-pos={Math.max(-2, Math.min(2, pos))} data-ativo={pos === 0 ? '' : undefined} inert={Math.abs(pos) > 1} style={estilo}>
+    data-video={id} data-pos={Math.max(-2, Math.min(2, pos))} data-ativo={pos === 0 ? '' : undefined} inert={Math.abs(pos) > 1} style={estilo}>
     <div class="story__janela">
       <!-- capa leve (img lazy) e o <video> num <template>, criado só quando o card vai tocar —
            cada <video> custa caro no carregamento do WebKit, mesmo com preload="none" -->
@@ -49,6 +53,7 @@ const deQuem = carrossel || !quem ? `(${descricao})` : `de ${quem}`;
     <!-- superfície de toque (só ponteiro): no central liga/desliga o SOM, nunca pausa; num vizinho, traz para o centro.
          Teclado e leitor de tela usam o botão de som (abaixo), as setas e os pontos. -->
     <div class="story__toggle" data-superficie aria-hidden="true"></div>
+    {!autorizado && <span class="marca-revisao">prévia</span>}
     {audio && (
       <button class="story__som" type="button" aria-pressed="false" aria-label={`Ativar o som do vídeo ${deQuem}`} data-som data-nome={deQuem}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="story__som-alto" d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /><path class="story__som-mudo" d="M4 9h4l5-4v14l-5-4H4zM16.5 9.5l5 5M21.5 9.5l-5 5" /></svg>

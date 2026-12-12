@@ -7,17 +7,20 @@ import { categoriasVisiveis } from '../../src/data/delivery';
 
 const texto = (href: string) => new URL(href).searchParams.get('text');
 
-test('home: capa e três blocos (gastronomia, experiência, visite), nessa ordem', async ({ page }) => {
+// 2026-12-12: a seção “Visite” saiu (endereço e horário ficam no rodapé) e entrou a faixa de reações reais
+test('home: capa e três blocos (gastronomia, experiência, reações), nessa ordem', async ({ page }) => {
   await page.goto('/');
   const blocos = await page.$$eval('main#conteudo > section', (ss) => ss.map((s) => s.id || s.getAttribute('data-origem')));
-  expect(blocos).toEqual(['capa', 'gastronomia', 'experiencia', 'visite']);
+  expect(blocos).toEqual(['capa', 'gastronomia', 'experiencia', 'reacoes']);
+  await expect(page.locator('h1')).toHaveText('Bons momentos começam à mesa.');
+  await expect(page.locator('#experiencia a[href="/reservar/#ambientes"]')).toHaveText(/Conheça nossos ambientes/);
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('[data-cta-trigger]')).toHaveAttribute('href', '/reservar/');
 });
 
 test('home: atalhos da gastronomia abrem a categoria certa do cardápio', async ({ page }) => {
   await page.goto('/');
-  const hrefs = await page.$$eval('.gastro__lista a', (as) => as.map((a) => a.getAttribute('href')!));
+  const hrefs = await page.$$eval('.gastro__item a', (as) => as.map((a) => a.getAttribute('href')!));
   expect(hrefs.length).toBe(4);
   await page.goto('/cardapio/');
   for (const h of hrefs) {
@@ -42,10 +45,11 @@ test('mensagens do WhatsApp por contexto, cada uma num lugar só (data/whatsapp.
 
 test('cada página usa o contexto certo no WhatsApp', async ({ page }) => {
   for (const [url, sel, contexto] of [
-    ['/', '#visite a[data-wa]', 'geral'],
+    ['/', 'footer a[data-wa]', 'geral'],
     ['/reservar/', '.reserva__ajuda a[data-wa]', 'reserva'],
     ['/eventos/', '.capa a[data-wa]', 'evento'],
     ['/delivery/', '.dlv-ajuda a[data-wa]', 'delivery'],
+    ['/delivery/', 'footer a[data-wa]', 'geral'],
   ] as const) {
     await page.goto(url);
     const a = page.locator(sel).first();
@@ -59,7 +63,7 @@ test('/bio/: links na ordem configurada, com destino e posição, cabendo na tel
   await page.goto('/bio/');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   const links = page.locator('.bio__link');
-  await expect(links.locator('.bio__titulo')).toHaveText(['Reservar uma mesa', 'Pedir delivery', 'Confraternizações e eventos', 'Ver cardápio', 'Fale com nossa equipe', 'Como chegar']);
+  await expect(links.locator('.bio__titulo')).toHaveText(['Reservar mesa', 'Pedir delivery', 'Eventos e confraternizações', 'Ver cardápio', 'Fale com a equipe', 'Como chegar']);
   const hrefs = await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
   expect(hrefs[0]).toBe('/reservar/');
   // sem campanha na visita: o Rapidex recebe “veio do site”, com o ponto (bio)
@@ -107,16 +111,16 @@ test('/delivery/: um card por categoria de data/delivery.ts, cada um direto à l
     const card = cards.nth(i);
     await expect(card).toHaveId(`delivery-${c.id}`);
     await expect(card.locator('.dlv-cat__nome')).toHaveText(c.nome);
-    const a = card.locator('a');
+    const a = card.locator('a.dlv-cat__rodape');
     await expect(a).toHaveAttribute('target', '_blank');
     const href = new URL((await a.getAttribute('href'))!);
     expect(href.origin + href.pathname).toBe('https://pederapidex.com/roll');
     expect(href.searchParams.get('utm_content')).toBe(`delivery_${c.id.replace(/-/g, '_')}`);
-    // foto real e carregável
-    await expect(card.locator('img')).toHaveAttribute('alt', c.foto.alt);
+    // loop do produto (capa = foto real) ou, sem vídeo, a foto real da categoria
+    await expect(card.locator('img').first()).toHaveAttribute('alt', /\S/);
   }
-  // a capa diz o que se vende a partir das mesmas categorias
-  await expect(page.locator('.capa__sub')).toContainText(cats[0].nome);
+  // 2026-12-12: sem “Como pedir” nem explicação do Rapidex
+  await expect(page.locator('main')).not.toContainText(/Do catálogo à sua porta|Como pedir/);
   // sem destaque vigente, a seção nem existe
   await expect(page.locator('.dlv-dest')).toHaveCount(0);
 });
@@ -159,6 +163,7 @@ test('compartilhamento: imagem, título e descrição próprios em cada página'
 test('logo nova no cabeçalho, no rodapé e nos ícones', async ({ page, request }) => {
   await page.goto('/');
   await expect(page.locator('.cab__marca img')).toHaveAttribute('src', /logo-ambar-palavra/);
-  await expect(page.locator('footer#contato img')).toHaveAttribute('src', /logo-ambar-cafe/);
+  // home: a logo grande da capa (o rodapé compacto de 2026-12-12 não repete a logo)
+  await expect(page.locator('.hcapa__logo img')).toHaveAttribute('src', /logo-ambar-cafe/);
   for (const f of ['/favicon.png', '/favicon-48.png', '/icon-192.png', '/apple-touch-icon.png']) expect((await request.get(f)).status(), f).toBe(200);
 });

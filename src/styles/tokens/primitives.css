@@ -23,7 +23,7 @@
      (@font-face “… Fallback”, em src/layouts/Base.astro): a troca de fonte não empurra o layout. Na home, a 1ª pintura usa os
      recortes “… Inicial” (caixa alta da Bricolage e o “&” da Fraunces) até as famílias completas chegarem (2026-12-03). */
   --display: "Bricolage Grotesque", "Bricolage Inicial", "Bricolage Fallback", "Arial Narrow", system-ui, sans-serif;
-  --serif: "Fraunces", "Fraunces Inicial", "Fraunces Fallback", Georgia, serif;
+  --serif: "Fraunces", "Fraunces Fallback", Georgia, serif;
 
   /* Espaço — a escala que o desenho usa de fato (nomeada pelo valor: passos de 2 até 18, depois 22…44) ---------------- */
   --s-6: 6px;

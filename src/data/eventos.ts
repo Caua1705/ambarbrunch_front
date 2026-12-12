@@ -6,42 +6,35 @@
 export const eventos = {
   titulo: 'Eventos e confraternizações — Âmbar Café, café e brunch no Meireles, Fortaleza',
   descricao: 'Confraternizações, aniversários, reuniões e coffee breaks no Âmbar Café, no Meireles, em Fortaleza. Ambientes que acolhem e menus preparados para a ocasião. Orçamento pelo WhatsApp.',
+  // 2026-12-12 (refinamento): textos curtos — a página mostra o lugar; a conversa sobre data, convidados e menu é no WhatsApp
   capa: {
     titulo: 'Celebre à mesa.',
-    sub: 'Encontros especiais, menus preparados para a ocasião e ambientes que acolhem.',
+    sub: 'Encontros especiais, do seu jeito.',
     cta: 'Solicitar orçamento',
   },
   ocasioes: {
-    rotulo: 'Ocasiões',
     titulo: 'Para reunir quem importa.',
     itens: [
-      { nome: 'Confraternizações', texto: 'Fim de ano, equipe, turma.' },
-      { nome: 'Aniversários', texto: 'Do café da manhã ao fim de tarde.' },
-      { nome: 'Reuniões', texto: 'Um lugar calmo para conversar.' },
-      { nome: 'Coffee breaks', texto: 'Café e brunch para o intervalo.' },
-      { nome: 'Eventos particulares', texto: 'Do seu jeito, combinado com a equipe.' },
+      { nome: 'Confraternizações' },
+      { nome: 'Aniversários' },
+      { nome: 'Reuniões' },
+      { nome: 'Coffee breaks' },
+      { nome: 'Eventos particulares' },
     ],
   },
   menus: {
-    rotulo: 'Menus',
-    titulo: 'Preparados para a ocasião.',
-    texto: 'Menus fechados ou montados sob medida a partir do que sai da nossa cozinha: salgados, doces, cafés e bebidas. A equipe apresenta as opções e a proposta para a data e o número de convidados.',
+    titulo: 'Menus para a ocasião.',
+    texto: 'Salgados, doces, cafés e bebidas da nossa cozinha, montados para a sua data.',
   },
   espacos: {
-    rotulo: 'Ambientes',
-    titulo: 'Quatro espaços, climas diferentes.',
-    texto: 'Jardim ao ar livre, salão principal, lounge e a sala privativa do andar de cima. A equipe indica o espaço que combina com o tamanho e o clima do seu encontro.',
+    titulo: 'Quatro ambientes, climas diferentes.',
   },
-  passos: {
-    rotulo: 'Como funciona',
-    itens: [
-      'Conte pelo WhatsApp a data, o número de convidados e o tipo de celebração.',
-      'A equipe do Âmbar monta a proposta com você.',
-      'Tudo combinado, é só chegar e celebrar.',
-    ],
+  final: {
+    titulo: 'Conte sua ideia.',
+    texto: 'Data, número de convidados e o tipo de encontro. A equipe monta a proposta com você.',
   },
-  cta: 'Solicitar orçamento pelo WhatsApp',
-  mesa: 'Só quer uma mesa, sem evento?',
+  cta: 'Solicitar orçamento',
+  mesa: 'Só quer uma mesa?',
 };
 
 /**

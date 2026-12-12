@@ -16,43 +16,55 @@ export interface Composicao {
   takes: string[];
 }
 
+// 2026-12-12 (refinamento): fotos atuais do espaço (27/11, celular do responsável) entram com aproximação lenta — é o
+// único registro do piano e do jardim de dia; takes de comida mais longos e com intenção (preparo → produto → espaço).
 export const composicoes = {
   homeCapa: {
-    nome: 'home-capa', formato: 'retrato', producao: true,
-    alt: 'Croissant, espresso sendo extraído, sanduíche, cinnamon rolls e o lounge do Âmbar',
-    takes: ['DgIRisPRmLj 3,0–5,5 s (croissant caprese)', 'Df2151GC2pm 10,05–12,0 s (extração)',
-      'DgktlWWxh6d 7,3–9,8 s (sanduíche, pesto)', 'DgxeriRxKuN 2,6–5,3 s (cinnamon rolls)', 'DgSROPcxVUD 2,05–3,9 s (lounge)'],
+    nome: 'home-capa', formato: 'retrato', producao: true, revisao: true,
+    alt: 'Espresso sendo extraído, sanduíche cortado, croissant caprese, cinnamon roll de red velvet, o salão e o jardim do Âmbar',
+    takes: ['Df2151GC2pm (extração)', 'DgktlWWxh6d 14,35–15,8 s (sanduíche cortado)', 'DgIRisPRmLj 6,0–7,8 s (croissant)', 'Dgf9cgZi65L 0–1,35 s (red velvet)',
+      'DgSROPcxVUD 4,0–5,8 s (salão)', 'IMG_7611 (jardim, foto de 27/11 com aproximação lenta)', 'revisão: DgYTrpRiTU5/IMG_9393 22,9 s (cliente com café) e 27,6 s (jardim) — criadora, aguarda autorização'],
   },
   gastronomia: {
     nome: 'gastronomia', formato: 'retrato', producao: true,
-    alt: 'Sanduíche de brie e blueberry, croissant à mesa, grãos de café no moedor e sanduíche montado',
-    takes: ['DgNYKBExkr_ 5,5–6,8 s (brie e blueberry)', 'DgIRisPRmLj 6,0–7,9 s (croissant)', 'Df2151GC2pm 4,1–5,95 s (moagem)',
-      'DgktlWWxh6d 17,35–18,8 s (sanduíche montado)'],
+    alt: 'Sanduíche de steak no prato, brie e blueberry, cinnamon rolls sendo puxados, croissant à mesa e o ragù',
+    takes: ['DgktlWWxh6d 16,75 s (prato)', 'DgNYKBExkr_ 5,0 s (brie)', 'DgxeriRxKuN 8,2 s (rolls)', 'DgIRisPRmLj (croissant à mesa)', 'DgDh66QiYVZ (ragù)'],
+  },
+  experiencia: {
+    nome: 'experiencia', formato: 'retrato', producao: true, revisao: true,
+    alt: 'O jardim de dia, o lounge, a sala com o piano e o salão do Âmbar',
+    takes: ['IMG_7611 jardim · IMG_7614 lounge · IMG_7621 piano · IMG_7617 salão (foto de 27/11 com aproximação lenta)', 'DgSROPcxVUD 4,0 s (salão)',
+      'revisão: IMG_9393 (entrada, cliente com café, lounge, jardim) + DggP2Duu-S0 (@_magall no lounge) — aguardam autorização'],
   },
   reservarCapa: {
     nome: 'reservar-capa', formato: 'paisagem', producao: true,
-    alt: 'Os ambientes do Âmbar: lounge, salão de luz baixa, escada para a sala do andar de cima e tabuleiro de xadrez',
-    takes: ['DgSROPcxVUD 2,05–3,9 s (lounge)', 'DgSROPcxVUD 4,0–5,9 s (salão)', 'DgSROPcxVUD 8,1–10,0 s (escada)', 'DgSROPcxVUD 18,1–19,95 s (xadrez)'],
+    alt: 'Os ambientes do Âmbar: o salão com a mesa longa, o jardim, o lounge e a sala com o piano',
+    takes: ['IMG_7611 · IMG_7614 · IMG_7617 · IMG_7621 (foto de 27/11 com aproximação lenta)', 'DgSROPcxVUD 2,05 s (lounge)'],
   },
   reservarCapaRetrato: {
-    nome: 'reservar-capa-retrato', formato: 'retrato', producao: true,
-    alt: 'Os ambientes do Âmbar: lounge, salão de luz baixa, escada e tabuleiro de xadrez',
-    takes: ['os mesmos de reservar-capa, enquadrados em 4:5 para o celular'],
+    nome: 'reservar-capa-retrato', formato: 'retrato', producao: true, revisao: true,
+    alt: 'Os ambientes do Âmbar: o salão com a mesa longa, o jardim, o lounge e a sala com o piano',
+    takes: ['os mesmos de reservar-capa, em 4:5', 'revisão: IMG_9393 jardim, lounge e salão de dia — criadora, aguarda autorização'],
   },
   eventosCapa: {
     nome: 'eventos-capa', formato: 'retrato', producao: true, revisao: true,
-    alt: 'O salão, o lounge, o tabuleiro de xadrez e o café servido no Âmbar',
-    takes: ['produção: DgSROPcxVUD 18,1 · 4,0 · 20,1 · 2,05 s', 'revisão: + DgYTrpRiTU5 11,6–13,45 s (salão) · 27,6–30,2 s (jardim) · 15,6–17,45 s (mesas) — criador, aguarda autorização'],
+    alt: 'O salão com a mesa longa, a sala com o piano, o café servido e o jardim do Âmbar',
+    takes: ['IMG_7617 · IMG_7619 · IMG_7611 (foto de 27/11 com aproximação lenta)', 'Df2151GC2pm (café servido)', 'DgSROPcxVUD 4,0 s (salão)', 'revisão: IMG_9393 (salão, jardim, cliente) — aguarda autorização'],
   },
   deliveryCapa: {
     nome: 'delivery-capa', formato: 'retrato', producao: true,
-    alt: 'Sanduíches do Âmbar sendo montados e cortados, e cinnamon rolls de red velvet recém-saídos do forno',
-    takes: ['DgktlWWxh6d 14,4–15,75 s (sanduíche cortado; é a capa)', 'Dgf9cgZi65L 0–1,4 s (red velvet)', 'DgktlWWxh6d 8,4–10,5 s (molho de ervas)', 'DgxeriRxKuN 2,6–5,3 s (bandeja de rolls)', 'DgDh66QiYVZ 3,05–4,4 s (ragù)', 'DgNYKBExkr_ 5,5–6,8 s (brie e blueberry)'],
+    alt: 'Sanduíche sendo cortado, cinnamon roll de red velvet, as metades do sanduíche, rolls sendo puxados e o corte do brie',
+    takes: ['DgktlWWxh6d 14,35 s (corte)', 'Dgf9cgZi65L 0 s (red velvet)', 'DgktlWWxh6d 18,0 s (metades)', 'DgxeriRxKuN 8,2 s (rolls)', 'DgNYKBExkr_ 5,0 s (brie)'],
   },
-  experiencia: {
-    nome: 'experiencia', formato: 'retrato', producao: false, revisao: true,
-    alt: 'Clientes no lounge e no salão do Âmbar, com café e croissant',
-    takes: ['DggP2Duu-S0 6,0 · 9,0 · 24,6 s (@_magall)', 'DgsYvA0iGv7 4,2 · 8,15 s (fim de tarde)', '— só revisão: aguarda autorização de uso comercial'],
+  dlvSanduiches: {
+    nome: 'dlv-sanduiches', formato: 'retrato', producao: true,
+    alt: 'Sanduíches do Âmbar: steak no prato, as metades com o recheio e o brie sendo cortado',
+    takes: ['DgktlWWxh6d 16,75 s', 'DgktlWWxh6d 18,0 s', 'DgNYKBExkr_ 5,0 s'],
+  },
+  dlvRolls: {
+    nome: 'dlv-rolls', formato: 'retrato', producao: true,
+    alt: 'Cinnamon rolls: o red velvet de perto, um roll sendo puxado e a bandeja recém-saída do forno',
+    takes: ['Dgf9cgZi65L 0 s', 'DgxeriRxKuN 8,2 s', 'DgxeriRxKuN (bandeja)'],
   },
 } satisfies Record<string, Composicao>;
 

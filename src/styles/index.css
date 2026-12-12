@@ -35,6 +35,7 @@
 @import url("sections/reserva.css") layer(sections);
 @import url("sections/home.css") layer(sections);
 @import url("sections/paginas.css") layer(sections);
+@import url("sections/provou.css") layer(sections);
 @import url("sections/bio.css") layer(sections);
 @import url("sections/rodape.css") layer(sections);
 @import url("sections/pagina.css") layer(sections);

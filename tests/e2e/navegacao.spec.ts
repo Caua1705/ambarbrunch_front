@@ -146,13 +146,16 @@ test('home: a ação fixa some enquanto o “Reservar mesa” da capa está na t
   await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(false);
 });
 
-test('/reservar/: “Reservar agora” some sobre a comanda e leva até ela', async ({ page }) => {
+// 2026-12-12: o fixo nunca cobre os cards de ambiente ([data-cta-oculta]) nem a comanda; “Reservar agora” da capa leva até ela
+test('/reservar/: a ação fixa some sobre os ambientes e sobre a comanda; “Reservar agora” leva até ela', async ({ page }) => {
   await page.goto('/reservar/');
   await rolarAte(page, '#ambientes', 100);
-  await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(true);
-  await page.locator('[data-sticky-cta]').click();
-  await expect.poll(() => page.locator('#reservar').evaluate((el) => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(80);
   await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(false);
+  await rolarAte(page, '#reservar', 0);
+  await expect.poll(() => visivel(page, '[data-sticky-cta]')).toBe(false);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.locator('[data-cta-trigger]').click();
+  await expect.poll(() => page.locator('#reservar').evaluate((el) => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(80);
 });
 
 test('/cardapio/: a ação fixa entra quando o “Reservar mesa” do topo sai da tela (nunca os dois juntos)', async ({ page }) => {

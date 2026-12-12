@@ -9,10 +9,12 @@ interface Props {
   pagina: PaginaSite;
   /** a logo do cabeçalho é o LCP da página (páginas sem foto grande na 1ª tela) */
   prioridade?: boolean;
+  /** home: a logo do cabeçalho só entra quando a logo grande da capa sai da tela (scripts/site.js) */
+  marcaTardia?: boolean;
 }
-const { pagina, prioridade = false } = Astro.props;
+const { pagina, prioridade = false, marcaTardia = false } = Astro.props;
 ---
-<header class="cab" data-cabecalho>
+<header class:list={['cab', marcaTardia && 'cab--sem-marca']} data-cabecalho>
   <a class="cab__marca" href="/" aria-label="Âmbar Café — página inicial" data-origem="cabecalho">
     <Logo versao="palavra" largura={104} alt="Âmbar Café" prioridade={prioridade} eager={!prioridade} />
   </a>
