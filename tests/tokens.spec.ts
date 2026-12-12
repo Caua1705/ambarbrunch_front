@@ -9,9 +9,11 @@ const arquivos = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes:
   .flatMap((e) => (e.isDirectory() ? arquivos(path.join(dir, e.name)) : e.name.endsWith('.css') ? [path.join(dir, e.name)] : []));
 const rel = (f: string) => path.relative(RAIZ, f).replace(/\\/g, '/');
 const TODOS = arquivos(RAIZ);
-const TOKENS = TODOS.filter((f) => rel(f).startsWith('tokens/'));
+// V3 “Galeria Sensorial” (2026-12-12): sistema próprio em styles/v3/, com os tokens em v3/tokens.css — mesmas regras
+const ehToken = (f: string) => rel(f).startsWith('tokens/') || rel(f) === 'v3/tokens.css';
+const TOKENS = TODOS.filter(ehToken);
 // a página interna de documentação tem amostras tipográficas próprias (ex.: o “Aa” de 120 px); cores, só por token
-const SITE = TODOS.filter((f) => !rel(f).startsWith('tokens/') && rel(f) !== 'tokens.css');
+const SITE = TODOS.filter((f) => !ehToken(f) && rel(f) !== 'tokens.css');
 const semComentarios = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const declaracoes = (f: string) => semComentarios(fs.readFileSync(f, 'utf8')).split(/[;{}]/).map((d) => d.trim()).filter((d) => /^[a-z-]+\s*:/.test(d));
 

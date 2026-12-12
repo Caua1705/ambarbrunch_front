@@ -1,0 +1,236 @@
+/* V3 · reserva. O formulário é a ilha de sempre (islands/ReservaFlow, components/reserva/*): aqui só a aparência.
+   As classes vêm do markup da ilha (.ticket, .chips, .chip, .stepper, .cal, .data-campo, .field, .check, .btn) e não
+   mudam — a lógica, a validação e os testes dependem delas. Visual: ficha clara, passos separados por fio, controles
+   de 48 px, escolhido em vinho, erro com texto e contorno (nunca só cor). Sem picote, carimbo ou sombra deslocada. */
+
+.reserva__dentro { display: grid; justify-items: center; }
+.reserva__cabeca { margin-bottom: var(--e-24); }
+.reserva .ticket, .reserva__ajuda { width: 100%; max-width: 35rem; }
+.reserva__ajuda {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--e-8);
+  margin-top: var(--e-16); text-align: center; font-size: var(--t-nota); color: var(--tinta-2);
+}
+
+/* Ficha -------------------------------------------------------------------------------------------- */
+.ticket {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-24);
+  padding: var(--e-24) var(--e-16);
+  border: 1px solid var(--linha); border-radius: var(--raio-img);
+  background: var(--superficie); color: var(--tinta);
+}
+@media (min-width: 600px) { .ticket { padding: var(--e-32); } }
+/* o carimbo é enfeite do visual anterior (aria-hidden): não existe na V3 */
+.ticket .stamp { display: none; }
+.ticket__title {
+  font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: var(--lh-titulo);
+  font-synthesis: none; color: var(--tinta);
+}
+.ticket__title:focus { outline: none; }
+/* na escolha, o título da seção já diz o que é: o da ficha fica só para leitores de tela (e recebe o foco ao voltar) */
+.ticket[data-etapa="escolha"] > .ticket__title {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.ticket__resto { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-24); min-width: 0; }
+.ticket fieldset { min-width: 0; padding-bottom: var(--e-24); border-bottom: 1px solid var(--linha); }
+.ticket legend {
+  margin-bottom: var(--e-12); padding: 0;
+  font-size: var(--t-rotulo); font-weight: var(--peso-forte); line-height: var(--lh-ui);
+  letter-spacing: var(--tr-rotulo); text-transform: uppercase; color: var(--tinta-2);
+}
+.ticket legend[data-done]::after { content: "\a0\2713"; color: var(--ok); letter-spacing: 0; }
+.ticket__slots { font-size: var(--t-nota); line-height: var(--lh-corpo); color: var(--tinta-2); }
+.ticket__slots--after { margin-top: var(--e-12); }
+.ticket__slots a { color: var(--vinho); font-weight: var(--peso-forte); }
+.ticket__note { text-align: center; font-size: var(--t-nota); color: var(--tinta-2); }
+.ticket__note:empty { display: none; }
+
+/* mensagens de estado (aria-live): informação em vinho suave; erro com ícone de texto e contorno */
+.ticket__status {
+  padding: var(--e-12) var(--e-16); border-radius: var(--raio-controle);
+  background: var(--vinho-suave); color: var(--vinho); font-weight: var(--peso-medio); line-height: var(--lh-corpo);
+}
+.ticket__status[data-tone="error"] { background: var(--erro-suave); color: var(--erro); box-shadow: inset 0 0 0 1px var(--erro); }
+.ticket__status[hidden] { display: none; }
+/* aviso de simulação (só testes): impossível de confundir com reserva real */
+.ticket__sim {
+  padding: var(--e-12) var(--e-16); border: 1.5px dashed var(--erro); border-radius: var(--raio-controle);
+  color: var(--erro); font-size: var(--t-rotulo); font-weight: var(--peso-forte); line-height: var(--lh-ui);
+  letter-spacing: var(--tr-rotulo); text-transform: uppercase;
+}
+
+/* revisão e confirmação */
+.ticket__review { display: grid; margin: 0; }
+.ticket__review div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--e-16); padding-block: var(--e-12); border-bottom: 1px solid var(--linha); }
+.ticket__review div:first-child { border-top: 1px solid var(--linha); }
+.ticket__review dt { font-size: var(--t-nota); color: var(--tinta-2); }
+.ticket__review dd { text-align: right; font-weight: var(--peso-forte); }
+.ticket__actions { display: grid; gap: var(--e-8); justify-items: center; }
+.ticket__actions a.ticket__link { display: inline-flex; align-items: center; text-align: center; }
+.ticket__link {
+  min-height: var(--alvo); padding: 0 var(--e-12); border: 0; background: none;
+  color: var(--vinho); font-size: var(--t-botao-s); font-weight: var(--peso-forte);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em;
+}
+.ticket__link:disabled { opacity: .5; cursor: not-allowed; }
+.ticket__code { font-variant-numeric: tabular-nums; }
+.ticket__fields { display: grid; gap: var(--e-16); }
+.ticket__clube {
+  display: grid; gap: var(--e-4); justify-items: center; padding: var(--e-16);
+  border: 1px solid var(--linha); border-radius: var(--raio-controle);
+  text-align: center; font-size: var(--t-nota); color: var(--tinta-2);
+}
+.ticket__clube strong { color: var(--tinta); }
+
+/* Botões da ilha (.btn): os mesmos do sistema (.bt) --------------------------------------------------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-8);
+  min-height: var(--botao-altura); padding: var(--e-12) var(--e-24);
+  border: 1.5px solid var(--vinho); border-radius: var(--raio-controle);
+  background: var(--vinho); color: var(--sobre-vinho);
+  font-family: var(--fonte-texto); font-size: var(--t-botao); font-weight: var(--peso-forte); line-height: var(--lh-ui);
+  text-align: center; text-decoration: none;
+  transition: background-color var(--tempo-1) var(--curva), border-color var(--tempo-1) var(--curva);
+}
+.btn:hover { background: var(--vinho-fundo); border-color: var(--vinho-fundo); }
+.btn--block { display: flex; width: 100%; }
+.btn:disabled, a.btn:not([href]) { background: var(--areia-clara); border-color: var(--areia); color: var(--tinta-2); cursor: not-allowed; }
+
+/* Escolhas (ambiente, horário) ------------------------------------------------------------------------ */
+.chips { display: flex; flex-wrap: wrap; gap: var(--e-8); transition: opacity var(--tempo-2) var(--curva); }
+/* lista em atualização (outra data, pessoas ou ambiente): continua no lugar, apagada, até a nova chegar */
+.chips[aria-busy="true"] { opacity: .45; }
+.chip {
+  flex: none; min-width: 64px; min-height: var(--alvo); padding: 0 var(--e-16);
+  border: 1.5px solid var(--linha-controle); border-radius: var(--raio-controle);
+  background: var(--superficie); color: var(--tinta);
+  font-size: var(--t-botao-s); font-weight: var(--peso-forte); line-height: var(--lh-ui); font-variant-numeric: tabular-nums;
+  transition: background-color var(--tempo-1) var(--curva), color var(--tempo-1) var(--curva), border-color var(--tempo-1) var(--curva);
+}
+@media (hover: hover) { .chip:not(:disabled, [aria-disabled="true"], [aria-checked="true"]):hover { border-color: var(--vinho); color: var(--vinho); } }
+.chip:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--vinho); border-color: var(--vinho); color: var(--sobre-vinho); }
+.chip:disabled, .chip[aria-disabled="true"] { border-style: dashed; border-color: var(--areia); background: transparent; color: var(--tinta-2); cursor: not-allowed; text-decoration: line-through; }
+.chip--skeleton { width: 74px; border-color: transparent; background: var(--areia-clara); pointer-events: none; }
+/* ambiente escolhido nos cards acima: o chip dele ganha um anel até a pessoa tocar em outra coisa */
+[data-destaque] .chip[aria-checked="true"] { box-shadow: 0 0 0 3px var(--superficie), 0 0 0 5px var(--vinho); }
+
+.stepper { display: inline-flex; align-items: center; gap: var(--e-8); }
+.stepper button {
+  width: var(--alvo); height: var(--alvo); padding: 0;
+  border: 1.5px solid var(--linha-controle); border-radius: var(--raio-controle);
+  background: var(--superficie); color: var(--vinho); font-size: var(--t-h3); font-weight: var(--peso-medio); line-height: 1;
+  transition: border-color var(--tempo-1) var(--curva);
+}
+@media (hover: hover) { .stepper button:not(:disabled):hover { border-color: var(--vinho); } }
+.stepper button:disabled { border-style: dashed; border-color: var(--areia); color: var(--tinta-2); cursor: not-allowed; }
+/* “+” no máximo do ambiente: some, mas guarda o lugar (o “−” e o número não andam) */
+.stepper button[data-oculto] { visibility: hidden; }
+.stepper output {
+  min-width: 56px; text-align: center;
+  font-family: var(--fonte-titulo); font-size: var(--t-h2); font-weight: var(--peso-titulo); line-height: 1; font-variant-numeric: tabular-nums;
+}
+
+/* Data: campo que abre o calendário (celular) e calendário mensal ------------------------------------- */
+.data-campo {
+  display: flex; align-items: center; gap: var(--e-12); width: 100%; min-height: var(--botao-altura); padding: var(--e-8) var(--e-16);
+  border: 1.5px solid var(--linha-controle); border-radius: var(--raio-controle);
+  background: var(--superficie); color: var(--tinta); text-align: left;
+  transition: border-color var(--tempo-1) var(--curva);
+}
+.data-campo[aria-expanded="true"] { border-color: var(--vinho); }
+.data-campo__icone { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--vinho); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.data-campo__ponto { stroke-width: 2.6; }
+.data-campo__texto { flex: 1; min-width: 0; color: var(--tinta-2); }
+.data-campo[data-escolhida] .data-campo__texto { color: var(--tinta); font-weight: var(--peso-forte); }
+.data-campo__acao { display: inline-flex; align-items: center; gap: var(--e-8); font-size: var(--t-nota); color: var(--tinta-2); }
+.data-campo__acao i {
+  width: 9px; height: 9px; margin-top: -4px; border-right: 2px solid var(--vinho); border-bottom: 2px solid var(--vinho);
+  rotate: 45deg; transition: rotate var(--tempo-2) var(--curva), margin var(--tempo-2) var(--curva);
+}
+.data-campo[aria-expanded="true"] .data-campo__acao i { rotate: 225deg; margin-top: 4px; }
+/* abrir e fechar mudam a altura UMA vez (display); o que vem abaixo desliza por transform (ReservaFlow) */
+.data-painel:not([data-aberto]) { display: none; }
+.data-painel { margin-top: var(--e-16); }
+@media (min-width: 960px) {
+  .data-campo { display: none; }
+  .data-painel, .data-painel:not([data-aberto]) { display: block; margin-top: 0; }
+}
+
+/* a grade ocupa a coluna inteira no celular; no desktop tem largura própria e fica centrada na coluna */
+.cal { max-width: 24rem; margin-inline: auto; }
+.cal__head { display: flex; align-items: center; justify-content: space-between; gap: var(--e-8); margin-bottom: var(--e-12); }
+.cal__mes { font-weight: var(--peso-forte); }
+.cal__mes::first-letter { text-transform: uppercase; }
+.cal__nav {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 1.5px solid var(--linha-controle); border-radius: var(--raio-pilula);
+  background: var(--superficie); color: var(--vinho); font-size: var(--t-h3); line-height: 1;
+}
+.cal__nav:disabled { border-style: dashed; border-color: var(--areia); color: var(--tinta-2); cursor: not-allowed; }
+.cal__semana, .cal__grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--e-4); }
+.cal__semana { margin-bottom: var(--e-4); }
+.cal__semana span { text-align: center; font-size: var(--t-rotulo); font-weight: var(--peso-forte); color: var(--tinta-2); }
+.cal__dia {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1; min-height: 44px; padding: 0;
+  border: 1.5px solid var(--linha); border-radius: var(--raio-s);
+  background: var(--superficie); color: var(--tinta);
+  font-size: var(--t-botao-s); font-weight: var(--peso-forte); font-variant-numeric: tabular-nums;
+  transition: background-color var(--tempo-1) var(--curva), color var(--tempo-1) var(--curva), border-color var(--tempo-1) var(--curva);
+}
+.cal__dia[data-hoje]::after { content: ""; position: absolute; bottom: 5px; left: 50%; translate: -50% 0; width: 4px; height: 4px; border-radius: 50%; background: var(--ambar); }
+.cal__dia[aria-checked="true"] { background: var(--vinho); border-color: var(--vinho); color: var(--sobre-vinho); }
+.cal__dia[aria-checked="true"]::after { background: var(--sobre-vinho); }
+.cal__dia:disabled, .cal__dia[aria-disabled="true"] { border-color: transparent; background: transparent; color: var(--tinta-2); font-weight: var(--peso-texto); opacity: .6; cursor: default; }
+/* segunda-feira: o café fecha — riscada, sem ser escolhida */
+.cal__dia[data-fechado] { text-decoration: line-through; }
+@media (hover: hover) { .cal__dia:not(:disabled, [aria-disabled="true"], [aria-checked="true"]):hover { border-color: var(--vinho); color: var(--vinho); } }
+.cal--esqueleto .cal__dia { border-color: transparent; }
+
+/* Campos (seus dados): rótulo visível, 16 px no campo (sem zoom do iOS), foco evidente, erro com texto ---- */
+.field { display: grid; gap: var(--e-8); }
+.field__label { font-size: var(--t-nota); font-weight: var(--peso-forte); line-height: var(--lh-ui); }
+.field__label small { font-size: inherit; font-weight: var(--peso-texto); color: var(--tinta-2); }
+.field__input {
+  width: 100%; min-height: var(--botao-altura); padding: 0 var(--e-16);
+  border: 1.5px solid var(--linha-controle); border-radius: var(--raio-controle);
+  background: var(--superficie); color: var(--tinta);
+  font-size: var(--t-corpo); line-height: var(--lh-ui);
+  transition: border-color var(--tempo-1) var(--curva);
+}
+textarea.field__input { min-height: 96px; padding: var(--e-12) var(--e-16); line-height: var(--lh-corpo); resize: vertical; }
+.field__input::placeholder { color: var(--tinta-2); opacity: .8; }
+.field__input:hover { border-color: var(--tinta); }
+.field__input:focus-visible { outline-offset: 2px; border-color: var(--vinho); }
+.field__hint { font-size: var(--t-nota); color: var(--tinta-2); }
+.field__error { display: none; font-size: var(--t-nota); font-weight: var(--peso-forte); color: var(--erro); }
+.field[data-invalid] .field__input { border-color: var(--erro); background: var(--erro-suave); }
+.field[data-invalid] .field__error, .field__error--block { display: block; }
+
+/* consentimento (LGPD): caixa própria, alvo de toque folgado */
+.check { display: grid; grid-template-columns: 24px 1fr; gap: var(--e-12); align-items: start; min-height: var(--alvo); font-size: var(--t-nota); line-height: var(--lh-corpo); color: var(--tinta); cursor: pointer; }
+.check a { color: var(--vinho); font-weight: var(--peso-forte); }
+.check input {
+  appearance: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0;
+  border: 1.5px solid var(--linha-controle); border-radius: var(--raio-s); background: var(--superficie); cursor: pointer;
+}
+.check input:checked { background: var(--vinho); border-color: var(--vinho); }
+.check input:checked::after { content: ""; width: 11px; height: 6px; margin-top: -2px; border-left: 2px solid var(--sobre-vinho); border-bottom: 2px solid var(--sobre-vinho); rotate: -45deg; }
+.check[data-invalid] input { border-color: var(--erro); background: var(--erro-suave); }
+
+/* Revisão, envio, falha e confirmação: só a ficha na tela — a página some acima e abaixo e não há para onde rolar
+   (ReservaFlow liga html[data-comanda-sozinha] e volta ao normal no “Editar”). O cabeçalho fica: é a saída. */
+[data-comanda-sozinha] main > :not(.reserva) { display: none !important; }
+[data-comanda-sozinha] .rodape { display: none !important; }
+[data-comanda-sozinha] .reserva { min-height: calc(100svh - var(--cab-altura)); padding-top: var(--e-24); }
+[data-comanda-sozinha] .reserva__cabeca { display: none; }
+
+/* /reserva-confirmada/: só a marca e a ficha, no mesmo fundo da reserva até o fim da tela. Invólucro próprio, sem
+   body:has(): com :has() no body, o WebKit caía ao montar a ficha numa página que rola. */
+.confirmada { display: flex; flex-direction: column; min-height: 100svh; background: var(--areia-clara); }
+.confirmada__marca { display: flex; justify-content: center; padding: var(--e-24) var(--margem) var(--e-8); }
+.confirmada__marca a { display: block; }
+.confirmada__marca img { width: 112px; height: auto; }
+.reserva--confirmada { flex: 1 0 auto; padding-top: var(--e-16); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chips, .chip, .cal__dia, .data-campo, .data-campo__acao i, .field__input, .btn, .stepper button { transition: none; }
+}

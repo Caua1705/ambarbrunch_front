@@ -6,6 +6,7 @@
 // e categoria novos, ordem, imagem e visibilidade — os <template data-modelo-*> abaixo são o molde das linhas e seções que o script cria.
 import Foto from '../components/Foto.astro';
 import IconeCardapio from '../components/IconeCardapio.astro';
+import Icone from '../components/v3/Icone.astro';
 import type { Cardapio, CategoriaVista, GrupoVista } from '../data/cardapio';
 import { cardapio as textos } from '../data/paginas';
 import { destinos } from '../data/canais';
@@ -135,7 +136,7 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
 
   <footer class="carta__fim">
     {pdfAtual && <a class="btn btn--wine" href={PDF} target="_blank" rel="noopener" data-carta-pdf>Abrir o PDF</a>}
-    <a class="btn btn--butter" href="/reservar/" data-origem="cardapio">Reservar mesa <span aria-hidden="true">→</span></a>
+    <a class="btn btn--butter" href="/reservar/" data-origem="cardapio">Reservar mesa <Icone nome="seta" /></a>
   </footer>
 
   <dialog class="produto-modal" aria-labelledby="produto-modal-nome" data-produto-modal>
@@ -160,4 +161,16 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
   const carta = document.querySelector<HTMLElement>('.carta');
   if (carta) initProdutoModal(carta);
   initCardapioAoVivo(carta);
+  // Miniatura que não carregou (rede, imagem fora do ar): a linha fica com o quadro neutro — sem ícone de imagem
+  // quebrada nem o nome do prato cortado dentro dela (styles/v3/cardapio.css). `error` não borbulha: escuta na captura.
+  const semFoto = (img: HTMLImageElement) => img.closest('.prato')?.setAttribute('data-foto-falhou', '');
+  carta?.addEventListener('error', (ev) => {
+    const img = ev.target;
+    if (img instanceof HTMLImageElement && img.closest('.prato__foto')) semFoto(img);
+  }, true);
+  carta?.addEventListener('load', (ev) => {
+    const img = ev.target;
+    if (img instanceof HTMLImageElement && img.closest('.prato__foto')) img.closest('.prato')?.removeAttribute('data-foto-falhou');
+  }, true);
+  carta?.querySelectorAll<HTMLImageElement>('.prato__foto img').forEach((img) => { if (img.complete && img.currentSrc && !img.naturalWidth) semFoto(img); });
 </script>

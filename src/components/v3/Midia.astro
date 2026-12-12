@@ -1,0 +1,40 @@
+---
+// V3 · mídia: uma FOTO responsiva (AVIF + WebP, com prévia desfocada) e, quando houver, um VÍDEO por cima dela.
+// A foto é a capa do vídeo: aparece na hora, é o que fica com movimento reduzido, autoplay recusado, rede lenta ou
+// falha — e o vídeo só entra quando já está tocando (scripts/v3/video.js). A proporção é reservada no CSS (sem salto de
+// layout). Botão de pausar/reproduzir sempre acessível quando há vídeo.
+import Foto from '../Foto.astro';
+
+interface Props {
+  /** foto (ou capa do vídeo), dentro de src/assets/media */
+  foto: string;
+  alt: string;
+  /** largura real da peça na página (atributo sizes) */
+  sizes: string;
+  widths?: number[];
+  proporcao?: '4x5' | '3x4' | '4x3' | '1x1' | '16x9' | '9x16' | '3x2' | 'livre';
+  /** URL pública do vídeo (lib/media.ts → video()); sem ela, fica só a foto */
+  video?: string;
+  /** ponto focal da foto e do vídeo (object-position), ex.: "50% 30%" */
+  ponto?: string;
+  /** maior elemento da 1ª tela (LCP): carrega já, com prioridade alta */
+  prioridade?: boolean;
+  eager?: boolean;
+  qualidade?: number;
+  /** a peça é material pendente de autorização (data/galeria.ts → `revisao`): leva a etiqueta “Só na prévia” */
+  previa?: boolean;
+  class?: string;
+}
+const { foto, alt, sizes, widths = [360, 540, 720, 960], proporcao = '4x5', video, ponto, prioridade = false, eager = false, qualidade = 68, previa = false, class: cls } = Astro.props;
+---
+<div class:list={['midia', `midia--${proporcao}`, cls]} data-video={video ? '' : undefined} style={ponto ? `--ponto:${ponto}` : undefined}>
+  <Foto src={foto} alt={alt} sizes={sizes} widths={widths} prioridade={prioridade} eager={eager} qualidade={qualidade} />
+  {previa && <span class="etq-previa">Só na prévia</span>}
+  {video && (
+    <video class="midia__video" data-src={video} muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableRemotePlayback></video>
+    <button class="midia__controle" type="button" data-video-botao aria-label="Reproduzir vídeo" hidden>
+      <svg class="ic-tocar" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.6.6 0 0 0 .92.5l10.4-6.8a.6.6 0 0 0 0-1L8.92 4.7A.6.6 0 0 0 8 5.2z" /></svg>
+      <svg class="ic-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z" /></svg>
+    </button>
+  )}
+</div>

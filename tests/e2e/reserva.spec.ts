@@ -177,6 +177,35 @@ test.describe('modo simulado (só testes)', () => {
     await expect(page.locator('.ticket__status[data-tone="error"]')).toContainText('acabou de ser reservado');
     await expect(page.locator('[aria-labelledby="rf-l4"] [aria-checked="true"]')).toHaveCount(0);
   });
+
+  // 2026-12-12 (avaliação R1-01): a simulação oferece os mesmos quatro ambientes dos cards da página; o toque no card
+  // vale mesmo antes de a comanda carregar, e a revisão mostra o NOME do ambiente — nunca o id interno.
+  test('card “Sala privativa” → comanda: o ambiente fica marcado e a revisão mostra o nome, não o id', async ({ page }) => {
+    await page.goto(SIM);
+    await page.locator('#ambientes a[data-ambiente="privativa"]').click();
+    await page.locator('#reservar astro-island:not([ssr])').waitFor({ state: 'attached' });
+    const amb = page.locator('[role="radiogroup"][aria-labelledby="rf-l1"]');
+    await expect(amb.locator('[role="radio"]')).toHaveText(['Jardim', 'Salão principal', 'Lounge', 'Sala privativa']);
+    await expect(amb.locator('[aria-checked="true"]')).toHaveText('Sala privativa');
+    await escolherHorario(page);
+    await page.locator('#rf-nome').fill('Cliente de Teste');
+    await page.locator('#rf-telefone').fill('85999990000');
+    await page.locator('#rf-consentimento').click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    const revisao = page.locator('.ticket__review');
+    await expect(revisao).toContainText('Sala privativa');
+    expect((await revisao.innerText()).replace(/Sala privativa/g, '')).not.toMatch(/privativa/i);
+  });
+
+  // um pedido de ambiente que a comanda não oferece não desmarca a escolha atual nem aparece na tela
+  test('ambiente desconhecido: a escolha atual continua e o id nunca aparece', async ({ page }) => {
+    await irParaComanda(page, SIM);
+    const marcado = page.locator('[role="radiogroup"][aria-labelledby="rf-l1"] [aria-checked="true"]');
+    const antes = await marcado.innerText();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('ambar:ambiente', { detail: 'sala_que_nao_existe' })));
+    await expect(marcado).toHaveText(antes);
+    await expect(page.locator('#reservar')).not.toContainText('sala_que_nao_existe');
+  });
 });
 
 async function escolherHorario(page: Page) {

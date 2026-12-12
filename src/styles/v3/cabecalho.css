@@ -1,0 +1,124 @@
+/* V3 · cabeçalho e folha do menu.
+   Cabeçalho: barra clara OPACA de 64 px (72 no desktop), logo compacta à esquerda; menu em linha no desktop e botão de
+   menu no celular; a ação da página fica aqui em qualquer largura. Fica no alto ao rolar (as âncoras descontam a
+   altura: base.css). Sem faixa vazia acima da capa.
+   A medição reconhece `.cab` (cabeçalho) e `.sheet` (menu) — components/Medicao.astro. */
+
+.cab {
+  position: sticky; top: 0; z-index: var(--z-cab);
+  background: var(--creme);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--tempo-2) var(--curva);
+}
+.cab--rolou { border-bottom-color: var(--linha); }
+.cab__dentro {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--e-16);
+  height: var(--cab-altura);
+}
+.cab__marca { display: flex; align-items: center; min-height: var(--alvo); flex: none; }
+.cab__marca img { width: 96px; height: auto; }
+
+.cab__nav { display: none; margin-left: auto; }
+/* Ação da página — a única ação persistente do site (não há botão flutuante na base). No celular e no tablet fica
+   encostada no botão do menu e só aparece quando faz falta (scripts/v3/acao.js); o lugar dela é guardado, para a barra
+   não mudar de desenho quando ela entra. Rótulo curto abaixo de 480 px (logo + ação + menu em 320–479 px). */
+.cab__acao {
+  flex: none; margin-left: auto; min-height: 44px; padding-inline: var(--e-12);
+  opacity: 0; visibility: hidden; translate: 0 -4px;
+  transition: opacity var(--tempo-2) var(--curva), translate var(--tempo-2) var(--curva), visibility var(--tempo-0) linear var(--tempo-2), background-color var(--tempo-1) var(--curva);
+}
+.cab__acao.is-visible { opacity: 1; visibility: visible; translate: none; transition-delay: var(--tempo-0); }
+.cab__acao-longo, .cab__acao--desktop { display: none; }
+@media (min-width: 480px) {
+  .cab__acao { padding-inline: var(--e-16); }
+  .cab__acao-curto { display: none; }
+  .cab__acao-longo { display: inline; }
+}
+.cab__nav ul { display: flex; align-items: center; gap: var(--e-32); margin: 0; padding: 0; list-style: none; }
+.cab__nav a {
+  position: relative; display: inline-flex; align-items: center; min-height: var(--alvo);
+  font-size: var(--t-botao-s); font-weight: var(--peso-medio); text-decoration: none; color: var(--tinta);
+  transition: color var(--tempo-1) var(--curva);
+}
+.cab__nav a::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 10px; height: 1.5px;
+  background: var(--vinho); scale: 0 1; transform-origin: left; transition: scale var(--tempo-2) var(--curva);
+}
+.cab__nav a:hover, .cab__nav a[aria-current="page"] { color: var(--vinho); }
+.cab__nav a:hover::after, .cab__nav a[aria-current="page"]::after { scale: 1 1; }
+
+.cab__menu {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--alvo); height: var(--alvo); margin-right: calc(-1 * var(--e-12));
+  border: 0; border-radius: var(--raio-controle); background: transparent; color: var(--tinta);
+  -webkit-tap-highlight-color: transparent;
+}
+.cab__menu svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.cab__menu:hover { background: var(--vinho-suave); color: var(--vinho); }
+
+@media (min-width: 960px) {
+  .cab__marca img { width: 112px; }
+  .cab__nav { display: block; }
+  /* desktop: sempre à vista, depois do menu em linha */
+  .cab__acao, .cab__acao--desktop { display: inline-flex; margin-left: 0; min-height: var(--alvo); opacity: 1; visibility: visible; translate: none; }
+  .cab__dentro { gap: var(--e-32); }
+  .cab__menu { display: none; }
+}
+
+/* Folha do menu (<dialog> modal nativo; abrir/fechar em scripts/nav-sheet.js) -------------------------------------- */
+.sheet {
+  position: fixed; inset: 0 0 0 auto; margin: 0;
+  width: min(100vw, 420px); max-width: none; height: 100%; max-height: none;
+  padding: 0; border: 0;
+  background: var(--superficie); color: var(--tinta);
+  box-shadow: var(--sombra-dialogo);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+/* menu aberto: a página de trás não rola (no tablet sobra fundo à vista); a calha da barra de rolagem fica guardada,
+   para o conteúdo não dar um passo de lado quando a barra some */
+html:has(.sheet[open]) { overflow: hidden; scrollbar-gutter: stable; }
+.sheet:not([open]) { display: none; }
+.sheet[open] { display: flex; flex-direction: column; animation: sheet-entra var(--tempo-3) var(--curva); }
+.sheet[data-fechando] { animation: sheet-sai var(--tempo-2) var(--curva) forwards; }
+.sheet::backdrop { background: var(--fundo-fosco); animation: sheet-fundo var(--tempo-3) var(--curva); }
+.sheet[data-fechando]::backdrop { opacity: 0; transition: opacity var(--tempo-2) var(--curva); }
+@keyframes sheet-entra { from { translate: 28px 0; opacity: 0; } }
+@keyframes sheet-sai { to { translate: 28px 0; opacity: 0; } }
+@keyframes sheet-fundo { from { opacity: 0; } }
+
+.sheet__topo {
+  display: flex; align-items: center; justify-content: space-between;
+  height: var(--cab-altura); padding-inline: var(--margem); flex: none;
+}
+.sheet__topo img { width: 96px; height: auto; }
+.sheet__fechar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--alvo); height: var(--alvo); margin-right: calc(-1 * var(--e-12));
+  border: 0; border-radius: var(--raio-controle); background: transparent; color: var(--tinta);
+}
+.sheet__fechar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.sheet__fechar:hover { background: var(--vinho-suave); color: var(--vinho); }
+
+.sheet__nav { margin: 0; padding: var(--e-8) var(--margem) 0; list-style: none; }
+.sheet__nav li { border-bottom: 1px solid var(--linha); }
+.sheet__nav a {
+  display: flex; align-items: center; justify-content: space-between; min-height: 60px;
+  font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: var(--lh-titulo);
+  text-decoration: none; color: var(--tinta);
+}
+.sheet__nav a[aria-current="page"] { color: var(--vinho); }
+.sheet__nav a svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .5; }
+.sheet__acoes { display: grid; gap: var(--e-12); padding: var(--e-24) var(--margem) 0; }
+.sheet__pe {
+  margin-top: auto; padding: var(--e-32) var(--margem) max(var(--e-24), env(safe-area-inset-bottom));
+  font-size: var(--t-nota); line-height: var(--lh-corpo); color: var(--tinta-2);
+}
+.sheet__pe strong { display: block; color: var(--tinta); font-weight: var(--peso-forte); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cab, .cab__nav a::after, .cab__acao { transition: none; }
+  .sheet[open], .sheet[data-fechando], .sheet::backdrop { animation: none; }
+}
+
+/* marco invisível no alto do documento: enquanto está na tela, a página não rolou (scripts/v3/site.js) */
+.cab-marco { position: absolute; top: 0; left: 0; width: 1px; height: 8px; pointer-events: none; }

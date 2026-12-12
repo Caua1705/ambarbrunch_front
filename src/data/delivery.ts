@@ -4,7 +4,7 @@
 //  - Lançamento ou campanha → um item em `destaques`, com data de fim; some sozinho depois dela.
 // Nunca entram aqui preço, sabor, estoque ou horário: o catálogo oficial é o do Rapidex, e todo botão leva direto à loja
 // (destinos.pedido). Só anunciar categoria que o Rapidex já vende.
-import type { IdComposicao } from './videos';
+import type { IdVaga } from './galeria';
 
 export interface CategoriaDelivery {
   /** vai para a medição (utm_content=delivery_<id>) e para o id do card */
@@ -14,8 +14,8 @@ export interface CategoriaDelivery {
   texto: string;
   /** foto real, dentro de src/assets/media */
   foto: { src: string; alt: string };
-  /** loop curto do produto (data/videos.ts, 2026-12-12); sem ele, fica a foto */
-  video?: IdComposicao;
+  /** vaga de vídeo do produto (data/galeria.ts); sem vídeo disponível no build, fica a foto */
+  video?: IdVaga;
   visivel: boolean;
 }
 
@@ -35,7 +35,7 @@ export const categorias: CategoriaDelivery[] = [
     id: 'sanduiches',
     nome: 'Sanduíches',
     texto: 'Tostados na hora, recheios da casa.',
-    foto: { src: 'delivery/sanduiche-brie-blueberry.webp', alt: 'Sanduíche de brie e blueberry cortado ao meio, com mel por cima' },
+    foto: { src: 'v3/delivery/sanduiches.webp', alt: 'Duas metades de sanduíche tostado empilhadas, com carne rosada, queijo e folhas verdes à vista' },
     video: 'dlvSanduiches',
     visivel: true,
   },
@@ -43,7 +43,7 @@ export const categorias: CategoriaDelivery[] = [
     id: 'cinnamon-rolls',
     nome: 'Cinnamon rolls',
     texto: 'Fermentação lenta, canela e glacê por cima.',
-    foto: { src: 'delivery/rolls-red-velvet.webp', alt: 'Cinnamon rolls de red velvet com cobertura e gotas de chocolate branco' },
+    foto: { src: 'v3/delivery/rolls.webp', alt: 'Caixa aberta com cinnamon rolls de coberturas diferentes: creme com fios de chocolate, geleia vermelha com farofa e caramelo com biscoito' },
     video: 'dlvRolls',
     visivel: true,
   },

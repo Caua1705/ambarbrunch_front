@@ -1,22 +1,28 @@
 ---
-// /eventos/ (2026-12-11): landing comercial de eventos e confraternizações. Ação principal em toda a página: solicitar
-// orçamento pelo WhatsApp (contexto "evento"), nunca “reservar mesa”. Conteúdo em data/eventos.ts: sem preço, capacidade,
-// prato ou condição que não tenha sido confirmada. O novo menu de confraternização e as capacidades por ambiente aparecem
-// só no build de revisão, marcados como pendentes, até a confirmação do dono.
-// 2026-12-12: página curta — capa, ocasiões em etiquetas, menus, ambientes e uma faixa final vinho; sem “como funciona”.
-import Base from '../layouts/Base.astro';
-import SiteHeader from '../components/SiteHeader.astro';
-import VideoCapa from '../components/VideoCapa.astro';
-import Foto from '../components/Foto.astro';
+// /eventos/ — V3 “Galeria Sensorial” (2026-12-12): landing comercial de eventos e confraternizações. Ação principal em
+// toda a página: solicitar orçamento pelo WhatsApp (contexto "evento"), nunca “reservar mesa”. Conteúdo em
+// data/eventos.ts: sem preço, capacidade, prato ou condição que não tenha sido confirmada. O novo menu de
+// confraternização e as capacidades por ambiente aparecem só no build de revisão, marcados como pendentes, até a
+// confirmação do dono.
+// Ordem: capa → ocasiões → os quatro ambientes → menus → faixa final vinho. Sem “como funciona”.
+// UM pedido de orçamento por tela, sempre com o mesmo rótulo e o mesmo ícone: o da capa, o do fecho e, entre os dois,
+// a ação do cabeçalho (que some quando um deles está na tela). A seção de menus não tem botão próprio.
+import BaseV3 from '../layouts/BaseV3.astro';
+import Capa from '../components/v3/Capa.astro';
+import Midia from '../components/v3/Midia.astro';
 import WhatsApp from '../components/WhatsApp.astro';
-import Footer from '../sections/Footer.astro';
 import { capacidadeEventos, listaAmbientes } from '../data/ambientes';
 import { eventos as e, menuConfraternizacao as menu } from '../data/eventos';
 import { destinos } from '../data/canais';
+import { peca } from '../data/galeria';
 import { REVISAO } from '../lib/conteudo';
 import { jsonLd, SITE } from '../data/seo';
 
 const mostrarCapacidade = capacidadeEventos.confirmada || REVISAO;
+const capa = peca('eventosCapa');
+// fotos das duas seções (data/galeria.ts): paisagem no celular, para a página não ficar comprida; 4:5 no desktop
+const reunir = peca('eventosReunir');
+const menus = peca('eventosMenus');
 const ld = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -37,72 +43,47 @@ const ld = {
   ],
 };
 ---
-<Base pagina="eventos" titulo={e.titulo} descricao={e.descricao} social={{ titulo: 'Eventos e confraternizações — Âmbar Café', descricao: 'Celebre à mesa: confraternizações, aniversários e encontros no Âmbar. Peça seu orçamento.', imagem: '/og/eventos.jpg', alt: 'Logo do Âmbar Café sobre creme, entre o salão principal e um tabuleiro de xadrez' }}>
+<BaseV3 pagina="eventos" titulo={e.titulo} descricao={e.descricao} social={{ titulo: 'Eventos e confraternizações — Âmbar Café', descricao: 'Celebre à mesa: confraternizações, aniversários e encontros no Âmbar. Peça seu orçamento.', imagem: '/og/eventos.jpg', alt: 'Logo do Âmbar Café sobre creme, entre o salão principal e um tabuleiro de xadrez' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
-  <SiteHeader pagina="eventos" />
-  <main class="pg pg--eventos" id="conteudo" data-origem="eventos_pagina">
-    <section class="capa capa--eventos" data-origem="capa" aria-labelledby="ev-titulo">
-      <div class="capa__in">
-        <div class="capa__texto">
-          <p class="rotulo">Eventos</p>
-          <h1 class="capa__titulo" id="ev-titulo">{e.capa.titulo}</h1>
-          <p class="capa__sub">{e.capa.sub}</p>
-          <div class="acoes">
-            <WhatsApp contexto="evento" origem="capa" variante="nu" class="bt bt--cheio" data-cta-trigger data-posicao="1">{e.capa.cta}</WhatsApp>
+  <main class="eventos" id="conteudo" data-origem="eventos_pagina">
+    <Capa id="ev" rotulo="Eventos" titulo={e.capa.titulo} sub={e.capa.sub}>
+      <Midia slot="midia" foto={capa.foto} alt={capa.alt} video={capa.video} ponto={capa.ponto} previa={capa.revisao} proporcao="livre" prioridade
+        sizes="(min-width: 960px) 48vw, 100vw" widths={[480, 720, 960, 1200]} qualidade={72} />
+      <Fragment slot="acoes">
+        <WhatsApp contexto="evento" origem="capa" variante="nu" class="bt bt--bloco" data-cta-trigger data-posicao="1">{e.capa.cta}</WhatsApp>
+      </Fragment>
+    </Capa>
+
+    <section class="secao" id="ocasioes" aria-labelledby="ocas-titulo" data-origem="ocasioes">
+      <div class="contem duas">
+        <div>
+          <div class="secao__cabeca">
+            <h2 class="t-h2" id="ocas-titulo">{e.ocasioes.titulo}</h2>
           </div>
+          <ul class="lista-fio" aria-label="Ocasiões">
+            {e.ocasioes.itens.map((o) => <li><strong>{o.nome}</strong></li>)}
+          </ul>
         </div>
-        <div class="capa__midia">
-          <VideoCapa id="eventosCapa" sizes="(min-width: 900px) 44vw, 92vw" prioridade />
-        </div>
+        <Midia foto={reunir.foto} alt={reunir.alt} ponto={reunir.ponto} proporcao="4x5" class="ocasioes__midia"
+          sizes="(min-width: 960px) 44vw, 100vw" widths={[480, 720, 960, 1200]} />
       </div>
     </section>
 
-    <section class="bloco" id="ocasioes" aria-labelledby="ocas-titulo" data-origem="ocasioes">
-      <div class="bloco__in">
-        <h2 class="titulo" id="ocas-titulo">{e.ocasioes.titulo}</h2>
-        <ul class="ocas" aria-label="Ocasiões">
-          {e.ocasioes.itens.map((o) => <li data-ed-revela>{o.nome}</li>)}
-        </ul>
-      </div>
-    </section>
-
-    <section class="bloco alt" id="menus" aria-labelledby="menus-titulo" data-origem="menus">
-      <div class="bloco__in duas">
-        <div data-ed-revela>
-          <h2 class="titulo" id="menus-titulo">{e.menus.titulo}</h2>
-          <p class="texto">{e.menus.texto}</p>
-          {(menu.confirmado || REVISAO) && (
-            <div class="menu-prev">
-              <h3>{menu.nome}</h3>
-              <p>{menu.preco}</p>
-              {!menu.confirmado && (
-                <div class="aviso-revisao">
-                  <strong>Só na prévia · aguarda confirmação</strong>
-                  Esta seção está pronta, mas só vai ao ar depois de confirmados:
-                  <ul>{menu.falta.map((f) => <li>{f}</li>)}</ul>
-                </div>
-              )}
-            </div>
-          )}
-          <div class="acoes">
-            <WhatsApp contexto="evento" origem="menus" variante="nu" class="bt bt--cheio" data-posicao="1">Pedir a proposta</WhatsApp>
-          </div>
+    <section class="secao secao--areia" id="espacos" aria-labelledby="esp-titulo" data-origem="espacos">
+      <div class="contem">
+        <div class="secao__cabeca">
+          <h2 class="t-h2" id="esp-titulo">{e.espacos.titulo}</h2>
         </div>
-        <figure class="duas__foto" data-ed-revela>
-          <Foto src="gastronomia/croissant-caprese.webp" alt="Croissant caprese com tomate, pesto e muçarela de búfala" sizes="(min-width: 900px) 44vw, 92vw" widths={[360, 540, 720]} />
-        </figure>
-      </div>
-    </section>
-
-    <section class="bloco" id="espacos" aria-labelledby="esp-titulo" data-origem="espacos">
-      <div class="bloco__in">
-        <h2 class="titulo" id="esp-titulo">{e.espacos.titulo}</h2>
-        <ul class="esp">
+        <ul class="grade-cartoes">
           {listaAmbientes.map((a) => (
-            <li data-ed-revela>
-              <figure>
-                <span class="foto-ed"><Foto src={a.foto} alt={a.alt} sizes="(min-width: 900px) 24vw, 46vw" widths={[240, 360, 540]} /></span>
-                <figcaption><strong>{a.nome}</strong>{a.clima}{mostrarCapacidade && <span class="esp__cap">{capacidadeEventos.porAmbiente[a.id]}</span>}</figcaption>
+            <li>
+              <figure class="ambiente">
+                <Midia foto={a.foto} alt={a.alt} proporcao="4x5" sizes="(min-width: 960px) 23vw, 46vw" widths={[240, 360, 540, 720]} />
+                <figcaption>
+                  <strong class="ambiente__nome">{a.nome}</strong>
+                  <span class="ambiente__clima">{a.clima}</span>
+                  {mostrarCapacidade && <span class="ambiente__clima ambiente__capacidade">{capacidadeEventos.porAmbiente[a.id]}</span>}
+                </figcaption>
               </figure>
             </li>
           ))}
@@ -116,16 +97,39 @@ const ld = {
       </div>
     </section>
 
-    <section class="bloco vinho final" id="orcamento" data-cta-oculta aria-labelledby="orc-titulo" data-origem="final">
-      <div class="bloco__in final__in">
-        <h2 class="titulo" id="orc-titulo">{e.final.titulo}</h2>
-        <p class="texto">{e.final.texto}</p>
+    <section class="secao" id="menus" aria-labelledby="menus-titulo" data-origem="menus">
+      <div class="contem duas duas--inverte">
+        <div class="menus__texto">
+          <h2 class="t-h2" id="menus-titulo">{e.menus.titulo}</h2>
+          <p class="t-lead">{e.menus.texto}</p>
+          {(menu.confirmado || REVISAO) && (
+            <div class="menu-previa">
+              <h3 class="t-h3">{menu.nome}</h3>
+              <p>{menu.preco}</p>
+              {!menu.confirmado && (
+                <div class="aviso-revisao">
+                  <strong>Só na prévia · aguarda confirmação</strong>
+                  Esta seção está pronta, mas só vai ao ar depois de confirmados:
+                  <ul>{menu.falta.map((f) => <li>{f}</li>)}</ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <Midia foto={menus.foto} alt={menus.alt} ponto={menus.ponto} proporcao="4x5" class="menus__midia"
+          sizes="(min-width: 960px) 44vw, 100vw" widths={[480, 720, 960, 1170]} />
+      </div>
+    </section>
+
+    <section class="secao secao--vinho sobre-escuro" id="orcamento" aria-labelledby="orc-titulo" data-origem="final">
+      <div class="contem chamada">
+        <h2 class="t-h2" id="orc-titulo">{e.final.titulo}</h2>
+        <p class="t-lead">{e.final.texto}</p>
         <div class="acoes">
           <WhatsApp contexto="evento" origem="final" variante="nu" class="bt bt--claro" data-posicao="1">{e.cta}</WhatsApp>
         </div>
-        <p class="mesa-link">{e.mesa} <a href={destinos.reservar}>Reserve uma mesa</a>.</p>
+        <p class="chamada__ajuda">{e.mesa} <a href={destinos.reservar}>Reserve uma mesa</a></p>
       </div>
     </section>
   </main>
-  <Footer />
-</Base>
+</BaseV3>

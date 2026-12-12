@@ -30,6 +30,10 @@ export function initProdutoModal(carta) {
   const imagens = new Map();
   /** linhas perto da tela, candidatas a adiantar @type {Set<HTMLElement>} */
   const perto = new Set();
+  /** linhas cuja imagem falhou: não voltam para a fila de adiantar nesta visita (só o toque no produto tenta de novo).
+   *  Sem isto, a falha tirava a linha do mapa e o próximo passo da fila a pedia de novo, sem pausa e sem fim: com a
+   *  imagem fora do ar ou a rede bloqueada eram centenas de pedidos por segundo. @type {WeakSet<HTMLElement>} */
+  const falharam = new WeakSet();
   /** linha que espera a imagem para abrir @type {HTMLElement | null} */
   let pedido = null;
   let adiantando = 0;
@@ -67,11 +71,13 @@ export function initProdutoModal(carta) {
           quadro.style.setProperty('--natural', `${img.naturalWidth}px`);
           quadro.style.setProperty('--proporcao', `${img.naturalWidth}/${img.naturalHeight}`);
         }
+        falharam.delete(linha);
         fim(true);
       }, { once: true });
       img.addEventListener('error', () => {
-        // a próxima abertura tenta de novo
+        // a próxima abertura tenta de novo (a fila de adiantar, não: ver `falharam`)
         if (imagens.get(linha)?.img === img) imagens.delete(linha);
+        falharam.add(linha);
         fim(false);
       }, { once: true });
     });
@@ -85,7 +91,7 @@ export function initProdutoModal(carta) {
     const conexao = /** @type {{ effectiveType?: string } | undefined} */ (/** @type {any} */ (navigator).connection);
     const simultaneas = !conexao?.effectiveType || conexao.effectiveType === '4g' ? 2 : 1;
     while (liberado && !pedido && adiantando < simultaneas) {
-      const linha = [...perto].find((l) => !imagens.has(l));
+      const linha = [...perto].find((l) => !imagens.has(l) && !falharam.has(l));
       if (!linha || (imagens.size >= LIMITE_IMAGENS && !liberarEspaco())) return;
       const entrada = imagemDa(linha, 'low');
       if (!entrada) { perto.delete(linha); continue; }

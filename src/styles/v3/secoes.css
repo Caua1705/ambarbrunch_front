@@ -1,0 +1,65 @@
+/* V3 · seções: ritmo vertical, cabeça de seção e superfícies. Um título, uma mídia forte, uma frase quando precisa e
+   uma ação por bloco. */
+
+.secao { padding-block: var(--secao); }
+.secao--justa { padding-block: var(--e-32); }
+.secao--areia { background: var(--areia-clara); }
+.secao--superficie { background: var(--superficie); }
+.secao--espresso { background: var(--espresso); color: var(--sobre-vinho); }
+.secao--vinho { background: var(--vinho); color: var(--sobre-vinho); }
+
+.secao__cabeca { display: grid; gap: var(--e-12); margin-bottom: var(--e-32); max-width: var(--largura-leitura); }
+.secao__cabeca--centro { margin-inline: auto; text-align: center; justify-items: center; }
+.secao__acoes { margin-top: var(--e-32); }
+
+/* duas colunas no desktop: texto + mídia (a ordem no celular é a do HTML) */
+.duas { display: grid; gap: var(--e-32); }
+@media (min-width: 960px) {
+  .secao__cabeca { margin-bottom: var(--e-48); }
+  .duas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(40px, 5vw, 88px); align-items: center; }
+  .duas--midia-larga { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .duas--inverte > :first-child { order: 2; }
+  .duas--midia-larga.duas--inverte { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
+
+/* chamada final: bloco centrado com uma ação */
+.chamada { display: grid; gap: var(--e-16); justify-items: center; text-align: center; max-width: var(--largura-leitura); margin-inline: auto; }
+.chamada .acoes { justify-content: center; margin-top: var(--e-8); }
+/* pergunta + link na mesma linha, alinhados pelo meio (o link com ícone não desce da linha) e com alvo de 44 px */
+.chamada__ajuda {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--e-8);
+  font-size: var(--t-nota); color: var(--sobre-escuro-2);
+}
+.chamada__ajuda a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: var(--peso-forte); }
+
+/* lista curta com fio (ocasiões, condições) */
+.lista-fio { display: grid; }
+.lista-fio > li { display: grid; gap: var(--e-4); padding-block: var(--e-16); border-top: 1px solid var(--linha); }
+.lista-fio > li:last-child { border-bottom: 1px solid var(--linha); }
+.sobre-escuro .lista-fio > li { border-color: var(--linha-clara); }
+.lista-fio strong { font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: var(--lh-titulo); }
+.lista-fio span { color: var(--tinta-2); }
+.sobre-escuro .lista-fio span { color: var(--sobre-escuro-2); }
+
+/* tira de três detalhes (fotos pequenas lado a lado) */
+.tira { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-8); }
+.tira .midia { border-radius: var(--raio-s); }
+
+/* Home · o lugar: texto, tira de detalhes e ação ao lado da mídia grande */
+.lugar__texto { display: grid; gap: var(--e-16); align-content: center; justify-items: start; }
+.lugar__texto .tira { width: 100%; margin-block: var(--e-8); }
+@media (max-width: 959px) {
+  .lugar__texto .bt { width: 100%; }
+  .lugar__midia { order: -1; }
+}
+@media (min-width: 960px) {
+  .lugar__texto { gap: var(--e-24); max-width: 30rem; }
+  .lugar__midia { --proporcao: 5 / 4; }
+}
+
+/* Delivery · prova social: a vitrine sangra até as bordas; a chamada final fecha o bloco */
+.provas .secao__cabeca { margin-bottom: var(--e-24); }
+.provas__final { margin-top: var(--e-32); }
+/* sem vídeos neste build: o título e o botão ficam juntos */
+.provas .secao__cabeca + .provas__final { margin-top: 0; }
+.destaques { display: grid; gap: var(--e-12); }

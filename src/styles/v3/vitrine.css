@@ -1,0 +1,109 @@
+/* V3 · vitrine de vídeos (prova social): vídeo vertical central em destaque, vizinhos à vista pelas bordas, botões
+   anterior/próximo e indicador. Rolagem nativa com encaixe (o gesto de arrastar vem de graça e não é a única forma de
+   navegar). Um vídeo tocando por vez; som em um toque (scripts/v3/vitrine.js). */
+
+.vitrine { --vitrine-largura: min(64vw, 300px); position: relative; }
+.vitrine__trilho {
+  display: flex; gap: var(--e-12); margin: 0; padding: var(--e-8) calc(50% - var(--vitrine-largura) / 2);
+  list-style: none; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.vitrine__trilho::-webkit-scrollbar { display: none; }
+/* foco no trilho (setas ← →): o anel fica em volta do card central, não numa faixa de borda a borda */
+.vitrine__trilho:focus-visible { outline: none; }
+.vitrine__trilho:focus-visible .vitrine__item[data-ativo] .vitrine__quadro { outline: 3px solid var(--foco); outline-offset: 3px; }
+.vitrine__item {
+  flex: none; width: var(--vitrine-largura); scroll-snap-align: center; scroll-snap-stop: always;
+  opacity: .5; scale: .94; transition: opacity var(--tempo-3) var(--curva), scale var(--tempo-3) var(--curva);
+}
+.vitrine__item[data-ativo] { opacity: 1; scale: 1; }
+.vitrine__quadro {
+  position: relative; overflow: hidden; isolation: isolate;
+  aspect-ratio: 9 / 16; border-radius: var(--raio-img); background: var(--tinta);
+}
+.vitrine__quadro > img, .vitrine__quadro > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vitrine__quadro > video { opacity: 0; transition: opacity var(--tempo-2) var(--curva); }
+.vitrine__item[data-pronto] .vitrine__quadro > video { opacity: 1; }
+/* vídeo horizontal dentro do quadro vertical: inteiro, sem zoom */
+.vitrine__item--largo .vitrine__quadro > img, .vitrine__item--largo .vitrine__quadro > video { object-fit: contain; }
+
+/* superfície de toque: tocar/pausar o central; num vizinho, traz para o centro */
+.vitrine__toque {
+  position: absolute; inset: 0; z-index: 1; display: grid; place-items: center;
+  width: 100%; padding: 0; border: 0; background: transparent; color: var(--sobre-vinho);
+  -webkit-tap-highlight-color: transparent; --foco: var(--sobre-vinho);
+}
+.vitrine__toque:focus-visible { outline-offset: -6px; }
+.vitrine__play {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--raio-pilula);
+  background: var(--veu-controle); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: opacity var(--tempo-2) var(--curva), scale var(--tempo-2) var(--curva);
+}
+.vitrine__play svg { width: 26px; height: 26px; fill: currentColor; translate: 2px 0; }
+.vitrine__item[data-tocando] .vitrine__play { opacity: 0; scale: .8; }
+.vitrine__item:not([data-ativo]) .vitrine__play { opacity: 0; }
+
+/* som: pílula evidente enquanto o vídeo toca mudo (“Assistir com som”); depois vira um botão redondo */
+.vitrine__som {
+  position: absolute; z-index: 2; left: var(--e-12); bottom: var(--e-12);
+  display: inline-flex; align-items: center; gap: var(--e-8);
+  min-height: 44px; padding: 0 var(--e-16) 0 var(--e-12); border: 0; border-radius: var(--raio-pilula);
+  background: var(--sobre-vinho); color: var(--vinho);
+  font-size: var(--t-nota); font-weight: var(--peso-forte); line-height: var(--lh-ui);
+  transition: background-color var(--tempo-1) var(--curva); --foco: var(--sobre-vinho);
+}
+.vitrine__som svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vitrine__som .ic-som { display: none; }
+.vitrine__som[aria-pressed="true"] { padding: 0; width: 44px; justify-content: center; background: var(--veu-controle); color: var(--sobre-vinho); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.vitrine__som[aria-pressed="true"] .ic-som { display: block; }
+.vitrine__som[aria-pressed="true"] .ic-mudo, .vitrine__som[aria-pressed="true"] span { display: none; }
+.vitrine__item:not([data-ativo]) .vitrine__som { display: none; }
+
+/* legenda da fala (WebVTT ao lado do vídeo): no próprio card, acima do botão de som; vale com e sem som */
+.vitrine__legenda {
+  position: absolute; z-index: 2; left: var(--e-12); right: var(--e-12); bottom: calc(var(--e-12) + var(--alvo) + var(--e-8));
+  margin: 0; text-align: center; pointer-events: none;
+  font-size: var(--t-nota); font-weight: var(--peso-forte); line-height: var(--lh-corpo); color: var(--sobre-vinho);
+}
+.vitrine__legenda span {
+  padding: var(--e-4) var(--e-8); border-radius: var(--raio-s);
+  background: var(--veu-controle-forte); -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.vitrine__item:not([data-ativo]) .vitrine__legenda { display: none; }
+
+/* progresso fino do vídeo central */
+.vitrine__progresso { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 3px; background: var(--linha-clara); }
+.vitrine__progresso i { display: block; height: 100%; width: 100%; background: var(--sobre-vinho); scale: var(--p, 0) 1; transform-origin: left; }
+.vitrine__item:not([data-ativo]) .vitrine__progresso { display: none; }
+
+.vitrine__controles { display: flex; align-items: center; justify-content: center; gap: var(--e-16); margin-top: var(--e-16); }
+.vitrine__seta {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--alvo); height: var(--alvo); padding: 0;
+  border: 1.5px solid currentColor; border-radius: var(--raio-pilula); background: transparent; color: inherit;
+  transition: background-color var(--tempo-1) var(--curva), opacity var(--tempo-1) var(--curva);
+}
+.vitrine__seta svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vitrine__seta:hover:not(:disabled) { background: var(--linha-clara); }
+.vitrine__seta:disabled { opacity: .35; cursor: default; }
+.vitrine__conta { min-width: 4ch; text-align: center; font-size: var(--t-nota); font-weight: var(--peso-forte); font-variant-numeric: tabular-nums; }
+
+@media (min-width: 720px) {
+  .vitrine { --vitrine-largura: 300px; }
+  .vitrine__trilho { gap: var(--e-24); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vitrine__item, .vitrine__quadro > video, .vitrine__play { transition: none; }
+  .vitrine__trilho { scroll-behavior: auto; }
+}
+
+/* esperando dados: anel discreto no lugar do botão de tocar (some assim que o vídeo anda) */
+.vitrine__item[data-carregando][data-ativo] .vitrine__play { opacity: 1; scale: 1; }
+.vitrine__item[data-carregando][data-ativo] .vitrine__play svg { display: none; }
+.vitrine__item[data-carregando][data-ativo] .vitrine__play::after {
+  content: ""; width: 26px; height: 26px; border-radius: 50%;
+  border: 2.5px solid currentColor; border-right-color: transparent; animation: bt-gira var(--tempo-gira) linear infinite;
+}
+.vitrine__item[data-falhou] .vitrine__toque, .vitrine__item[data-falhou] .vitrine__som { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .vitrine__item[data-carregando][data-ativo] .vitrine__play::after { animation: none; }
+}

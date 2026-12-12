@@ -1,0 +1,40 @@
+---
+// V3 · rodapé enxuto: onde fica (Como chegar) e o horário do SALÃO como núcleo; Instagram, WhatsApp, privacidade,
+// preferências de cookies e © numa faixa discreta. Sem lista de rotas e sem logo grande. Leva o id “contato”.
+// `minimo`: uma linha (bio, confirmação da reserva).
+import { visita as v } from '../../data/visita';
+import { linkWhatsApp, linhaWhatsApp } from '../../data/whatsapp';
+import { MEDICAO_LIGADA } from '../../lib/medicao/config';
+
+interface Props { minimo?: boolean }
+const { minimo = false } = Astro.props;
+const ano = new Date().getFullYear();
+---
+{minimo ? (
+<footer class="rodape-min">
+  <p>Âmbar Café <span aria-hidden="true">·</span> <a href="/privacidade/">Política de Privacidade</a> <span aria-hidden="true">·</span> © {ano}</p>
+</footer>
+) : (
+<footer class="rodape" id="contato" tabindex="-1" data-origem="rodape">
+  <div class="rodape__grade contem">
+    <section class="rodape__col" aria-labelledby="rodape-visite">
+      <h2 class="rodape__titulo" id="rodape-visite">Visite</h2>
+      <address class="rodape__texto">{v.endereco}<br />{v.cidade.replace(' - CE', '')}</address>
+      <a class="lk" href={v.mapaUrl} target="_blank" rel="noopener">Como chegar <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg></a>
+    </section>
+    <section class="rodape__col" aria-labelledby="rodape-horario">
+      <h2 class="rodape__titulo" id="rodape-horario">Horário do salão</h2>
+      <p class="rodape__texto">{v.horarios.map((h, i) => <>{i > 0 && <br />}<span>{h.dias}</span> {h.horas}</>)}</p>
+    </section>
+  </div>
+  <div class="rodape__base contem">
+    <nav class="rodape__legal" aria-label="Redes, contato e privacidade">
+      <a href={v.instagram.url} target="_blank" rel="noopener">Instagram</a>
+      <a href={linkWhatsApp('geral')} target="_blank" rel="noopener" data-wa="geral" data-marca={linhaWhatsApp('geral')}>WhatsApp</a>
+      <a href="/privacidade/">Privacidade</a>
+      {MEDICAO_LIGADA && <button type="button" data-abrir-consentimento>Preferências de cookies</button>}
+    </nav>
+    <p>© {ano} Âmbar Café</p>
+  </div>
+</footer>
+)}

@@ -1,16 +1,21 @@
 ---
-// /reserva-confirmada — tela final da reserva feita pelo site, separada da landing (sem formulário, menu, botão fixo nem
-// rodapé). A comanda guarda a reserva criada no sessionStorage da aba e troca de página (location.replace); esta página
-// só lê (islands/ReservaConfirmada). Fora dos buscadores.
-import Base from '../layouts/Base.astro';
-import PageBar from '../components/PageBar.astro';
+// /reserva-confirmada — tela final da reserva feita pelo site, separada da página de reservas (sem formulário, menu,
+// botão fixo nem rodapé). O formulário guarda a reserva criada no sessionStorage da aba e troca de página
+// (location.replace); esta página só lê (islands/ReservaConfirmada). Fora dos buscadores. V3 (2026-12-12): só a
+// aparência mudou.
+import BaseV3 from '../layouts/BaseV3.astro';
+import Logo from '../components/Logo.astro';
 import ReservaConfirmada from '../islands/ReservaConfirmada';
 ---
-<Base titulo="Sua reserva — Âmbar Café" descricao="Resumo da reserva feita pelo site do Âmbar Café." home={false} indexar={false} enxuta>
+<BaseV3 titulo="Sua reserva — Âmbar Café" descricao="Resumo da reserva feita pelo site do Âmbar Café." indexar={false} enxuta rodape="nenhum">
   <div class="confirmada">
-  <PageBar nome="Âmbar Café" prioridade />
-  <main class="reserva reserva--confirmada">
-    <ReservaConfirmada client:load />
-  </main>
+    <header class="confirmada__marca">
+      <a href="/" aria-label="Âmbar Café — voltar ao início"><Logo versao="palavra" largura={112} alt="Âmbar Café" prioridade /></a>
+    </header>
+    <main class="reserva reserva--confirmada" id="conteudo">
+      <div class="contem reserva__dentro">
+        <ReservaConfirmada client:load />
+      </div>
+    </main>
   </div>
-</Base>
+</BaseV3>

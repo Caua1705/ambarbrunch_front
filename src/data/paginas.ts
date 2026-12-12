@@ -2,23 +2,30 @@
 // precisa, a foto ou o vídeo e uma ação). Só o que é verdade hoje: nada de preço, capacidade, prato ou condição que não
 // tenha sido confirmado. Números e mensagens do WhatsApp: data/whatsapp.ts; destinos: data/canais.ts; ambientes:
 // data/ambientes.ts; eventos: data/eventos.ts; delivery: data/delivery.ts.
+import type { IdVaga } from './galeria';
 
 export const home = {
   capa: {
-    titulo: 'Bons momentos começam à mesa.',
+    rotulo: 'Café & Brunch · Meireles',
+    // '\n' = quebra de linha intencional (components/v3/Capa.astro)
+    titulo: 'Bom café,\nboa companhia.',
+    sub: 'Café, brunch e bons encontros no Meireles.',
     cta: 'Reservar mesa',
     secundario: 'Ver cardápio',
+    delivery: 'Pedir delivery',
   },
   gastronomia: {
     id: 'gastronomia',
     titulo: 'Do primeiro café à última mordida.',
     // cada destaque leva a uma categoria do cardápio (âncoras de /cardapio/, data/cardapio.ts)
+    // V3 (2026-12-12): três mídias fortes, só imagens reais da casa (curadoria em docs/design/v3/MIDIA.md). A 1ª é a
+    // grande e tem vaga de vídeo (data/galeria.ts → `homeGastronomia`); sem vídeo no build, fica a foto daqui.
+    // O vídeo do 1º azulejo mostra só sanduíches (o croissant é da capa): o nome e a âncora acompanham o que se vê.
     destaques: [
-      { nome: 'Cafés', ancora: 'cafes', foto: 'gastronomia/espresso-extracao.webp', alt: 'Espresso caindo na xícara, na máquina do Âmbar' },
-      { nome: 'Croissants', ancora: 'croissants', foto: 'gastronomia/croissant-caprese.webp', alt: 'Croissant caprese com tomate, pesto e muçarela de búfala' },
-      { nome: 'Sanduíches', ancora: 'sanduiches', foto: 'gastronomia/sanduiche-brie.webp', alt: 'Sanduíche de brie e blueberry tostado, sendo cortado' },
-      { nome: 'Cinnamon rolls', ancora: 'rolls', foto: 'gastronomia/rolls-red-velvet.webp', alt: 'Cinnamon roll de red velvet com cobertura e chocolate branco' },
-    ],
+      { nome: 'Sanduíches', ancora: 'sanduiches', vaga: 'homeGastronomia', foto: 'v3/gastronomia/sanduiche-steak-corte.webp', alt: 'Sanduíche tostado de steak com ervas sendo cortado ao meio numa tábua de madeira' },
+      { nome: 'Cinnamon rolls', ancora: 'rolls', foto: 'v3/delivery/rolls-bandeja.webp', alt: 'Bandeja de cinnamon rolls cobertos com creme, geleia vermelha e farofa crocante' },
+      { nome: 'Cheesecakes', ancora: 'cheesecakes', foto: 'v3/gastronomia/cheesecake.webp', alt: 'Fatia de cheesecake com calda de frutas vermelhas em prato branco trabalhado, sobre mesa de madeira ao sol' },
+    ] as { nome: string; ancora: string; foto: string; alt: string; vaga?: IdVaga }[],
     cta: 'Ver cardápio',
     secundario: 'Pedir delivery',
   },
@@ -26,7 +33,7 @@ export const home = {
     id: 'experiencia',
     titulo: 'Um lugar para ficar.',
     texto: 'Jardim, salão, lounge e uma sala só sua.',
-    cta: 'Conheça nossos ambientes',
+    cta: 'Conheça os ambientes',
   },
   provas: {
     id: 'reacoes',
@@ -37,12 +44,14 @@ export const home = {
 
 export const reservar = {
   capa: {
-    titulo: 'Seu próximo encontro começa aqui.',
+    rotulo: 'Reservas',
+    titulo: 'Seu próximo encontro\ncomeça aqui.',
     cta: 'Reservar agora',
   },
   ambientes: {
     id: 'ambientes',
     titulo: 'Escolha seu lugar.',
+    sub: 'Toque num ambiente para começar a reserva por ele.',
   },
   ajuda: 'Dúvida sobre a reserva?',
   ajudaCta: 'Fale com a equipe',
@@ -50,9 +59,11 @@ export const reservar = {
 
 export const delivery = {
   capa: {
-    titulo: 'O Âmbar, onde você estiver.',
+    rotulo: 'Delivery · Entrega e retirada',
+    titulo: 'O Âmbar,\nonde você estiver.',
     sub: 'Seus favoritos, em casa ou para retirada.',
-    cta: 'Fazer meu pedido',
+    // o mesmo rótulo da ação do cabeçalho (data/canais.ts): um destino, um nome
+    cta: 'Fazer pedido',
   },
   /** Categorias e destaques vêm de data/delivery.ts; aqui só o texto do bloco. */
   categorias: {

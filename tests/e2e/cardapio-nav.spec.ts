@@ -194,21 +194,26 @@ test('larguras de celular e tablet, em retrato e paisagem', async ({ page }) => 
   }
 });
 
-// 2026-12-11: o atalho “Cafés” da Gastronomia (home nova)
-test('vindo da home: o atalho Cafés abre direto em Cafés, com o título visível e a categoria marcada', async ({ page }) => {
-  await page.goto('/');
-  const link = page.locator('#gastronomia .gastro__item a[href="/cardapio/#cafes"]');
-  await expect(link).toHaveAttribute('href', '/cardapio/#cafes');
-  await link.scrollIntoViewIfNeeded();
-  await link.click();
-  await expect(page).toHaveURL(/\/cardapio\/#cafes$/);
-  await pararDeRolar(page);
-  expect((await estado(page)).ativas).toEqual(['Cafés']);
-  const nav = (await page.locator(NAV).boundingBox())!;
-  const titulo = (await page.getByRole('heading', { level: 2, name: 'Cafés', exact: true }).boundingBox())!;
-  expect(titulo.y).toBeGreaterThanOrEqual(nav.y + nav.height);
-  expect(titulo.y).toBeLessThan(nav.y + nav.height + 40);
-});
+// 2026-12-11: o atalho “Cafés” da Gastronomia (home nova).
+// V3 (2026-12-12): o mosaico da home não tem mais o atalho de Cafés — as três peças levam a Sanduíches, Cinnamon rolls e
+// Cheesecakes (data/paginas.ts). A intenção é a mesma: o atalho abre direto na categoria, com o título logo abaixo da
+// barra e a categoria marcada. Vale para os três.
+for (const [ancora, categoria] of [['sanduiches', 'Sanduíches'], ['rolls', 'Cinnamon Rolls'], ['cheesecakes', 'Cheesecakes']] as const) {
+  test(`vindo da home: o atalho de ${categoria} abre direto na categoria, com o título visível e a categoria marcada`, async ({ page }) => {
+    await page.goto('/');
+    const link = page.locator(`#gastronomia .mosaico__item a.mosaico__link[href="/cardapio/#${ancora}"]`);
+    await expect(link).toHaveAttribute('href', `/cardapio/#${ancora}`);
+    await link.scrollIntoViewIfNeeded();
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/cardapio/#${ancora}$`));
+    await pararDeRolar(page);
+    expect((await estado(page)).ativas).toEqual([categoria]);
+    const nav = (await page.locator(NAV).boundingBox())!;
+    const titulo = (await page.locator(`#${ancora} h2`).boundingBox())!;
+    expect(titulo.y).toBeGreaterThanOrEqual(nav.y + nav.height);
+    expect(titulo.y).toBeLessThan(nav.y + nav.height + 40);
+  });
+}
 
 test('estrutura: pra comer abre a lista, pra beber vem antes de Cafés e nenhuma foto gigante entre as categorias', async ({ page }) => {
   const ordem = await page.evaluate(() => [...document.querySelectorAll('.carta__rotulo, .categoria h2')].map((e) => e.textContent));

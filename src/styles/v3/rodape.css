@@ -1,0 +1,31 @@
+/* V3 · rodapé enxuto: endereço e horário do salão como núcleo; contato, Instagram, privacidade e cookies numa faixa
+   discreta. Sem a lista de rotas e sem logo grande. Leva o id “contato” (menu). */
+
+.rodape { border-top: 1px solid var(--linha); background: var(--areia-clara); color: var(--tinta); }
+.rodape__grade { display: grid; gap: var(--e-24); padding-block: var(--e-48) var(--e-32); }
+.rodape__col { display: grid; gap: var(--e-8); align-content: start; }
+.rodape__titulo { font-size: var(--t-rotulo); font-weight: var(--peso-forte); line-height: var(--lh-ui); letter-spacing: var(--tr-rotulo); text-transform: uppercase; color: var(--vinho); }
+.rodape__texto { line-height: var(--lh-corpo); }
+.rodape__texto span { color: var(--tinta-2); }
+.rodape__col .lk { justify-self: start; }
+.rodape__base {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-8) var(--e-24);
+  padding-block: var(--e-16); border-top: 1px solid var(--linha);
+  font-size: var(--t-nota); color: var(--tinta-2);
+}
+.rodape__legal { display: flex; flex-wrap: wrap; gap: 0 var(--e-24); }
+.rodape__legal a, .rodape__legal button {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0;
+  border: 0; background: none; color: inherit; font-size: inherit; text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 34%, transparent);
+}
+.rodape__legal a:hover, .rodape__legal button:hover { color: var(--vinho); text-decoration-color: currentColor; }
+/* área segura do iOS: o fim da página não fica sob a barra do sistema (não há botão flutuante para reservar espaço) */
+.rodape__base { padding-bottom: max(var(--e-16), env(safe-area-inset-bottom)); }
+
+.rodape-min { padding: var(--e-32) var(--margem); text-align: center; font-size: var(--t-nota); color: var(--tinta-2); }
+.rodape-min a { color: inherit; }
+
+@media (min-width: 720px) {
+  .rodape__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-48); }
+}

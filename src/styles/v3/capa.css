@@ -1,0 +1,76 @@
+/* V3 · capa (hero). Celular: mídia real de borda a borda ocupando ~58% da tela, com o título sobre um degradê
+   LOCALIZADO na base da foto (o resto da imagem fica como é) e as ações logo abaixo, no creme — nunca sobre a comida.
+   Desktop: composição em duas colunas (texto à esquerda, mídia vertical à direita), sem esticar mídia vertical.
+   A 1ª dobra mostra marca (cabeçalho), contexto (título) e a ação principal sem rolar. */
+
+.capa { --capa-altura: clamp(360px, 58svh, 560px); }
+.capa__grade { display: grid; grid-template-columns: minmax(0, 1fr); }
+.capa__midia { position: relative; grid-area: 1 / 1; height: var(--capa-altura); }
+.capa__midia .midia { height: 100%; aspect-ratio: auto; border-radius: 0; }
+.capa__texto {
+  position: relative; grid-area: 1 / 1; align-self: end; z-index: 2;
+  display: grid; gap: var(--e-12);
+  padding: var(--e-24) var(--margem);
+  color: var(--sobre-vinho); text-shadow: var(--sombra-texto);
+  /* o controle do vídeo fica no canto direito de baixo: o texto não passa por baixo dele */
+  pointer-events: none;
+}
+/* O véu acompanha o TEXTO, não a foto: cobre o bloco de texto (rótulo incluído, seja o título de duas ou de três
+   linhas) e some em --veu-capa-fuga acima dele — o resto da imagem fica como é. Com o véu preso a uma fração da foto,
+   o rótulo de um título de três linhas caía fora dele (contraste 3,4:1 sobre parede clara — avaliação R1-08). */
+.capa__texto::before {
+  content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--veu-capa-fuga)) 0 0; pointer-events: none;
+  background: var(--veu-capa);
+}
+.capa__texto > * { pointer-events: auto; }
+.capa__texto .t-rotulo { color: var(--sobre-vinho); }
+.capa__sub { max-width: 30ch; font-size: var(--t-lead); line-height: var(--lh-corpo); color: var(--sobre-escuro-2); text-wrap: pretty; }
+.capa__acoes {
+  grid-area: 2 / 1; display: grid; gap: var(--e-12);
+  padding: var(--e-16) var(--margem) 0;
+}
+/* par de ações secundárias: cada rótulo numa linha só, também em 320–360 px (menos respiro lateral, mesma altura) */
+.capa__acoes .acoes--par .bt { padding-inline: var(--e-8); white-space: nowrap; }
+/* o controle do vídeo sobe para o alto da mídia na capa (embaixo fica o título) */
+.capa__midia .midia__controle { top: var(--e-12); bottom: auto; }
+
+/* capa curta: páginas em que o conteúdo principal vem logo depois (reservas) */
+.capa--curta { --capa-altura: clamp(300px, 46svh, 460px); }
+
+/* variação imersiva (comparativo do design system): ações sobre a mídia, como na referência 02 */
+.capa--imersiva { --capa-altura: clamp(520px, 80svh, 720px); }
+.capa--imersiva .capa__acoes { grid-area: auto; padding: var(--e-8) 0 0; }
+
+/* tablet em pé: a capa é quase quadrada (mostra mais da metade do vídeo vertical). Com a faixa deitada de antes, o
+   vídeo de 720×1280 aparecia como um macro esticado e mole (avaliação R2-07). A 1ª dobra continua com a ação à vista. */
+@media (min-width: 720px) and (max-width: 959px) {
+  .capa { --capa-altura: clamp(420px, min(74svh, 100vw), 800px); }
+  .capa--curta { --capa-altura: clamp(360px, min(56svh, 80vw), 640px); }
+  .capa__acoes { grid-template-columns: repeat(auto-fit, minmax(200px, max-content)); }
+}
+
+@media (min-width: 960px) {
+  .capa { padding-block: var(--e-32) var(--e-48); }
+  .capa__grade {
+    width: min(100% - 2 * var(--margem), var(--largura)); margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: clamp(40px, 5vw, 88px);
+  }
+  .capa__midia { grid-area: 1 / 2 / -1 / 3; height: clamp(480px, calc(100svh - var(--cab-altura) - 96px), 720px); }
+  .capa__midia .midia { border-radius: var(--raio-img); }
+  .capa__texto::before { display: none; }
+  .capa__texto {
+    grid-area: 2 / 1; align-self: auto; padding: 0; gap: var(--e-16);
+    color: var(--tinta); text-shadow: none;
+  }
+  .capa__texto .t-rotulo { color: var(--vinho); }
+  .capa__sub { max-width: 38ch; color: var(--tinta-2); }
+  .capa__acoes { grid-area: 3 / 1; padding: var(--e-32) 0 0; grid-template-columns: repeat(auto-fit, minmax(0, max-content)); align-items: center; gap: var(--e-16); }
+  .capa__acoes .bt--bloco { display: inline-flex; width: auto; }
+  .capa__acoes .acoes--par { display: flex; gap: var(--e-16); }
+  .capa__acoes .acoes--par .bt { padding-inline: var(--e-24); }
+  .capa__midia .midia__controle { top: auto; bottom: var(--e-12); }
+  .capa--curta .capa__midia { height: clamp(400px, calc(100svh - var(--cab-altura) - 200px), 560px); }
+  .capa--imersiva .capa__acoes { padding-top: var(--e-32); }
+}

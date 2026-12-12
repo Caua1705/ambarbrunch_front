@@ -1,6 +1,7 @@
 // SIMULAÇÃO do contrato, só para testes e demonstração interna. A interface sempre avisa “simulação”.
 // Nenhum dado sai do navegador. Horários e regras aqui são FICTÍCIOS e não representam o funcionamento do Âmbar.
 import { ErroReserva, type ReservasApi } from './contrato';
+import { reservaveis } from '../../data/ambientes';
 
 const espera = (ms: number, sinal?: AbortSignal) => new Promise<void>((ok, nao) => {
   const t = setTimeout(ok, ms);
@@ -13,7 +14,9 @@ export function criarApiSimulada(atraso = 500): ReservasApi {
     async config() {
       await espera(atraso / 2);
       return {
-        ambientes: [{ id: 'jardim', nome: 'Jardim' }, { id: 'salao', nome: 'Salão' }, { id: 'lounge', nome: 'Lounge' }],
+        // os MESMOS quatro ambientes (ids e nomes) dos cards da página e da API real — com três, o card “Sala privativa”
+        // não marcava nada na simulação (avaliação R1-01, 2026-12-12)
+        ambientes: reservaveis.opcoes.map(({ id, nome }) => ({ id, nome })),
         pessoas: { min: 1, max: 12 }, antecedencia: { diasMax: 14 }, exigeEmail: false,
       };
     },

@@ -1,58 +1,52 @@
 ---
-// /reservar/ (2026-12-11): reservas e ambientes numa página só — capa curta com o vídeo dos ambientes, “Escolha seu lugar”
-// (tocar num ambiente já o escolhe na comanda) e a comanda de sempre (ilha ReservaFlow: disponibilidade real da API,
-// idempotência, consentimento, erros e atribuição — nada da lógica mudou). Ninguém precisa ver vídeo nem ambientes para
-// reservar: “Reservar agora” leva direto à comanda (#reservar), e o botão fixo some quando ela chega na tela.
-// 2026-12-12: textos curtos (título, “Reservar agora” e o nome + uma frase por ambiente); o botão fixo também some sobre
-// os cards de ambiente (data-cta-oculta) — ele nunca cobre a escolha.
-import Base from '../layouts/Base.astro';
-import SiteHeader from '../components/SiteHeader.astro';
-import VideoCapa from '../components/VideoCapa.astro';
-import Foto from '../components/Foto.astro';
-import Reserva from '../sections/Reserva.astro';
-import Footer from '../sections/Footer.astro';
+// /reservar/ — V3 “Galeria Sensorial” (2026-12-12): reservas e ambientes numa página só. Capa curta (os ambientes em
+// vídeo/foto), “Escolha seu lugar” (tocar num ambiente já o escolhe no formulário) e o formulário de sempre (ilha
+// ReservaFlow: disponibilidade real da API, idempotência, consentimento, erros e atribuição — nada da lógica mudou).
+// Ninguém precisa ver vídeo nem ambientes para reservar: “Reservar agora” leva direto ao formulário (#reservar). A ação
+// do cabeçalho leva ao mesmo lugar e fica oculta com os cards de ambiente ou o formulário na tela (scripts/v3/acao.js).
+import BaseV3 from '../layouts/BaseV3.astro';
+import Capa from '../components/v3/Capa.astro';
+import Midia from '../components/v3/Midia.astro';
+import Icone from '../components/v3/Icone.astro';
+import Reserva from '../sections/v3/Reserva.astro';
 import { reservar as r } from '../data/paginas';
 import { listaAmbientes } from '../data/ambientes';
+import { peca } from '../data/galeria';
 import { jsonLd, SITE } from '../data/seo';
 
+const capa = peca('reservarCapa');
 const ld = {
   '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${SITE}/reservar/#pagina`, url: `${SITE}/reservar/`,
   name: 'Reservar mesa no Âmbar Café', inLanguage: 'pt-BR', isPartOf: { '@id': `${SITE}/#site` }, about: { '@id': `${SITE}/#cafe` },
   potentialAction: { '@type': 'ReserveAction', target: `${SITE}/reservar/#reservar` },
 };
 ---
-<Base pagina="reservar" titulo="Reservar mesa — Âmbar Café, cafeteria e brunch no Meireles, Fortaleza" descricao="Reserve sua mesa no Âmbar Café, no Meireles, em Fortaleza: jardim, salão principal, lounge ou sala privativa. Escolha o ambiente, a data e o horário. Terça a domingo, das 07h30 às 18h." social={{ titulo: 'Reservar mesa — Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar.jpg', alt: 'Logo do Âmbar Café sobre creme, entre o salão principal e o jardim' }}>
+<BaseV3 pagina="reservar" titulo="Reservar mesa — Âmbar Café, cafeteria e brunch no Meireles, Fortaleza" descricao="Reserve sua mesa no Âmbar Café, no Meireles, em Fortaleza: jardim, salão principal, lounge ou sala privativa. Escolha o ambiente, a data e o horário. Terça a domingo, das 07h30 às 18h." social={{ titulo: 'Reservar mesa — Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar.jpg', alt: 'Logo do Âmbar Café sobre creme, entre o salão principal e o jardim' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
-  <SiteHeader pagina="reservar" />
-  <main class="pg pg--reservar" id="conteudo">
-    <section class="rcapa" data-origem="capa" aria-labelledby="rcapa-titulo">
-      <div class="rcapa__midia">
-        <VideoCapa id="reservarCapa" sizes="100vw" class="rcapa__largo" />
-        <!-- a versão em retrato é a capa do celular (o LCP): prioridade alta; a larga (desktop) segue lazy -->
-        <VideoCapa id="reservarCapaRetrato" sizes="100vw" class="rcapa__alto" prioridade />
-      </div>
-      <div class="rcapa__texto">
-        <h1 class="capa__titulo" id="rcapa-titulo">{r.capa.titulo}</h1>
-        <div class="acoes">
-          <a class="bt bt--claro" href="#reservar" data-cta-trigger data-posicao="1">{r.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5" /></svg></a>
-          <a class="lk lk--claro" href="#ambientes" data-posicao="2">Ver os ambientes</a>
-        </div>
-      </div>
-    </section>
+  <main class="reservar" id="conteudo">
+    <Capa id="rcapa" rotulo={r.capa.rotulo} titulo={r.capa.titulo} curta>
+      <Midia slot="midia" foto={capa.foto} alt={capa.alt} video={capa.video} ponto={capa.ponto} previa={capa.revisao} proporcao="livre" prioridade
+        sizes="(min-width: 960px) 48vw, 100vw" widths={[480, 720, 960, 1200]} qualidade={72} />
+      <Fragment slot="acoes">
+        <a class="bt bt--bloco" href="#reservar" data-cta-trigger data-posicao="1">{r.capa.cta} <Icone nome="seta-baixo" class="bt__seta" /></a>
+        <a class="bt bt--contorno" href="#ambientes" data-posicao="2">Ver os ambientes</a>
+      </Fragment>
+    </Capa>
 
-    <section class="bloco ramb" id={r.ambientes.id} aria-labelledby="ramb-titulo" data-origem="ambientes" tabindex="-1" data-cta-oculta>
-      <div class="bloco__in">
-        <div class="ramb__cabeca">
-          <h2 class="titulo" id="ramb-titulo">{r.ambientes.titulo}</h2>
+    <section class="secao" id={r.ambientes.id} aria-labelledby="amb-titulo" data-origem="ambientes" tabindex="-1">
+      <div class="contem">
+        <div class="secao__cabeca">
+          <h2 class="t-h2" id="amb-titulo">{r.ambientes.titulo}</h2>
+          <p class="t-lead">{r.ambientes.sub}</p>
         </div>
-        <ul class="ramb__lista">
+        <ul class="grade-cartoes">
           {listaAmbientes.map((a, i) => (
-            <li data-ed-revela style={`--i:${i}`}>
-              <a href="#reservar" data-ambiente={a.id} data-posicao={String(i + 1)}>
-                <span class="ramb__foto foto-ed"><Foto src={a.foto} alt={a.alt} sizes="(min-width: 900px) 24vw, 46vw" widths={[240, 360, 540, 720]} /></span>
-                <span class="ramb__nome">{a.nome}</span>
-                <span class="ramb__clima">{a.clima}</span>
-                <span class="ramb__escolher">Escolher</span>
+            <li>
+              <a class="ambiente" href="#reservar" data-ambiente={a.id} data-posicao={String(i + 1)}>
+                <Midia foto={a.foto} alt={a.alt} proporcao="4x5" sizes="(min-width: 960px) 23vw, 46vw" widths={[240, 360, 540, 720]} />
+                <span class="ambiente__nome">{a.nome}</span>
+                <span class="ambiente__clima">{a.clima}</span>
+                <span class="ambiente__acao">Escolher <Icone nome="seta" /></span>
               </a>
             </li>
           ))}
@@ -62,5 +56,4 @@ const ld = {
 
     <Reserva titulo="h2" />
   </main>
-  <Footer />
-</Base>
+</BaseV3>

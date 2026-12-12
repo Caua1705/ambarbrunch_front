@@ -1,0 +1,51 @@
+/* V3 · botão. Principal vinho; secundário com contorno; “claro” para superfícies escuras e foto.
+   Altura 52 px (48 no compacto), texto 16 px, raio de controle — pílula só onde for intenção (não é o caso).
+   Estados: normal, sob o cursor, foco (base.css), pressionado, desabilitado e carregando ([aria-busy]). */
+
+.bt {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-8);
+  min-height: var(--botao-altura); padding: var(--e-12) var(--e-24);
+  border: 1.5px solid var(--vinho); border-radius: var(--raio-controle);
+  background: var(--vinho); color: var(--sobre-vinho);
+  font-family: var(--fonte-texto); font-size: var(--t-botao); font-weight: var(--peso-forte); line-height: var(--lh-ui);
+  text-align: center; text-decoration: none; -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tempo-1) var(--curva), border-color var(--tempo-1) var(--curva), color var(--tempo-1) var(--curva), scale var(--tempo-1) var(--curva);
+}
+.bt svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bt__seta { transition: translate var(--tempo-2) var(--curva); }
+.bt:hover { background: var(--vinho-fundo); border-color: var(--vinho-fundo); }
+.bt:hover .bt__seta { translate: 3px 0; }
+.bt:active { scale: .985; }
+
+/* secundário: contorno vinho sobre fundo claro */
+.bt--contorno { background: transparent; color: var(--vinho); }
+.bt--contorno:hover { background: var(--vinho-suave); border-color: var(--vinho); }
+
+/* sobre vinho, espresso ou foto: cheio claro e contorno claro */
+.bt--claro { background: var(--sobre-vinho); border-color: var(--sobre-vinho); color: var(--vinho); }
+.bt--claro:hover { background: var(--creme); border-color: var(--creme); }
+.bt--contorno-claro { background: transparent; border-color: var(--linha-clara); color: var(--sobre-vinho); }
+.bt--contorno-claro:hover { background: var(--linha-clara); border-color: var(--sobre-vinho); }
+
+.bt--bloco { display: flex; width: 100%; }
+.bt--compacto { min-height: var(--alvo); padding: var(--e-8) var(--e-16); font-size: var(--t-botao-s); }
+
+.bt:disabled, .bt[aria-disabled="true"] {
+  background: var(--areia-clara); border-color: var(--areia); color: var(--tinta-2); cursor: not-allowed; scale: none;
+}
+.bt[aria-busy="true"] { cursor: progress; }
+.bt[aria-busy="true"]::after {
+  content: ""; width: 16px; height: 16px; flex: none; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; animation: bt-gira var(--tempo-gira) linear infinite;
+}
+@keyframes bt-gira { to { rotate: 1turn; } }
+
+/* grupo de ações: principal em cima, apoio abaixo (lado a lado quando cabem) */
+.acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-12) var(--e-16); }
+.acoes--pilha { flex-direction: column; align-items: stretch; }
+.acoes--par { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-12); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bt, .bt__seta { transition: none; }
+  .bt[aria-busy="true"]::after { animation: none; }
+}

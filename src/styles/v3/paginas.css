@@ -1,0 +1,49 @@
+/* V3 · ajustes por página: o que só existe numa rota. O resto vem dos componentes e das seções. */
+
+/* /bio/ — central de links: coluna estreita, logo, frase e os atalhos */
+.bio {
+  display: grid; align-content: start; gap: var(--e-24);
+  width: min(100% - 2 * var(--margem), 30rem); min-height: 100svh; margin-inline: auto;
+  padding-block: var(--e-32) var(--e-24);
+}
+.bio__topo { display: grid; justify-items: center; gap: var(--e-12); text-align: center; }
+.bio__logo img { width: 184px; height: auto; }
+.bio__frase { color: var(--tinta-2); }
+.bio__lista { display: grid; gap: var(--e-12); }
+.bio__conheca { display: flex; justify-content: center; }
+.bio__pe { display: grid; gap: var(--e-4); justify-items: center; margin-top: auto; padding-top: var(--e-8); text-align: center; font-size: var(--t-nota); color: var(--tinta-2); }
+.bio__pe a { display: inline-flex; align-items: center; min-height: var(--alvo); padding-inline: var(--e-8); }
+
+/* /eventos/ — “Para reunir quem importa.”: paisagem no celular (a página fica curta) e 4:5 ao lado da lista no
+   desktop. “Menus para a ocasião.”: quadrada nas duas larguras — cabe a fatia inteira e, no desktop, não sobra um vazio
+   ao lado do texto curto (avaliação R2-09). O ponto focal de cada vaga (data/galeria.ts) escolhe a faixa que aparece. */
+.ocasioes__midia { align-self: stretch; --proporcao: 3 / 2; }
+.menus__midia { --proporcao: 1 / 1; }
+@media (min-width: 960px) {
+  .ocasioes__midia { --proporcao: 4 / 5; }
+}
+.menus__texto { display: grid; gap: var(--e-16); align-content: center; justify-items: start; }
+.menu-previa { display: grid; gap: var(--e-8); width: 100%; padding: var(--e-16); border: 1px solid var(--linha); border-radius: var(--raio-controle); background: var(--superficie); }
+@media (max-width: 959px) {
+  .eventos .duas > .midia { order: -1; }
+}
+
+/* aviso interno (só no build de revisão): item pronto que aguarda confirmação do dono — nunca vai para produção */
+.aviso-revisao {
+  display: grid; gap: var(--e-4); margin-top: var(--e-16); padding: var(--e-12) var(--e-16);
+  border: 1.5px dashed var(--erro); border-radius: var(--raio-controle);
+  font-size: var(--t-nota); line-height: var(--lh-corpo); color: var(--tinta);
+}
+.aviso-revisao strong { color: var(--erro); }
+.aviso-revisao ul { margin: 0; padding-left: var(--e-16); list-style: disc; }
+
+/* /privacidade/ — texto corrido em coluna de leitura */
+.doc { width: min(100% - 2 * var(--margem), var(--largura-leitura)); margin-inline: auto; padding-block: var(--e-48) var(--e-64); }
+.doc__texto { display: grid; gap: var(--e-16); }
+.doc h1 { font-family: var(--fonte-titulo); font-size: var(--t-h1); font-weight: var(--peso-titulo); line-height: var(--lh-capa); letter-spacing: var(--tr-titulo); font-synthesis: none; }
+.doc h2 { margin-top: var(--e-16); font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: var(--lh-titulo); font-synthesis: none; }
+.doc section { display: grid; gap: var(--e-12); }
+.doc__rascunho { padding: var(--e-12) var(--e-16); border: 1.5px dashed var(--erro); border-radius: var(--raio-controle); color: var(--erro); font-size: var(--t-nota); }
+.doc__pendente { font-size: var(--t-nota); font-style: italic; color: var(--tinta-2); }
+.doc__versao { font-size: var(--t-nota); color: var(--tinta-2); }
+.doc .btn { margin: var(--e-4) var(--e-8) var(--e-4) 0; }

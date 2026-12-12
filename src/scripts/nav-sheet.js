@@ -59,6 +59,17 @@ export function initNavSheet(sheet) {
     } else if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
   });
 
+  // Tab dá a volta DENTRO da folha (padrão de diálogo modal). Só com o comportamento nativo, uma vez por volta o foco
+  // saía do diálogo — para a barra do navegador ou para o primeiro link da página (avaliação V3, R1-22).
+  sheet.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Tab') return;
+    const focaveis = /** @type {HTMLElement[]} */ ([...sheet.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')]).filter((e) => e.getClientRects().length);
+    if (!focaveis.length) return;
+    const primeiro = focaveis[0], ultimo = focaveis[focaveis.length - 1];
+    if (ev.shiftKey && document.activeElement === primeiro) { ev.preventDefault(); ultimo.focus(); }
+    else if (!ev.shiftKey && document.activeElement === ultimo) { ev.preventDefault(); primeiro.focus(); }
+  });
+
   sheet.addEventListener('click', (ev) => {
     const el = /** @type {HTMLElement} */ (ev.target);
     if (el.closest('[data-menu-close]')) { fechar(); return; }

@@ -1,0 +1,48 @@
+---
+// V3 · cabeçalho das páginas públicas: logo compacta (só ÂMBAR) à esquerda; menu em linha no desktop e botão de menu
+// no celular (abre components/v3/MenuFolha). Barra clara opaca, 64 px, que acompanha a rolagem.
+// A AÇÃO DA PÁGINA (data/canais.ts ctaFixo) mora aqui em qualquer largura — não existe botão flutuante na base da tela.
+// No desktop fica sempre à vista; no celular e no tablet só aparece quando faz falta (scripts/v3/acao.js): depois que o
+// botão da capa sai da tela e nunca junto de outro botão com o mesmo destino.
+// A classe `.cab` é lida pela medição (components/Medicao.astro → seção "cabecalho").
+import Logo from '../Logo.astro';
+import { ctaFixo, menuPrincipal, type PaginaSite } from '../../data/canais';
+import { linkWhatsApp, linhaWhatsApp } from '../../data/whatsapp';
+
+interface Props {
+  pagina: PaginaSite;
+  /** páginas de leitura (privacidade, guia interno): a ação só existe no desktop, como item do menu */
+  acaoNoCelular?: boolean;
+}
+const { pagina, acaoNoCelular = true } = Astro.props;
+// no desktop o “Início” é a própria logo
+const links = menuPrincipal.filter((i) => i.pagina !== 'inicio');
+const cta = ctaFixo[pagina];
+const wa = cta?.href.startsWith('whatsapp:') ? (cta.href.slice(9) as 'evento') : undefined;
+const externo = !!wa || !!cta?.href.startsWith('http');
+---
+<header class="cab" data-cabecalho>
+  <div class="cab__dentro contem">
+    <a class="cab__marca" href="/" aria-label="Âmbar Café — página inicial" data-origem="cabecalho">
+      <Logo versao="palavra" largura={112} alt="Âmbar Café" eager />
+    </a>
+    <nav class="cab__nav" aria-label="Principal">
+      <ul>
+        {links.map((i) => (
+          <li><a href={i.href} aria-current={i.pagina === pagina ? 'page' : undefined} data-origem="cabecalho">{i.texto}</a></li>
+        ))}
+      </ul>
+    </nav>
+    {cta && (
+      <a class:list={['bt bt--compacto cab__acao', !acaoNoCelular && 'cab__acao--desktop']} href={wa ? linkWhatsApp(wa) : cta.href}
+        data-acao-pagina data-origem="cabecalho" data-posicao="1"
+        data-wa={wa} data-marca={wa ? linhaWhatsApp(wa) : undefined} target={externo ? '_blank' : undefined} rel={externo ? 'noopener' : undefined}>
+        <span class="cab__acao-curto">{cta.curto}</span><span class="cab__acao-longo">{cta.texto}</span>
+      </a>
+    )}
+    <button class="cab__menu" type="button" data-menu-open="menu" aria-label="Abrir menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7h17M3.5 12h17M3.5 17h17" /></svg>
+    </button>
+  </div>
+</header>
+<span class="cab-marco" data-cab-marco aria-hidden="true"></span>

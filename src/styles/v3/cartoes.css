@@ -1,0 +1,124 @@
+/* V3 · cartões: atalho (linha com miniatura), cartão de foto (ambientes, categorias) e mosaico da gastronomia.
+   Fotos em proporção consistente; rótulo curto e ação clicável real. Sem preço de delivery, sem carrinho. */
+
+/* Atalho: uma linha clicável com miniatura, título, apoio e seta */
+.atalho {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) 24px; align-items: center; gap: var(--e-16);
+  padding: var(--e-12); padding-right: var(--e-16);
+  border: 1px solid var(--linha); border-radius: var(--raio-img);
+  background: var(--superficie); color: var(--tinta); text-decoration: none;
+  transition: border-color var(--tempo-1) var(--curva), background-color var(--tempo-1) var(--curva);
+}
+.atalho:hover { border-color: var(--vinho); }
+.atalho .midia { width: 64px; border-radius: var(--raio-s); }
+.atalho__titulo { display: block; font-weight: var(--peso-forte); line-height: var(--lh-ui); }
+.atalho__apoio { display: block; margin-top: 2px; font-size: var(--t-nota); line-height: var(--lh-ui); color: var(--tinta-2); }
+.atalho > svg { width: 22px; height: 22px; fill: none; stroke: var(--vinho); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: translate var(--tempo-2) var(--curva); }
+.atalho:hover > svg { translate: 3px 0; }
+
+/* Cartão de foto: a imagem inteira é o link; nome sobre um degradê curto na base, apoio opcional */
+.cartao { position: relative; display: block; border-radius: var(--raio-img); overflow: hidden; color: var(--sobre-vinho); text-decoration: none; isolation: isolate; --foco: var(--vinho); }
+.cartao .midia { border-radius: 0; }
+.cartao .midia img { transition: scale var(--tempo-3) var(--curva); }
+.cartao:hover .midia img { scale: 1.03; }
+.cartao::after { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--veu-cartao); pointer-events: none; }
+.cartao__texto {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0;
+  display: grid; gap: 2px; padding: var(--e-16);
+  text-shadow: var(--sombra-texto);
+}
+.cartao__nome { font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: var(--lh-titulo); }
+.cartao__apoio { font-size: var(--t-nota); line-height: var(--lh-ui); color: var(--sobre-escuro-2); }
+.cartao__acao { display: inline-flex; align-items: center; gap: var(--e-4); margin-top: var(--e-8); font-size: var(--t-nota); font-weight: var(--peso-forte); }
+.cartao__acao svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* grade de cartões: 2 colunas no celular, 4 no desktop */
+.grade-cartoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-12); }
+@media (min-width: 720px) { .grade-cartoes { gap: var(--e-16); } }
+@media (min-width: 960px) { .grade-cartoes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-24); } }
+/* cartões largos: 1 coluna no celular, 2 no desktop (categorias do delivery) */
+.grade-cartoes--larga { grid-template-columns: minmax(0, 1fr); gap: var(--e-16); }
+@media (min-width: 720px) { .grade-cartoes--larga { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-24); } }
+
+/* Cartão com legenda abaixo (categoria com texto e ação fora da foto) */
+.ficha { position: relative; display: grid; gap: var(--e-16); }
+/* A ficha inteira é o link. A mídia fica ACIMA dele e deixa o toque passar (pointer-events), menos no controle do
+   vídeo: pausar o vídeo nunca abre a loja. (O z-index do controle sozinho não basta: a mídia tem contexto próprio,
+   por causa do recorte do raio no Safari, e ficaria inteira por baixo do link.) */
+.ficha__link { color: inherit; text-decoration: none; }
+.ficha__link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.ficha .midia { z-index: 2; pointer-events: none; }
+.ficha .midia__controle { pointer-events: auto; }
+.ficha__link:focus-visible { outline: none; }
+.ficha:has(.ficha__link:focus-visible) { outline: 3px solid var(--foco); outline-offset: 4px; border-radius: var(--raio-img); }
+.ficha .midia img { transition: scale var(--tempo-3) var(--curva); }
+.ficha:hover .midia img { scale: 1.03; }
+.ficha__texto { display: grid; gap: var(--e-4); }
+.ficha__apoio { color: var(--tinta-2); }
+.ficha__acao { display: inline-flex; align-items: center; gap: var(--e-8); margin-top: var(--e-8); color: var(--vinho); font-weight: var(--peso-forte); }
+.ficha__acao svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: translate var(--tempo-2) var(--curva); }
+.ficha:hover .ficha__acao svg { translate: 3px 0; }
+
+/* Mosaico: uma mídia grande e duas menores (gastronomia) */
+.mosaico { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-12); }
+.mosaico > :first-child { grid-column: 1 / -1; }
+/* A mídia e o link são IRMÃOS (o link cobre a peça inteira): assim a peça com vídeo pode ter o seu botão de pausa por
+   cima do link, sem controle dentro de <a>. A mídia abre mão do contexto próprio para o botão ficar acima do link. */
+.mosaico__item { position: relative; border-radius: var(--raio-img); overflow: hidden; color: var(--sobre-vinho); isolation: isolate; }
+.mosaico__item .midia { border-radius: 0; isolation: auto; }
+.mosaico__item .midia img { transition: scale var(--tempo-3) var(--curva); }
+.mosaico__item:hover .midia img { scale: 1.03; }
+.mosaico__link { position: absolute; inset: 0; z-index: 1; background: var(--veu-cartao); color: inherit; text-decoration: none; }
+.mosaico__item .midia__controle { top: var(--e-12); bottom: auto; }
+.mosaico__nome {
+  position: absolute; left: var(--e-16); bottom: var(--e-12); right: var(--e-16);
+  font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: var(--lh-titulo);
+  text-shadow: var(--sombra-texto);
+}
+@media (min-width: 720px) {
+  /* altura contida: a peça grande à esquerda e duas à direita, todas preenchendo a grade */
+  .mosaico { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--e-16); height: clamp(420px, 46vw, 620px); }
+  .mosaico > :first-child { grid-column: 1; grid-row: 1 / -1; }
+  .mosaico__item { height: 100%; }
+  .mosaico .midia { height: 100%; aspect-ratio: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cartao .midia img, .ficha .midia img, .mosaico__item .midia img, .atalho, .atalho > svg, .ficha__acao svg { transition: none; }
+  .cartao:hover .midia img, .ficha:hover .midia img, .mosaico__item:hover .midia img { scale: none; }
+}
+
+/* fichas grandes (categorias do delivery): no desktop a foto fica quadrada para a dupla caber numa tela */
+@media (min-width: 960px) {
+  .grade-cartoes--larga .ficha .midia { --proporcao: 1 / 1; }
+}
+
+/* Ambiente (reservas): a foto inteira e a legenda são um link só; tocar escolhe o ambiente no formulário */
+.ambiente { display: grid; gap: var(--e-4); color: inherit; text-decoration: none; }
+.ambiente .midia { margin-bottom: var(--e-8); }
+.ambiente .midia img { transition: scale var(--tempo-3) var(--curva); }
+.ambiente:hover .midia img { scale: 1.03; }
+.ambiente__nome { font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: var(--lh-titulo); font-synthesis: none; }
+.ambiente__clima { font-size: var(--t-nota); line-height: var(--lh-corpo); color: var(--tinta-2); }
+.ambiente__acao { display: inline-flex; align-items: center; gap: var(--e-4); min-height: 32px; margin-top: var(--e-4); color: var(--vinho); font-size: var(--t-nota); font-weight: var(--peso-forte); }
+.ambiente__acao svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: translate var(--tempo-2) var(--curva); }
+.ambiente:hover .ambiente__acao svg { translate: 3px 0; }
+@media (prefers-reduced-motion: reduce) {
+  .ambiente .midia img, .ambiente__acao svg { transition: none; }
+  .ambiente:hover .midia img { scale: none; }
+}
+
+/* Atalho · variações da central de links: destaque (vinho cheio), linha simples (ícone no lugar da miniatura) e selo */
+.atalho--destaque { border-color: var(--vinho); background: var(--vinho); color: var(--sobre-vinho); --foco: var(--tinta); }
+.atalho--destaque:hover { border-color: var(--vinho-fundo); background: var(--vinho-fundo); }
+.atalho--destaque .atalho__apoio { color: var(--sobre-escuro-2); }
+.atalho--destaque > svg { stroke: currentColor; }
+.atalho--simples { grid-template-columns: 40px minmax(0, 1fr) 24px; min-height: 64px; padding-block: var(--e-8); }
+.atalho__icone { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--raio-s); background: var(--vinho-suave); color: var(--vinho); }
+.atalho__icone svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.atalho__selo { display: block; margin-bottom: 2px; font-size: var(--t-rotulo); font-weight: var(--peso-forte); letter-spacing: var(--tr-rotulo); text-transform: uppercase; }
+
+/* figura de ambiente sem link (eventos) */
+figure.ambiente { margin: 0; }
+figure.ambiente figcaption { display: grid; gap: var(--e-4); }
+.ambiente__capacidade { font-weight: var(--peso-forte); color: var(--tinta); }

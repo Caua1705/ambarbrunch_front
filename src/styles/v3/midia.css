@@ -1,0 +1,56 @@
+/* V3 · mídia: foto ou vídeo com capa. A proporção fica reservada (sem salto de layout); a capa é visível desde o
+   carregamento e o vídeo entra por cima só quando já está tocando (scripts/v3/video.js). Controle de pausa sempre
+   acessível quando há movimento contínuo. */
+
+.midia {
+  position: relative; display: block; overflow: hidden; isolation: isolate;
+  border-radius: var(--raio-img); background: var(--areia);
+  aspect-ratio: var(--proporcao, 4 / 5);
+}
+.midia--4x5 { --proporcao: 4 / 5; }
+.midia--3x4 { --proporcao: 3 / 4; }
+.midia--4x3 { --proporcao: 4 / 3; }
+.midia--1x1 { --proporcao: 1 / 1; }
+.midia--16x9 { --proporcao: 16 / 9; }
+.midia--9x16 { --proporcao: 9 / 16; }
+.midia--3x2 { --proporcao: 3 / 2; }
+.midia--livre { aspect-ratio: auto; height: 100%; }
+.midia--reta { border-radius: 0; }
+
+.midia img, .midia__video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: var(--ponto, 50% 50%);
+}
+.midia__video { opacity: 0; transition: opacity var(--tempo-3) var(--curva); pointer-events: none; }
+.midia[data-pronto] .midia__video { opacity: 1; }
+
+/* controle do vídeo (pausar / reproduzir): só existe com JavaScript e vídeo carregável */
+.midia__controle {
+  position: absolute; z-index: 2; right: var(--e-12); bottom: var(--e-12);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--raio-pilula);
+  background: var(--veu-controle); color: var(--sobre-vinho);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: background-color var(--tempo-1) var(--curva);
+  --foco: var(--sobre-vinho);
+}
+.midia__controle:hover { background: var(--veu-controle-forte); }
+.midia__controle svg { width: 18px; height: 18px; fill: currentColor; }
+.midia__controle .ic-pausa { display: none; }
+.midia[data-tocando] .midia__controle .ic-pausa { display: block; }
+.midia[data-tocando] .midia__controle .ic-tocar { display: none; }
+.midia__controle--alto { top: var(--e-12); bottom: auto; }
+
+/* etiqueta “Só na prévia”: a mídia mostra material que ainda aguarda autorização (data/galeria.ts → `revisao`,
+   data/criadores.ts → `autorizado: false`). Só existe no build de revisão; em produção entra a versão liberada. */
+.etq-previa {
+  position: absolute; z-index: 3; top: var(--e-12); left: var(--e-12);
+  padding: var(--e-4) var(--e-8); border: 1px dashed currentColor; border-radius: var(--raio-s);
+  background: var(--sobre-vinho); color: var(--erro);
+  font-size: var(--t-nota); font-weight: var(--peso-forte); line-height: var(--lh-ui); text-shadow: none;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .midia__video, .midia__controle { transition: none; }
+}

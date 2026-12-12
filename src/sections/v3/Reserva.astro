@@ -1,0 +1,32 @@
+---
+// V3 · RESERVE SUA MESA — o formulário de sempre (ilha Preact islands/ReservaFlow, carregada perto da tela), só com a
+// aparência nova (styles/v3/reserva.css). Nada da lógica mudou: disponibilidade real da API, validação, idempotência,
+// consentimento, estados de erro e atribuição.
+// O modo vem do ambiente de build. Produção: PUBLIC_RESERVAS_MODO=api + PUBLIC_RESERVAS_API_URL — a API decide datas,
+// horários e se as reservas estão abertas. Sem API configurada, “indisponível”: formulário ilustrativo, nada é coletado.
+// Ver docs/technical/RESERVAS-LANCAMENTO.md.
+import ReservaFlow from '../../islands/ReservaFlow';
+import WhatsApp from '../../components/WhatsApp.astro';
+import { reservaveis } from '../../data/ambientes';
+import { secoes } from '../../data/secoes';
+
+const modoEnv = import.meta.env.PUBLIC_RESERVAS_MODO;
+const apiUrl = import.meta.env.PUBLIC_RESERVAS_API_URL || undefined;
+const modo = modoEnv === 'simulado' ? 'simulado' : modoEnv === 'api' && apiUrl ? 'api' : 'indisponivel';
+interface Props { titulo?: 'h1' | 'h2' }
+const { titulo = 'h2' } = Astro.props;
+const s = secoes.reserva;
+const Titulo = titulo;
+---
+<section class="secao secao--areia reserva" id={s.id} aria-labelledby="reserva-titulo" data-reserva data-vivo tabindex="-1">
+  <div class="contem reserva__dentro">
+    <div class="secao__cabeca secao__cabeca--centro reserva__cabeca">
+      <Titulo class="t-h2" id="reserva-titulo">{s.linhas.join(' ')}.</Titulo>
+      <p class="t-lead">{s.sub}</p>
+    </div>
+    <ReservaFlow client:visible={{ rootMargin: '400px' }} modo={modo} apiUrl={apiUrl} ambientes={reservaveis.opcoes} privacidadeUrl="/privacidade/" />
+    <!-- ajuda para quem trava na reserva — FORA do formulário (que continua sem link externo), com a mensagem de dúvida
+         sobre reservas (data/whatsapp.ts) -->
+    <p class="reserva__ajuda">Precisa de ajuda com a reserva? <WhatsApp contexto="reserva" origem="reserva" variante="nu" class="lk">Fale com a equipe no WhatsApp</WhatsApp></p>
+  </div>
+</section>

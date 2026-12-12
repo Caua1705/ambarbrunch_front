@@ -1,119 +1,107 @@
 ---
-// /delivery/ (2026-12-11; refinada em 2026-12-12): página comercial do delivery do Âmbar Café — não é loja. Catálogo,
-// preços, carrinho e pagamento ficam no Rapidex (destinos.pedido): todo botão e todo card levam direto à loja, cada um
+// /delivery/ — V3 “Galeria Sensorial” (2026-12-12). Página comercial do delivery do Âmbar Café — não é loja: catálogo,
+// preços, carrinho e pagamento ficam no Rapidex (destinos.pedido). Todo botão e todo card levam direto à loja, cada um
 // com a sua origem na medição (utm_content=delivery_<ponto>). Clique no Rapidex é intenção de pedido (click_order),
 // nunca compra.
-// Ordem: capa com vídeo → categorias com loop do produto (data/delivery.ts) → “Quem prova, entende.” (reações reais, bloco
-// vinho) → chamada final. Sem “como pedir” nem explicação do Rapidex (2026-12-12): o botão basta.
-// Nenhum horário presencial nesta página: o delivery tem horário próprio, mostrado no pedido.
-import Base from '../layouts/Base.astro';
-import SiteHeader from '../components/SiteHeader.astro';
-import VideoCapa from '../components/VideoCapa.astro';
-import Foto from '../components/Foto.astro';
+// Ordem: capa → categorias atuais (data/delivery.ts) → “Quem prova, entende.” (vídeos reais, com a chamada final).
+// Sem “como pedir”, sem explicação do Rapidex e sem preço: o botão basta. Nenhum horário presencial nesta página
+// (o delivery tem horário próprio, mostrado no pedido).
+import BaseV3 from '../layouts/BaseV3.astro';
+import Capa from '../components/v3/Capa.astro';
+import Midia from '../components/v3/Midia.astro';
+import Icone from '../components/v3/Icone.astro';
 import WhatsApp from '../components/WhatsApp.astro';
-import QuemProva from '../sections/QuemProva.astro';
-import Footer from '../sections/Footer.astro';
+import Vitrine from '../sections/v3/Vitrine.astro';
 import { delivery as d } from '../data/paginas';
 import { categoriasVisiveis, destaquesVigentes, categoriasEmTexto } from '../data/delivery';
 import { destinos } from '../data/canais';
+import { peca } from '../data/galeria';
+import { provasVisiveis } from '../data/criadores';
 import { jsonLd, SITE } from '../data/seo';
 
-const categorias = categoriasVisiveis();
+const categorias = categoriasVisiveis().map((c) => {
+  const p = c.video ? peca(c.video) : undefined;
+  // sem vídeo disponível neste build, a foto real da categoria
+  return { ...c, midia: p?.video ? p : { foto: c.foto.src, alt: c.foto.alt, video: undefined, ponto: undefined, revisao: false } };
+});
 const destaques = destaquesVigentes();
 const oQue = categoriasEmTexto();
+const capa = peca('deliveryCapa');
+const provas = provasVisiveis();
 const ld = {
   '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${SITE}/delivery/#pagina`, url: `${SITE}/delivery/`,
   name: 'Delivery do Âmbar Café', inLanguage: 'pt-BR', isPartOf: { '@id': `${SITE}/#site` }, about: { '@id': `${SITE}/#cafe` },
   potentialAction: { '@type': 'OrderAction', target: destinos.pedido },
 };
-const seta = 'M5 12h13M12.5 6.5 18 12l-5.5 5.5';
 ---
-<Base pagina="delivery" titulo="Delivery — Âmbar Café, Fortaleza" descricao={`Peça o Âmbar Café em casa: delivery e retirada pelo Rapidex. ${oQue} do Âmbar, no Meireles, em Fortaleza.`} social={{ titulo: 'Delivery — Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça pelo Rapidex.', imagem: '/og/delivery.jpg', alt: 'Logo do Âmbar Café sobre creme, entre um sanduíche cortado na tábua e cinnamon rolls de red velvet' }}>
+<BaseV3 pagina="delivery" titulo="Delivery — Âmbar Café, Fortaleza" descricao={`Peça o Âmbar Café em casa ou retire no café. ${oQue} do Âmbar, no Meireles, em Fortaleza.`} social={{ titulo: 'Delivery — Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça em casa ou retire no café.', imagem: '/og/delivery.jpg', alt: 'Sanduíche e cinnamon rolls do Âmbar Café' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
-  <SiteHeader pagina="delivery" />
-  <main class="pg pg--delivery" id="conteudo">
-    <section class="capa dlv-capa" data-origem="capa" aria-labelledby="dlv-titulo">
-      <div class="capa__in">
-        <div class="capa__texto">
-          <h1 class="capa__titulo" id="dlv-titulo">{d.capa.titulo}</h1>
-          <p class="capa__sub">{d.capa.sub}</p>
-          <div class="acoes">
-            <a class="bt bt--cheio" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_capa" data-cta-trigger data-posicao="1">{d.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
-          </div>
-        </div>
-        <div class="capa__midia">
-          <VideoCapa id="deliveryCapa" sizes="(min-width: 900px) 44vw, 92vw" prioridade />
-        </div>
-      </div>
-    </section>
+  <main class="delivery" id="conteudo">
+    <Capa id="dlv" rotulo={d.capa.rotulo} titulo={d.capa.titulo} sub={d.capa.sub}>
+      <Midia slot="midia" foto={capa.foto} alt={capa.alt} video={capa.video} ponto={capa.ponto} previa={capa.revisao} proporcao="livre" prioridade
+        sizes="(min-width: 960px) 48vw, 100vw" widths={[480, 720, 960, 1200]} qualidade={72} />
+      <Fragment slot="acoes">
+        <a class="bt bt--bloco" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_capa" data-cta-trigger data-posicao="1">{d.capa.cta} <Icone nome="seta" class="bt__seta" /></a>
+      </Fragment>
+    </Capa>
 
     {destaques.length > 0 && (
-      <section class="bloco dlv-dest" aria-label="Destaques do delivery" data-origem="destaques">
-        <div class="bloco__in">
-          <ul class="dlv-dest__lista">
-            {destaques.map((x, i) => (
-              <li data-ed-revela>
-                <a href={destinos.pedido} target="_blank" rel="noopener" data-origem={`delivery_destaque_${x.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
-                  <span class="dlv-dest__foto foto-ed"><Foto src={x.foto.src} alt={x.foto.alt} sizes="(min-width: 900px) 40vw, 92vw" widths={[360, 540, 720]} /></span>
-                  <span class="dlv-dest__texto">
-                    <span class="rotulo">{x.selo}</span>
-                    <span class="dlv-dest__titulo">{x.titulo}</span>
-                    <span class="texto">{x.texto}</span>
-                    <span class="dlv-acao">{d.categorias.acao}</span>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <section class="secao secao--justa" aria-label="Destaques do delivery" data-origem="destaques">
+        <ul class="contem destaques">
+          {destaques.map((x, i) => (
+            <li>
+              <a class="atalho" href={destinos.pedido} target="_blank" rel="noopener" data-origem={`delivery_destaque_${x.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
+                <Midia foto={x.foto.src} alt={x.foto.alt} proporcao="1x1" sizes="64px" widths={[128, 192]} />
+                <span><span class="atalho__titulo">{x.selo} · {x.titulo}</span><span class="atalho__apoio">{x.texto}</span></span>
+                <Icone nome="seta" />
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
     )}
 
-    <section class="bloco dlv-cat" aria-labelledby="dlv-cat-titulo" data-origem="categorias">
-      <div class="bloco__in">
-        <h2 class="titulo dlv-cat__titulo" id="dlv-cat-titulo" data-ed-revela>{d.categorias.titulo}</h2>
-        <ul class="dlv-cat__lista">
+    <section class="secao" id="categorias" aria-labelledby="dlv-cat-titulo" data-origem="categorias">
+      <div class="contem">
+        <div class="secao__cabeca">
+          <h2 class="t-h2" id="dlv-cat-titulo">{d.categorias.titulo}</h2>
+        </div>
+        <ul class="grade-cartoes grade-cartoes--larga">
           {categorias.map((c, i) => (
-            <li class="dlv-cat__item" id={`delivery-${c.id}`} data-ed-revela style={`--i:${i}`}>
-              <!-- o link cobre o card inteiro (::after); o botão de pausa do vídeo fica por cima, fora do link -->
-              <div class="dlv-cat__midia">
-                {c.video ? (
-                  <VideoCapa id={c.video} sizes="(min-width: 900px) 40vw, 92vw" rotulo={`Pausar vídeo: ${c.nome.toLowerCase()}`}>
-                    <Foto slot="alternativa" src={c.foto.src} alt={c.foto.alt} sizes="(min-width: 900px) 40vw, 92vw" widths={[360, 540, 720]} />
-                  </VideoCapa>
-                ) : (
-                  <Foto src={c.foto.src} alt={c.foto.alt} sizes="(min-width: 900px) 40vw, 92vw" widths={[360, 540, 720]} />
-                )}
+            <li class="ficha" id={`delivery-${c.id}`}>
+              <Midia foto={c.midia.foto} alt={c.midia.alt} video={c.midia.video} ponto={c.midia.ponto} previa={c.midia.revisao} proporcao="4x5"
+                sizes="(min-width: 720px) 46vw, 100vw" widths={[480, 720, 960, 1200]} />
+              <div class="ficha__texto">
+                <h3 class="t-h3">{c.nome}</h3>
+                <p class="ficha__apoio">{c.texto}</p>
+                <a class="ficha__link ficha__acao" href={destinos.pedido} target="_blank" rel="noopener" data-origem={`delivery_${c.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
+                  {d.categorias.acao} {c.nome.toLowerCase()} <Icone nome="seta" />
+                </a>
               </div>
-              <a class="dlv-cat__rodape" href={destinos.pedido} target="_blank" rel="noopener" data-origem={`delivery_${c.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
-                <span>
-                  <span class="dlv-cat__nome">{c.nome}</span>
-                  <span class="dlv-cat__texto">{c.texto}</span>
-                </span>
-                <span class="dlv-acao" aria-hidden="true">{d.categorias.acao}</span>
-              </a>
             </li>
           ))}
         </ul>
       </div>
     </section>
 
-    <QuemProva id={d.provas.id} titulo={d.provas.titulo} sub={d.provas.sub}>
-      <div class="provou__final">
-        <a class="bt bt--claro" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_provas" data-posicao="1">{d.final.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
+    <!-- Fecho da página: os vídeos de quem provou (quando há vídeo autorizado neste build) e a chamada final. A chamada
+         não depende dos vídeos: sem eles, a faixa fica só com “Bateu vontade?” e o botão. -->
+    <section class="secao secao--vinho sobre-escuro provas" id={d.provas.id} aria-labelledby="provas-titulo" tabindex="-1" data-origem="provas">
+      <div class="contem secao__cabeca secao__cabeca--centro">
+        <h2 class="t-h2" id="provas-titulo">{provas.length > 0 ? d.provas.titulo : d.final.titulo}</h2>
+        {provas.length > 0 && <p class="t-lead">{d.provas.sub}</p>}
       </div>
-    </QuemProva>
-
-    <section class="bloco dlv-final" data-cta-oculta aria-labelledby="dlv-final-titulo" data-origem="final">
-      <div class="bloco__in dlv-final__in">
-        <h2 class="titulo" id="dlv-final-titulo">{d.final.titulo}</h2>
+      {provas.length > 0 && <Vitrine videos={provas} rotulo="Vídeos de quem provou" />}
+      <div class="contem chamada provas__final">
         <div class="acoes">
-          <a class="bt bt--cheio" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_final" data-posicao="1">{d.capa.cta} <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a>
-          <a class="lk" href={destinos.cardapio} data-posicao="2">Ver o cardápio</a>
+          <a class="bt bt--claro" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_final" data-posicao="1">{d.final.cta} <Icone nome="seta" class="bt__seta" /></a>
         </div>
-        <p class="dlv-ajuda">{d.ajuda} <WhatsApp contexto="delivery" origem="final" variante="nu" data-posicao="3">Fale com a equipe</WhatsApp></p>
+        <p class="chamada__ajuda">{d.ajuda} <WhatsApp contexto="delivery" origem="final" variante="nu" data-posicao="2">Fale com a equipe</WhatsApp></p>
       </div>
     </section>
   </main>
-  <Footer />
-</Base>
+</BaseV3>
+<script>
+  import { initVitrine } from '../scripts/v3/vitrine.js';
+  document.querySelectorAll<HTMLElement>('[data-vitrine]').forEach((v) => initVitrine(v));
+</script>

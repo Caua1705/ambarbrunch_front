@@ -3,6 +3,7 @@ import { useRef, useState } from 'preact/hooks';
 import { dataPermitida, ehSegunda, iso, PRIMEIRA_DATA } from '../../lib/reservas/datas';
 
 const mesAno = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
+const diaMes = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
 const SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const SEMANA_LONGA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
@@ -59,7 +60,7 @@ export function Calendario(p: { id: string; hoje: Date; diasMax: number; fechada
           return (
             <button type="button" role="radio" class="cal__dia" data-valor={v} aria-checked={v === p.valor && ok} tabIndex={v === focavel && ok ? 0 : -1}
               disabled={!ok && !segunda} aria-disabled={segunda ? 'true' : undefined} data-fechado={segunda ? '' : undefined} data-hoje={v === iso(hoje) ? '' : undefined}
-              aria-label={`${v === iso(hoje) ? 'hoje, ' : ''}${SEMANA_LONGA[d.getDay()]}, ${d.getDate()}${segunda ? ', fechado' : ''}`}
+              aria-label={`${v === iso(hoje) ? 'hoje, ' : ''}${SEMANA_LONGA[d.getDay()]}, ${diaMes.format(d)}${segunda ? ', fechado' : ''}`}
               onClick={() => { if (segunda) { p.aoRecusar?.(); return; } if (!ok) return; p.aoEscolher(v); p.aoConfirmar?.(); }}>{d.getDate()}</button>
           );
         })}

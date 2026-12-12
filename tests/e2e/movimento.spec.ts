@@ -1,7 +1,16 @@
 // Movimento (2026-12-11): reduzido respeitado, sem botão de pausa geral no site (decisão de 2026-10-17; os vídeos têm o
 // próprio botão), nada segurando o scroll. A entrada animada do hero de colagens saiu com a home antiga: a capa nova
-// aparece pronta (título e logo nunca transparentes) e os blocos se revelam ao entrar na tela.
-import { test, expect } from '@playwright/test';
+// aparece pronta (título e logo nunca transparentes).
+// V3 (2026-12-12): a capa não tem logo própria (a marca é a do cabeçalho) e os blocos não têm revelação animada
+// (docs/design/v3/DESIGN-SYSTEM.md, “Movimento: 120 / 180 / 240 ms, baixa amplitude”): entram na tela já inteiros.
+import { test, expect, type Locator } from '@playwright/test';
+
+// opacidade que a pessoa vê: a do elemento vezes a de cada ancestral (um pai transparente esconde o filho)
+const opacidade = (alvo: Locator) => alvo.evaluate((e) => {
+  let o = 1;
+  for (let n: Element | null = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+  return o;
+});
 
 test.describe('com movimento normal', () => {
   test.use({ reducedMotion: 'no-preference' });
@@ -13,14 +22,30 @@ test.describe('com movimento normal', () => {
     await expect(page.locator('[data-motion-toggle]')).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveAttribute('data-motion', 'paused');
     expect(await page.evaluate(() => localStorage.getItem('ambar:motion'))).toBeNull();
-    for (const sel of ['.hcapa__titulo', '.hcapa__logo img']) expect(Number(await page.locator(sel).evaluate((e) => getComputedStyle(e).opacity)), sel).toBe(1);
+    // V3: título, foto e ação da capa e a marca do cabeçalho (antes, `.hcapa__titulo` e `.hcapa__logo img`)
+    for (const sel of ['main > .capa h1', 'main > .capa .capa__midia img', 'main > .capa [data-cta-trigger]', '.cab__marca img']) {
+      await expect(page.locator(sel), sel).toBeVisible();
+      expect(await opacidade(page.locator(sel)), sel).toBe(1);
+    }
   });
 
-  test('blocos se revelam ao entrar na tela e ficam inteiros', async ({ page }) => {
+  // V3: não há mais `[data-ed-revela]` (a revelação ao rolar saiu); a intenção é a mesma — o que entra na tela fica inteiro
+  test('blocos entram na tela inteiros (nada preso transparente à espera de animação)', async ({ page }) => {
     await page.goto('/');
-    const card = page.locator('.gastro__grade [data-ed-revela]').first();
-    await card.scrollIntoViewIfNeeded();
-    await expect.poll(() => card.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(1);
+    await expect(page.locator('[data-reveal], [data-ed-revela]')).toHaveCount(0);
+    const pecas = page.locator('#gastronomia .mosaico__item');
+    expect(await pecas.count()).toBeGreaterThan(0);
+    for (const peca of await pecas.all()) {
+      await peca.scrollIntoViewIfNeeded();
+      await expect.poll(() => opacidade(peca)).toBe(1);
+      await expect.poll(() => opacidade(peca.locator('img').first())).toBe(1);
+      await expect.poll(() => opacidade(peca.locator('.mosaico__nome'))).toBe(1);
+    }
+    for (const sel of ['#gastronomia h2', '#experiencia h2', '#experiencia a[href="/reservar/#ambientes"]', 'footer#contato']) {
+      const alvo = page.locator(sel).first();
+      await alvo.scrollIntoViewIfNeeded();
+      await expect.poll(() => opacidade(alvo), { message: sel }).toBe(1);
+    }
   });
 
   test('o scroll não é sequestrado (sem listeners de wheel/touch bloqueantes, sem smooth scroll por JS)', async ({ page, browserName }) => {

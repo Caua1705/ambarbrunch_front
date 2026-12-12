@@ -1,0 +1,355 @@
+---
+// /design-system/v3/ — guia vivo da V3 “Galeria Sensorial” (2026-12-12). Só existe no `astro dev` e nos builds de
+// revisão (getStaticPaths vazio em produção). Tudo aqui usa os componentes, as classes e os tokens REAIS da V3
+// (styles/v3/), com a logo e a mídia de verdade — nada de foto de banco ou de IA.
+// Ordem: decisões → tokens → componentes e estados → comparativo tipográfico (a evidência da escolha) → mídia que
+// aguarda autorização. Registro das decisões: docs/design/v3/DESIGN-SYSTEM.md.
+import BaseV3 from '../../../layouts/BaseV3.astro';
+import Capa from '../../../components/v3/Capa.astro';
+import Midia from '../../../components/v3/Midia.astro';
+import Icone from '../../../components/v3/Icone.astro';
+import Vitrine from '../../../sections/v3/Vitrine.astro';
+import { REVISAO } from '../../../lib/conteudo';
+import { destinos } from '../../../data/canais';
+import { peca, vagas, type IdVaga } from '../../../data/galeria';
+import { listaAmbientes } from '../../../data/ambientes';
+import { home } from '../../../data/paginas';
+import { provasVisiveis } from '../../../data/criadores';
+import candSans from '../../../assets/fontes/v3/cand-dm-sans-titulo-600.woff2?url';
+import candPlayfair from '../../../assets/fontes/v3/cand-playfair-500.woff2?url';
+import candSource from '../../../assets/fontes/v3/cand-source-serif-600.woff2?url';
+import '../../../styles/v3/docs.css';
+
+export function getStaticPaths() {
+  return REVISAO ? [{ params: { parte: undefined } }] : [];
+}
+
+const candidatas = `
+@font-face{font-family:"Cand DM Sans";font-weight:100 900;font-display:swap;src:url(${candSans}) format("woff2")}
+@font-face{font-family:"Cand Playfair";font-weight:100 900;font-display:swap;src:url(${candPlayfair}) format("woff2")}
+@font-face{font-family:"Cand Source Serif";font-weight:100 900;font-display:swap;src:url(${candSource}) format("woff2")}`;
+const AMOSTRAS = ['Âmbar', 'Seu próximo encontro', 'Sanduíches', 'Salão principal', 'Confraternizações', 'Café & Brunch', '07h30–18h'];
+const VARIACOES = [
+  { id: 'b', nome: 'B · Newsreader 500 + DM Sans — ESCOLHIDA', nota: 'Serifa editorial de contraste moderado nos títulos; DM Sans no resto.', classe: 'ds-var--b' },
+  { id: 'a', nome: 'A · DM Sans 600', nota: 'Uma família só: títulos e interface em DM Sans. Ficou genérica e apertada nos títulos grandes.', classe: 'ds-var--a' },
+  { id: 'c', nome: 'Playfair Display 500 + DM Sans', nota: 'A fonte citada na referência 02: contraste alto, mais perto da didone que o projeto deixou para trás.', classe: 'ds-var--c' },
+  { id: 'd', nome: 'Source Serif 4 600 + DM Sans', nota: 'Serifa de texto, correta e sem personalidade no tamanho de capa.', classe: 'ds-var--d' },
+];
+const CORES = [
+  { t: '--creme', v: '#F6EDE1', uso: 'fundo das páginas' },
+  { t: '--superficie', v: '#FFFBF5', uso: 'cartões, campos, menu' },
+  { t: '--areia-clara', v: '#EDE0CE', uso: 'faixas de apoio, rodapé' },
+  { t: '--areia', v: '#DCC7AD', uso: 'bordas, mídia antes de carregar' },
+  { t: '--vinho', v: '#6F0D23', uso: 'ação principal', claro: true },
+  { t: '--vinho-fundo', v: '#590A1C', uso: 'ação sob o cursor', claro: true },
+  { t: '--espresso', v: '#3A2317', uso: 'blocos escuros', claro: true },
+  { t: '--tinta', v: '#231916', uso: 'texto', claro: true },
+  { t: '--tinta-2', v: '#66534B', uso: 'texto de apoio', claro: true },
+  { t: '--ambar', v: '#C6863E', uso: 'acento decorativo (nunca texto sobre creme)' },
+  { t: '--sobre-vinho', v: '#FFF9F0', uso: 'texto sobre vinho, espresso e foto' },
+  { t: '--erro', v: '#A3162E', uso: 'erro (sempre com texto)', claro: true },
+  { t: '--ok', v: '#2F5D3A', uso: 'passo concluído', claro: true },
+];
+const TIPOS = [
+  { c: 't-capa', n: '--t-capa · 36 → 60 px', t: 'Bom café, boa companhia.' },
+  { c: 't-h1', n: '--t-h1 · 32 → 48 px', t: 'Cardápio' },
+  { c: 't-h2', n: '--t-h2 · 26 → 38 px', t: 'Do primeiro café à última mordida.' },
+  { c: 't-h3', n: '--t-h3 · 20 → 24 px', t: 'Salão principal' },
+  { c: 't-lead', n: '--t-lead · 17 → 19 px', t: 'Jardim, salão, lounge e uma sala só sua.' },
+  { c: '', n: '--t-corpo · 16 px', t: 'Sanduíches tostados na hora, cinnamon rolls de fermentação lenta e café o dia inteiro.' },
+  { c: 't-nota', n: '--t-nota · 14 px', t: 'Os preços desta página são os do salão.' },
+  { c: 't-rotulo', n: '--t-rotulo · 13 px, caixa alta', t: 'Café & Brunch · Meireles' },
+];
+const ESPACOS = [4, 8, 12, 16, 24, 32, 48, 64, 96];
+const capa = peca('homeCapa');
+const lugar = peca('homeExperiencia');
+const provas = provasVisiveis().slice(0, 4);
+// mídia das vagas: o que este build mostra e o que ainda aguarda autorização (detalhe em docs/design/v3/MIDIA.md)
+const midias = (Object.keys(vagas) as IdVaga[]).map((id) => ({ id, ...peca(id) }));
+const pendentes = [
+  ...midias.filter((m) => m.revisao).map((m) => `${m.video ? 'Vídeo' : 'Foto'} “${m.id}” — versão de revisão com material que aguarda autorização (a produção usa a versão liberada ou a foto de reserva).`),
+  ...provasVisiveis().filter((v) => !v.autorizado).map((v) => `Vídeo de criador “${v.id}” (${v.descricao}) — só no build de revisão.`),
+];
+---
+<BaseV3 titulo="Design System V3 — Âmbar Café" descricao="Guia interno da V3." indexar={false} pagina="outra" acaoFixa={false}>
+  <style slot="head" set:html={candidatas}></style>
+  <main id="conteudo" class="ds">
+    <header class="ds__topo contem">
+      <p class="t-rotulo">Guia interno · só no build de revisão</p>
+      <h1 class="t-h1">V3 — Galeria Sensorial</h1>
+      <p class="t-lead">Componentes, tokens e mídia reais. Esta página não vai à produção.</p>
+      <nav class="ds__indice" aria-label="Seções do guia">
+        <a class="lk" href="#decisoes">Decisões</a>
+        <a class="lk" href="#tokens">Tokens</a>
+        <a class="lk" href="#componentes">Componentes</a>
+        <a class="lk" href="#formulario">Formulário</a>
+        <a class="lk" href="#comparativo">Comparativo tipográfico</a>
+        <a class="lk" href="#pendentes">Mídia pendente</a>
+      </nav>
+    </header>
+
+    <section class="ds__bloco" id="decisoes" aria-labelledby="dec-titulo">
+      <div class="contem ds__cabeca">
+        <h2 class="t-h2" id="dec-titulo">Decisões</h2>
+      </div>
+      <ul class="contem lista-fio ds__decisoes">
+        <li><strong>Tipografia: Newsreader 500 + DM Sans</strong><span>Serifa de contraste moderado, larguras generosas e boa leitura em 360 px; conversa com o pincel da logo sem competir com ela. DM Sans 400/500/600 no texto e na interface. Instâncias estáticas locais (12–23 KB por arquivo). Comparativo com as outras três candidatas no fim desta página.</span></li>
+        <li><strong>Capa: mídia em cima, ações no creme</strong><span>No celular a mídia ocupa ~58% da tela com o título sobre um degradê só na base; os botões ficam logo abaixo, nunca sobre a comida. No desktop, texto à esquerda e mídia vertical à direita. A variação com botões sobre a foto (referência 02) cobria o prato e perdia contraste.</span></li>
+        <li><strong>Botões retos de raio 12 px, 52 px de altura</strong><span>Vinho cheio para a ação principal, contorno para as secundárias, claro sobre vinho/espresso. Pílula só em controles redondos (setas, tocar/pausar).</span></li>
+        <li><strong>Uma ação fixa por página</strong><span>Barra na base no celular; no desktop a mesma ação mora no cabeçalho. Some sobre o formulário, sobre blocos com o mesmo botão e com qualquer diálogo aberto.</span></li>
+        <li><strong>Vídeo com capa leve</strong><span>A capa é a imagem da 1ª tela; o vídeo só carrega perto da tela, depois do carregamento da página, e só aparece quando já consegue tocar sem parar. Pausa fora da tela; com movimento reduzido, economia de dados ou autoplay recusado fica a capa com o botão de reproduzir.</span></li>
+      </ul>
+    </section>
+
+    <section class="ds__bloco" id="tokens" aria-labelledby="tok-titulo">
+      <div class="contem ds__cabeca">
+        <h2 class="t-h2" id="tok-titulo">Tokens</h2>
+        <p class="t-lead">Fonte única: <code>src/styles/v3/tokens.css</code>. Nenhuma cor, tamanho de fonte ou duração solta fora dele (tests/tokens.spec.ts).</p>
+      </div>
+      <div class="contem ds__grupo">
+        <h3 class="t-h3">Cor</h3>
+        <ul class="ds-cores">
+          {CORES.map((c) => (
+            <li>
+              <span class:list={['ds-cor', c.claro && 'ds-cor--escura']} style={`background:var(${c.t})`}>{c.v}</span>
+              <code>{c.t}</code>
+              <span class="t-nota">{c.uso}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="t-nota">Contrastes medidos (WCAG 2.2): tinta/creme 14,6:1 · tinta-2/creme 6,2:1 · vinho/creme 10,3:1 · sobre-vinho/vinho 11,5:1 · sobre-vinho/espresso 13,6:1.</p>
+      </div>
+      <div class="contem ds__grupo">
+        <h3 class="t-h3">Tipografia</h3>
+        <ul class="ds-tipos">
+          {TIPOS.map((t) => <li><span class="t-nota">{t.n}</span><p class={t.c}>{t.t}</p></li>)}
+        </ul>
+      </div>
+      <div class="contem ds__grupo">
+        <h3 class="t-h3">Espaço, raio e movimento</h3>
+        <ul class="ds-espacos" aria-label="Escala de espaço">
+          {ESPACOS.map((e) => <li><i style={`width:var(--e-${e})`}></i><code>--e-{e}</code></li>)}
+        </ul>
+        <ul class="ds-raios">
+          <li><i style="border-radius:var(--raio-img)"></i><code>--raio-img · 14</code></li>
+          <li><i style="border-radius:var(--raio-controle)"></i><code>--raio-controle · 12</code></li>
+          <li><i style="border-radius:var(--raio-s)"></i><code>--raio-s · 8</code></li>
+          <li><i style="border-radius:var(--raio-pilula)"></i><code>--raio-pilula</code></li>
+        </ul>
+        <p class="t-nota">Movimento: 120, 180 e 240 ms, curva única, baixa amplitude. Com “reduzir movimento”, transições e autoplay desligam.</p>
+      </div>
+    </section>
+
+    <section class="ds__bloco" id="componentes" aria-labelledby="comp2-titulo">
+      <div class="contem ds__cabeca">
+        <h2 class="t-h2" id="comp2-titulo">Componentes</h2>
+        <p class="t-lead">O cabeçalho, o menu, o rodapé e o aviso de cookies desta página são os reais.</p>
+      </div>
+
+      <div class="contem ds__grupo">
+        <h3 class="t-h3">Botões e links</h3>
+        <div class="ds-linha">
+          <a class="bt" href="#componentes">Reservar mesa <Icone nome="seta" class="bt__seta" /></a>
+          <a class="bt bt--contorno" href="#componentes">Ver cardápio</a>
+          <a class="bt bt--compacto" href="#componentes">Compacto</a>
+          <button class="bt" type="button" disabled>Desabilitado</button>
+          <button class="bt" type="button" aria-busy="true">Enviando</button>
+          <a class="lk" href="#componentes">Link de texto <Icone nome="seta" /></a>
+        </div>
+        <div class="ds-linha ds-linha--escura sobre-escuro">
+          <a class="bt bt--claro" href="#componentes">Quero experimentar <Icone nome="seta" class="bt__seta" /></a>
+          <a class="bt bt--contorno-claro" href="#componentes">Contorno claro</a>
+          <a class="lk" href="#componentes">Link sobre escuro</a>
+        </div>
+        <p class="t-nota">Estados: normal, sob o cursor, foco (anel de 3 px na cor da ação), pressionado, desabilitado e carregando. Alvo mínimo de 48 px.</p>
+      </div>
+
+      <div class="ds__grupo">
+        <h3 class="t-h3 contem">Capa</h3>
+        <Capa id="ds-capa" nivel="h2" rotulo={home.capa.rotulo} titulo={home.capa.titulo} sub={home.capa.sub}>
+          <Midia slot="midia" foto={capa.foto} alt={capa.alt} video={capa.video} ponto={capa.ponto} proporcao="livre" sizes="(min-width: 960px) 48vw, 100vw" widths={[480, 720, 960]} />
+          <Fragment slot="acoes">
+            <a class="bt bt--bloco" href={destinos.reservar}>Reservar mesa <Icone nome="seta" class="bt__seta" /></a>
+            <div class="acoes--par">
+              <a class="bt bt--contorno" href={destinos.cardapio}>Ver cardápio</a>
+              <a class="bt bt--contorno" href={destinos.delivery}>Pedir delivery</a>
+            </div>
+          </Fragment>
+        </Capa>
+      </div>
+
+      <div class="contem ds__grupo">
+        <h3 class="t-h3">Mídia: foto e vídeo com capa</h3>
+        <div class="ds-midias">
+          <figure><Midia foto="v3/gastronomia/cheesecake.webp" alt="Fatia de cheesecake com calda de frutas vermelhas em prato branco" proporcao="1x1" sizes="240px" widths={[240, 480]} /><figcaption class="t-nota">Foto 1:1</figcaption></figure>
+          <figure><Midia foto={lugar.foto} alt={lugar.alt} video={lugar.video} proporcao="4x5" sizes="240px" widths={[240, 480]} /><figcaption class="t-nota">Vídeo 4:5 — capa → tocando → pausado (botão no canto)</figcaption></figure>
+          <figure><Midia foto="v3/ambientes/salao-3x2.webp" alt="Salão de paredes terracota com mesa longa de madeira" proporcao="3x2" sizes="360px" widths={[360, 720]} /><figcaption class="t-nota">Foto 3:2</figcaption></figure>
+        </div>
+        <p class="t-nota">Estados do vídeo: só a capa (antes de carregar, sem JavaScript, com erro, com movimento reduzido ou economia de dados), tocando (botão de pausa), pausado pela pessoa (botão de tocar) e travando na rede (volta para a capa com reprodução manual).</p>
+      </div>
+
+      <div class="contem ds__grupo">
+        <h3 class="t-h3">Cartões</h3>
+        <ul class="grade-cartoes">
+          {listaAmbientes.map((a) => (
+            <li>
+              <a class="ambiente" href="#componentes">
+                <Midia foto={a.foto} alt={a.alt} proporcao="4x5" sizes="(min-width: 960px) 23vw, 46vw" widths={[240, 360, 540]} />
+                <span class="ambiente__nome">{a.nome}</span>
+                <span class="ambiente__clima">{a.clima}</span>
+                <span class="ambiente__acao">Escolher <Icone nome="seta" /></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <ul class="ds-atalhos">
+          <li><a class="atalho atalho--destaque" href="#componentes"><Midia foto="ambientes/jardim-mesas.webp" alt="" proporcao="1x1" sizes="64px" widths={[64, 128]} /><span><span class="atalho__titulo">Reservar mesa</span><span class="atalho__apoio">Atalho em destaque</span></span><Icone nome="seta" /></a></li>
+          <li><a class="atalho" href="#componentes"><Midia foto="v3/bio/delivery.webp" alt="" proporcao="1x1" sizes="64px" widths={[64, 128]} /><span><span class="atalho__titulo">Pedir delivery</span><span class="atalho__apoio">Atalho com miniatura</span></span><Icone nome="seta-fora" /></a></li>
+          <li><a class="atalho atalho--simples" href="#componentes"><span class="atalho__icone"><Icone nome="cardapio" /></span><span><span class="atalho__titulo">Ver cardápio</span></span><Icone nome="seta" /></a></li>
+        </ul>
+        <ul class="mosaico">
+          {home.gastronomia.destaques.map((d, i) => (
+            <li class="mosaico__item">
+              <Midia foto={d.foto} alt={d.alt} proporcao={i === 0 ? '4x5' : '1x1'} sizes={i === 0 ? '(min-width: 720px) 52vw, 100vw' : '(min-width: 720px) 40vw, 50vw'} widths={i === 0 ? [480, 720, 960] : [240, 360, 540]} />
+              <a class="mosaico__link" href="#componentes"><span class="mosaico__nome">{d.nome}</span></a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {provas.length > 0 && (
+        <div class="ds__grupo">
+          <h3 class="t-h3 contem">Vitrine de vídeos</h3>
+          <div class="secao--vinho sobre-escuro ds-vitrine">
+            <Vitrine videos={provas} rotulo="Amostra da vitrine de vídeos" />
+          </div>
+          <p class="t-nota contem">Um vídeo por vez, o central em destaque; setas, teclado (← →), arraste e toque num vizinho. Som em um toque. Não avança sozinha.</p>
+        </div>
+      )}
+
+      <div class="contem ds__grupo">
+        <h3 class="t-h3">Aviso de cookies</h3>
+        <div class="consent is-in ds-estatico" role="group" aria-label="Amostra do aviso de cookies">
+          <p class="consent__titulo">Cookies</p>
+          <p class="consent__texto">Com a sua permissão, usamos cookies para medir as visitas e medir nossos anúncios. Nunca seus dados da reserva.</p>
+          <div class="consent__acoes">
+            <button type="button" class="consent__btn">Recusar</button>
+            <button type="button" class="consent__btn">Escolher</button>
+            <button type="button" class="consent__btn consent__btn--sim">Aceitar</button>
+          </div>
+        </div>
+        <p class="t-nota">Nunca modal: a página continua rolável. Fica acima da ação fixa e some enquanto se digita.</p>
+      </div>
+    </section>
+
+    <section class="ds__bloco" id="formulario" aria-labelledby="form-titulo">
+      <div class="contem ds__cabeca">
+        <h2 class="t-h2" id="form-titulo">Formulário de reserva</h2>
+        <p class="t-lead">As classes são as da ilha de reserva (a lógica não mudou); aqui, amostras estáticas dos estados.</p>
+      </div>
+      <div class="contem ds-form">
+        <div class="ticket" data-etapa="amostra">
+          <p class="ticket__status" role="note">Informação: reservas abertas até 20 pessoas neste ambiente.</p>
+          <p class="ticket__status" data-tone="error" role="note">Erro: escolha um horário para continuar.</p>
+          <fieldset>
+            <legend data-done>01 · ambiente</legend>
+            <div class="chips" role="group" aria-label="Amostra de escolhas">
+              <button type="button" class="chip" aria-checked="true">Jardim</button>
+              <button type="button" class="chip" aria-checked="false">Salão principal</button>
+              <button type="button" class="chip" disabled>Lounge</button>
+              <span class="chip chip--skeleton"></span>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>02 · pessoas</legend>
+            <div class="stepper"><button type="button" aria-label="Menos uma pessoa">−</button><output>4</output><button type="button" aria-label="Mais uma pessoa">+</button></div>
+          </fieldset>
+          <fieldset>
+            <legend>03 · data</legend>
+            <div class="cal">
+              <div class="cal__head"><button type="button" class="cal__nav" aria-label="Mês anterior" disabled><span aria-hidden="true">‹</span></button><p class="cal__mes">dezembro de 2026</p><button type="button" class="cal__nav" aria-label="Próximo mês"><span aria-hidden="true">›</span></button></div>
+              <div class="cal__semana" aria-hidden="true">{['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d) => <span>{d}</span>)}</div>
+              <div class="cal__grade">
+                {[13, 14, 15, 16, 17, 18, 19].map((d) => (
+                  <button type="button" class="cal__dia" aria-checked={d === 16 ? 'true' : 'false'} disabled={d === 14} data-fechado={d === 14 ? '' : undefined} data-hoje={d === 13 ? '' : undefined}>{d}</button>
+                ))}
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="ticket__dados">
+            <legend>05 · seus dados</legend>
+            <div class="ticket__fields">
+              <label class="field"><span class="field__label">Nome</span><input class="field__input" value="Maria Lúcia Conceição" /></label>
+              <label class="field" data-invalid><span class="field__label">WhatsApp ou telefone</span><input class="field__input" value="(85) 9" aria-invalid="true" /><span class="field__error">Informe o telefone com DDD.</span></label>
+              <label class="field"><span class="field__label">Observações <small>(opcional)</small></span><textarea class="field__input" rows="2" placeholder="Aniversário, cadeirinha, restrição alimentar…"></textarea></label>
+              <label class="check"><input type="checkbox" checked /><span>Concordo com o uso dos meus dados para esta reserva, conforme a <a href="/privacidade/">política de privacidade</a>.</span></label>
+            </div>
+          </fieldset>
+          <button class="btn btn--wine btn--block" type="button">Continuar</button>
+          <button class="btn btn--wine btn--block" type="button" disabled>Reservas online em breve</button>
+          <dl class="ticket__review">
+            <div><dt>Ambiente</dt><dd>Jardim</dd></div>
+            <div><dt>Data</dt><dd>quarta-feira, 16 de dezembro</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="ds__bloco" id="comparativo" aria-labelledby="comp-titulo">
+      <div class="contem ds__cabeca">
+        <h2 class="t-h2" id="comp-titulo">Comparativo tipográfico</h2>
+        <p class="t-lead">A mesma capa da home, com a logo e a mídia reais, em cada candidata. As amostras em português vêm logo abaixo. Capturas em 390 px e no desktop guardadas com o relatório.</p>
+      </div>
+      {VARIACOES.map((v) => (
+        <div class:list={['ds-var', v.classe]} data-variacao={v.id}>
+          <p class="ds-var__nome contem"><strong>{v.nome}</strong> — {v.nota}</p>
+          <Capa id={`comp-${v.id}`} nivel="h2" rotulo={home.capa.rotulo} titulo={home.capa.titulo} sub={home.capa.sub}>
+            <Midia slot="midia" foto={capa.foto} alt={capa.alt} sizes="(min-width: 960px) 46vw, 100vw" widths={[480, 720, 960]} proporcao="livre" ponto={capa.ponto} />
+            <Fragment slot="acoes">
+              <a class="bt bt--bloco" href={destinos.reservar}>Reservar mesa <Icone nome="seta" class="bt__seta" /></a>
+              <div class="acoes--par">
+                <a class="bt bt--contorno" href={destinos.cardapio}>Ver cardápio</a>
+                <a class="bt bt--contorno" href={destinos.delivery}>Pedir delivery</a>
+              </div>
+            </Fragment>
+          </Capa>
+          <div class="contem ds-amostras">
+            {AMOSTRAS.map((t) => <p class="t-h2">{t}</p>)}
+            <p class="t-h3">Jardim, salão, lounge e uma sala só sua.</p>
+            <p>Texto corrido em DM Sans 400: sanduíches tostados na hora, cinnamon rolls de fermentação lenta e café o dia inteiro — de terça a domingo, das 07h30 às 18h.</p>
+          </div>
+        </div>
+      ))}
+      <div class="ds-var ds-var--b" data-variacao="imersiva">
+        <p class="ds-var__nome contem"><strong>Composição descartada · ações sobre a mídia</strong> — a alternativa da referência 02: os botões cobrem a comida e o contraste depende de cada foto.</p>
+        <Capa id="comp-imersiva" nivel="h2" imersiva rotulo={home.capa.rotulo} titulo={home.capa.titulo} sub={home.capa.sub}>
+          <Midia slot="midia" foto={capa.foto} alt="" sizes="(min-width: 960px) 46vw, 100vw" widths={[480, 720, 960]} proporcao="livre" ponto={capa.ponto} />
+          <Fragment slot="acoes">
+            <a class="bt bt--claro bt--bloco" href={destinos.reservar}>Reservar mesa <Icone nome="seta" class="bt__seta" /></a>
+            <div class="acoes--par">
+              <a class="bt bt--contorno-claro" href={destinos.cardapio}>Ver cardápio</a>
+              <a class="bt bt--contorno-claro" href={destinos.delivery}>Pedir delivery</a>
+            </div>
+          </Fragment>
+        </Capa>
+      </div>
+    </section>
+
+    <section class="ds__bloco" id="pendentes" aria-labelledby="pend-titulo">
+      <div class="contem ds__cabeca">
+        <h2 class="t-h2" id="pend-titulo">Mídia que aguarda autorização</h2>
+        <p class="t-lead">Só aparece neste build de revisão. Em produção, cada vaga cai para a versão liberada ou para a foto de reserva — sem marca de “prévia” e sem buraco.</p>
+      </div>
+      <div class="contem">
+        {pendentes.length > 0
+          ? <ul class="lista-fio">{pendentes.map((p) => <li><span>{p}</span></li>)}</ul>
+          : <p>Nenhuma mídia pendente neste build.</p>}
+        <p class="t-nota ds__nota">Origem, tempos de corte, autorização e alternativa pública de cada peça: <code>docs/design/v3/MIDIA.md</code>.</p>
+      </div>
+    </section>
+  </main>
+</BaseV3>
+<script>
+  import { initVitrine } from '../../../scripts/v3/vitrine.js';
+  document.querySelectorAll<HTMLElement>('[data-vitrine]').forEach((v) => initVitrine(v));
+</script>

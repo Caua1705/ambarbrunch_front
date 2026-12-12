@@ -1,0 +1,31 @@
+---
+// V3 · folha do menu no celular (<dialog> modal nativo, scripts/nav-sheet.js): as páginas do site, as duas ações que
+// mais importam e onde fica / quando abre. A classe `.sheet` é lida pela medição (seção "menu").
+import Logo from '../Logo.astro';
+import { destinos, menuPrincipal, type PaginaSite } from '../../data/canais';
+import { visita } from '../../data/visita';
+
+interface Props { pagina?: PaginaSite }
+const { pagina = 'outra' } = Astro.props;
+const seta = 'M9 6l6 6-6 6';
+---
+<dialog class="sheet" id="menu" aria-label="Menu">
+  <div class="sheet__topo">
+    <Logo versao="palavra" largura={112} alt="Âmbar Café" />
+    <button class="sheet__fechar" type="button" data-menu-close aria-label="Fechar menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  </div>
+  <nav aria-label="Páginas do site">
+    <ol class="sheet__nav">
+      {menuPrincipal.map((i) => (
+        <li><a href={i.href} data-origem="menu" aria-current={i.pagina === pagina ? 'page' : undefined}>{i.texto}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg></a></li>
+      ))}
+    </ol>
+  </nav>
+  <div class="sheet__acoes">
+    <a class="bt bt--bloco" href={destinos.reservar} data-origem="menu" data-posicao="1">Reservar mesa</a>
+    <a class="bt bt--contorno bt--bloco" href={destinos.pedido} target="_blank" rel="noopener" data-origem="menu" data-posicao="2">Pedir delivery</a>
+  </div>
+  <p class="sheet__pe"><strong>{visita.endereco} · {visita.bairro}</strong>{visita.horarios[0].dias}, {visita.horarios[0].horas} · segunda fechado</p>
+</dialog>

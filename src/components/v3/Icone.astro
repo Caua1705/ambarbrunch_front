@@ -1,0 +1,20 @@
+---
+// V3 · ícones de traço (24 × 24, linha de 1,8 px, pontas arredondadas). Decorativos: sempre aria-hidden — o texto do
+// botão ou do link é quem diz a ação.
+const TRACOS = {
+  seta: 'M5 12h13M12.5 6.5 18 12l-5.5 5.5',
+  'seta-fora': 'M7 17 17 7M9 7h8v8',
+  'seta-baixo': 'M12 5v13M6.5 12.5 12 18l5.5-5.5',
+  'seta-esq': 'M19 12H6M11.5 6.5 6 12l5.5 5.5',
+  mesa: 'M5.5 5.5h13a1.5 1.5 0 0 1 1.5 1.5v11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5V7a1.5 1.5 0 0 1 1.5-1.5zM4 10h16M8.5 3.5v4M15.5 3.5v4',
+  sacola: 'M6 8h12l1 12H5L6 8zM9 8V7a3 3 0 0 1 6 0v1',
+  taca: 'M8 3h8l-.6 6.2a3.4 3.4 0 0 1-6.8 0L8 3zM12 12.5V20M8.5 20h7',
+  cardapio: 'M12 6.5C10 5 7.5 4.5 4.5 5v13c3-.5 5.5 0 7.5 1.5 2-1.5 4.5-2 7.5-1.5V5c-3-.5-5.5 0-7.5 1.5zM12 6.5V19.5',
+  conversa: 'M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z',
+  mapa: 'M12 21s6.5-5.8 6.5-11a6.5 6.5 0 0 0-13 0c0 5.2 6.5 11 6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z',
+  instagram: 'M7.5 3.5h9a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4zM12 8.3a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4zM17.2 6.8h.01',
+} as const;
+interface Props { nome: keyof typeof TRACOS; class?: string }
+const { nome, class: cls } = Astro.props;
+---
+<svg class:list={['ic', cls]} viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={TRACOS[nome]} /></svg>

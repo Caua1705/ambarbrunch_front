@@ -28,23 +28,44 @@ test('movimento reduzido: nenhum vídeo baixado; capas paradas; vídeos com prel
 
 test.describe('reprodução', () => {
   test.use({ reducedMotion: 'no-preference' });
+  // V3 (2026-12-12): o vídeo de página é o bloco `.midia[data-video]` (components/v3/Midia.astro + scripts/v3/video.js),
+  // com o botão `[data-video-botao]` (“Pausar vídeo” / “Reproduzir vídeo”); antes, `.hcapa [data-vcapa]` e
+  // `[data-vcapa-pausa]` (“Tocar vídeo”). A faixa de reações saiu da home: para tirar a capa da tela, rola até o rodapé.
   test('nada antes do load; toca o que está na tela, pausa o que saiu; botão de pausa funciona', async ({ page }) => {
     const pedidos: { url: string; antesDoLoad: boolean }[] = [];
     let carregou = false;
     page.on('load', () => { carregou = true; });
     page.on('request', (r) => { if (r.url().endsWith('.mp4')) pedidos.push({ url: r.url(), antesDoLoad: !carregou }); });
     await page.goto('/');
-    await expect.poll(() => page.locator('.hcapa [data-vcapa]').evaluate((b) => b.hasAttribute('data-tocando')), { timeout: 8000 }).toBe(true);
+    const capa = page.locator('main > .capa [data-video]');
+    const video = capa.locator('video');
+    const parado = () => video.evaluate((v: HTMLVideoElement) => v.paused);
+    await expect.poll(() => capa.evaluate((b) => b.hasAttribute('data-tocando')), { timeout: 8000 }).toBe(true);
     expect(pedidos.filter((p) => p.antesDoLoad)).toEqual([]);
     // vídeo da experiência (longe) ainda não pedido
     expect(pedidos.some((p) => /experiencia/.test(p.url))).toBe(false);
-    await page.locator('#reacoes').scrollIntoViewIfNeeded();
-    await expect.poll(() => page.locator('.hcapa video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    const fonte = await video.getAttribute('src');
+    await page.locator('footer#contato').scrollIntoViewIfNeeded();
+    await expect.poll(parado).toBe(true);
+    await expect(capa).not.toHaveAttribute('data-tocando', /.*/);
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-    const pausa = page.locator('.hcapa [data-vcapa-pausa]');
-    await expect.poll(() => page.locator('.hcapa video').evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
+    const pausa = capa.locator('[data-video-botao]');
+    await expect.poll(parado).toBe(false);
+    // voltar à tela retoma o mesmo vídeo: a URL não é trocada nem baixada de novo
+    expect(await video.getAttribute('src')).toBe(fonte);
+    expect(pedidos.filter((p) => p.url.endsWith(fonte!)).length, 'um pedido só do vídeo da capa').toBe(1);
+    await expect(pausa).toBeVisible();
+    await expect(pausa).toHaveAttribute('aria-label', 'Pausar vídeo');
     await pausa.click();
-    await expect.poll(() => page.locator('.hcapa video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-    await expect(pausa).toHaveAttribute('aria-label', 'Tocar vídeo');
+    await expect.poll(parado).toBe(true);
+    await expect(pausa).toHaveAttribute('aria-label', 'Reproduzir vídeo');
+    // quem pausou foi a pessoa: sair e voltar à tela não retoma sozinho; o botão volta a tocar
+    await page.locator('footer#contato').scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForTimeout(600);
+    expect(await parado()).toBe(true);
+    await pausa.click();
+    await expect.poll(parado).toBe(false);
+    await expect(pausa).toHaveAttribute('aria-label', 'Pausar vídeo');
   });
 });

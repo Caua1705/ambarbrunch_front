@@ -14,7 +14,9 @@ const PAGINAS = [
   { rota: '/reservar/', titulo: 'Reservar mesa — Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar.jpg' },
   { rota: '/cardapio/', titulo: 'Cardápio — Âmbar Café', descricao: 'Cafés, brunchs, croissants, sanduíches e cinnamon rolls. Confira o cardápio do Âmbar Café.', imagem: '/og/cardapio.jpg' },
   { rota: '/eventos/', titulo: 'Eventos e confraternizações — Âmbar Café', descricao: 'Celebre à mesa: confraternizações, aniversários e encontros no Âmbar. Peça seu orçamento.', imagem: '/og/eventos.jpg' },
-  { rota: '/delivery/', titulo: 'Delivery — Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça pelo Rapidex.', imagem: '/og/delivery.jpg' },
+  // V3 (2026-12-12): o preview do delivery não cita mais o Rapidex (guia PAGINAS_E_CTAS: “sem explicar o Rapidex; entrega e
+  // retirada em uma frase”) — texto novo em src/pages/delivery.astro; título, URL e arte são os mesmos
+  { rota: '/delivery/', titulo: 'Delivery — Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça em casa ou retire no café.', imagem: '/og/delivery.jpg' },
   { rota: '/bio/', titulo: 'Âmbar Café', descricao: 'Reservas, delivery, eventos e cardápio.', imagem: '/og/bio.jpg' },
 ];
 

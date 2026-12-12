@@ -1,0 +1,23 @@
+/* Âmbar Café — V3 “Galeria Sensorial” (2026-12-12) · ponto de entrada das páginas públicas, importado por
+   layouts/BaseV3.astro. Independente do design system anterior (styles/index.css, que segue no Clube e no ponto):
+   nenhuma regra antiga entra aqui. Camadas na ordem dos imports. Guia vivo: /design-system/v3/ (só no build de revisão). */
+
+@layer v3-tokens, v3-base, v3-componentes, v3-secoes, v3-paginas;
+
+@import url("tokens.css") layer(v3-tokens);
+@import url("base.css") layer(v3-base);
+
+@import url("botao.css") layer(v3-componentes);
+@import url("cabecalho.css") layer(v3-componentes);
+@import url("midia.css") layer(v3-componentes);
+@import url("capa.css") layer(v3-componentes);
+@import url("cartoes.css") layer(v3-componentes);
+@import url("vitrine.css") layer(v3-componentes);
+@import url("consentimento.css") layer(v3-componentes);
+@import url("rodape.css") layer(v3-componentes);
+
+@import url("secoes.css") layer(v3-secoes);
+@import url("reserva.css") layer(v3-secoes);
+
+@import url("cardapio.css") layer(v3-paginas);
+@import url("paginas.css") layer(v3-paginas);

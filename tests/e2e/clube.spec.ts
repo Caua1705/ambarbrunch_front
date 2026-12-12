@@ -19,8 +19,11 @@ test('home com o Clube oculto (pré-lançamento): sem convite, sem item no menu 
   await page.goto('/');
   await expect(page.locator('#clube, .clube-convite')).toHaveCount(0);
   const ids = await page.locator('main > section').evaluateAll((s) => s.map((e) => e.id));
-  // 2026-12-11: home em quatro blocos; Visite o Âmbar fecha a home
-  expect(ids.at(-1), 'Visite fecha a home').toBe('visite');
+  // 2026-12-11: home em quatro blocos; Visite o Âmbar fechava a home. Em 2026-12-12 o “Visite” saiu (endereço e horário
+  // ficam no rodapé) e, na V3, a home é capa, gastronomia e experiência: a experiência fecha a home — nenhum bloco do
+  // Clube depois dela.
+  expect(ids.at(-1), 'a experiência fecha a home').toBe('experiencia');
+  expect(ids.some((id) => /clube/i.test(id)), 'nenhum bloco do Clube na home').toBe(false);
   await expect(page.locator('a[href^="/clube"], a[href*="#clube"]')).toHaveCount(0);
   await expect(page.locator('#menu .sheet__nav a', { hasText: 'Clube' })).toHaveCount(0);
   // a página do Clube não foi apagada: segue acessível pelo endereço direto, em pré-lançamento

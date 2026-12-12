@@ -1,0 +1,34 @@
+---
+// V3 · capa (hero) de página: mídia real, rótulo curto, título, uma frase e as ações. No celular o título fica sobre um
+// degradê localizado na base da mídia e as ações vêm logo abaixo, no creme; no desktop, texto à esquerda e mídia à
+// direita (styles/v3/capa.css). `imersiva`: ações sobre a mídia (variação do comparativo do design system).
+interface Props {
+  /** prefixo dos ids (título: `<id>-titulo`) */
+  id: string;
+  rotulo?: string;
+  titulo: string;
+  sub?: string;
+  curta?: boolean;
+  imersiva?: boolean;
+  /** nível do título (h1 na página; h2 nas amostras do design system) */
+  nivel?: 'h1' | 'h2';
+  class?: string;
+}
+const { id, rotulo, titulo, sub, curta = false, imersiva = false, nivel: Titulo = 'h1', class: cls } = Astro.props;
+// quebra de linha intencional no título: '\n' (cada linha cabe inteira em 360 px)
+const linhas = titulo.split('\n');
+---
+<section class:list={['capa', curta && 'capa--curta', imersiva && 'capa--imersiva', cls]} data-origem="capa" aria-labelledby={`${id}-titulo`}>
+  <!-- Ordem do HTML = ordem de leitura e de Tab: título, ações e só então a mídia (com o controle do vídeo). O lugar
+       de cada peça na tela é dado pela grade (styles/v3/capa.css), não pela ordem daqui. -->
+  <div class="capa__grade">
+    <div class="capa__texto">
+      {rotulo && <p class="t-rotulo">{rotulo}</p>}
+      <Titulo class="t-capa" id={`${id}-titulo`}>{linhas.map((l, i) => <>{i > 0 && <br />}{l}</>)}</Titulo>
+      {sub && <p class="capa__sub">{sub}</p>}
+      {imersiva && <div class="capa__acoes"><slot name="acoes" /></div>}
+    </div>
+    {!imersiva && <div class="capa__acoes"><slot name="acoes" /></div>}
+    <div class="capa__midia"><slot name="midia" /></div>
+  </div>
+</section>

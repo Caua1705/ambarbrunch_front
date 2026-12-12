@@ -1,0 +1,112 @@
+/* Âmbar Café — V3 “Galeria Sensorial” (2026-12-12) · TOKENS.
+   Fonte única dos valores da V3. Fica FORA de styles/tokens/ (o design system anterior): as páginas da V3 carregam
+   só styles/v3/index.css, e as páginas que ficaram no visual anterior (Clube, ponto) não conhecem estes nomes.
+   Nomes em português, de propósito diferentes dos antigos (--wine, --s-12, --radius-m…), para nunca se confundirem.
+   Contrastes medidos (WCAG 2.2): tinta/creme 14,6:1 · tinta-2/creme 6,2:1 · vinho/creme 10,3:1 · sobre-vinho/vinho
+   11,5:1 · sobre-vinho/espresso 13,6:1 · âmbar NÃO serve para texto sobre creme (2,6:1): só acento e sobre espresso. */
+
+:root {
+  /* Cor · matéria-prima ------------------------------------------------------------------------ */
+  --creme: #F6EDE1;          /* fundo das páginas */
+  --superficie: #FFFBF5;     /* cartões, campos, folha do menu */
+  --areia: #DCC7AD;          /* bordas e fundo de mídia antes de carregar */
+  --areia-clara: #EDE0CE;    /* faixas e blocos de apoio */
+  --vinho: #6F0D23;          /* ação principal */
+  --vinho-fundo: #590A1C;    /* ação principal pressionada / sob o cursor */
+  --espresso: #3A2317;       /* blocos escuros */
+  --ambar: #C6863E;          /* acento decorativo (fio, marcador) */
+  --tinta: #231916;          /* texto */
+  --tinta-2: #66534B;        /* texto de apoio */
+  --sobre-vinho: #FFF9F0;    /* texto sobre vinho, espresso e foto */
+  --erro: #A3162E;
+  --ok: #2F5D3A;
+
+  /* Cor · papéis --------------------------------------------------------------------------------- */
+  --sobre-escuro-2: rgba(255, 249, 240, .84);   /* apoio sobre vinho, espresso e foto */
+  --linha: rgba(58, 35, 23, .16);               /* divisórias */
+  --linha-controle: rgba(58, 35, 23, .56);      /* contorno de campo e controle: 3:1 sobre creme e superfície */
+  --linha-clara: rgba(255, 249, 240, .32);      /* divisórias sobre escuro */
+  --veu-controle: rgba(35, 25, 22, .58);        /* fundo dos controles sobre vídeo e foto */
+  --veu-controle-forte: rgba(35, 25, 22, .78);
+  --fundo-fosco: rgba(35, 25, 22, .52);         /* por trás da folha do menu e dos diálogos */
+  --vinho-suave: rgba(111, 13, 35, .08);        /* seleção e realce discreto */
+  --erro-suave: rgba(163, 22, 46, .08);
+  /* degradê LOCALIZADO sob o texto da capa (nunca a mídia inteira escurecida) */
+  /* véu da capa: preso ao bloco de texto (capa.css). Cheio sob o título, ≥ .66 na linha do rótulo (4,5:1 mesmo sobre
+     parede branca) e some na “fuga”, acima do texto. */
+  --veu-capa-fuga: 112px;
+  --veu-capa: linear-gradient(to top, rgba(26, 14, 9, .86) 0%, rgba(26, 14, 9, .74) calc(100% - var(--veu-capa-fuga) - 96px), rgba(26, 14, 9, .66) calc(100% - var(--veu-capa-fuga)), rgba(26, 14, 9, .3) calc(100% - var(--veu-capa-fuga) / 2), rgba(26, 14, 9, 0) 100%);
+  --veu-cartao: linear-gradient(to top, rgba(26, 14, 9, .82) 0%, rgba(26, 14, 9, .46) 34%, rgba(26, 14, 9, 0) 62%);
+  --sombra-flutua: 0 1px 2px rgba(58, 35, 23, .08), 0 10px 28px -14px rgba(58, 35, 23, .34);
+  --sombra-dialogo: 0 24px 60px -24px rgba(35, 25, 22, .5);
+  --sombra-texto: 0 1px 14px rgba(26, 14, 9, .38);
+
+  /* Tipografia ----------------------------------------------------------------------------------- */
+  /* Títulos: Newsreader 500 (serifa editorial de contraste moderado); texto e interface: DM Sans 400/500/600.
+     Instâncias estáticas locais (scripts/fontes-v3.mjs). As “Fallback” são Georgia/Arial com as métricas ajustadas
+     (layouts/BaseV3.astro): a troca de fonte não empurra o layout. */
+  --fonte-titulo: "Newsreader", "Newsreader Fallback", Georgia, "Times New Roman", serif;
+  --fonte-texto: "DM Sans", "DM Sans Fallback", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --peso-titulo: 500;
+  --peso-texto: 400;
+  --peso-medio: 500;
+  --peso-forte: 600;
+  --t-capa: clamp(2.25rem, 1.55rem + 3.1vw, 3.75rem);     /* H1 da capa: 36 px em 360 → 60 px no desktop */
+  --t-h1: clamp(2rem, 1.62rem + 1.7vw, 3rem);             /* H1 de página utilitária */
+  --t-h2: clamp(1.625rem, 1.36rem + 1.2vw, 2.375rem);     /* 26 → 38 px */
+  --t-h3: clamp(1.25rem, 1.16rem + .4vw, 1.5rem);         /* 20 → 24 px */
+  --t-lead: clamp(1.0625rem, 1.02rem + .2vw, 1.1875rem);  /* 17 → 19 px */
+  --t-corpo: 1rem;
+  --t-nota: .875rem;
+  --t-rotulo: .8125rem;
+  --t-botao: 1rem;
+  --t-botao-s: .9375rem;
+  --lh-capa: 1.15;
+  --lh-titulo: 1.16;
+  --lh-corpo: 1.56;
+  --lh-ui: 1.25;
+  --tr-rotulo: .13em;      /* rótulos em caixa alta */
+  --tr-titulo: -.008em;    /* redução mínima nos títulos grandes */
+
+  /* Espaço: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96 ----------------------------------------------- */
+  --e-4: 4px;
+  --e-8: 8px;
+  --e-12: 12px;
+  --e-16: 16px;
+  --e-24: 24px;
+  --e-32: 32px;
+  --e-48: 48px;
+  --e-64: 64px;
+  --e-96: 96px;
+
+  /* Layout ---------------------------------------------------------------------------------------- */
+  --margem: 20px;                          /* margem lateral do conteúdo (a foto pode sangrar) */
+  --largura: 1200px;                       /* conteúdo no desktop */
+  --largura-leitura: 41rem;                /* texto corrido */
+  --cab-altura: 64px;
+  --secao: clamp(48px, 4vw + 32px, 96px);  /* respiro vertical entre seções */
+  --raio-img: 14px;
+  --raio-controle: 12px;
+  --raio-s: 8px;
+  --raio-pilula: 999px;
+  --alvo: 48px;                            /* altura mínima de toque */
+  --botao-altura: 52px;
+  --z-cab: 40;
+  --z-aviso: 55;
+  --z-folha: 60;
+
+  /* Movimento: curto e de baixa amplitude ---------------------------------------------------------- */
+  --tempo-0: 0s;           /* troca imediata (visibility ao fim de uma saída) */
+  --tempo-1: 120ms;
+  --tempo-2: 180ms;
+  --tempo-3: 240ms;
+  --tempo-gira: 800ms;     /* volta do indicador de carregamento */
+  --curva: cubic-bezier(.2, .7, .2, 1);
+}
+
+@media (min-width: 600px) {
+  :root { --margem: 32px; }
+}
+@media (min-width: 960px) {
+  :root { --margem: 48px; --cab-altura: 72px; }
+}

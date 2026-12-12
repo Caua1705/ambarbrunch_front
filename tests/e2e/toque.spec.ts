@@ -27,12 +27,14 @@ test('nenhum elemento clicável com realce de toque (-webkit-tap-highlight-color
 test('controles não selecionam texto; textos e campos seguem selecionáveis', async ({ page }) => {
   await page.goto('/');
   const sel = (s: string) => page.locator(s).first().evaluate((e) => getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect);
-  for (const s of ['.hero__foot .btn', '.menu-btn', '.mesa__completo', '[data-trilho]', '.provou__seta']) {
-    if (await page.locator(s).count()) expect(await sel(s), s).toBe('none');
-  }
-  for (const s of ['.hero__note', '.provou__lead', '.footer__texto']) {
-    if (await page.locator(s).count()) expect(await sel(s), s).not.toBe('none');
-  }
+  // V3 (2026-12-12): os controles da home são o botão do menu, o de fechar a folha e o de pausa dos vídeos; os textos, o
+  // apoio da capa e o rodapé. (Os seletores antigos — `.hero__foot .btn`, `.menu-btn`, `.provou__seta`, `.footer__texto`…
+  // — não existem mais: com eles o teste passava sem conferir nada.)
+  const controles = ['.cab__menu', '.sheet__fechar', '[data-video-botao]'];
+  const textos = ['main > .capa h1', '.capa__sub', '.rodape__texto'];
+  for (const s of [...controles, ...textos]) expect(await page.locator(s).count(), `${s} existe na home`).toBeGreaterThan(0);
+  for (const s of controles) expect(await sel(s), s).toBe('none');
+  for (const s of textos) expect(await sel(s), s).not.toBe('none');
   const campo = page.locator('input:not([type="hidden"]), textarea').first();
   if (await campo.count()) expect(await campo.evaluate((e) => getComputedStyle(e).userSelect)).not.toBe('none');
 });
@@ -40,16 +42,21 @@ test('controles não selecionam texto; textos e campos seguem selecionáveis', a
 test('pressionar dá retorno próprio (afunda) e soltar volta', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit móvel não aplica :active pelo mouse sintético (coberto no Chromium)');
   await page.goto('/');
-  const seta = page.locator('.provou__seta[data-next]');
-  test.skip(!(await seta.count()), 'sem carrossel');
-  await seta.scrollIntoViewIfNeeded();
-  const escala = () => seta.evaluate((e) => getComputedStyle(e).scale);
-  const box = (await seta.boundingBox())!;
+  // V3 (2026-12-12): o retorno de pressão é o do botão `.bt` (styles/v3/botao.css: `scale: .985`, baixa amplitude). Antes
+  // o teste usava a seta do carrossel (`.provou__seta`, 0.96), que não existe mais — e ficava pulado na home.
+  const botao = page.locator('main > .capa a.bt[data-cta-trigger]');
+  await expect(botao).toBeVisible();
+  // só o retorno visual: o clique não navega (nada de sair da página no meio do teste)
+  await botao.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
+  const escala = () => botao.evaluate((e) => getComputedStyle(e).scale);
+  expect(await escala()).toMatch(/^(none|1)$/);
+  const box = (await botao.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await expect.poll(escala).toBe('0.96');
+  await expect.poll(escala).toBe('0.985');
   await page.mouse.up();
   await expect.poll(escala).toMatch(/^(none|1)$/);
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('foco de teclado continua visível nos controles (contorno do Design System)', async ({ page, browserName }) => {

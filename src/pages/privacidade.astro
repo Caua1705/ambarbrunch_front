@@ -5,9 +5,8 @@
 // página não pode mais dizer que nada é coletado. Mostra os tratamentos reais já descritos em src/data/privacidade.ts e
 // avisa que o texto aguarda a aprovação do responsável pela empresa — sem os itens pendentes e sem dizer que a política
 // foi aprovada (nem que passou por validação jurídica: decisão do controlador, 29/10/2026).
-import Base from '../layouts/Base.astro';
-import SiteHeader from '../components/SiteHeader.astro';
-import Footer from '../sections/Footer.astro';
+// V3 (2026-12-12): só a aparência mudou (layouts/BaseV3); o texto, as regras de exibição e o script do estado são os mesmos.
+import BaseV3 from '../layouts/BaseV3.astro';
 import { privacidade, medicao, secaoMedicao, comConversionsApi, isRevisar } from '../data/privacidade';
 import { REVISAO, isPendente } from '../lib/conteudo';
 import { FERRAMENTAS, MEDICAO_LIGADA } from '../lib/medicao/config';
@@ -30,10 +29,9 @@ const secoes = capi ? comConversionsApi(base) : base;
 const versao = MEDICAO_LIGADA ? (FERRAMENTAS.capi ? medicao.capi.versao : medicao.versao) : privacidade.versao;
 const notas = (secao: { id: string }) => rascunho || ((previaMedicao || previaCapi) && (secao === secaoNova || (capi && secao.id === 'reserva-dados')));
 ---
-<Base titulo="Privacidade — Âmbar Café" indexar={false}>
-  <SiteHeader pagina="outra" prioridade />
+<BaseV3 titulo="Privacidade — Âmbar Café" indexar={false} acaoFixa={false}>
   <main class="doc" id="conteudo">
-    <article class="ticket">
+    <article class="doc__texto">
       <h1>Privacidade</h1>
       {mostrar ? (
         <>
@@ -76,7 +74,6 @@ const notas = (secao: { id: string }) => rascunho || ((previaMedicao || previaCa
       )}
     </article>
   </main>
-  <Footer />
   {/* estado da escolha de cookies (guardada e aplicada por components/Medicao.astro; o aviso reabre pelo botão) */}
   {MEDICAO_LIGADA && (
     <script is:inline>
@@ -98,4 +95,4 @@ const notas = (secao: { id: string }) => rascunho || ((previaMedicao || previaCa
     })();
     </script>
   )}
-</Base>
+</BaseV3>

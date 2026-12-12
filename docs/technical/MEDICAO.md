@@ -86,6 +86,8 @@ Uma única central (`window.ambarMedir`, em `Medicao.astro`) distribui cada even
 de ação como “eventos personalizados” (filtros de gravação); Meta recebe só os de intenção, já traduzidos. Um clique =
 um evento. Todo clique leva `secao` (onde estava o botão): `abertura`, `reacoes`, `para_sua_mesa`, `fornada`,
 `ambientes`, `reserva`, `eventos`, `eventos_pagina`, `menu`, `botao_fixo`, `rodape`.
+Na V3 (12/12/2026) não existe mais botão flutuante: a ação da página fica no cabeçalho e o clique nela chega como
+`secao: cabecalho` — `botao_fixo` deixa de aparecer nas páginas públicas (segue só onde o layout antigo é usado).
 
 | GA4 | Quando | Parâmetros | Meta Pixel | Clarity |
 | --- | --- | --- | --- | --- |

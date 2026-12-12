@@ -151,7 +151,10 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
   const mais = useRef<HTMLButtonElement>(null);
 
   const amb = cfg.ambientes.find((a) => a.id === ambiente);
-  const nomeAmbiente = amb?.nome ?? ambiente;
+  // nunca o id cru na tela: sem o ambiente na configuração, vale o nome que o próprio site dá a ele (cards da página)
+  const nomeAmbiente = amb?.nome ?? ambientes.find((a) => a.id === ambiente)?.nome ?? '';
+  const cfgAtual = useRef(cfg);
+  cfgAtual.current = cfg;
   /** Limites de UMA reserva online no ambiente escolhido, vindos da API (pessoasMin/pessoasMax de /reservas/config).
    *  A vaga em cada horário (lotação somando as reservas) não é presumida aqui: vem de /reservas/disponibilidade, já com
    *  o número de pessoas, e o backend reconfere no envio. */
@@ -167,11 +170,17 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
   // começa em “Escolher uma data” e os horários só são buscados depois da escolha.
   // Os estados de demonstração (/design-system/) continuam com hoje marcado, para mostrar horários e revisão completos.
   useEffect(() => { const d = hojeNoFuso(cfg.fusoHorario); setHoje(d); if (demo) setData(primeiraDataAberta(d)); }, [cfg.fusoHorario]);
-  // Ambiente pedido por um “reservar aqui” (mesmo antes de a ilha carregar).
+  // Ambiente pedido por um “reservar aqui” (mesmo antes de a ilha carregar). Só vale se a comanda OFERECE esse ambiente
+  // (a lista vem da API): um id que ela não conhece não desmarca a escolha atual nem chega à revisão (2026-12-12).
   useEffect(() => {
-    const w = window as unknown as { __ambarAmbiente?: string };
-    if (w.__ambarAmbiente) { setAmbiente(w.__ambarAmbiente); setDestaque((n) => n + 1); }
-    const ouvir = (ev: Event) => { setAmbiente((ev as CustomEvent<string>).detail); setHora(null); setDestaque((n) => n + 1); };
+    const escolher = (id: string | undefined, trocouNaTela: boolean) => {
+      if (!id || !cfgAtual.current.ambientes.some((a) => a.id === id)) return;
+      setAmbiente(id);
+      if (trocouNaTela) setHora(null);
+      setDestaque((n) => n + 1);
+    };
+    escolher((window as unknown as { __ambarAmbiente?: string }).__ambarAmbiente, false);
+    const ouvir = (ev: Event) => escolher((ev as CustomEvent<string>).detail, true);
     window.addEventListener('ambar:ambiente', ouvir);
     return () => window.removeEventListener('ambar:ambiente', ouvir);
   }, []);
@@ -266,7 +275,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
     const alvo = ev.currentTarget as HTMLInputElement;
     const valor = campo === 'consentimento' ? alvo.checked : campo === 'telefone' ? mascaraTel(alvo.value) : alvo.value;
     setDados((d) => ({ ...d, [campo]: valor }));
-    if (erros[campo]) setErros((e) => { const n = { ...e }; delete n[campo]; return n; });
+    if (erros[campo]) { setErros((e) => { const n = { ...e }; delete n[campo]; return n; }); setAnuncio(''); }
   };
 
   const comecar = () => {
@@ -283,9 +292,20 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
       const msg = data && ehSegunda(data) ? MSG_SEGUNDA : 'Escolha uma data para continuar.';
       setAvisoData(msg); setData(null); setHora(null); setAnuncio(msg);
       passo3.current?.scrollIntoView({ block: 'center' });
+      // o foco vai ao campo com erro (no celular, o campo da data; no desktop, o dia focável do calendário aberto)
+      requestAnimationFrame(() => {
+        const campo = campoData.current;
+        const alvo = campo?.getClientRects().length ? campo : passo3.current?.querySelector<HTMLElement>('.cal__dia[tabindex="0"]');
+        alvo?.focus({ preventScroll: true });
+      });
       return;
     }
-    if (!hora) { setAvisoHora(true); setAnuncio('Escolha um horário para continuar.'); passo4.current?.scrollIntoView({ block: 'center' }); return; }
+    if (!hora) {
+      setAvisoHora(true); setAnuncio('Escolha um horário para continuar.'); passo4.current?.scrollIntoView({ block: 'center' });
+      // o foco vai ao primeiro horário disponível (o aviso aparece logo acima dele)
+      requestAnimationFrame(() => passo4.current?.parentElement?.querySelector<HTMLElement>('.chip[tabindex="0"]')?.focus({ preventScroll: true }));
+      return;
+    }
     const e = validar(dados, cfg.exigeEmail);
     setErros(e);
     if (Object.keys(e).length) {
@@ -299,6 +319,8 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
     const assinatura = JSON.stringify(pedido());
     if (assinatura !== chaveDe.current) { chave.current = uuid(); chaveDe.current = assinatura; }
     setEtapa('revisao');
+    // a região viva não fica com o aviso da etapa anterior (“N horários disponíveis.”)
+    setAnuncio('Confira sua reserva antes de confirmar.');
   };
 
   const pedido = () => ({
@@ -470,7 +492,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
             {api && (horarios.estado === 'ok' || (horarios.estado === 'carregando' && horarios.lista.length > 0)) && (
               <Escolha id={`${px}-l4`} rotulo="Horário" valor={hora} ocupado={horarios.estado === 'carregando'}
                 opcoes={horarios.lista.map((h) => ({ valor: h.hora, texto: h.hora, desabilitado: !h.disponivel }))}
-                aoEscolher={(v) => { setHora(v); setFalha(''); setAvisoHora(false); if (real && data && v !== hora) medirDataHora({ ambienteId: ambiente, pessoas, data, hora: v }, fusoCafe); }} />
+                aoEscolher={(v) => { setHora(v); setFalha(''); setAvisoHora(false); setAnuncio(''); if (real && data && v !== hora) medirDataHora({ ambienteId: ambiente, pessoas, data, hora: v }, fusoCafe); }} />
             )}
           </fieldset>
           {api && (hora || dadosAbertos.current) && (

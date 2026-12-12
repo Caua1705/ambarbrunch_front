@@ -186,22 +186,36 @@ test('SEO: canônico e cardápio estruturado com os preços do catálogo', async
   expect(menu.hasMenuSection.flatMap((s: { hasMenuItem: unknown[] }) => s.hasMenuItem)).toHaveLength(catalogo.categorias.flatMap((c) => c.itens).length);
 });
 
-// 2026-12-11: na home nova, a Gastronomia mostra quatro atalhos com foto real para o cardápio (links /cardapio/#…), nunca
+// 2026-12-11: na home nova, a Gastronomia mostra atalhos com foto real para o cardápio (links /cardapio/#…), nunca
 // produtos ou preços; o cardápio completo é a ação do bloco
 test('home: sem produtos nem preços; atalhos com foto levando às categorias do cardápio', async ({ page }) => {
   await page.goto('/');
   const secao = page.locator('#gastronomia');
-  // nenhum botão de produto (o único botão é o de pausar o vídeo do bloco)
-  await expect(secao.locator('button:not([data-vcapa-pausa])')).toHaveCount(0);
+  // nenhum botão de produto (o único botão é o de pausar o vídeo do bloco — na V3, `[data-video-botao]`)
+  await expect(secao.locator('button:not([data-video-botao])')).toHaveCount(0);
   await expect(page.locator('main [data-item], main [data-preco]')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText(/R\$\s?\d/);
-  // 2026-12-12: Sanduíches no lugar de Brunchs (o que o cardápio e o delivery mais mostram)
-  const atalhos = secao.locator('.gastro__item a');
-  await expect(atalhos.locator('.gastro__nome')).toHaveText(['Cafés', 'Croissants', 'Sanduíches', 'Cinnamon rolls']);
-  expect(await atalhos.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/cardapio/#cafes', '/cardapio/#croissants', '/cardapio/#sanduiches', '/cardapio/#rolls']);
-  for (const img of await atalhos.locator('img').all()) {
+  // V3 (2026-12-12, guia PAGINAS_E_CTAS: “2–3 mídias fortes”): o mosaico tem três peças (data/paginas.ts), cada uma com
+  // a foto (ou vídeo) e o link para a categoria — antes eram quatro atalhos `.gastro__item a` (Cafés, Croissants,
+  // Sanduíches e Cinnamon rolls). A 1ª peça mostra só sanduíches (o croissant é da capa): nome e âncora acompanham.
+  const pecas = secao.locator('.mosaico__item');
+  const atalhos = pecas.locator('a.mosaico__link');
+  await expect(pecas).toHaveCount(3);
+  await expect(atalhos.locator('.mosaico__nome')).toHaveText(['Sanduíches', 'Cinnamon rolls', 'Cheesecakes']);
+  expect(await atalhos.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/cardapio/#sanduiches', '/cardapio/#rolls', '/cardapio/#cheesecakes']);
+  for (const peca of await pecas.all()) {
+    // cada atalho com a sua foto, carregada e descrita
+    const img = peca.locator('img');
+    await expect(img).toHaveCount(1);
     await img.scrollIntoViewIfNeeded();
     await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
+    expect((await img.getAttribute('alt'))!.length, 'foto com descrição').toBeGreaterThan(10);
+    // tocar na peça (no meio da foto) leva à categoria: o link cobre a peça inteira
+    const link = peca.locator('a.mosaico__link');
+    expect(await peca.evaluate((li) => {
+      const r = li.getBoundingClientRect();
+      return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('a.mosaico__link');
+    }), `o meio da peça “${await link.textContent()}” é o link`).toBe(true);
   }
   const completo = secao.getByRole('link', { name: /^Ver cardápio/ });
   await expect(completo).toHaveAttribute('href', '/cardapio/');

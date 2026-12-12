@@ -1,0 +1,41 @@
+/* V3 · aviso de cookies (components/Consentimento.astro — marcação e lógica inalteradas). Cartão discreto na base,
+   nunca modal: a página continua rolável e clicável. Some enquanto se digita num campo. */
+
+.consent {
+  position: fixed; z-index: var(--z-aviso);
+  left: var(--e-12); right: var(--e-12); bottom: max(var(--e-12), env(safe-area-inset-bottom));
+  display: grid; gap: var(--e-12);
+  max-width: 440px; padding: var(--e-16);
+  border: 1px solid var(--linha); border-radius: var(--raio-img);
+  background: var(--superficie); color: var(--tinta); box-shadow: var(--sombra-flutua);
+  translate: 0 calc(100% + 24px); opacity: 0;
+  transition: translate var(--tempo-3) var(--curva), opacity var(--tempo-2) var(--curva), bottom var(--tempo-2) var(--curva);
+}
+.consent.is-in { translate: none; opacity: 1; }
+.consent.consent--recolhido { translate: 0 calc(100% + 120px); opacity: 0; pointer-events: none; }
+
+.consent__titulo { font-weight: var(--peso-forte); line-height: var(--lh-ui); }
+.consent__texto { font-size: var(--t-nota); line-height: var(--lh-corpo); color: var(--tinta-2); }
+.consent__texto a { color: var(--vinho); font-weight: var(--peso-forte); }
+
+.consent__opcoes { display: grid; gap: var(--e-12); }
+.consent__opcao { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--e-12); align-items: start; font-size: var(--t-nota); line-height: var(--lh-corpo); cursor: pointer; }
+.consent__opcao input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--vinho); cursor: pointer; }
+.consent__opcao strong { display: block; font-weight: var(--peso-forte); }
+
+.consent__acoes { display: flex; flex-wrap: wrap; gap: var(--e-8); }
+.consent__btn {
+  flex: 1 1 auto; min-height: 44px; padding: 0 var(--e-16);
+  border: 1.5px solid var(--vinho); border-radius: var(--raio-controle);
+  background: transparent; color: var(--vinho);
+  font-size: var(--t-botao-s); font-weight: var(--peso-forte); line-height: var(--lh-ui);
+  transition: background-color var(--tempo-1) var(--curva);
+}
+.consent__btn:hover { background: var(--vinho-suave); }
+.consent__btn--sim { background: var(--vinho); color: var(--sobre-vinho); }
+.consent__btn--sim:hover { background: var(--vinho-fundo); }
+
+@media (min-width: 720px) {
+  .consent { right: auto; left: var(--e-24); bottom: var(--e-24); width: 400px; }
+}
+@media (prefers-reduced-motion: reduce) { .consent, .consent__btn { transition: none; } }

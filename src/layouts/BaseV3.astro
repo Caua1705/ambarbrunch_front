@@ -1,0 +1,121 @@
+---
+// Layout das páginas públicas da V3 “Galeria Sensorial” (2026-12-12): <head>, fontes locais, cabeçalho, folha do menu,
+// rodapé, aviso de cookies e scripts (a ação da página fica no cabeçalho). Carrega SÓ styles/v3/index.css — o design system anterior
+// (layouts/Base.astro) segue no Clube e no ponto, sem se misturar.
+// Medição (components/Medicao.astro) e consentimento (components/Consentimento.astro) são os mesmos de antes, intactos.
+import '../styles/v3/index.css';
+import dmSans400 from '../assets/fontes/v3/dm-sans-400.woff2?url';
+import dmSans500 from '../assets/fontes/v3/dm-sans-500.woff2?url';
+import dmSans600 from '../assets/fontes/v3/dm-sans-600.woff2?url';
+import newsreader500 from '../assets/fontes/v3/newsreader-500.woff2?url';
+import Cabecalho from '../components/v3/Cabecalho.astro';
+import MenuFolha from '../components/v3/MenuFolha.astro';
+import Rodape from '../sections/v3/Rodape.astro';
+import Medicao from '../components/Medicao.astro';
+import Consentimento from '../components/Consentimento.astro';
+import type { PaginaSite } from '../data/canais';
+import { REVISAO } from '../lib/conteudo';
+import { imagensSeo, seo, SITE } from '../data/seo';
+import { GSC_VERIFICACAO, MEDICAO_LIGADA, paginaMedida } from '../lib/medicao/config';
+
+interface Props {
+  titulo?: string;
+  descricao?: string;
+  indexar?: boolean;
+  /** Página só com o próprio conteúdo (bio, confirmação da reserva): sem cabeçalho nem menu. */
+  enxuta?: boolean;
+  /** `completo` (endereço, horário e faixa legal), `minimo` (uma linha) ou `nenhum`. */
+  rodape?: 'completo' | 'minimo' | 'nenhum';
+  /** Preview próprio no WhatsApp e nas redes: título curto, descrição e arte de public/og/, sem mudar o que o Google lê. */
+  social?: { titulo: string; descricao: string; imagem: string; alt: string };
+  /** página do site: define a ação do cabeçalho (data/canais.ts ctaFixo), o item ativo do menu e a medição */
+  pagina?: PaginaSite;
+  /** em páginas de leitura (privacidade, guia interno): a ação do cabeçalho só existe no desktop */
+  acaoFixa?: boolean;
+  /** página sem título em serifa na 1ª tela (cardápio): não pré-carrega a fonte dos títulos */
+  semTituloNaCapa?: boolean;
+}
+const {
+  titulo = seo.titulo,
+  descricao = seo.descricao,
+  indexar = !REVISAO,
+  enxuta = false,
+  rodape = 'completo',
+  social,
+  pagina = 'outra',
+  acaoFixa = true,
+  semTituloNaCapa = false,
+} = Astro.props;
+// Endereço canônico sempre no domínio oficial (o mesmo HTML também responde em *.vercel.app).
+const canonico = new URL(Astro.url.pathname, SITE).href;
+const { capa } = await imagensSeo();
+const imagemSocial = social ? new URL(social.imagem, SITE).href : capa;
+const medir = MEDICAO_LIGADA && paginaMedida(Astro.url.pathname);
+// Faixa latina (português inteiro) — a mesma dos arquivos gerados por scripts/fontes-v3.mjs.
+const LATIN = 'U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2010-2027,U+2030-203A,U+20AC,U+2122,U+2190-2193,U+2212';
+const face = (familia: string, peso: number | string, url: string, estilo = 'normal') =>
+  `@font-face{font-family:"${familia}";font-style:${estilo};font-display:swap;font-weight:${peso};src:url(${url}) format("woff2");unicode-range:${LATIN}}`;
+// Instâncias ESTÁTICAS (um peso por arquivo): desenham igual em todo navegador. A faixa de peso declarada da Newsreader
+// cobre qualquer uso de título, para o navegador nunca sintetizar negrito.
+// Fontes de reserva com as métricas ajustadas (medidas no navegador, scripts/fontes-v3.mjs): antes das fontes chegarem
+// o texto ocupa o mesmo espaço — a troca não empurra o layout.
+const fontes = [
+  face('DM Sans', 400, dmSans400),
+  face('DM Sans', 500, dmSans500),
+  face('DM Sans', '600 700', dmSans600),
+  face('Newsreader', '100 900', newsreader500),
+  // Reservas com métricas medidas no navegador em 12/12/2026 (largura média de frases reais em português e
+  // ascendente/descendente de cada fonte): DM Sans .992/.310, Newsreader .735/.265; Arial e Georgia como base.
+  `@font-face{font-family:"DM Sans Fallback";font-weight:400 500;src:local("Arial"),local("ArialMT"),local("Roboto"),local("Helvetica");size-adjust:101.9%;ascent-override:97.4%;descent-override:30.4%;line-gap-override:0%}`,
+  `@font-face{font-family:"DM Sans Fallback";font-weight:600 700;src:local("Arial Bold"),local("Arial-BoldMT"),local("Roboto Bold"),local("Helvetica Bold");size-adjust:99.5%;ascent-override:99.7%;descent-override:31.2%;line-gap-override:0%}`,
+  `@font-face{font-family:"Newsreader Fallback";src:local("Georgia");size-adjust:102.8%;ascent-override:71.5%;descent-override:25.8%;line-gap-override:0%}`,
+].join('\n');
+---
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{titulo}</title>
+  <meta name="description" content={descricao} />
+  {!indexar && <meta name="robots" content="noindex" />}
+  {indexar && <link rel="canonical" href={canonico} />}
+  {GSC_VERIFICACAO && <meta name="google-site-verification" content={GSC_VERIFICACAO} />}
+  <!-- verificação do domínio no portfólio "Âmbar Café" da Meta (Segurança da marca → Domínios). Código público. -->
+  <meta name="facebook-domain-verification" content="k23an0szopy142f3t02pc7b9fwvn1e" />
+  <meta name="theme-color" content="#F6EDE1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content={seo.nome} />
+  <meta property="og:url" content={canonico} />
+  <meta property="og:title" content={social?.titulo ?? titulo} />
+  <meta property="og:description" content={social?.descricao ?? descricao} />
+  <meta property="og:locale" content="pt_BR" />
+  {imagemSocial && <meta property="og:image" content={imagemSocial} />}
+  {imagemSocial && <meta property="og:image:type" content="image/jpeg" />}
+  {imagemSocial && <meta property="og:image:width" content="1200" />}
+  {imagemSocial && <meta property="og:image:height" content="630" />}
+  {imagemSocial && <meta property="og:image:alt" content={social?.alt ?? 'Salão do Âmbar, com paredes cor de âmbar e luminárias acesas'} />}
+  <meta name="twitter:card" content={imagemSocial ? 'summary_large_image' : 'summary'} />
+  {medir && <Medicao />}
+  <link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <!-- pré-carga só do que é crítico na 1ª tela: o texto (400), os botões (600) e o título -->
+  <link rel="preload" href={dmSans400} as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href={dmSans600} as="font" type="font/woff2" crossorigin />
+  {!semTituloNaCapa && <link rel="preload" href={newsreader500} as="font" type="font/woff2" crossorigin />}
+  <style set:html={fontes}></style>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <slot name="head" />
+</head>
+<body data-pagina={pagina}>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  {!enxuta && <Cabecalho pagina={pagina} acaoNoCelular={acaoFixa} />}
+  <slot />
+  {rodape !== 'nenhum' && <Rodape minimo={rodape === 'minimo'} />}
+  {medir && <Consentimento />}
+  {!enxuta && <MenuFolha pagina={pagina} />}
+  <script>import '../scripts/v3/site.js';</script>
+</body>
+</html>

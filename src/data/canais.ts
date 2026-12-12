@@ -35,15 +35,17 @@ export const menuPrincipal = [
 export type PaginaSite = 'inicio' | 'reservar' | 'cardapio' | 'delivery' | 'eventos' | 'bio' | 'outra';
 
 /**
- * Ação principal fixa de cada página (no máximo UMA flutuante por página). `null` = nenhuma (bio, reserva já na tela).
- * Reservas: “Reservar agora” leva à comanda e some quando ela chega na tela (scripts/sticky-cta.js).
+ * Ação principal de cada página — UMA só, e ela mora no CABEÇALHO (components/v3/Cabecalho.astro), em qualquer largura.
+ * Não existe botão flutuante na base da tela (2026-12-12, avaliação R1-02: o flutuante cobria texto, preço e o controle
+ * dos vídeos). `curto` é o rótulo no celular estreito, onde logo + ação + menu dividem 320–480 px. `null` = nenhuma (bio).
+ * Reservas: “Reservar agora” leva à comanda e some quando ela chega na tela (scripts/v3/acao.js).
  */
-export const ctaFixo: Record<PaginaSite, { texto: string; href: string; tipo: 'reserva' | 'orcamento' | 'pedido' } | null> = {
-  inicio: { texto: 'Reservar mesa', href: destinos.reservar, tipo: 'reserva' },
-  reservar: { texto: 'Reservar agora', href: '#reservar', tipo: 'reserva' },
-  cardapio: { texto: 'Reservar mesa', href: destinos.reservar, tipo: 'reserva' },
-  delivery: { texto: 'Fazer pedido', href: destinos.pedido, tipo: 'pedido' },
-  eventos: { texto: 'Solicitar orçamento', href: 'whatsapp:evento', tipo: 'orcamento' },
+export const ctaFixo: Record<PaginaSite, { texto: string; curto: string; href: string; tipo: 'reserva' | 'orcamento' | 'pedido' } | null> = {
+  inicio: { texto: 'Reservar mesa', curto: 'Reservar', href: destinos.reservar, tipo: 'reserva' },
+  reservar: { texto: 'Reservar agora', curto: 'Reservar', href: '#reservar', tipo: 'reserva' },
+  cardapio: { texto: 'Reservar mesa', curto: 'Reservar', href: destinos.reservar, tipo: 'reserva' },
+  delivery: { texto: 'Fazer pedido', curto: 'Fazer pedido', href: destinos.pedido, tipo: 'pedido' },
+  eventos: { texto: 'Solicitar orçamento', curto: 'Orçamento', href: 'whatsapp:evento', tipo: 'orcamento' },
   bio: null,
-  outra: { texto: 'Reservar mesa', href: destinos.reservar, tipo: 'reserva' },
+  outra: { texto: 'Reservar mesa', curto: 'Reservar', href: destinos.reservar, tipo: 'reserva' },
 };

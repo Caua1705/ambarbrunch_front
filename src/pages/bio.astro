@@ -1,56 +1,59 @@
 ---
-// /bio/ (2026-12-11): central comercial do link na bio do Instagram. Mobile-first, leve (sem vídeo, sem menu, sem botão
-// fixo), com a identidade do Âmbar e uma hierarquia clara: os três primeiros links com miniatura real, os outros como
-// botões de texto. Ordem, visibilidade, textos, destinos, destaque e campanha: data/bio.ts (configuração única).
+// /bio/ — V3 “Galeria Sensorial” (2026-12-12): central comercial do link na bio do Instagram. Mobile-first, leve (sem
+// vídeo, sem menu, sem botão fixo), com a identidade do Âmbar e uma hierarquia clara: os três primeiros links com
+// miniatura real, os outros com ícone. Ordem, visibilidade, textos, destinos, destaque e campanha: data/bio.ts.
 // noindex (central utilitária), mas compartilhável (preview próprio) e medida como qualquer página (pagina="bio",
 // secao "bio" e posição de cada botão nos cliques — components/Medicao.astro).
-import Base from '../layouts/Base.astro';
+import BaseV3 from '../layouts/BaseV3.astro';
 import Logo from '../components/Logo.astro';
-import Foto from '../components/Foto.astro';
+import Midia from '../components/v3/Midia.astro';
+import Icone from '../components/v3/Icone.astro';
 import { linksDaBio } from '../data/bio';
 import { bio } from '../data/paginas';
 import { destinos } from '../data/canais';
 import { visita } from '../data/visita';
 import { linkWhatsApp, linhaWhatsApp, type ContextoWhatsApp } from '../data/whatsapp';
 
+const ICONES: Record<string, 'cardapio' | 'conversa' | 'mapa' | 'mesa' | 'sacola' | 'taca'> = { reservar: 'mesa', delivery: 'sacola', eventos: 'taca', cardapio: 'cardapio', whatsapp: 'conversa', mapa: 'mapa' };
 const links = linksDaBio().map((l, i) => {
   const wa = l.destino.startsWith('whatsapp:') ? (l.destino.slice(9) as ContextoWhatsApp) : undefined;
   const href = wa ? linkWhatsApp(wa) : l.destino;
   const externo = /^https?:/.test(href);
-  return { ...l, href, wa, externo, posicao: i + 1 };
+  return { ...l, href, wa, externo, posicao: i + 1, icone: ICONES[l.id] ?? 'seta' };
 });
-const seta = 'M5 12h13M12.5 6.5 18 12l-5.5 5.5';
 ---
-<Base pagina="bio" indexar={false} titulo="Âmbar Café — reservas, delivery, eventos e cardápio" descricao="Reservas, delivery, eventos e cardápio do Âmbar Café, no Meireles, em Fortaleza." social={{ titulo: 'Âmbar Café', descricao: 'Reservas, delivery, eventos e cardápio.', imagem: '/og/bio.jpg', alt: 'Logo do Âmbar Café sobre creme, entre o jardim e um prato de brunch' }}>
+<BaseV3 pagina="bio" indexar={false} enxuta rodape="nenhum" titulo="Âmbar Café — reservas, delivery, eventos e cardápio" descricao="Reservas, delivery, eventos e cardápio do Âmbar Café, no Meireles, em Fortaleza." social={{ titulo: 'Âmbar Café', descricao: 'Reservas, delivery, eventos e cardápio.', imagem: '/og/bio.jpg', alt: 'Logo do Âmbar Café sobre creme, entre o jardim e um prato de brunch' }}>
   <main class="bio" id="conteudo" data-origem="bio">
     <header class="bio__topo">
-      <h1 class="bio__logo"><Logo largura={210} prioridade alt="Âmbar Café & Brunch" /></h1>
+      <h1 class="bio__logo"><Logo largura={184} prioridade alt="Âmbar Café" /></h1>
       <p class="bio__frase">{bio.frase}</p>
     </header>
     <nav aria-label="Links do Âmbar Café">
       <ul class="bio__lista">
         {links.map((l) => (
           <li>
-            <a class:list={['bio__link', l.destaque && 'bio__link--destaque', l.foto && 'bio__link--foto']} href={l.href}
+            <a class:list={['atalho', l.destaque && 'atalho--destaque', !l.foto && 'atalho--simples']} href={l.href}
               target={l.externo ? '_blank' : undefined} rel={l.externo ? 'noopener' : undefined}
               data-posicao={String(l.posicao)} data-link-bio={l.id}
               data-wa={l.wa} data-marca={l.wa ? linhaWhatsApp(l.wa) : undefined}>
-              {l.foto && <span class="bio__miniatura"><Foto src={l.foto.src} alt="" sizes="64px" widths={[64, 128, 192]} qualidade={60} eager={l.posicao <= 3} soCor /></span>}
-              <span class="bio__textos">
-                {l.selo && <span class="bio__selo">{l.selo}</span>}
-                <span class="bio__titulo">{l.titulo}</span>
-                {l.subtitulo && <span class="bio__sub">{l.subtitulo}</span>}
+              {l.foto
+                ? <Midia foto={l.foto.src} alt="" proporcao="1x1" sizes="64px" widths={[64, 128, 192]} qualidade={62} eager={l.posicao <= 3} />
+                : <span class="atalho__icone"><Icone nome={l.icone} /></span>}
+              <span>
+                {l.selo && <span class="atalho__selo">{l.selo}</span>}
+                <span class="atalho__titulo">{l.titulo}</span>
+                {l.subtitulo && <span class="atalho__apoio">{l.subtitulo}</span>}
               </span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={seta} /></svg>
+              <Icone nome={l.externo ? 'seta-fora' : 'seta'} />
             </a>
           </li>
         ))}
       </ul>
     </nav>
-    <p class="bio__conheca"><a href={destinos.inicio} data-posicao="conheca">{bio.conheca}</a></p>
+    <p class="bio__conheca"><a class="lk" href={destinos.inicio} data-posicao="conheca">{bio.conheca} <Icone nome="seta" /></a></p>
     <footer class="bio__pe">
       <p>{visita.endereco} · {visita.bairro}</p>
       <p><a href="/privacidade/">Privacidade</a></p>
     </footer>
   </main>
-</Base>
+</BaseV3>

@@ -31,6 +31,8 @@ export function initCartaNav(nav) {
   const linha = () => nav.getBoundingClientRect().bottom + FOLGA;
 
   const secaoDaVez = () => {
+    // Fim da página: a última seção pode não alcançar a linha (tela alta, seção curta) — e é ela que está na tela.
+    if (scrollY > 0 && Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1) return secoes[secoes.length - 1].id;
     const limite = linha();
     let atual = secoes[0];
     for (const s of secoes) {

@@ -2,15 +2,17 @@
 // Fotos conferidas uma a uma em 2026-12-11 contra o espaço atual: Jardim = _MG_2083 (profissional, ago/2026, o mesmo
 // enquadramento já publicado, agora em resolução maior); Salão principal e Sala privativa do kit v2 (out/2026); Lounge =
 // sala-01. 2026-12-12: descrições curtas do brief; Lounge passa à foto de 27/11 (IMG_7614, a sala inteira, como está hoje).
+// V3 (2026-12-12): Salão principal e Sala privativa passam às fotos de 27/11 (as anteriores mostravam a casa antes da
+// reforma); Lounge volta à foto profissional (mesma configuração de hoje). Curadoria: docs/design/v3/MIDIA.md.
 // Fotos do conceito antigo de cocktail bar não entram. Descrições: só o que se vê nas fotos.
 //
 // Capacidade: a da RESERVA de mesa vem da API (a comanda só oferece o que o backend libera). A capacidade de EVENTO
 // (orçamento) é outra coisa e só aparece no site quando confirmada — ver `capacidadeEventos`.
 export const ambientes = {
-  jardim: { id: 'jardim', nome: 'Jardim', tagline: 'jardim', clima: 'Ao ar livre, entre plantas.', foto: 'ambientes/jardim-mesas.webp', alt: 'Jardim com mesas e cadeiras de madeira entre bananeiras e plantas' },
-  salao: { id: 'salao', nome: 'Salão principal', tagline: 'salão principal', clima: 'Aconchegante e climatizado.', foto: 'ambientes/salao-principal.webp', alt: 'Salão principal de paredes cor de âmbar, mesas redondas e luminárias pendentes acesas' },
-  lounge: { id: 'lounge', nome: 'Lounge', tagline: 'lounge', clima: 'Conforto para bons encontros.', foto: 'ambientes/lounge-dia.webp', alt: 'Lounge claro, com banco estofado verde junto às janelas, mesas redondas e poltronas' },
-  privativa: { id: 'privativa', nome: 'Sala privativa', tagline: 'sala privativa', clima: 'Um espaço reservado.', foto: 'ambientes/sala-privativa.webp', alt: 'Sala privativa no andar de cima, com sofá, poltronas, mesa de centro e tapete' },
+  jardim: { id: 'jardim', nome: 'Jardim', tagline: 'jardim', clima: 'Ao ar livre, entre plantas.', foto: 'ambientes/jardim-mesas.webp', alt: 'Mesas e cadeiras de madeira no jardim, entre bananeiras e trepadeiras, com sol filtrado pelas folhas' },
+  salao: { id: 'salao', nome: 'Salão principal', tagline: 'salão principal', clima: 'Aconchegante e climatizado.', foto: 'v3/ambientes/salao.webp', alt: 'Salão de paredes terracota com mesa longa de madeira e bancos, sofá, poltronas e duas janelas abertas para o jardim' },
+  lounge: { id: 'lounge', nome: 'Lounge', tagline: 'lounge', clima: 'Conforto para bons encontros.', foto: 'ambientes/sala-01-lounge.webp', alt: 'Sofá curvo de veludo verde com duas mesas redondas e poltronas claras, diante de janelas com cortina' },
+  privativa: { id: 'privativa', nome: 'Sala privativa', tagline: 'sala privativa', clima: 'Um espaço reservado, com piano.', foto: 'v3/ambientes/privativa.webp', alt: 'Sala com sofá em L, mesa de centro com tabuleiro de xadrez, tapete, quadros de paisagem e piano de madeira à direita' },
 };
 
 export const listaAmbientes = [ambientes.jardim, ambientes.salao, ambientes.lounge, ambientes.privativa];

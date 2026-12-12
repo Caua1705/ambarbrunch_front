@@ -15,7 +15,6 @@ test('cada produto do catálogo abre pelo clique na linha, com os dados oficiais
   test.setTimeout(240_000);
   const catalogo = validarCatalogo(await lerFonte());
   await page.goto('/cardapio/');
-  await page.addStyleTag({ content: '.cta-fixo{display:none!important}' });
   for (const c of catalogo.categorias) {
     const centavos = temCentavos(c.itens);
     for (const i of c.itens) {
@@ -334,15 +333,37 @@ test('se a imagem falhar não há carregamento infinito: abre só o texto e a pr
   await expect(modal(page).locator('img')).toHaveAttribute('alt', FOTOS_PRODUTO['sanduiches.tuna'].alt);
 });
 
+// 12/12/2026: com a imagem fora do ar, a fila que adianta as fotos perto da tela pedia a mesma imagem de novo assim que
+// ela falhava, sem pausa e sem fim (centenas de pedidos por segundo). Agora cada imagem que falha sai da fila.
+test('imagem que falha ao adiantar não é pedida de novo em laço', async ({ page }) => {
+  const pedidos = new Map<string, number>();
+  // toda imagem falha: as do build (/_astro/) e as do catálogo (fotos da API)
+  await page.route(/\.(avif|webp|jpe?g|png)(\?.*)?$/, (rota) => {
+    const u = rota.request().url();
+    pedidos.set(u, (pedidos.get(u) ?? 0) + 1);
+    return rota.abort();
+  });
+  await page.goto('/cardapio/');
+  await page.waitForTimeout(4500);   // a fila começa com a página carregada e o navegador livre (até 2 s) e a rolagem assentada
+  expect(pedidos.size, 'a página pediu imagens').toBeGreaterThan(0);
+  const [url, vezes] = [...pedidos].sort((a, b) => b[1] - a[1])[0];
+  expect(vezes, `pedidos repetidos de ${url}`).toBeLessThanOrEqual(3);
+});
+
 test('gestos acidentais: toque duplo não fecha, arrastar do texto para o fundo não fecha', async ({ page }) => {
   await page.goto('/cardapio/');
-  await page.addStyleTag({ content: '.cta-fixo{display:none!important}' });
   // a linha fica fora da caixa do modal: o segundo clique cai no fundo escurecido
   const l = linha(page, 'brunches.green_morning');
   await l.scrollIntoViewIfNeeded();
-  await l.evaluate((e) => { const y = e.getBoundingClientRect().top + window.scrollY - 70; scrollTo({ top: y, behavior: 'instant' }); });
+  // V3 (2026-12-12): o cabeçalho do site também é fixo no cardápio, acima da barra de categorias (64 + 50 px). A linha
+  // vai para logo abaixo das barras fixas — com os 70 px fixos de antes ela ficava debaixo da barra e o toque duplo caía
+  // numa etiqueta de categoria, não no produto.
+  const barras = await page.locator('[data-carta-nav]').evaluate((n) => n.getBoundingClientRect().bottom);
+  await l.evaluate((e, topo) => { const y = e.getBoundingClientRect().top + window.scrollY - topo; scrollTo({ top: y, behavior: 'instant' }); }, barras + 8);
   await page.waitForTimeout(150);
   const c = (await l.boundingBox())!;
+  expect(c.y, 'linha abaixo das barras fixas').toBeGreaterThanOrEqual(barras);
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.prato[data-item="brunches.green_morning"]'), [c.x + 40, c.y + 12]), 'o ponto do toque é a linha do produto').toBe(true);
   await page.mouse.dblclick(c.x + 40, c.y + 12);
   await page.waitForTimeout(450);
   await expect(modal(page)).toBeVisible();

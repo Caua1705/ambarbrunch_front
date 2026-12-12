@@ -1,0 +1,48 @@
+/* V3 · página interna /design-system/v3/ (só no build de revisão). Só o necessário para organizar as amostras; o que se
+   vê são os componentes reais. */
+
+.ds { padding-bottom: var(--e-96); }
+.ds code { font-size: var(--t-nota); }
+.ds__topo { display: grid; gap: var(--e-12); padding-block: var(--e-32); }
+.ds__indice { display: flex; flex-wrap: wrap; gap: 0 var(--e-24); }
+.ds__bloco { padding-block: var(--e-48); border-top: 1px solid var(--linha); }
+.ds__cabeca { display: grid; gap: var(--e-8); margin-bottom: var(--e-24); max-width: var(--largura-leitura); margin-inline: auto; }
+.ds__cabeca.contem { max-width: none; }
+.ds__grupo { display: grid; gap: var(--e-16); margin-top: var(--e-32); }
+.ds__grupo:first-of-type { margin-top: 0; }
+.ds__decisoes { max-width: none; }
+.ds__nota { margin-top: var(--e-16); }
+
+/* tokens */
+.ds-cores { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--e-16); margin: 0; padding: 0; list-style: none; }
+.ds-cores li { display: grid; gap: var(--e-4); }
+.ds-cor { display: flex; align-items: end; height: 72px; padding: var(--e-8); border: 1px solid var(--linha); border-radius: var(--raio-s); font-size: var(--t-nota); font-variant-numeric: tabular-nums; }
+.ds-cor--escura { color: var(--sobre-vinho); }
+.ds-tipos { display: grid; gap: var(--e-16); margin: 0; padding: 0; list-style: none; }
+.ds-tipos li { display: grid; gap: var(--e-4); padding-bottom: var(--e-16); border-bottom: 1px solid var(--linha); }
+.ds-espacos, .ds-raios { display: flex; flex-wrap: wrap; align-items: end; gap: var(--e-16) var(--e-24); margin: 0; padding: 0; list-style: none; }
+.ds-espacos li, .ds-raios li { display: grid; gap: var(--e-4); justify-items: start; }
+.ds-espacos i { display: block; height: 24px; background: var(--vinho); }
+.ds-raios i { display: block; width: 72px; height: 48px; border: 1.5px solid var(--vinho); background: var(--vinho-suave); }
+
+/* componentes */
+.ds-linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-12) var(--e-16); }
+.ds-linha--escura { padding: var(--e-24); border-radius: var(--raio-img); background: var(--espresso); }
+.ds-midias { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--e-16); align-items: start; }
+.ds-midias figure { display: grid; gap: var(--e-8); margin: 0; max-width: 360px; }
+.ds-atalhos { display: grid; gap: var(--e-12); max-width: 30rem; margin: 0; padding: 0; list-style: none; }
+.ds-vitrine { padding-block: var(--e-32); }
+.ds-estatico { position: static; translate: none; opacity: 1; }
+.ds-form .ticket { max-width: 35rem; }
+
+/* cada variação redefine só a família, o peso e o espaçamento dos títulos — o resto é o sistema */
+.ds-var { padding-block: var(--e-24); }
+.ds-var + .ds-var { border-top: 1px dashed var(--linha-controle); }
+.ds-var__nome { margin-bottom: var(--e-16); font-size: var(--t-nota); color: var(--tinta-2); }
+.ds-var__nome strong { color: var(--vinho); font-weight: var(--peso-forte); }
+.ds-var--a { --fonte-titulo: "Cand DM Sans", "DM Sans", Arial, sans-serif; --peso-titulo: 600; --tr-titulo: -.022em; }
+.ds-var--b { --fonte-titulo: "Newsreader", Georgia, serif; --peso-titulo: 500; }
+.ds-var--c { --fonte-titulo: "Cand Playfair", Georgia, serif; --peso-titulo: 500; }
+.ds-var--d { --fonte-titulo: "Cand Source Serif", Georgia, serif; --peso-titulo: 600; }
+.ds-amostras { display: grid; gap: var(--e-8); padding-block: var(--e-24); }
+.ds-amostras p:last-child { max-width: var(--largura-leitura); margin-top: var(--e-8); }
