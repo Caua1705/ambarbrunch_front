@@ -1,6 +1,6 @@
 // Cliente HTTP da API de reservas do Âmbar (contrato.ts).
 // Só é usado com PUBLIC_RESERVAS_MODO=api e PUBLIC_RESERVAS_API_URL definidos no build.
-import { ErroReserva, type ReservasApi, type ReservaConfig, type Disponibilidade, type ReservaCriada } from './contrato';
+import { ErroReserva, type ReservasApi, type ReservaConfig, type Disponibilidade, type ReservaCriada, type ReservaGerenciada, type AlteracaoReserva } from './contrato';
 import { ehSegunda, MSG_SEGUNDA } from './datas';
 
 const TEMPO_LIMITE = 12_000;
@@ -48,6 +48,8 @@ async function pedir<T>(base: string, caminho: string, init: RequestInit = {}, s
   }
   const msg = corpo.mensagem ?? (typeof corpo.detail === 'string' ? corpo.detail : undefined);
   const codigo = corpo.codigo;
+  if (res.status === 401) throw new ErroReserva('validacao', msg ?? 'Acesso expirado. Informe o código e o telefone de novo.', {}, codigo ?? 'acesso_expirado');
+  if (res.status === 404) throw new ErroReserva('validacao', msg ?? 'Reserva não encontrada.', {}, codigo ?? 'nao_encontrado');
   if (res.status === 409) throw new ErroReserva('conflito', msg ?? 'Este horário acabou de ser reservado. Escolha outro.', {}, codigo);
   if (codigo === 'idempotencia_conflito') throw new ErroReserva('validacao', 'Os dados mudaram desde a última tentativa. Confira e confirme de novo.', {}, codigo);
   // Sem mensagem geral (ex.: ambiente ou pessoas recusados em /disponibilidade): a do primeiro campo.
@@ -71,5 +73,21 @@ export function criarApiHttp(base: string): ReservasApi {
     criar: (r, chave) => (ehSegunda(r.data)
       ? Promise.reject(new ErroReserva('validacao', MSG_SEGUNDA, { data: MSG_SEGUNDA }, 'segunda_fechado'))
       : pedir<ReservaCriada>(base, 'reservas', { method: 'POST', body: JSON.stringify(r), headers: { 'Idempotency-Key': chave } })),
+  };
+}
+
+/** Autoatendimento (backend 13/12/2026): localizar com código + telefone, consultar horários sem contar a própria
+ *  reserva, alterar a MESMA reserva e cancelar. O token (30 min) vale só para aquela reserva. */
+export function criarGerenciarHttp(base: string) {
+  const comToken = (token: string): RequestInit => ({ headers: { 'X-Reserva-Token': token } });
+  return {
+    acessar: (codigo: string, telefone: string) =>
+      pedir<ReservaGerenciada>(base, 'reservas/gerenciar/acesso', { method: 'POST', body: JSON.stringify({ codigo, telefone }) }),
+    disponibilidade: (token: string, q: { data: string; pessoas: number; ambienteId: string }, sinal?: AbortSignal) =>
+      pedir<Disponibilidade>(base, `reservas/gerenciar/disponibilidade?${new URLSearchParams({ data: q.data, pessoas: String(q.pessoas), ambiente: q.ambienteId })}`, comToken(token), sinal),
+    alterar: (token: string, a: AlteracaoReserva) => (a.data && ehSegunda(a.data)
+      ? Promise.reject(new ErroReserva('validacao', MSG_SEGUNDA, { data: MSG_SEGUNDA }, 'segunda_fechado'))
+      : pedir<ReservaGerenciada>(base, 'reservas/gerenciar', { method: 'PATCH', body: JSON.stringify(a), ...comToken(token) })),
+    cancelar: (token: string) => pedir<ReservaGerenciada>(base, 'reservas/gerenciar/cancelar', { method: 'POST', ...comToken(token) }),
   };
 }

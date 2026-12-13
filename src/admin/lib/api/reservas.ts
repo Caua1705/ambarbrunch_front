@@ -26,6 +26,8 @@ export interface FiltroReservas {
 /** Teto da leitura completa (Lista, Mês, Ambientes): 10 páginas de 200, como o painel anterior lia "tudo". */
 const PAGINAS_MAX = 10;
 
+export interface HistoricoReserva { quando: string; acao: string; quem: string; dados: Record<string, unknown> }
+
 export const reservas = {
   listar: (f: FiltroReservas) => pedir<ListaReservas>('reservas', { query: { ...f, limite: f.limite ?? 200 } }),
   /**
@@ -60,6 +62,8 @@ export const reservas = {
   mudarStatus: (id: string, status: StatusReserva, motivo?: string) => pedir<ReservaPainel>(`reservas/${id}/status`, { metodo: 'PATCH', corpo: { status, motivo: motivo ?? null } }),
   avisoComunicado: (id: string) => pedir<ReservaPainel>(`reservas/${id}/aviso-comunicado`, { metodo: 'POST' }),
   comparecimento: (id: string) => pedir<ComparecimentoReserva>(`reservas/${id}/comparecimento`),
+  /** Criação, alterações (antes/depois) e mudanças de status, com quem fez (backend 13/12/2026). */
+  historico: (id: string) => pedir<HistoricoReserva[]>(`reservas/${id}/historico`),
   registrarComparecimento: (id: string, comparecimento: Comparecimento, motivo?: string) =>
     pedir<ComparecimentoReserva>(`reservas/${id}/comparecimento`, { metodo: 'PUT', corpo: { comparecimento, motivo: motivo ?? null } }),
   pendentesComparecimento: (q: { data_de?: string; data_ate?: string; limite?: number } = {}) => pedir<PendenciaComparecimento[]>('reservas/comparecimento/pendentes', { query: q }),

@@ -12,7 +12,7 @@ import { criarApiSimulada } from '../lib/reservas/simulado';
 import { criarApiHttp } from '../lib/reservas/http';
 import { mascaraTel, telefoneNacional, uuid } from '../lib/telefone';
 import { FUSO_CAFE, linkGoogleAgenda, type ReservaAgenda } from '../lib/reservas/agenda';
-import { guardarConfirmacao, ROTA_CONFIRMADA } from '../lib/reservas/confirmacao';
+import { guardarConfirmacao, ROTA_CONFIRMADA, ROTA_GERENCIAR } from '../lib/reservas/confirmacao';
 import { medirAmbiente, medirData, medirDataHora, medirErroReserva, medirInicioReserva, medirReserva } from '../lib/medicao/eventos';
 import { atribuicaoDaVisita, comUtm } from '../lib/medicao/utm';
 import { dataPermitida, ehSegunda, hojeNoFuso, MSG_SEGUNDA, primeiraDataAberta } from '../lib/reservas/datas';
@@ -78,6 +78,10 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
   const pronto = estadoCfg === 'ok';
   /** Um envio por vez: o clique duplo não manda dois pedidos (a mesma Idempotency-Key já protege no servidor). */
   const enviandoAgora = useRef(false);
+  /** 409 `reserva_existente`: o telefone já tem reserva em aberto. A pessoa escolhe alterar a que tem (página
+   *  /reservar/gerenciar/) ou fazer OUTRA de propósito (criarOutra) — nunca uma segunda sem querer. */
+  const [jaTemReserva, setJaTemReserva] = useState(false);
+  const criarOutra = useRef(false);
 
   const [cfg, setCfg] = useState<ReservaConfig>({ ambientes, pessoas: { min: 1, max: 20 }, antecedencia: { diasMax: DIAS_PADRAO }, exigeEmail: false });
   const [hoje, setHoje] = useState<Date | null>(null);
@@ -339,9 +343,10 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
     let saindo = false;
     try {
       // a origem da visita vai junto, fora da assinatura do pedido (não troca a chave de idempotência)
-      const r = await api.criar({ ...pedido(), atribuicao: atribuicaoDaVisita() }, chave.current);
+      const r = await api.criar({ ...pedido(), atribuicao: atribuicaoDaVisita(), ...(criarOutra.current ? { criarOutra: true } : {}) }, chave.current);
       // a próxima reserva (outra mesa, outro dia) nasce com chave nova
       chaveDe.current = '';
+      criarOutra.current = false;
       // conversão (sem dados pessoais; lib/medicao/eventos.ts) — só aqui, depois da resposta de sucesso da API; nunca lança
       // erro. A troca de página espera o envio (no máximo ~0,9 s, só com ferramenta aceita) para a conversão não se perder.
       const conversao = modo === 'api' && !demo ? medirReserva(r, fusoCafe) : Promise.resolve();
@@ -364,6 +369,7 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
       if (real) medirErroReserva(erro.tipo, 'envio', { codigo: erro.codigo });
       // A chave já foi usada com outros dados: a próxima confirmação leva uma chave nova (a antiga nunca passaria).
       if (erro.codigo === 'idempotencia_conflito') { chave.current = uuid(); chaveDe.current = JSON.stringify(pedido()); }
+      if (erro.codigo === 'reserva_existente') { setJaTemReserva(true); setFalha(erro.message); setEtapa('falha'); setAnuncio(erro.message); return; }
       // As reservas foram fechadas enquanto a pessoa preenchia: nada foi registrado; a comanda passa ao estado fechado.
       if (erro.tipo === 'fechado') { setEtapa('escolha'); setHora(null); setEstadoCfg('fechado'); setAnuncio(erro.message); return; }
       if (erro.tipo === 'conflito') { setEtapa('escolha'); setHora(null); setTentativa((t) => t + 1); setAnuncio(erro.message); setFalha(erro.message); return; }
@@ -537,13 +543,21 @@ export default function ReservaFlow({ modo: modoPedido, apiUrl, ambientes, priva
       {(etapa === 'revisao' || etapa === 'enviando' || etapa === 'falha') && (
         <>
           {resumo}
-          {etapa === 'falha' && <p class="ticket__status" data-tone="error" role="alert">{falha}</p>}
+          {etapa === 'falha' && <p class="ticket__status" data-tone={jaTemReserva ? undefined : 'error'} role="alert">{falha}</p>}
+          {etapa === 'falha' && jaTemReserva ? (
+            <div class="ticket__actions">
+              <a class="btn btn--wine btn--block" href={ROTA_GERENCIAR}>Alterar minha reserva</a>
+              <button class="btn btn--butter btn--block" type="button" onClick={() => { criarOutra.current = true; setJaTemReserva(false); setFalha(''); enviar(); }}>Fazer outra reserva</button>
+              <button class="ticket__link" type="button" onClick={() => { setJaTemReserva(false); setEtapa('escolha'); setFalha(''); }}>Voltar</button>
+            </div>
+          ) : (
           <div class="ticket__actions">
             <button class="btn btn--wine btn--block" type="submit" disabled={etapa === 'enviando'}>
               {etapa === 'enviando' ? 'Enviando…' : etapa === 'falha' ? 'Tentar de novo' : 'Confirmar reserva'}
             </button>
             <button class="ticket__link" type="button" disabled={etapa === 'enviando'} onClick={() => { setEtapa('escolha'); setFalha(''); }}>Editar</button>
           </div>
+          )}
         </>
       )}
 

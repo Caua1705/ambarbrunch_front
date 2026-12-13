@@ -1,0 +1,21 @@
+---
+// /reservar/gerenciar/ — autoatendimento da reserva (13/12/2026): abrir a própria reserva com código + telefone e
+// alterar (mesma reserva, mesmo código) ou cancelar. Mesmo cartão da confirmação; fora dos buscadores.
+import BaseV3 from '../../layouts/BaseV3.astro';
+import Logo from '../../components/Logo.astro';
+import GerenciarReserva from '../../islands/GerenciarReserva';
+
+const apiUrl = import.meta.env.PUBLIC_RESERVAS_MODO === 'api' ? import.meta.env.PUBLIC_RESERVAS_API_URL || undefined : undefined;
+---
+<BaseV3 titulo="Gerenciar reserva — Âmbar Café" descricao="Altere ou cancele sua reserva no Âmbar Café." indexar={false} enxuta rodape="nenhum">
+  <div class="confirmada">
+    <header class="confirmada__marca">
+      <a href="/" aria-label="Âmbar Café — voltar ao início"><Logo versao="palavra" largura={112} alt="Âmbar Café" prioridade /></a>
+    </header>
+    <main class="reserva reserva--confirmada" id="conteudo">
+      <div class="contem reserva__dentro">
+        <GerenciarReserva client:load apiUrl={apiUrl} />
+      </div>
+    </main>
+  </div>
+</BaseV3>

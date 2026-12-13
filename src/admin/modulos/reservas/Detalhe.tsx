@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Check, X, UserCheck, UserX, Phone, MessageCircle, Pencil, Undo2, BellRing, AlertTriangle, Lock } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
-import { reservas } from '../../lib/api/reservas';
+import { reservas, type HistoricoReserva } from '../../lib/api/reservas';
 import { ErroApi } from '../../lib/api/cliente';
 import { dataLonga, hora, telefone, linkWhatsApp, dataHora, plural, hojeISO } from '../../lib/formato';
 import { Gaveta, avisar, avisarErro, type PedidoConfirmacao } from '../../ui/camadas';
@@ -37,6 +37,22 @@ export function pedirCancelamento(r: ReservaPainel, confirmar: (p: PedidoConfirm
   });
 }
 
+const ACAO_HISTORICO: Record<string, string> = { criada: 'Criada', alterada: 'Alterada', status_alterado: 'Status', comparecimento_registrado: 'Comparecimento', aviso_comunicado: 'Aviso comunicado' };
+const CAMPO_HISTORICO: Record<string, string> = { data: 'Data', hora: 'Horário', pessoas: 'Pessoas', ambiente_id: 'Ambiente' };
+/** Uma linha legível: "Horário: 16:00 → 17:00 · Pessoas: 2 → 4" ou "confirmada → cancelada". */
+function descreverHistorico(h: HistoricoReserva): string {
+  const d = h.dados as Record<string, any>;
+  if (h.acao === 'status_alterado' && d.status) return `${d.status.antes} → ${d.status.depois}${d.motivo ? ` — “${d.motivo}”` : ''}`;
+  if (h.acao === 'alterada') {
+    const partes = Object.keys(CAMPO_HISTORICO).filter((c) => d[c]?.antes !== undefined && c !== 'ambiente_id')
+      .map((c) => `${CAMPO_HISTORICO[c]}: ${String(d[c].antes).slice(0, c === 'hora' ? 5 : undefined)} → ${String(d[c].depois).slice(0, c === 'hora' ? 5 : undefined)}`);
+    if (d.ambiente_id) partes.push('Ambiente trocado');
+    if (!partes.length && Array.isArray(d.campos)) return `Dados de contato ou observação atualizados`;
+    return partes.join(' · ');
+  }
+  return '';
+}
+
 export function DetalheReserva({ id, aoFechar, confirmar, papel }: { id: string | null; aoFechar: () => void; confirmar: (p: PedidoConfirmacao) => void; papel: Papel }) {
   // Atendente: só "Chegou" no dia (o backend confere de novo). Gerente e Proprietário: todas as ações do estado.
   const gerencia = pode(papel, 'reservas.mudar_status');
@@ -44,6 +60,7 @@ export function DetalheReserva({ id, aoFechar, confirmar, papel }: { id: string 
   const verContato = pode(papel, 'reservas.ver_contato');
   const consulta = useConsulta(id ? `reservas/${id}` : null, () => reservas.obter(id!));
   const comp = useConsulta(id ? `reservas/${id}/comparecimento` : null, () => reservas.comparecimento(id!));
+  const hist = useConsulta(id ? `reservas/${id}/historico` : null, () => reservas.historico(id!));
   const [editando, setEditando] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
   useEffect(() => setEditando(false), [id]);
@@ -214,6 +231,22 @@ export function DetalheReserva({ id, aoFechar, confirmar, papel }: { id: string 
                 </section>
               )}
               {comp.erro && comp.erro.tipo !== 'nao_implantado' && comp.erro.tipo !== 'nao_encontrado' && <p class="fraco">Histórico indisponível: {comp.erro.message}</p>}
+              {(hist.dados?.length ?? 0) > 0 && (
+                <section class="pilha pilha--p">
+                  <h3 class="secao-titulo">Histórico da reserva</h3>
+                  <ul class="lista" style={{ border: '1px solid var(--borda)', borderRadius: '10px' }}>
+                    {hist.dados!.map((h, i) => (
+                      <li key={i} style={{ padding: '10px 14px' }}>
+                        <div class="linha linha--entre">
+                          <span><Etiqueta>{ACAO_HISTORICO[h.acao] ?? h.acao}</Etiqueta> <span class="fraco">{h.quem}</span></span>
+                          <span class="fraco">{dataHora(h.quando)}</span>
+                        </div>
+                        {descreverHistorico(h) && <div class="fraco" style={{ marginTop: '4px' }}>{descreverHistorico(h)}</div>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               {s === 'cancelada' && <p class="fraco">Reserva cancelada: não há ações.</p>}
             </>
           )

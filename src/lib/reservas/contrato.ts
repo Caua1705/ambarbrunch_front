@@ -39,7 +39,23 @@ export interface NovaReserva {
   origem: 'site';
   /** origem da visita (opcional; backend 0047): só vai ao backend, nunca às ferramentas de medição */
   atribuicao?: AtribuicaoReserva;
+  /** O telefone já tem reserva em aberto (409 `reserva_existente`) e a pessoa escolheu fazer OUTRA, de propósito. */
+  criarOutra?: boolean;
 }
+
+/** Autoatendimento: a própria reserva, aberta com código + telefone (POST /reservas/gerenciar/acesso). */
+export interface ReservaGerenciada {
+  codigo: string;
+  status: string;
+  ambienteId: string;
+  ambienteNome: string;
+  data: DataISO;
+  hora: Hora;
+  pessoas: number;
+  nome: string;
+  token?: string | null;
+}
+export interface AlteracaoReserva { ambienteId?: string; data?: DataISO; hora?: Hora; pessoas?: number }
 
 /** Convite OPCIONAL ao Clube Âmbar: só aparece depois da reserva registrada; aceitar só abre a página do Clube. */
 export interface ConviteClube { convite: boolean; url: string | null }

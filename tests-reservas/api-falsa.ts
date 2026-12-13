@@ -22,7 +22,7 @@ export const DIA_EVENTO = '2026-11-14';
 export const DIA_LOTADO = '2026-11-12';
 export const DIA_PARCIAL = '2026-11-13';
 
-const CORS = { 'access-control-allow-origin': SITE, 'access-control-allow-headers': 'content-type, idempotency-key, accept', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+const CORS = { 'access-control-allow-origin': SITE, 'access-control-allow-headers': 'content-type, idempotency-key, accept, x-reserva-token', 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' };
 
 export function somarDias(iso: string, n: number) {
   const [a, m, d] = iso.split('-').map(Number);
@@ -35,7 +35,7 @@ export interface Cenario {
   fechada?: boolean;
   configFalha?: boolean;
   /** resposta do POST */
-  envio?: 'ok' | 'pendente' | 'esgotado' | 'prazo' | 'abertura' | 'erro' | 'fechada' | 'limite' | 'email' | 'consentimento';
+  envio?: 'ok' | 'pendente' | 'esgotado' | 'prazo' | 'abertura' | 'erro' | 'fechada' | 'limite' | 'email' | 'consentimento' | 'existente';
   /** atraso do POST (ms), para o teste de clique duplo */
   atrasoEnvio?: number;
   hoje?: string;
@@ -48,14 +48,17 @@ export interface Registro {
   configs: number;
   disponibilidades: { data: string; pessoas: string; ambiente: string }[];
   envios: { corpo: Record<string, unknown>; chave: string | null }[];
+  alteracoes: Record<string, unknown>[];
+  cancelamentos: number;
 }
 
 export async function apiFalsa(page: Page, c: Cenario = {}) {
   const hoje = c.hoje ?? '2026-10-28';
   const abertura = c.aberturaApi ?? ABERTURA;
-  const reg: Registro = { configs: 0, disponibilidades: [], envios: [] };
+  const reg: Registro = { configs: 0, disponibilidades: [], envios: [], alteracoes: [], cancelamentos: 0 };
   /** chave de idempotência → código: a mesma chave devolve a mesma reserva */
   const criadas = new Map<string, string>();
+  const gerenciada = { codigo: 'AMB-7Q2K', status: 'confirmada', ambienteId: 'jardim', ambienteNome: 'Jardim externo', data: PRIMEIRA_RESERVAVEL, hora: '09:00:00', pessoas: 2, nome: 'Maria Teste' };
   const fechadas = Array.from({ length: 61 }, (_, i) => somarDias(hoje, i)).filter((d) => d < abertura || d === DIA_EVENTO);
   const ambiente = (id: string, nome: string, cap: number, min = 1) => ({ id, nome, capacidadeMax: cap, pessoasMin: min, pessoasMax: cap, datasFechadas: fechadas });
   const json = (r: Route, status: number, body: unknown) => r.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
@@ -95,6 +98,8 @@ export async function apiFalsa(page: Page, c: Cenario = {}) {
       if (c.atrasoEnvio) await new Promise((ok) => setTimeout(ok, c.atrasoEnvio));
       const envio = c.envio ?? 'ok';
       if (envio === 'fechada') return fechado(r);
+      // backend 13/12/2026: telefone com reserva em aberto → 409 reserva_existente, até a pessoa escolher criarOutra
+      if (envio === 'existente' && !corpo.criarOutra) return json(r, 409, { detail: 'Este telefone já tem uma reserva em aberto. Você pode alterar a reserva existente ou confirmar que quer fazer outra.', codigo: 'reserva_existente' });
       if (envio === 'esgotado') return json(r, 409, { detail: 'Este horário acabou de esgotar. Escolha outro.', codigo: 'horario_esgotado' });
       if (envio === 'prazo') return json(r, 422, { detail: [{ loc: ['body', 'data'], msg: 'Data ou horário fora do prazo de reserva online.', type: 'regra_violada' }], codigo: 'regra_violada' });
       // conferir_abertura do backend (servico.py): data antes de AMBAR_RESERVAS_ABERTURA, em qualquer caminho
@@ -107,6 +112,27 @@ export async function apiFalsa(page: Page, c: Cenario = {}) {
       const codigo = criadas.get(chave) ?? (criadas.size ? `AMB-${criadas.size + 1}X9P` : 'AMB-7Q2K');
       criadas.set(chave, codigo);
       return json(r, 201, { codigo, status: envio === 'pendente' ? 'pendente' : 'confirmada', ambienteId: corpo.ambienteId, pessoas: corpo.pessoas, data: corpo.data, hora: corpo.hora, duracaoMin: 180, clube: { convite: envio === 'pendente', url: envio === 'pendente' ? '/clube/' : null }, medicaoId: envio === 'pendente' ? null : MEDICAO_ID });
+    }
+    // autoatendimento (backend 13/12/2026): código AMB-7Q2K + telefone 85987654321
+    if (url.pathname.startsWith('/reservas/gerenciar')) {
+      const token = req.headers()['x-reserva-token'];
+      if (url.pathname === '/reservas/gerenciar/acesso') {
+        const b = req.postDataJSON() as { codigo: string; telefone: string };
+        if (b.codigo !== gerenciada.codigo || b.telefone.replace(/\D/g, '') !== '85987654321') return json(r, 404, { detail: 'Não encontramos uma reserva em aberto com esse código e telefone. Confira o código recebido no WhatsApp.', codigo: 'nao_encontrado' });
+        return json(r, 200, { ...gerenciada, token: 'tok-teste' });
+      }
+      if (token !== 'tok-teste') return json(r, 401, { detail: 'Acesso expirado. Informe o código e o telefone de novo.', codigo: 'acesso_expirado' });
+      if (url.pathname === '/reservas/gerenciar/disponibilidade') {
+        const data = url.searchParams.get('data')!;
+        return json(r, 200, { data, horarios: HORAS.map((hora) => ({ hora, disponivel: hora !== '12:00' })) });
+      }
+      if (url.pathname === '/reservas/gerenciar' && req.method() === 'PATCH') {
+        const b = req.postDataJSON() as Record<string, unknown>;
+        reg.alteracoes.push(b);
+        Object.assign(gerenciada, b.hora ? { hora: `${b.hora}:00` } : {}, b.data ? { data: b.data } : {}, b.pessoas ? { pessoas: b.pessoas } : {});
+        return json(r, 200, gerenciada);
+      }
+      if (url.pathname === '/reservas/gerenciar/cancelar') { reg.cancelamentos++; gerenciada.status = 'cancelada'; return json(r, 200, gerenciada); }
     }
     return json(r, 404, { detail: 'Not Found' });
   });

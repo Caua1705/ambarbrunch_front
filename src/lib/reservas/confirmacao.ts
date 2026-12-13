@@ -5,6 +5,8 @@
 import type { ReservaAgenda } from './agenda';
 
 export const ROTA_CONFIRMADA = '/reserva-confirmada/';
+/** Autoatendimento: alterar ou cancelar a própria reserva (código + telefone). */
+export const ROTA_GERENCIAR = '/reservar/gerenciar/';
 const CHAVE = 'ambar:reserva-confirmada';
 
 export interface Confirmacao extends ReservaAgenda { fuso: string }
