@@ -8,16 +8,25 @@ import { apiFalsa, relogio, API, ABERTURA, PRIMEIRA_RESERVAVEL as PRIMEIRA, DIA_
 const comanda = (page: Page) => page.locator('form.ticket');
 const dia = (page: Page, iso: string) => page.locator(`.cal__dia[data-valor="${iso}"]`);
 
+// 13/12/2026 — alinhado ao layout V3 (81bfc29): a comanda (ilha client:visible) fica abaixo da dobra em /reservar/ e só
+// hidrata perto da tela. Os testes antigos clicavam nela antes de hidratar (o clique se perdia: ambiente e contador
+// ficavam no padrão) ou esperavam a hidratação sem rolar até ela. Agora: rola até a comanda e espera a ilha.
+async function hidratada(page: Page) {
+  await comanda(page).scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+}
+
 async function abrir(page: Page, c: Cenario = {}, url = '/reservar/') {
   await relogio(page);
   const reg = await apiFalsa(page, c);
   await page.goto(url);
-  await comanda(page).scrollIntoViewIfNeeded();
+  await hidratada(page);
   return reg;
 }
 
 /** No celular o calendário abre num campo; no desktop (≥ 960 px) fica sempre aberto. */
 async function abrirCalendario(page: Page) {
+  await comanda(page).scrollIntoViewIfNeeded();
   // espera a comanda com a configuração da API (o campo de data no celular ou a grade no desktop)
   await expect(page.locator('.data-campo:visible, .cal__grade:visible').first()).toBeVisible();
   // o campo já vem no HTML: clicar antes de a ilha hidratar perde o clique (na máquina carregada, o teste corre mais que a ilha)
@@ -113,7 +122,8 @@ test.describe('datas: primeira data 09/11, janela de 60 dias e dias fechados', (
     await abrirCalendario(page);
     for (const d of ['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30']) {
       await expect(dia(page, d), d).toHaveAttribute('aria-disabled', 'true');
-      await expect(dia(page, d), d).toHaveAttribute('aria-label', /segunda, \d+, fechado/);
+      // V3: o rótulo traz o mês por extenso (“segunda, 9 de novembro, fechado”)
+      await expect(dia(page, d), d).toHaveAttribute('aria-label', /^segunda, \d+ de \S+, fechado$/);
     }
     // terça a domingo da mesma semana continuam livres (regras de sempre)
     for (const d of ['2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']) await expect(dia(page, d), d).toBeEnabled();
@@ -547,7 +557,10 @@ test('da home: o botão de reservar leva à comanda já com os ambientes da API'
   await relogio(page);
   await apiFalsa(page);
   await page.goto('/');
-  await page.locator('.hero').getByRole('link', { name: 'Reservar mesa' }).click();
+  // V3 (b6933de): a home não tem mais a comanda; a capa leva a /reservar/, onde ela está
+  await page.locator('.capa').getByRole('link', { name: 'Reservar mesa' }).click();
+  await expect(page).toHaveURL(/\/reservar\/$/);
+  await hidratada(page);
   await expect(page.locator('#reservar')).toBeInViewport();
   await expect(comanda(page).getByRole('radio', { name: 'Salão principal' })).toBeVisible();
   await abrirCalendario(page);
@@ -599,7 +612,9 @@ test.describe('página de confirmação (/reserva-confirmada/)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Mesa reservada' })).toBeVisible();
     await expect(page.locator('main')).toContainText('Tudo certo! Sua reserva está registrada.');
     // nada da landing nem da comanda — rolar para cima não mostra “Reserve sua mesa”
-    for (const s of ['form', '.mega', '#reservar', '[data-sticky-cta]', 'dialog.sheet', 'footer', '.skip-link']) await expect(page.locator(s), s).toHaveCount(0);
+    for (const s of ['form', '.mega', '#reservar', '[data-sticky-cta]', 'dialog.sheet', 'footer']) await expect(page.locator(s), s).toHaveCount(0);
+    // V3: o “Pular para o conteúdo” de toda página fica (acessibilidade), mas fora da tela até receber o foco
+    await expect(page.locator('.skip-link')).not.toBeInViewport();
     await expect(page.locator('body')).not.toContainText(/reserve sua mesa/i);
     // no topo, o cartão vem logo abaixo do logo: não há nada acima para onde rolar
     expect(await page.evaluate(() => scrollY)).toBe(0);
@@ -663,35 +678,44 @@ test.describe('página de confirmação (/reserva-confirmada/)', () => {
 });
 
 test.describe('“Confira sua reserva”: só a comanda na tela, como a confirmação', () => {
-  for (const url of ['/', '/reservar/']) {
-    test(`${url}: na revisão a landing some (não há o que ver rolando para cima); "Editar" traz tudo de volta com os dados`, async ({ page }) => {
-      await abrir(page, {}, url);
-      await escolherData(page, PRIMEIRA);
-      await preencherEConfirmar(page);
-      await expect(page.locator('form.ticket .ticket__title')).toHaveText('Confira sua reserva');
-      // no topo, só a barra do logo e o cartão
-      expect(await page.evaluate(() => scrollY)).toBe(0);
-      await expect(page.locator('.reserva-marca')).toBeVisible();
-      expect((await page.locator('form.ticket').boundingBox())!.y, 'o cartão logo abaixo do logo').toBeLessThan(260);
-      for (const s of ['.hero', '.reserva > .mega', 'footer.footer', '[data-sticky-cta]', 'body > .page-bar']) await expect(page.locator(s).first(), s).toBeHidden();
-      // nada visível acima do cartão além da barra do logo
-      const acima = await page.evaluate(() => {
-        const topo = document.querySelector('form.ticket')!.getBoundingClientRect().top + scrollY;
-        return [...document.querySelectorAll('main *, body > *')].filter((e) => {
-          const r = e.getBoundingClientRect();
-          return r.height > 0 && r.bottom + scrollY <= topo && !e.closest('.reserva-marca') && !e.closest('.reserva');
-        }).length;
-      });
-      expect(acima, 'elementos da landing acima da revisão').toBe(0);
-      await expect(page.getByRole('button', { name: 'Confirmar reserva' })).toBeVisible();
-      // "Editar": volta a landing e a página fica na comanda, com os dados
-      await page.getByRole('button', { name: 'Editar' }).click();
-      await expect(page.locator('.reserva-marca')).toBeHidden();
-      await expect(page.locator('form.ticket')).toBeInViewport();
-      await expect(page.getByLabel('Nome')).toHaveValue('Maria Teste');
-      if (url === '/') await expect(page.locator('.hero')).toBeAttached();
+  // V3 (81bfc29): a comanda mora só em /reservar/ (a home leva até lá) e, na revisão, o cabeçalho do site fica — é a saída
+  // (styles/v3/reserva.css, html[data-comanda-sozinha]); a antiga barra .reserva-marca não existe mais.
+  test('/reservar/: na revisão a landing some (não há o que ver rolando para cima); "Editar" traz tudo de volta com os dados', async ({ page }) => {
+    await abrir(page);
+    await escolherData(page, PRIMEIRA);
+    await preencherEConfirmar(page);
+    await expect(page.locator('form.ticket .ticket__title')).toHaveText('Confira sua reserva');
+    await expect(page.locator('html')).toHaveAttribute('data-comanda-sozinha', '');
+    // no topo, só o cabeçalho e o cartão
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await expect(page.locator('header.cab')).toBeVisible();
+    expect((await page.locator('form.ticket').boundingBox())!.y, 'o cartão logo abaixo do cabeçalho').toBeLessThan(260);
+    for (const s of ['.capa', '#ambientes', '.reserva__cabeca', '.reserva__ajuda--topo', 'footer', '[data-sticky-cta]']) await expect(page.locator(s).first(), s).toBeHidden();
+    // nada visível acima do cartão além do cabeçalho (e do marcador invisível de 1 px dele, data-cab-marco)
+    const acima = await page.evaluate(() => {
+      const topo = document.querySelector('form.ticket')!.getBoundingClientRect().top + scrollY;
+      return [...document.querySelectorAll('main *, body > *')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.height > 0 && r.bottom + scrollY > 0 && r.bottom + scrollY <= topo && !e.closest('.cab, [data-cab-marco]') && !e.closest('.skip-link') && !e.closest('.reserva');
+      }).map((e) => e.className || e.tagName);
     });
-  }
+    expect(acima, 'elementos da landing acima da revisão').toEqual([]);
+    await expect(page.getByRole('button', { name: 'Confirmar reserva' })).toBeVisible();
+    // "Editar": volta a landing e a página fica na comanda, com os dados
+    await page.getByRole('button', { name: 'Editar' }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-comanda-sozinha');
+    await expect(page.locator('.capa')).toBeAttached();
+    await expect(page.locator('form.ticket')).toBeInViewport();
+    await expect(page.getByLabel('Nome')).toHaveValue('Maria Teste');
+  });
+
+  test('a home não tem comanda: o “Reservar mesa” da capa leva a /reservar/', async ({ page }) => {
+    await relogio(page);
+    await apiFalsa(page);
+    await page.goto('/');
+    await expect(page.locator('form.ticket')).toHaveCount(0);
+    await expect(page.locator('.capa').getByRole('link', { name: 'Reservar mesa' })).toHaveAttribute('href', '/reservar/');
+  });
 
   test('erro de envio: a falha aparece na mesma tela só da comanda; horário esgotado (409) volta ao formulário com a landing', async ({ page }) => {
     const c: Cenario = { envio: 'erro' };
@@ -700,11 +724,12 @@ test.describe('“Confira sua reserva”: só a comanda na tela, como a confirma
     await preencherEConfirmar(page);
     await page.getByRole('button', { name: 'Confirmar reserva' }).click();
     await expect(page.getByRole('alert')).toContainText('Não foi possível concluir');
-    await expect(page.locator('.reserva-marca')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-comanda-sozinha', '');
+    await expect(page.locator('.capa')).toBeHidden();
     c.envio = 'esgotado';
     await page.getByRole('button', { name: 'Tentar de novo' }).click();
     await expect(page.getByRole('alert')).toContainText('Este horário acabou de esgotar');
-    await expect(page.locator('.reserva-marca')).toBeHidden();
+    await expect(page.locator('html')).not.toHaveAttribute('data-comanda-sozinha');
     await expect(page.locator('form.ticket')).toBeInViewport();
   });
 });
