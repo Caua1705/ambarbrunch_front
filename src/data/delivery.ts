@@ -2,8 +2,8 @@
 //  - Nova categoria no Rapidex → um item a mais em `categorias` (com foto REAL do produto, em src/assets/media/delivery/).
 //    `visivel: false` tira da página sem apagar.
 //  - Lançamento ou campanha → um item em `destaques`, com data de fim; some sozinho depois dela.
-// Nunca entram aqui preço, sabor, estoque ou horário: o catálogo oficial é o do Rapidex, e todo botão leva direto à loja
-// (destinos.pedido). Só anunciar categoria que o Rapidex já vende.
+// Nunca entram aqui preço, sabor, estoque ou horário: o catálogo oficial é o do Rapidex, e todo botão abre o pedido
+// pelo WhatsApp (desde 14/12/2026, sem link para o site de pedidos). Só anunciar categoria que o Rapidex já vende.
 import type { IdVaga } from './galeria';
 
 export interface CategoriaDelivery {

@@ -13,7 +13,8 @@ export const destinos = {
   eventos: '/eventos/',
   bio: '/bio/',
   visite: '/#visite',
-  /** Catálogo online do Rapidex (delivery e retirada) — desde 13/12/2026 é o caminho SECUNDÁRIO: o pedido principal vai
+  /** Catálogo online do Rapidex (delivery e retirada) — desde 14/12/2026 o site NÃO linka mais para ele (pedido só
+   *  pelo WhatsApp); fica aqui só como referência para links de campanha. Antes (13/12) era o caminho secundário: o pedido principal vai
    *  ao WhatsApp do Âmbar conectado ao Rapidex (`whatsapp:delivery`, data/whatsapp.ts). O slug técnico “roll” continua enquanto este for o endereço válido do
    *  catálogo — a identidade pública é Âmbar Café. Links de campanha podem apontar direto para cá (sem passar pelo site).
    *  scripts/site.js acrescenta a origem da visita (utm_*) a todo link para este domínio (lib/medicao/utm.ts). */

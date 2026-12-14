@@ -41,10 +41,10 @@ for (const [nome, largura, altura] of [['celular', 390, 844], ['tela larga', 144
   });
 }
 
-test('depois das provas, “Quero experimentar” abre o WhatsApp do pedido e o catálogo online fica logo abaixo', async ({ page }) => {
+test('depois das provas, “Quero experimentar” abre o WhatsApp do pedido, sem link para o site de pedidos', async ({ page }) => {
   await page.goto('/delivery/');
   // V3: a chamada depois dos vídeos é `.provas__final`, ainda dentro de #provas (antes, `.provou__final`)
-  // 13/12/2026: o botão vai ao WhatsApp do Âmbar conectado ao Rapidex; o catálogo do Rapidex é o link secundário
+  // 13/12/2026: o botão vai ao WhatsApp do Âmbar conectado ao Rapidex; 14/12: sem o catálogo do Rapidex
   const cta = page.locator('#provas .provas__final a[data-wa="delivery"]');
   await expect(cta).toHaveCount(1);
   await expect(cta).toHaveText(/Quero experimentar/);
@@ -53,18 +53,7 @@ test('depois das provas, “Quero experimentar” abre o WhatsApp do pedido e o 
   await expect(cta).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958551280\?text=/);
   // vem depois da vitrine, não antes
   expect(await cta.evaluate((a) => !!(document.querySelector('#provas [data-vitrine]')!.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-  const cat = page.locator('#provas .provas__final a[href^="https://pederapidex.com/"]');
-  await expect(cat).toHaveCount(1);
-  await expect(cat).toHaveAttribute('target', '_blank');
-  const u = new URL((await cat.getAttribute('href'))!);
-  expect(u.origin + u.pathname).toBe('https://pederapidex.com/roll');
-  // a origem que chega ao Rapidex é a do próprio link, e nenhum outro link do catálogo usa a mesma
-  const origem = await cat.getAttribute('data-origem');
-  expect(origem).toBe('delivery_catalogo_final');
-  expect(u.searchParams.get('utm_content')).toBe(origem);
-  const origens = await page.locator('main a[href^="https://pederapidex.com/"]').evaluateAll((as) => as.map((a) => a.getAttribute('data-origem')));
-  expect(origens.every((o) => !!o && /^delivery_[a-z0-9_]+$/.test(o)), origens.join(', ')).toBe(true);
-  expect(new Set(origens).size, 'cada link do catálogo com a sua origem').toBe(origens.length);
+  await expect(page.locator('#provas .provas__final a[href*="pederapidex.com"]')).toHaveCount(0);
 });
 
 test.describe('movimento reduzido', () => {

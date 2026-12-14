@@ -104,19 +104,7 @@ test('/bio/: links na ordem configurada, com destino e posição, cabendo na tel
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
-test('origem da campanha atravessa as páginas e chega ao Rapidex sem ser trocada', async ({ page }) => {
-  await page.goto('/?utm_source=instagram&utm_medium=social&utm_campaign=bio');
-  await page.goto('/delivery/');
-  const href = await page.locator('.capa a[href^="https://pederapidex.com/"]').getAttribute('href');
-  const u = new URL(href!);
-  expect(u.searchParams.get('utm_source')).toBe('instagram');
-  expect(u.searchParams.get('utm_medium')).toBe('social');
-  expect(u.searchParams.get('utm_campaign')).toBe('bio');
-  // nenhum dado pessoal nos parâmetros
-  for (const k of u.searchParams.keys()) expect(k).toMatch(/^(utm_\w+|gclid|fbclid|gbraid|wbraid)$/);
-});
-
-test('/delivery/: pedido pelo WhatsApp comercial e catálogo online como link secundário, em nova aba, sem horário do salão nem preço', async ({ page }) => {
+test('/delivery/: pedido só pelo WhatsApp comercial (sem link para o site de pedidos), em nova aba, sem horário do salão nem preço', async ({ page }) => {
   await page.goto('/delivery/');
   const whats = page.locator('main a[data-wa="delivery"]');
   expect(await whats.count()).toBeGreaterThanOrEqual(2);
@@ -125,10 +113,9 @@ test('/delivery/: pedido pelo WhatsApp comercial e catálogo online como link se
     await expect(a).toHaveAttribute('target', '_blank');
     await expect(a).toHaveAttribute('data-marca', 'ambar');
   }
-  // o catálogo: só na capa (logo abaixo do botão principal) e no fim, cada um com a sua origem
-  const catalogo = page.locator('main a[href^="https://pederapidex.com/roll"]');
-  expect(await catalogo.evaluateAll((as) => as.map((a) => a.getAttribute('data-origem')))).toEqual(['delivery_catalogo_capa', 'delivery_catalogo_final']);
-  for (const a of await catalogo.all()) { await expect(a).toHaveAttribute('target', '_blank'); await expect(a).toHaveText(/Ver catálogo online/); }
+  // 14/12/2026 (dono): sem o catálogo online do Rapidex — o pedido é só pelo WhatsApp
+  await expect(page.locator('a[href*="pederapidex.com"]')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/catálogo online/i);
   await expect(page.locator('main [data-cta-trigger]')).toHaveAttribute('data-wa', 'delivery');
   await expect(page.locator('main')).not.toContainText('07h30');
   await expect(page.locator('main')).not.toContainText(/R\$\s?\d/);

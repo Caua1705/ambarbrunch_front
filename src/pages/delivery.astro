@@ -1,9 +1,8 @@
 ---
 // /delivery/ — V3 “Galeria Sensorial” (2026-12-12). Página comercial do delivery do Âmbar Café — não é loja.
 // 13/12/2026: todo botão e todo card de pedido abrem o WhatsApp comercial único do Âmbar (conectado ao Rapidex; contexto
-// "delivery", data/whatsapp.ts) → medição click_whatsapp {contexto: delivery}. O catálogo online do
-// Rapidex (destinos.pedido) fica como caminho secundário, na capa e no fim → click_order {destino: rapidex}, com a origem
-// de cada link (utm_content=delivery_catalogo_<ponto>). Nenhum dos dois é compra.
+// "delivery", data/whatsapp.ts) → medição click_whatsapp {contexto: delivery}. Não é compra.
+// 14/12/2026 (dono): o pedido é só pelo WhatsApp — sai o link do catálogo online do Rapidex (capa e fim da página).
 // Ordem: capa → categorias atuais (data/delivery.ts) → “Quem prova, entende.” (vídeos reais, com a chamada final).
 // Sem “como pedir”, sem explicação do Rapidex e sem preço: o botão basta. Nenhum horário presencial nesta página
 // (o delivery tem horário próprio, mostrado no pedido).
@@ -15,7 +14,6 @@ import WhatsApp from '../components/WhatsApp.astro';
 import Vitrine from '../sections/v3/Vitrine.astro';
 import { delivery as d } from '../data/paginas';
 import { categoriasVisiveis, destaquesVigentes, categoriasEmTexto } from '../data/delivery';
-import { destinos } from '../data/canais';
 import { peca } from '../data/galeria';
 import { provasVisiveis } from '../data/criadores';
 import { jsonLd, SITE } from '../data/seo';
@@ -36,7 +34,7 @@ const provas = provasVisiveis();
 const ld = {
   '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${SITE}/delivery/#pagina`, url: `${SITE}/delivery/`,
   name: 'Delivery do Âmbar Café', inLanguage: 'pt-BR', isPartOf: { '@id': `${SITE}/#site` }, about: { '@id': `${SITE}/#cafe` },
-  potentialAction: { '@type': 'OrderAction', target: destinos.pedido },
+  potentialAction: { '@type': 'OrderAction', target: linkWhatsApp('delivery') },
 };
 ---
 <BaseV3 pagina="delivery" titulo="Delivery — Âmbar Café, Fortaleza" descricao={`Peça o Âmbar Café em casa ou retire no café. ${oQue} do Âmbar, no Meireles, em Fortaleza.`} social={{ titulo: 'Peça suas delícias favoritas do Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça pelo WhatsApp, em casa ou para retirada.', imagem: '/og/delivery-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Peça suas delícias favoritas' }}>
@@ -47,7 +45,6 @@ const ld = {
         sizes="(min-width: 960px) 48vw, 100vw" widths={[480, 720, 960, 1200]} qualidade={72} />
       <Fragment slot="acoes">
         <WhatsApp contexto="delivery" origem="delivery_capa" variante="nu" class="bt bt--bloco" data-cta-trigger data-posicao="1">{d.capa.cta}</WhatsApp>
-        <a class="bt bt--contorno bt--bloco" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_catalogo_capa" data-posicao="2">{d.catalogo} <Icone nome="seta-fora" /></a>
       </Fragment>
     </Capa>
 
@@ -102,7 +99,6 @@ const ld = {
         <div class="acoes">
           <WhatsApp contexto="delivery" origem="delivery_final" variante="nu" class="bt bt--claro" data-posicao="1">{d.final.cta}</WhatsApp>
         </div>
-        <p class="chamada__ajuda">{d.catalogoAjuda} <a class="lk" href={destinos.pedido} target="_blank" rel="noopener" data-origem="delivery_catalogo_final" data-posicao="2">{d.catalogo} <Icone nome="seta-fora" /></a></p>
       </div>
     </section>
   </main>
