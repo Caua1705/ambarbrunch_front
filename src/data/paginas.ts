@@ -88,7 +88,7 @@ export const delivery = {
 export const cardapio = {
   sub: 'Do brunch ao café gelado. Preços do salão.',
   ctaDelivery: 'Pedir delivery',
-  notaDelivery: 'Os preços desta página são os do salão. O delivery tem cardápio e preços próprios no Rapidex.',
+  notaDelivery: 'Os preços desta página são os do salão. O delivery tem cardápio e preços próprios, enviados pelo WhatsApp.',
 };
 
 export const bio = {
