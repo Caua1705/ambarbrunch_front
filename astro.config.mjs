@@ -5,6 +5,7 @@ import node from '@astrojs/node';
 import vercel from '@astrojs/vercel';
 import painel from './src/admin/integracao.mjs';
 import cardapio from './src/lib/cardapio/integracao.mjs';
+import { avaliacao } from './src/data/avaliacao.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,7 +83,11 @@ export default defineConfig({
   // Com o painel: as páginas públicas continuam pré-geradas; só as do /admin rodam no servidor.
   ...(PAINEL ? { adapter: process.env.VERCEL ? vercel() : node({ mode: 'standalone' }) } : {}),
   // a carteira antiga (/clube/membro) virou a área do membro: o endereço velho continua funcionando
-  redirects: { '/clube/membro': '/clube/conta/' },
+  // /avaliar (placas NFC e QR de avaliação): redirecionamento imediato ao Google, destino só em src/data/avaliacao.ts
+  redirects: {
+    '/clube/membro': '/clube/conta/',
+    [avaliacao.caminho]: { status: avaliacao.status, destination: avaliacao.destino },
+  },
   integrations: [preact(), podarMidiaNaoReferenciada({ podarCodigo: !PAINEL }), cardapio({ aoVivo: PAINEL }), ...(PAINEL ? [painel()] : [])],
   // Lidas pelo servidor do painel em tempo de execução (nunca chegam ao navegador). Ver src/admin/servidor/config.ts.
   env: {

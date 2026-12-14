@@ -9,7 +9,8 @@ import { REVISAO } from '../lib/conteudo';
 export const prerender = true;
 
 /** Caminhos indexáveis. O Clube só entra quando for lançado (o convite volta à home com PUBLIC_CLUBE_HOME=1). */
-// /bio/ fica de fora (central do Instagram, noindex); /delivery/ entrou em 2026-12-11.
+// /bio/ fica de fora (central do Instagram, noindex); /delivery/ entrou em 2026-12-11. /avaliar/ (13/12/2026) é só
+// redirecionamento ao Google (data/avaliacao.ts): nunca entra aqui.
 const PAGINAS_INDEXADAS = ['/', '/reservar/', '/cardapio/', '/eventos/', '/delivery/', ...(CLUBE_NA_HOME ? ['/clube/'] : [])];
 
 export const GET: APIRoute = () => {
