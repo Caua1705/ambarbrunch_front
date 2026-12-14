@@ -1,12 +1,12 @@
 ---
 // /eventos/ — V3 “Galeria Sensorial” (2026-12-12): landing comercial de eventos e confraternizações. Ação principal em
 // toda a página: solicitar orçamento pelo WhatsApp (contexto "evento"), nunca “reservar mesa”. Conteúdo em
-// data/eventos.ts: sem preço, capacidade, prato ou condição que não tenha sido confirmada. O novo menu de
-// confraternização e as capacidades por ambiente aparecem só no build de revisão, marcados como pendentes, até a
-// confirmação do dono.
-// Ordem: capa → ocasiões → os quatro ambientes → menus → faixa final vinho. Sem “como funciona”.
-// UM pedido de orçamento por tela, sempre com o mesmo rótulo e o mesmo ícone: o da capa, o do fecho e, entre os dois,
-// a ação do cabeçalho (que some quando um deles está na tela). A seção de menus não tem botão próprio.
+// data/eventos.ts: sem preço, capacidade, prato ou condição que não tenha sido confirmada. As capacidades por ambiente
+// aparecem só no build de revisão, marcadas como pendentes, até a confirmação do dono.
+// Ordem: capa → ocasiões → os quatro ambientes → menu especial (R$ 60, aprovado em 13/12/2026) → faixa final vinho.
+// Sem “como funciona”. UM pedido de orçamento por tela, sempre com o mesmo rótulo e o mesmo ícone: o da capa, o do fecho
+// e, entre os dois, a ação do cabeçalho (que some quando um deles está na tela). O menu especial tem a própria ação,
+// “Consultar disponibilidade”, com a mensagem do menu (contexto menu60 → click_event_whatsapp {contexto: menu60}).
 import BaseV3 from '../layouts/BaseV3.astro';
 import Capa from '../components/v3/Capa.astro';
 import Midia from '../components/v3/Midia.astro';
@@ -100,24 +100,21 @@ const ld = {
     <section class="secao" id="menus" aria-labelledby="menus-titulo" data-origem="menus">
       <div class="contem duas duas--inverte">
         <div class="menus__texto">
-          <h2 class="t-h2" id="menus-titulo">{e.menus.titulo}</h2>
-          <p class="t-lead">{e.menus.texto}</p>
-          {(menu.confirmado || REVISAO) && (
-            <div class="menu-previa">
-              <h3 class="t-h3">{menu.nome}</h3>
-              <p>{menu.preco}</p>
-              {!menu.confirmado && (
-                <div class="aviso-revisao">
-                  <strong>Só na prévia · aguarda confirmação</strong>
-                  Esta seção está pronta, mas só vai ao ar depois de confirmados:
-                  <ul>{menu.falta.map((f) => <li>{f}</li>)}</ul>
-                </div>
-              )}
-            </div>
-          )}
+          <h2 class="t-h2" id="menus-titulo">{menu.titulo}</h2>
+          <p class="t-lead">{menu.preco}</p>
+          <div class="menu-especial">
+            {menu.grupos.map((g) => (
+              <div class="menu-especial__grupo">
+                <h3 class="t-rotulo">{g.titulo}</h3>
+                <ul>{g.itens.map((i) => <li>{i}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+          <p class="t-nota">{menu.inclui}</p>
+          <WhatsApp contexto="menu60" origem="menu_confraternizacao" variante="nu" class="bt" data-posicao="1">{menu.cta}</WhatsApp>
         </div>
         <Midia foto={menus.foto} alt={menus.alt} ponto={menus.ponto} proporcao="4x5" class="menus__midia"
-          sizes="(min-width: 960px) 44vw, 100vw" widths={[480, 720, 960, 1170]} />
+          sizes="(min-width: 960px) 44vw, 100vw" widths={[480, 720, 816]} />
       </div>
     </section>
 

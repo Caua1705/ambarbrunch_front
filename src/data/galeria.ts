@@ -82,11 +82,11 @@ export const vagas = {
     reserva: { foto: 'v3/eventos/reunir.webp', alt: 'Sanduíche de ragù gratinado, cortado ao meio, servido no prato sobre o papel da casa' },
     ponto: '50% 86%',
   },
-  // /eventos/ · “Menus para a ocasião.” — uma fatia de cheesecake inteira, de perto: 1:1 no celular (o ponto focal
-  // centra a fatia), 4:5 no desktop (a foto inteira)
+  // /eventos/ · “Menu especial de confraternizações” (13/12/2026): o Croissant Caprese, um dos pratos do menu — foto real
+  // (capa do reel de 24/11, a mesma reserva da capa da home). Sai a fatia de cheesecake, que não está no menu.
   eventosMenus: {
-    reserva: { foto: 'v3/eventos/menus.webp', alt: 'Fatia de cheesecake com doce de leite e farofa de biscoito, com um biscoito inteiro por cima, em prato branco' },
-    ponto: '50% 13%',
+    reserva: { foto: 'v3/gastronomia/croissant.webp', alt: 'Croissant Caprese do Âmbar: croissant dourado recheado com muçarela, pesto e tomate assado' },
+    ponto: '50% 45%',
   },
 } satisfies Record<string, Vaga>;
 

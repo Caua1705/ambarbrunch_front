@@ -15,15 +15,17 @@
 .bio__pe a { display: inline-flex; align-items: center; min-height: var(--alvo); padding-inline: var(--e-8); }
 
 /* /eventos/ — “Para reunir quem importa.”: paisagem no celular (a página fica curta) e 4:5 ao lado da lista no
-   desktop. “Menus para a ocasião.”: quadrada nas duas larguras — cabe a fatia inteira e, no desktop, não sobra um vazio
-   ao lado do texto curto (avaliação R2-09). O ponto focal de cada vaga (data/galeria.ts) escolhe a faixa que aparece. */
+   desktop. Menu especial (13/12/2026): foto quadrada nas duas larguras (o Croissant Caprese inteiro) e, ao lado, a
+   composição num cartão (prato, bebida, cortesia). O ponto focal de cada vaga (data/galeria.ts) escolhe a faixa que aparece. */
 .ocasioes__midia { align-self: stretch; --proporcao: 3 / 2; }
 .menus__midia { --proporcao: 1 / 1; }
 @media (min-width: 960px) {
   .ocasioes__midia { --proporcao: 4 / 5; }
 }
 .menus__texto { display: grid; gap: var(--e-16); align-content: center; justify-items: start; }
-.menu-previa { display: grid; gap: var(--e-8); width: 100%; padding: var(--e-16); border: 1px solid var(--linha); border-radius: var(--raio-controle); background: var(--superficie); }
+.menu-especial { display: grid; gap: var(--e-16); width: 100%; padding: var(--e-16); border: 1px solid var(--linha); border-radius: var(--raio-controle); background: var(--superficie); }
+.menu-especial__grupo { display: grid; gap: var(--e-4); }
+.menu-especial__grupo ul { display: grid; gap: var(--e-4); }
 @media (max-width: 959px) {
   .eventos .duas > .midia { order: -1; }
 }

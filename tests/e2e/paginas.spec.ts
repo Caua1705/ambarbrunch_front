@@ -2,7 +2,7 @@
 // blocos), /bio/, /eventos/, /delivery/, mensagens do WhatsApp por contexto, origem da visita levada ao Rapidex e
 // compartilhamento por página. Nada aqui reserva, compra ou manda mensagem: só lê a página e os links.
 import { test, expect } from '@playwright/test';
-import { linkWhatsApp, NUMEROS } from '../../src/data/whatsapp';
+import { linkWhatsApp, NUMERO } from '../../src/data/whatsapp';
 import { categoriasVisiveis } from '../../src/data/delivery';
 
 const texto = (href: string) => new URL(href).searchParams.get('text');
@@ -45,15 +45,17 @@ test('home: atalhos da gastronomia abrem a categoria certa do cardápio', async 
 test('mensagens do WhatsApp por contexto, cada uma num lugar só (data/whatsapp.ts)', () => {
   const esperadas = {
     geral: 'Olá! Gostaria de informações sobre o Âmbar Café.',
-    reserva: 'Olá! Gostaria de tirar uma dúvida sobre reservas de mesa.',
-    evento: 'Olá! Gostaria de informações sobre eventos e confraternizações no Âmbar Café.',
-    delivery: 'Olá! Gostaria de fazer um pedido no Âmbar Café.',
+    reserva: 'Olá! Gostaria de informações sobre reservas no Âmbar Café.',
+    gerenciar: 'Olá! Preciso de ajuda com uma reserva existente.',
+    evento: 'Olá! Gostaria de informações sobre confraternizações no Âmbar Café.',
+    menu60: 'Olá! Gostaria de informações sobre o menu de confraternizações de R$ 60 por pessoa do Âmbar Café.',
+    delivery: 'Olá! Gostaria de fazer um pedido.',
     cardapio: 'Olá! Gostaria de informações sobre o cardápio presencial do Âmbar Café.',
   } as const;
   for (const [c, msg] of Object.entries(esperadas)) expect(texto(linkWhatsApp(c as keyof typeof esperadas)), c).toBe(msg);
-  // número original do Âmbar para tudo; o delivery segue no número do Rapidex até a troca para número único
-  for (const c of ['geral', 'reserva', 'evento', 'cardapio'] as const) expect(linkWhatsApp(c)).toContain(`wa.me/${NUMEROS.ambar.e164}?`);
-  expect(linkWhatsApp('delivery')).toContain(`wa.me/${NUMEROS.rapidex.e164}?`);
+  // 13/12/2026: UM número comercial para todos os contextos — (85) 95855-1280; o 0369 não é mais destino
+  expect(NUMERO.e164).toBe('5585958551280');
+  for (const c of Object.keys(esperadas) as (keyof typeof esperadas)[]) expect(linkWhatsApp(c), c).toContain('wa.me/5585958551280?');
 });
 
 test('cada página usa o contexto certo no WhatsApp', async ({ page }) => {
@@ -61,8 +63,8 @@ test('cada página usa o contexto certo no WhatsApp', async ({ page }) => {
     ['/', 'footer a[data-wa]', 'geral'],
     ['/reservar/', '.reserva__ajuda a[data-wa]', 'reserva'],
     ['/eventos/', '.capa a[data-wa]', 'evento'],
-    // V3: a ajuda do pedido fica na chamada final do delivery (antes, `.dlv-ajuda`)
-    ['/delivery/', 'main .chamada__ajuda a[data-wa]', 'delivery'],
+    // 13/12/2026: o próprio pedido do delivery é pelo WhatsApp (botão principal da capa)
+    ['/delivery/', '.capa a[data-wa]', 'delivery'],
     ['/delivery/', 'footer a[data-wa]', 'geral'],
   ] as const) {
     await page.goto(url);
@@ -78,16 +80,20 @@ test('/bio/: links na ordem configurada, com destino e posição, cabendo na tel
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   // V3 (2026-12-12): cada link é um `.atalho` da lista (antes, `.bio__link` / `.bio__titulo` / `.bio__link--destaque`)
   const links = page.locator('.bio__lista a.atalho');
+  // 13/12/2026: exatamente seis ações (o catálogo do delivery fica só na /delivery/)
   await expect(links.locator('.atalho__titulo')).toHaveText(['Reservar mesa', 'Pedir delivery', 'Eventos e confraternizações', 'Ver cardápio', 'Fale com a equipe', 'Como chegar']);
   const hrefs = await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
   expect(hrefs[0]).toBe('/reservar/');
-  // sem campanha na visita: o Rapidex recebe “veio do site”, com o ponto (bio)
-  expect(hrefs[1]).toBe('https://pederapidex.com/roll?utm_source=ambarbrunch.com&utm_medium=referral&utm_content=bio');
+  // 13/12/2026: pedir delivery = WhatsApp comercial único, com a mensagem de pedido
+  expect(hrefs[1]).toBe(linkWhatsApp('delivery'));
+  expect(hrefs[1]).toBe('https://wa.me/5585958551280?text=Ol%C3%A1!%20Gostaria%20de%20fazer%20um%20pedido.');
   expect(hrefs[2]).toBe('/eventos/');
   expect(hrefs[3]).toBe('/cardapio/');
   expect(hrefs[4]).toBe(linkWhatsApp('geral'));
   expect(hrefs[5]).toMatch(/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/);
+  expect(hrefs.some((h) => h.includes('pederapidex.com')), 'sem catálogo do Rapidex na bio').toBe(false);
   expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute('data-posicao')))).toEqual(['1', '2', '3', '4', '5', '6']);
+  await expect(links.nth(1)).toHaveAttribute('data-wa', 'delivery');
   await expect(links.first()).toHaveClass(/atalho--destaque/);
   await expect(page.locator('.bio__lista a.atalho--destaque')).toHaveCount(1);
   // os seis botões e o “Conheça o Âmbar” cabem na 1ª tela de 390 × 844
@@ -108,18 +114,27 @@ test('origem da campanha atravessa as páginas e chega ao Rapidex sem ser trocad
   for (const k of u.searchParams.keys()) expect(k).toMatch(/^(utm_\w+|gclid|fbclid|gbraid|wbraid)$/);
 });
 
-test('/delivery/: pedido no Rapidex em nova aba, sem horário do salão nem catálogo próprio', async ({ page }) => {
+test('/delivery/: pedido pelo WhatsApp comercial e catálogo online como link secundário, em nova aba, sem horário do salão nem preço', async ({ page }) => {
   await page.goto('/delivery/');
-  const pedido = page.locator('main a[href^="https://pederapidex.com/roll"]');
-  expect(await pedido.count()).toBeGreaterThanOrEqual(2);
-  for (const a of await pedido.all()) await expect(a).toHaveAttribute('target', '_blank');
+  const whats = page.locator('main a[data-wa="delivery"]');
+  expect(await whats.count()).toBeGreaterThanOrEqual(2);
+  for (const a of await whats.all()) {
+    await expect(a).toHaveAttribute('href', 'https://wa.me/5585958551280?text=Ol%C3%A1!%20Gostaria%20de%20fazer%20um%20pedido.');
+    await expect(a).toHaveAttribute('target', '_blank');
+    await expect(a).toHaveAttribute('data-marca', 'ambar');
+  }
+  // o catálogo: só na capa (logo abaixo do botão principal) e no fim, cada um com a sua origem
+  const catalogo = page.locator('main a[href^="https://pederapidex.com/roll"]');
+  expect(await catalogo.evaluateAll((as) => as.map((a) => a.getAttribute('data-origem')))).toEqual(['delivery_catalogo_capa', 'delivery_catalogo_final']);
+  for (const a of await catalogo.all()) { await expect(a).toHaveAttribute('target', '_blank'); await expect(a).toHaveText(/Ver catálogo online/); }
+  await expect(page.locator('main [data-cta-trigger]')).toHaveAttribute('data-wa', 'delivery');
   await expect(page.locator('main')).not.toContainText('07h30');
   await expect(page.locator('main')).not.toContainText(/R\$\s?\d/);
   // o mesmo rótulo da ação do cabeçalho (um destino, um nome — avaliação R1-17)
   await expect(page.locator('main [data-cta-trigger]')).toHaveText(/Fazer pedido/);
 });
 
-test('/delivery/: um card por categoria de data/delivery.ts, cada um direto à loja com a própria origem, sem preço', async ({ page }) => {
+test('/delivery/: um card por categoria de data/delivery.ts, cada um direto ao WhatsApp do pedido com a própria origem, sem preço', async ({ page }) => {
   await page.goto('/delivery/');
   const cats = categoriasVisiveis();
   // V3 (2026-12-12): cada categoria é uma `.ficha` (mídia + título + ação) em #categorias; o link da ficha cobre o card
@@ -133,9 +148,9 @@ test('/delivery/: um card por categoria de data/delivery.ts, cada um direto à l
     const a = card.locator('a.ficha__link');
     await expect(a).toHaveCount(1);
     await expect(a).toHaveAttribute('target', '_blank');
-    const href = new URL((await a.getAttribute('href'))!);
-    expect(href.origin + href.pathname).toBe('https://pederapidex.com/roll');
-    expect(href.searchParams.get('utm_content')).toBe(`delivery_${c.id.replace(/-/g, '_')}`);
+    await expect(a).toHaveAttribute('href', linkWhatsApp('delivery'));
+    await expect(a).toHaveAttribute('data-wa', 'delivery');
+    await expect(a).toHaveAttribute('data-origem', `delivery_${c.id.replace(/-/g, '_')}`);
     // loop do produto (capa = foto real) ou, sem vídeo, a foto real da categoria
     await expect(card.locator('img').first()).toHaveAttribute('alt', /\S/);
   }
@@ -145,18 +160,33 @@ test('/delivery/: um card por categoria de data/delivery.ts, cada um direto à l
   await expect(page.locator('main section[data-origem="destaques"], main .destaques')).toHaveCount(0);
 });
 
-test('/eventos/: ação principal é pedir orçamento; sem menus e preços antigos; capacidade só marcada como prévia', async ({ page }) => {
+test('/eventos/: ação principal é pedir orçamento; menu especial de R$ 60 aprovado; sem menus antigos; capacidade só marcada como prévia', async ({ page }) => {
   await page.goto('/eventos/');
   const principal = page.locator('main .capa [data-cta-trigger]');
   await expect(principal).toHaveText(/Solicitar orçamento/);
   await expect(principal).toHaveAttribute('data-wa', 'evento');
   const corpo = await page.locator('main').innerText();
-  for (const antigo of ['R$ 39', 'R$ 49', 'R$ 65', 'Essencial', 'Signature']) expect(corpo, antigo).not.toContain(antigo);
-  // preço novo e capacidades só dentro dos blocos de prévia (aguardam confirmação)
-  // V3 (2026-12-12): o bloco de prévia do menu é `.menu-previa` e a capacidade, `.ambiente__capacidade` (antes,
-  // `.menu-prev` e `.esp__cap`) — e todo bloco de prévia leva o aviso “Só na prévia”
-  const precos = await page.$$eval('main *', (els) => els.filter((e) => e.children.length === 0 && /R\$\s?\d/.test(e.textContent || '')).map((e) => !!e.closest('.menu-previa')?.querySelector('.aviso-revisao')));
-  expect(precos.every(Boolean)).toBe(true);
+  for (const antigo of ['R$ 39', 'R$ 49', 'R$ 50', 'R$ 65', 'Essencial', 'Signature', 'cheesecake', 'Cheesecake']) expect(corpo, antigo).not.toContain(antigo);
+  // 13/12/2026: o menu especial aprovado — um preço só (R$ 60 por pessoa), sem mínimo, taxa ou condição inventada
+  const menu = page.locator('#menus');
+  await expect(menu.locator('h2')).toHaveText('Menu especial de confraternizações');
+  await expect(menu).toContainText('R$ 60 por pessoa');
+  const grupos = menu.locator('.menu-especial__grupo');
+  await expect(grupos.locator('h3')).toHaveText(['Escolha um prato', 'Escolha uma bebida', 'Cortesia']);
+  await expect(grupos.nth(0).locator('li')).toHaveText(['Croissant Caprese', 'Toast Brie & Blueberry', 'Avocado Toast — abacate e ovos mexidos']);
+  await expect(grupos.nth(1).locator('li')).toHaveText(['Suco de laranja', 'Cappuccino', 'Iced Latte', 'Espresso']);
+  await expect(grupos.nth(2).locator('li')).toHaveText(['Mini cinnamon roll']);
+  await expect(menu).toContainText('O valor inclui um prato, uma bebida e um mini roll por pessoa.');
+  await expect(menu).not.toContainText(/mínimo|taxa|convidados/i);
+  expect(await page.$$eval('main *', (els) => els.filter((e) => e.children.length === 0 && /R\$\s?\d/.test(e.textContent || '')).map((e) => e.textContent!.trim()))).toEqual(['R$ 60 por pessoa']);
+  // a foto do menu é a do próprio Croissant Caprese (real), não a de outro produto
+  await expect(menu.locator('img')).toHaveAttribute('alt', /Croissant Caprese/);
+  const cta = menu.locator('a[data-wa]');
+  await expect(cta).toHaveText(/Consultar disponibilidade/);
+  await expect(cta).toHaveAttribute('data-wa', 'menu60');
+  await expect(cta).toHaveAttribute('href', linkWhatsApp('menu60'));
+  await expect(cta).toHaveAttribute('target', '_blank');
+  // capacidades só no bloco de prévia (aguardam confirmação)
   const capacidades = await page.$$eval('#espacos .ambiente__capacidade', (els) => els.length);
   // nenhuma capacidade fora dos cards de ambiente (ex.: “até 30 pessoas” solto no texto)
   expect(await page.$$eval('main *', (els) => els.filter((e) => e.children.length === 0 && /\d+\s+pessoas/.test(e.textContent || '') && !e.closest('#espacos .ambiente__capacidade')).length)).toBe(0);
