@@ -4,6 +4,7 @@
 import Logo from '../Logo.astro';
 import { destinos, menuPrincipal, type PaginaSite } from '../../data/canais';
 import { visita } from '../../data/visita';
+import { linkWhatsApp, linhaWhatsApp } from '../../data/whatsapp';
 
 interface Props { pagina?: PaginaSite }
 const { pagina = 'outra' } = Astro.props;
@@ -25,7 +26,9 @@ const seta = 'M9 6l6 6-6 6';
   </nav>
   <div class="sheet__acoes">
     <a class="bt bt--bloco" href={destinos.reservar} data-origem="menu" data-posicao="1">Reservar mesa</a>
-    <a class="bt bt--contorno bt--bloco" href={destinos.pedido} target="_blank" rel="noopener" data-origem="menu" data-posicao="2">Pedir delivery</a>
+    <!-- 13/12/2026: pedido pelo WhatsApp do Âmbar conectado ao Rapidex (a única conversa que a folha abre) -->
+    <a class="bt bt--contorno bt--bloco" href={linkWhatsApp('delivery')} target="_blank" rel="noopener" data-origem="menu" data-posicao="2"
+      data-wa="delivery" data-marca={linhaWhatsApp('delivery')}>Pedir delivery</a>
   </div>
   <p class="sheet__pe"><strong>{visita.endereco} · {visita.bairro}</strong>{visita.horarios[0].dias}, {visita.horarios[0].horas} · segunda fechado</p>
 </dialog>

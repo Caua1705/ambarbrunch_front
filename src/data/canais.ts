@@ -13,7 +13,8 @@ export const destinos = {
   eventos: '/eventos/',
   bio: '/bio/',
   visite: '/#visite',
-  /** Pedido no Rapidex (delivery e retirada). O slug técnico “roll” continua enquanto este for o endereço válido do
+  /** Catálogo online do Rapidex (delivery e retirada) — desde 13/12/2026 é o caminho SECUNDÁRIO: o pedido principal vai
+   *  ao WhatsApp do Âmbar conectado ao Rapidex (`whatsapp:delivery`, data/whatsapp.ts). O slug técnico “roll” continua enquanto este for o endereço válido do
    *  catálogo — a identidade pública é Âmbar Café. Links de campanha podem apontar direto para cá (sem passar pelo site).
    *  scripts/site.js acrescenta a origem da visita (utm_*) a todo link para este domínio (lib/medicao/utm.ts). */
   pedido: 'https://pederapidex.com/roll',
@@ -44,7 +45,7 @@ export const ctaFixo: Record<PaginaSite, { texto: string; curto: string; href: s
   inicio: { texto: 'Reservar mesa', curto: 'Reservar', href: destinos.reservar, tipo: 'reserva' },
   reservar: { texto: 'Reservar agora', curto: 'Reservar', href: '#reservar', tipo: 'reserva' },
   cardapio: { texto: 'Reservar mesa', curto: 'Reservar', href: destinos.reservar, tipo: 'reserva' },
-  delivery: { texto: 'Fazer pedido', curto: 'Fazer pedido', href: destinos.pedido, tipo: 'pedido' },
+  delivery: { texto: 'Fazer pedido', curto: 'Fazer pedido', href: 'whatsapp:delivery', tipo: 'pedido' },
   eventos: { texto: 'Solicitar orçamento', curto: 'Orçamento', href: 'whatsapp:evento', tipo: 'orcamento' },
   bio: null,
   outra: { texto: 'Reservar mesa', curto: 'Reservar', href: destinos.reservar, tipo: 'reserva' },

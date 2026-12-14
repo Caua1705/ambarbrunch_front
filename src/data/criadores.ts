@@ -37,14 +37,14 @@ export interface VideoCriador {
 export const criadores: { videos: VideoCriador[] } = {
   videos: [
     { id: 'IF-02a', arquivo: 'criador-elevador-abrindo', poster: 'criadores/criador-elevador-abrindo.webp', tag: 'taste test', descricao: 'criadora abrindo a caixa de cinnamon rolls no elevador', formato: 'vertical', audio: true, autorizado: true },
-    { id: 'IF-06b', arquivo: 'criador-magall-viciado', poster: 'criadores/criador-magall-viciado.webp', tag: 'viciado', descricao: 'criador falando para a câmera ao lado da caixa da Roll', autor: '@_magall', quando: 'set/2026', formato: 'vertical', audio: true, autorizado: true },
+    { id: 'IF-06b', arquivo: 'criador-magall-viciado', poster: 'criadores/criador-magall-viciado.webp', tag: 'viciado', descricao: 'criador falando para a câmera ao lado de uma caixa de cinnamon rolls', autor: '@_magall', quando: 'set/2026', formato: 'vertical', audio: true, autorizado: true },
     { id: 'IV-05', arquivo: 'roll-criadora-larizgomes', poster: 'roll/poster-criadora-larizgomes.webp', tag: 'provou a Roll', descricao: 'criadora provando um cinnamon roll de pistache da Roll', autor: '@larizgomes', quando: 'set/2026', formato: 'vertical', audio: true, autorizado: true },
     // IF-05a (@dailysocass, pistache) voltou em 2026-10-18 a pedido do responsável, com a legenda e o “@roll.ofc” que a
     // criadora gravou no story; um trecho da fala tem o áudio silenciado (scripts/encode-influenciadores.mjs).
     // IF-06a (@_magall, close da caixa só com música) saiu na mesma rodada.
     { id: 'IF-05a', arquivo: 'criadora-dailysocass-pistache', poster: 'criadores/criadora-dailysocass-pistache.webp', tag: 'pistache', descricao: 'criadora em casa comendo um cinnamon roll de pistache da Roll', autor: '@dailysocass', formato: 'vertical', audio: true, autorizado: true },
     // horizontal: o vídeo do grupo estava dentro de um story vertical; recortado só na janela do vídeo, sem zoom.
-    { id: 'IF-04a', arquivo: 'criadores-grupo-expectativa', poster: 'criadores/criadores-grupo-expectativa.webp', tag: 'primeira caixa', descricao: 'quatro amigos abrindo a caixa da Roll numa cozinha', formato: 'horizontal', audio: true, legendaOriginal: ['@roll.ofc', 'a gente tava tão ansioso', 'pra issoooooo 😍😍😍😍'], autorizado: true },
+    { id: 'IF-04a', arquivo: 'criadores-grupo-expectativa', poster: 'criadores/criadores-grupo-expectativa.webp', tag: 'primeira caixa', descricao: 'quatro amigos abrindo uma caixa de cinnamon rolls numa cozinha', formato: 'horizontal', audio: true, legendaOriginal: ['@roll.ofc', 'a gente tava tão ansioso', 'pra issoooooo 😍😍😍😍'], autorizado: true },
   ],
 };
 

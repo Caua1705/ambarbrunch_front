@@ -22,7 +22,8 @@ export interface LinkBio {
 export const linksBio: LinkBio[] = [
   { id: 'reservar', titulo: 'Reservar mesa', subtitulo: 'Jardim, salão, lounge ou sala privativa', destino: destinos.reservar, visivel: true, destaque: true,
     foto: { src: 'ambientes/jardim-mesas.webp', alt: 'Jardim do Âmbar' } },
-  { id: 'delivery', titulo: 'Pedir delivery', subtitulo: 'Em casa ou para retirada', destino: destinos.pedido, visivel: true,
+  // 13/12/2026: pedido direto pelo WhatsApp (mensagem de pedido); o catálogo online fica só na /delivery/, como link secundário
+  { id: 'delivery', titulo: 'Pedir delivery', subtitulo: 'Em casa ou para retirada', destino: 'whatsapp:delivery', visivel: true,
     foto: { src: 'v3/bio/delivery.webp', alt: 'Sanduíche tostado do Âmbar cortado ao meio' } },
   { id: 'eventos', titulo: 'Eventos e confraternizações', subtitulo: 'Peça um orçamento', destino: destinos.eventos, visivel: true,
     foto: { src: 'v3/bio/eventos.webp', alt: 'Salão do Âmbar de dia, com mesa redonda junto à janela' } },

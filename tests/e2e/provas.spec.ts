@@ -41,27 +41,30 @@ for (const [nome, largura, altura] of [['celular', 390, 844], ['tela larga', 144
   });
 }
 
-test('depois das provas, “Quero experimentar” leva ao Rapidex em nova aba com a própria origem', async ({ page }) => {
+test('depois das provas, “Quero experimentar” abre o WhatsApp do pedido e o catálogo online fica logo abaixo', async ({ page }) => {
   await page.goto('/delivery/');
   // V3: a chamada depois dos vídeos é `.provas__final`, ainda dentro de #provas (antes, `.provou__final`)
-  const cta = page.locator('#provas .provas__final a[data-origem]:not([data-wa])');
+  // 13/12/2026: o botão vai ao WhatsApp do Âmbar conectado ao Rapidex; o catálogo do Rapidex é o link secundário
+  const cta = page.locator('#provas .provas__final a[data-wa="delivery"]');
   await expect(cta).toHaveCount(1);
   await expect(cta).toHaveText(/Quero experimentar/);
   await expect(cta).toHaveAttribute('target', '_blank');
+  await expect(cta).toHaveAttribute('data-origem', 'delivery_final');
+  await expect(cta).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958551280\?text=/);
   // vem depois da vitrine, não antes
   expect(await cta.evaluate((a) => !!(document.querySelector('#provas [data-vitrine]')!.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-  const u = new URL((await cta.getAttribute('href'))!);
+  const cat = page.locator('#provas .provas__final a[href^="https://pederapidex.com/"]');
+  await expect(cat).toHaveCount(1);
+  await expect(cat).toHaveAttribute('target', '_blank');
+  const u = new URL((await cat.getAttribute('href'))!);
   expect(u.origin + u.pathname).toBe('https://pederapidex.com/roll');
-  // a origem que chega ao Rapidex é a do próprio botão, e nenhum outro link de pedido da página usa a mesma.
-  // V3: a página ficou com UM botão no fim (antes eram dois: `delivery_provas` depois dos vídeos e `delivery_final` na
-  // seção final, que saiu); o botão que ficou leva `delivery_final`.
-  const origem = await cta.getAttribute('data-origem');
+  // a origem que chega ao Rapidex é a do próprio link, e nenhum outro link do catálogo usa a mesma
+  const origem = await cat.getAttribute('data-origem');
+  expect(origem).toBe('delivery_catalogo_final');
   expect(u.searchParams.get('utm_content')).toBe(origem);
-  expect(origem).toBe('delivery_final');
   const origens = await page.locator('main a[href^="https://pederapidex.com/"]').evaluateAll((as) => as.map((a) => a.getAttribute('data-origem')));
-  expect(origens.filter((o) => o === origem).length, 'origem só deste botão').toBe(1);
   expect(origens.every((o) => !!o && /^delivery_[a-z0-9_]+$/.test(o)), origens.join(', ')).toBe(true);
-  expect(new Set(origens).size, 'cada link de pedido com a sua origem').toBe(origens.length);
+  expect(new Set(origens).size, 'cada link do catálogo com a sua origem').toBe(origens.length);
 });
 
 test.describe('movimento reduzido', () => {

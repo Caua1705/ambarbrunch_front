@@ -1,9 +1,11 @@
-// A Roll é a assinatura gastronômica integrada ao Âmbar Brunch — não é uma loja (sem preço nem compra no site). Desde
-// 2026-12-03 tem link próprio para pedidos pelo WhatsApp oficial da Roll (data/whatsapp.ts, contexto "roll").
+// Material da antiga Roll, hoje usado só no guia interno (/design-system/). Desde 13/12/2026 não existe marca Roll
+// pública: cinnamon rolls são uma categoria do Âmbar Café, e o WhatsApp é o número comercial único (data/whatsapp.ts).
+import { NUMERO } from './whatsapp';
+
 export const roll = {
   instagram: { handle: '@roll.ofc', url: 'https://www.instagram.com/roll.ofc/' },
-  /** WhatsApp oficial da Roll (informado pelo responsável em 2026-12-03) — diferente do número do Âmbar */
-  whatsapp: { numero: '(85) 95855-1280', url: 'https://wa.me/5585958551280' },
+  /** o WhatsApp comercial único do Âmbar Café (data/whatsapp.ts) */
+  whatsapp: { numero: NUMERO.numero, url: `https://wa.me/${NUMERO.e164}` },
   /** Pedido direto (delivery e retirada) no Rapidex, sem passar pelo WhatsApp (finalização 08/12/2026: links diretos). */
   pedido: { url: 'https://pederapidex.com/roll' },
   /** copy editorial — só ingredientes do cardápio da Roll (fermentação lenta, manteiga, açúcar mascavo, canela e glacê) */

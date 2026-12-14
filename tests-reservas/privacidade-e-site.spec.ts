@@ -8,7 +8,9 @@ test('política aprovada (2026-12-v1): tratamentos reais, sem aviso provisório 
   const doc = page.locator('main');
   await expect(doc.getByRole('note')).toHaveCount(0);
   // decisões do controlador (29/10/2026): canal = WhatsApp oficial; sem exclusão automática nem prazo inventado
-  await expect(doc).toContainText('Canal de privacidade: o WhatsApp oficial do Âmbar, (85) 95855-0369');
+  // 13/12/2026: o número comercial único
+  await expect(doc).toContainText('Canal de privacidade: o WhatsApp oficial do Âmbar Café, (85) 95855-1280');
+  await expect(doc).not.toContainText('95855-0369');
   await expect(doc).toContainText('O sistema não apaga nem anonimiza dados automaticamente, e não há um prazo fixo de exclusão.');
   await expect(doc).toContainText('Você pode pedir a eliminação dos seus dados pelo canal de privacidade.');
   for (const fato of ['nome e telefone (WhatsApp)', 'WhatsApp oficial do Âmbar', 'grupo interno de WhatsApp', 'Alterações e cancelamentos de reservas não geram aviso no grupo', 'CNPJ 58.527.734/0001-03', 'Versão 2026-12-v1', 'Supabase', 'WhatsApp Business Platform (Meta)', 'Z-API', 'Vercel']) {
@@ -23,8 +25,12 @@ test('consentimento: obrigatório para continuar e com link para a política', a
   await relogio(page);
   await apiFalsa(page);
   await page.goto('/reservar/');
+  // a comanda é client:visible: no layout V3 ela fica abaixo da dobra, então rola até ela e espera a ilha hidratar
+  // (como reserva-api.spec.ts) — antes, a grade-esqueleto do SSR passava por calendário e os dias nunca chegavam
+  await page.locator('form.ticket').scrollIntoViewIfNeeded();
   const campo = page.locator('.data-campo');
   await expect(page.locator('.data-campo:visible, .cal__grade:visible').first()).toBeVisible();
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
   if (await campo.isVisible()) await campo.click();
   // a grade-esqueleto aparece antes da configuração: só conta os dias depois que os de verdade existem
   await expect(page.locator('.cal__dia[data-valor]').first()).toBeVisible();

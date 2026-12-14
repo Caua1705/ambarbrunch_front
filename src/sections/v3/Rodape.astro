@@ -1,9 +1,9 @@
 ---
-// V3 · rodapé enxuto: onde fica (Como chegar) e o horário do SALÃO como núcleo; Instagram, WhatsApp, privacidade,
-// preferências de cookies e © numa faixa discreta. Sem lista de rotas e sem logo grande. Leva o id “contato”.
+// V3 · rodapé enxuto: onde fica (Como chegar) e o horário do SALÃO como núcleo; Instagram, WhatsApp (o número comercial
+// único, à vista — 13/12/2026), privacidade, preferências de cookies e © numa faixa discreta. Sem lista de rotas e sem logo grande. Leva o id “contato”.
 // `minimo`: uma linha (bio, confirmação da reserva).
 import { visita as v } from '../../data/visita';
-import { linkWhatsApp, linhaWhatsApp } from '../../data/whatsapp';
+import { linkWhatsApp, linhaWhatsApp, NUMERO } from '../../data/whatsapp';
 import { MEDICAO_LIGADA } from '../../lib/medicao/config';
 
 interface Props { minimo?: boolean }
@@ -30,7 +30,7 @@ const ano = new Date().getFullYear();
   <div class="rodape__base contem">
     <nav class="rodape__legal" aria-label="Redes, contato e privacidade">
       <a href={v.instagram.url} target="_blank" rel="noopener">Instagram</a>
-      <a href={linkWhatsApp('geral')} target="_blank" rel="noopener" data-wa="geral" data-marca={linhaWhatsApp('geral')}>WhatsApp</a>
+      <a href={linkWhatsApp('geral')} target="_blank" rel="noopener" data-wa="geral" data-marca={linhaWhatsApp('geral')}>WhatsApp {NUMERO.numero}</a>
       <a href="/privacidade/">Privacidade</a>
       {MEDICAO_LIGADA && <button type="button" data-abrir-consentimento>Preferências de cookies</button>}
     </nav>

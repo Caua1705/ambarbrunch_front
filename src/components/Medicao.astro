@@ -47,6 +47,9 @@ const cfg = {
     // ---- endereços sem dado nenhum: só o caminho e os utm_* -------------------------------------------------------
     var limpa = function (href) {
       var u = new URL(href, location.href), q = new URLSearchParams();
+      // /reservar/gerenciar/: o link do WhatsApp traz ?token= (acesso à reserva). A página já o tira da barra antes de
+      // qualquer ferramenta carregar (reservar/gerenciar.astro); aqui, por garantia, esse caminho vai sem query nenhuma.
+      if (/^\/reservar\/gerenciar\/?$/.test(u.pathname)) return u.origin + u.pathname;
       u.searchParams.forEach(function (v, k) { if (/^utm_/.test(k)) q.append(k, v); });
       var s = q.toString();
       return u.origin + u.pathname + (s ? '?' + s : '');
@@ -134,7 +137,8 @@ const cfg = {
     // para o pedido de orçamento efetivamente recebido, que só o atendimento sabe (2026-12-03: nada no site manda Lead).
     var META = {
       click_whatsapp: function (p) { return ['track', 'Contact', { content_category: p.contexto || 'geral' }]; },
-      click_event_whatsapp: function () { return ['track', 'Contact', { content_category: 'orcamento_evento' }]; },
+      // 13/12/2026: o “Consultar disponibilidade” do menu de R$ 60 (contexto menu60) sai separado do pedido de orçamento
+      click_event_whatsapp: function (p) { return ['track', 'Contact', { content_category: p.contexto === 'menu60' ? 'menu_confraternizacao' : 'orcamento_evento' }]; },
       click_roll_whatsapp: function () { return ['track', 'Contact', { content_category: 'roll' }]; },
       click_directions: function () { return ['track', 'FindLocation', {}]; },
       begin_reservation: function (p) { return ['trackCustom', 'BeginReservation', { ambiente: p.ambiente }]; },
@@ -159,7 +163,10 @@ const cfg = {
           if (aoEnviar) { p.event_callback = fim; p.event_timeout = 800; }
           gtag('event', nome, p);
         }
-        if (ativo.clarity && CLARITY.test(nome)) { clarity('event', nome); if (PRIORIDADE.test(nome)) clarity('upgrade', nome); }
+        // Clarity só recebe o nome: o clique no WhatsApp leva o contexto no nome (click_whatsapp_delivery, _reserva,
+        // _gerenciar, _geral…), para pedido, reserva e evento não se misturarem nos filtros das gravações
+        var nomeClarity = nome === 'click_whatsapp' && params.contexto ? nome + '_' + params.contexto : nome;
+        if (ativo.clarity && CLARITY.test(nome)) { clarity('event', nomeClarity); if (PRIORIDADE.test(nome)) clarity('upgrade', nomeClarity); }
         if (ativo.meta && META[nome]) { var m = META[nome](params); if (m) { if (m[3]) fbq(m[0], m[1], m[2], m[3]); else fbq(m[0], m[1], m[2]); } }
       } catch (e) {}
       if (aoEnviar) setTimeout(fim, ativo.ga4 ? 900 : ativo.meta ? 300 : 0);
@@ -213,15 +220,19 @@ const cfg = {
       var posicao = a.getAttribute('data-posicao') || undefined;
       if (a.hasAttribute('data-wa') || /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(h)) {
         var contexto = a.getAttribute('data-wa') || 'geral';
-        // linha do número (data/whatsapp.ts): 'ambar' (original) ou 'rapidex' (delivery, até a troca para número único).
+        // linha do número (data/whatsapp.ts): número comercial único desde 13/12/2026 → sempre 'ambar'. O que separa
+        // pedido (delivery), reserva, gerenciar, evento e menu60 é o `contexto`. Clique no WhatsApp nunca é venda.
         // 2026-12-11: a Roll deixou de ser operação própria — click_roll_whatsapp não é mais disparado.
-        var marca = a.getAttribute('data-marca') || (/5585958550369/.test(h) ? 'ambar' : /5585958551280/.test(h) ? 'rapidex' : 'outro');
-        ambarMedir(contexto === 'evento' ? 'click_event_whatsapp' : 'click_whatsapp', { secao: secao, posicao: posicao, contexto: contexto, marca: marca });
+        var marca = a.getAttribute('data-marca') || (/5585958551280/.test(h) ? 'ambar' : 'outro');
+        ambarMedir(contexto === 'evento' || contexto === 'menu60' ? 'click_event_whatsapp' : 'click_whatsapp', { secao: secao, posicao: posicao, contexto: contexto, marca: marca });
       } else if (/^(\/reservar\/?(#[\w-]+)?|\/?#reservar)$/.test(h)) {
         // a comanda lê a origem para o begin_reservation e o reservation_confirmed (lib/medicao/eventos.ts)
         window.__ambarOrigemReserva = secao;
         ambarMedir('click_reserve', { secao: secao, posicao: posicao, destino: h.indexOf('#ambientes') >= 0 ? 'ambientes' : h.indexOf('#') >= 0 ? 'comanda' : 'pagina_reservas' });
         if (a.hasAttribute('data-ambiente')) ambarMedir('select_environment', { secao: secao, ambiente: a.getAttribute('data-ambiente') });
+      } else if (/^\/reservar\/gerenciar\/?$/.test(h)) {
+        // 13/12/2026: quem já tem reserva e vai alterar, cancelar ou confirmar presença (nunca conversão de reserva)
+        ambarMedir('click_manage_reservation', { secao: secao, posicao: posicao });
       } else if (/^\/cardapio\/?(#[\w-]+)?$/.test(h)) {
         ambarMedir('click_menu', { secao: secao, posicao: posicao, destino: h.split('#')[1] || 'cardapio' });
       } else if (/^https:\/\/pederapidex\.com(\/|\?|$)/.test(h)) {

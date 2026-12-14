@@ -1,4 +1,5 @@
 import { type Pendente } from '../lib/conteudo';
+import { NUMERO } from './whatsapp';
 
 // Política de privacidade (LGPD) das RESERVAS do Âmbar Café. O texto é do controlador, que o aprova como responsável
 // pela empresa (decisão de 29/10/2026: sem parecer jurídico; o site não afirma validação jurídica).
@@ -39,7 +40,9 @@ export const privacidade = {
         'Esta política trata das reservas do Âmbar Café feitas por este site e das mensagens sobre essas reservas.',
         revisar('Por ser agente de tratamento de pequeno porte, o Âmbar Café não indicou encarregado pelo tratamento de dados (Resolução CD/ANPD nº 2/2022, art. 11). Pedidos e dúvidas sobre os seus dados vão pelo canal de privacidade abaixo.',
           'a dispensa vale para microempresa (a Receita registra MICRO EMPRESA, optante do Simples) que não faça tratamento de alto risco e não integre grupo econômico com receita global acima do limite da LC 123/2006 (art. 3º, II e III)'),
-        'Canal de privacidade: o WhatsApp oficial do Âmbar, (85) 95855-0369. Escreva ali seus pedidos e dúvidas sobre os seus dados; a mensagem chega à equipe e você recebe uma resposta automática confirmando o recebimento.',
+        // 13/12/2026: número comercial único (data/whatsapp.ts). A resposta automática de recebimento era do número antigo:
+        // não é prometida aqui até ser conferida no novo.
+        `Canal de privacidade: o WhatsApp oficial do Âmbar Café, ${NUMERO.numero}. Escreva ali seus pedidos e dúvidas sobre os seus dados; a mensagem chega à equipe.`,
       ],
     },
     {

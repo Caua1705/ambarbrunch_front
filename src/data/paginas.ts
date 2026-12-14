@@ -79,7 +79,9 @@ export const delivery = {
     titulo: 'Bateu vontade?',
     cta: 'Quero experimentar',
   },
-  ajuda: 'Dúvida sobre um pedido?',
+  /** Caminho secundário: o catálogo online do Rapidex (o pedido principal é pelo WhatsApp). */
+  catalogo: 'Ver catálogo online',
+  catalogoAjuda: 'Prefere escolher pelo site?',
 };
 
 export const cardapio = {

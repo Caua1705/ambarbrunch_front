@@ -20,8 +20,10 @@ for (const [url, atual] of PAGINAS) {
     await expect(folha).toBeVisible();
     await expect(folha.locator('.sheet__nav a')).toHaveText(MENU);
     await expect(folha.locator('.sheet__nav a[aria-current="page"]')).toHaveText(atual);
-    // contato só no rodapé: a folha não abre conversa nem perfil
-    await expect(folha.locator('a[href*="wa.me"], a[href*="instagram"]')).toHaveCount(0);
+    // contato só no rodapé: a folha não abre conversa nem perfil — exceto o pedido do delivery (13/12/2026), que vai ao
+    // WhatsApp comercial único do Âmbar
+    await expect(folha.locator('a[href*="wa.me"]:not([data-wa="delivery"]), a[href*="instagram"]')).toHaveCount(0);
+    await expect(folha.locator('a[data-wa="delivery"]')).toHaveAttribute('href', /^https:\/\/wa\.me\/5585958551280\?text=/);
     await page.keyboard.press('Escape');
     await expect(folha).toBeHidden();
   });
@@ -130,8 +132,8 @@ const ACOES: [string, string, string, RegExp][] = [
   ['/', 'Reservar mesa', 'Reservar', /^\/reservar\/$/],
   ['/cardapio/', 'Reservar mesa', 'Reservar', /^\/reservar\/$/],
   ['/reservar/', 'Reservar agora', 'Reservar', /^#reservar$/],
-  ['/delivery/', 'Fazer pedido', 'Fazer pedido', /^https:\/\/pederapidex\.com\/roll\?/],
-  ['/eventos/', 'Solicitar orçamento', 'Orçamento', /^https:\/\/wa\.me\/5585958550369\?text=/],
+  ['/delivery/', 'Fazer pedido', 'Fazer pedido', /^https:\/\/wa\.me\/5585958551280\?text=Ol%C3%A1!%20Gostaria%20de%20fazer%20um%20pedido\.$/],
+  ['/eventos/', 'Solicitar orçamento', 'Orçamento', /^https:\/\/wa\.me\/5585958551280\?text=/],
 ];
 for (const [url, texto, curto, destino] of ACOES) {
   test(`${url}: uma única ação da página, “${texto}”, no cabeçalho, com o destino certo e nada flutuando`, async ({ page }) => {
@@ -272,9 +274,12 @@ test('rodapé: endereço, horário do salão, como chegar e os contatos do Âmba
     await expect(rod).toContainText('07h30 às 18h');
     await expect(rod).toContainText(/Segunda-feira\s*Fechado/);
     await expect(rod.locator('a[href*="google."], a[href*="maps.app.goo.gl"]')).toHaveCount(1);
-    await expect(rod.locator('a[href^="https://wa.me/5585958550369"]')).toHaveCount(1);
+    // 13/12/2026: o número comercial único, à vista e com link; o antigo 0369 não aparece mais
+    await expect(rod.locator('a[href^="https://wa.me/5585958551280"]')).toHaveCount(1);
+    await expect(rod).toContainText('(85) 95855-1280');
     await expect(rod.locator('a[href*="instagram.com/ambarbrunch"]')).toHaveCount(1);
-    await expect(rod.locator('a[href*="roll.ofc"], a[href*="5585958551280"]')).toHaveCount(0);
+    await expect(rod.locator('a[href*="roll.ofc"], a[href*="5585958550369"]')).toHaveCount(0);
+    await expect(rod).not.toContainText('95855-0369');
     await expect(rod).not.toContainText(/\bRoll\b/);
   }
 });

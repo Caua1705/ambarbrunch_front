@@ -5,6 +5,7 @@
 // O horário é o divulgado no site (visita.horarios) e pela Júlia; mudou lá, muda aqui e no Perfil da Empresa.
 import { getImage } from 'astro:assets';
 import { visita } from './visita';
+import { NUMERO } from './whatsapp';
 import { imagem } from '../lib/media';
 import type { Cardapio } from './cardapio';
 
@@ -32,8 +33,8 @@ export const seo = {
   abre: '07:30',
   fecha: '18:00',
   cozinha: ['Brunch', 'Café da manhã', 'Cafeteria', 'Café', 'Cinnamon rolls'],
-  /** Telefone público: o WhatsApp oficial do Âmbar Café (visita.whatsapp) — de volta ao número original em 10/12/2026. */
-  telefone: '+55 85 95855-0369',
+  /** Telefone público: o WhatsApp comercial único do Âmbar Café (data/whatsapp.ts, desde 13/12/2026). */
+  telefone: NUMERO.internacional,
   /** O que existe de fato no café (data/ambientes.ts) — vale para “cafeteria com jardim”, sem inventar capacidade. */
   espacos: ['Jardim', 'Salão principal', 'Lounge', 'Sala privativa'],
   /** Página da reserva (uma ação do Google “Reservar” pode apontar para cá). */

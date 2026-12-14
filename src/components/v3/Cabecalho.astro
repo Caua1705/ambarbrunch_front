@@ -7,7 +7,7 @@
 // A classe `.cab` é lida pela medição (components/Medicao.astro → seção "cabecalho").
 import Logo from '../Logo.astro';
 import { ctaFixo, menuPrincipal, type PaginaSite } from '../../data/canais';
-import { linkWhatsApp, linhaWhatsApp } from '../../data/whatsapp';
+import { linkWhatsApp, linhaWhatsApp, type ContextoWhatsApp } from '../../data/whatsapp';
 
 interface Props {
   pagina: PaginaSite;
@@ -18,7 +18,7 @@ const { pagina, acaoNoCelular = true } = Astro.props;
 // no desktop o “Início” é a própria logo
 const links = menuPrincipal.filter((i) => i.pagina !== 'inicio');
 const cta = ctaFixo[pagina];
-const wa = cta?.href.startsWith('whatsapp:') ? (cta.href.slice(9) as 'evento') : undefined;
+const wa = cta?.href.startsWith('whatsapp:') ? (cta.href.slice(9) as ContextoWhatsApp) : undefined;
 const externo = !!wa || !!cta?.href.startsWith('http');
 ---
 <header class="cab" data-cabecalho>
