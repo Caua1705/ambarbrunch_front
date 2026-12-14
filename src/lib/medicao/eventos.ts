@@ -113,3 +113,16 @@ export function medirReserva(r: { codigo?: string; status: string; ambienteId: s
     } catch { pronto(); }
   });
 }
+
+/**
+ * Autoatendimento (/reservar/gerenciar/, 13/12/2026): a reserva que JÁ existia foi alterada, cancelada ou teve a presença
+ * confirmada pela própria pessoa. Eventos próprios — nunca reservation_confirmed (a conversão é só a reserva nova) e
+ * nenhum vai à Meta. Só categorias: ambiente, pessoas, dia da semana e antecedência; nunca código, token ou telefone.
+ */
+export function medirGestaoReserva(
+  evento: 'reservation_changed' | 'reservation_cancelled' | 'reservation_presence_confirmed',
+  r: { ambienteId: string; pessoas: number; data: string },
+  fuso: string,
+): void {
+  medir(evento, { ambiente: r.ambienteId, pessoas: r.pessoas, dia_semana: diaSemana(r.data), antecedencia_dias: antecedencia(r.data, fuso) });
+}

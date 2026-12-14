@@ -42,6 +42,12 @@ export interface Cenario {
   /** abertura configurada NA API (padrão: ABERTURA). Outra data simula um backend mal configurado: o site tem de
    *  continuar sem oferecer nada antes de 09/11. */
   aberturaApi?: string;
+  /** autoatendimento (13/12/2026): verificação pelo telefone ligada na config (`gerenciarPorTelefone`) */
+  gerenciarPorTelefone?: boolean;
+  /** /gerenciar/codigo: 'ok' (202 genérico) ou 'indisponivel' (503 verificacao_indisponivel) */
+  verificacao?: 'ok' | 'indisponivel';
+  /** quantas reservas em aberto o telefone 85987654321 tem (/gerenciar/verificar) */
+  reservasDoTelefone?: number;
 }
 
 export interface Registro {
@@ -50,12 +56,15 @@ export interface Registro {
   envios: { corpo: Record<string, unknown>; chave: string | null }[];
   alteracoes: Record<string, unknown>[];
   cancelamentos: number;
+  presencas: number;
+  links: string[];
+  codigosPedidos: string[];
 }
 
 export async function apiFalsa(page: Page, c: Cenario = {}) {
   const hoje = c.hoje ?? '2026-10-28';
   const abertura = c.aberturaApi ?? ABERTURA;
-  const reg: Registro = { configs: 0, disponibilidades: [], envios: [], alteracoes: [], cancelamentos: 0 };
+  const reg: Registro = { configs: 0, disponibilidades: [], envios: [], alteracoes: [], cancelamentos: 0, presencas: 0, links: [], codigosPedidos: [] };
   /** chave de idempotência → código: a mesma chave devolve a mesma reserva */
   const criadas = new Map<string, string>();
   const gerenciada = { codigo: 'AMB-7Q2K', status: 'confirmada', ambienteId: 'jardim', ambienteNome: 'Jardim externo', data: PRIMEIRA_RESERVAVEL, hora: '09:00:00', pessoas: 2, nome: 'Maria Teste' };
@@ -79,6 +88,7 @@ export async function apiFalsa(page: Page, c: Cenario = {}) {
         exigeEmail: false,
         fusoHorario: 'America/Fortaleza',
         privacidadeVersao: '2026-11-v1',
+        ...(c.gerenciarPorTelefone ? { gerenciarPorTelefone: true } : {}),
       });
     }
     if (url.pathname === '/reservas/disponibilidade') {
@@ -113,9 +123,29 @@ export async function apiFalsa(page: Page, c: Cenario = {}) {
       criadas.set(chave, codigo);
       return json(r, 201, { codigo, status: envio === 'pendente' ? 'pendente' : 'confirmada', ambienteId: corpo.ambienteId, pessoas: corpo.pessoas, data: corpo.data, hora: corpo.hora, duracaoMin: 180, clube: { convite: envio === 'pendente', url: envio === 'pendente' ? '/clube/' : null }, medicaoId: envio === 'pendente' ? null : MEDICAO_ID });
     }
-    // autoatendimento (backend 13/12/2026): código AMB-7Q2K + telefone 85987654321
+    // autoatendimento (backend 13/12/2026): código AMB-7Q2K + telefone 85987654321; link privado `link-ok`; código
+    // de verificação 123456 (qualquer outro: 401 codigo_invalido)
     if (url.pathname.startsWith('/reservas/gerenciar')) {
       const token = req.headers()['x-reserva-token'];
+      if (url.pathname === '/reservas/gerenciar/link') {
+        const b = req.postDataJSON() as { token: string };
+        reg.links.push(b.token);
+        if (b.token !== 'link-ok') return json(r, 401, { detail: 'Acesso expirado.', codigo: 'acesso_expirado' });
+        return json(r, 200, { ...gerenciada, token: 'tok-teste' });
+      }
+      if (url.pathname === '/reservas/gerenciar/codigo') {
+        const b = req.postDataJSON() as { telefone: string };
+        reg.codigosPedidos.push(b.telefone);
+        if (c.verificacao === 'indisponivel') return json(r, 503, { detail: 'Verificação indisponível.', codigo: 'verificacao_indisponivel' });
+        return json(r, 202, { mensagem: 'Se houver reserva em aberto para esse número, enviaremos um código pelo WhatsApp.' });
+      }
+      if (url.pathname === '/reservas/gerenciar/verificar') {
+        const b = req.postDataJSON() as { telefone: string; codigo: string };
+        if (b.codigo !== '123456') return json(r, 401, { detail: 'Código inválido.', codigo: 'codigo_invalido' });
+        const n = b.telefone.replace(/\D/g, '') === '85987654321' ? (c.reservasDoTelefone ?? 1) : 0;
+        const outra = { ...gerenciada, codigo: 'AMB-9Z8Y', data: somarDias(PRIMEIRA_RESERVAVEL, 7), ambienteId: 'salao', ambienteNome: 'Salão principal', pessoas: 4 };
+        return json(r, 200, { reservas: [{ ...gerenciada, token: 'tok-teste' }, { ...outra, token: 'tok-outra' }].slice(0, n) });
+      }
       if (url.pathname === '/reservas/gerenciar/acesso') {
         const b = req.postDataJSON() as { codigo: string; telefone: string };
         if (b.codigo !== gerenciada.codigo || b.telefone.replace(/\D/g, '') !== '85987654321') return json(r, 404, { detail: 'Não encontramos uma reserva em aberto com esse código e telefone. Confira o código recebido no WhatsApp.', codigo: 'nao_encontrado' });
@@ -133,6 +163,7 @@ export async function apiFalsa(page: Page, c: Cenario = {}) {
         return json(r, 200, gerenciada);
       }
       if (url.pathname === '/reservas/gerenciar/cancelar') { reg.cancelamentos++; gerenciada.status = 'cancelada'; return json(r, 200, gerenciada); }
+      if (url.pathname === '/reservas/gerenciar/confirmar-presenca') { reg.presencas++; gerenciada.status = 'reconfirmada'; return json(r, 200, { ...gerenciada, podeConfirmarPresenca: false }); }
     }
     return json(r, 404, { detail: 'Not Found' });
   });

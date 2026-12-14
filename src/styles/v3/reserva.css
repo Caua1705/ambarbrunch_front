@@ -10,6 +10,7 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--e-8);
   margin-top: var(--e-16); text-align: center; font-size: var(--t-nota); color: var(--tinta-2);
 }
+.reserva__ajuda--topo { margin-top: 0; margin-bottom: var(--e-16); }
 
 /* Ficha -------------------------------------------------------------------------------------------- */
 .ticket {
@@ -221,7 +222,8 @@ textarea.field__input { min-height: 96px; padding: var(--e-12) var(--e-16); line
 [data-comanda-sozinha] main > :not(.reserva) { display: none !important; }
 [data-comanda-sozinha] .rodape { display: none !important; }
 [data-comanda-sozinha] .reserva { min-height: calc(100svh - var(--cab-altura)); padding-top: var(--e-24); }
-[data-comanda-sozinha] .reserva__cabeca { display: none; }
+[data-comanda-sozinha] .reserva__cabeca,
+[data-comanda-sozinha] .reserva__ajuda--topo { display: none; }
 
 /* /reserva-confirmada/: só a marca e a ficha, no mesmo fundo da reserva até o fim da tela. Invólucro próprio, sem
    body:has(): com :has() no body, o WebKit caía ao montar a ficha numa página que rola. */

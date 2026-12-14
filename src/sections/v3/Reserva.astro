@@ -24,6 +24,9 @@ const Titulo = titulo;
       <Titulo class="t-h2" id="reserva-titulo">{s.linhas.join(' ')}.</Titulo>
       <p class="t-lead">{s.sub}</p>
     </div>
+    <!-- 13/12/2026: quem já reservou vai direto ao autoatendimento (alterar, cancelar, confirmar presença); quem é novo
+         nunca passa por lá -->
+    <p class="reserva__ajuda reserva__ajuda--topo">Já tem uma reserva? <a class="lk" href="/reservar/gerenciar/" data-origem="reserva" data-posicao="gerenciar">Gerenciar minha reserva</a></p>
     <ReservaFlow client:visible={{ rootMargin: '400px' }} modo={modo} apiUrl={apiUrl} ambientes={reservaveis.opcoes} privacidadeUrl="/privacidade/" />
     <!-- ajuda para quem trava na reserva — FORA do formulário (que continua sem link externo), com a mensagem de dúvida
          sobre reservas (data/whatsapp.ts) -->

@@ -20,6 +20,8 @@ export interface ReservaConfig {
   exigeEmail: boolean;
   fusoHorario?: string;                            // "America/Fortaleza"
   privacidadeVersao?: string;
+  /** 13/12/2026: abrir a reserva pelo telefone (código enviado pelo WhatsApp) está ligado no backend. Ausente = não. */
+  gerenciarPorTelefone?: boolean;
 }
 
 /** GET /reservas/disponibilidade?data=&pessoas=&ambiente= */
@@ -43,7 +45,8 @@ export interface NovaReserva {
   criarOutra?: boolean;
 }
 
-/** Autoatendimento: a própria reserva, aberta com código + telefone (POST /reservas/gerenciar/acesso). */
+/** Autoatendimento: a própria reserva, aberta pelo link privado do WhatsApp (/gerenciar/link), pelo código enviado ao
+ *  telefone (/gerenciar/verificar) ou com código da reserva + telefone (/gerenciar/acesso). `token` = sessão (30 min). */
 export interface ReservaGerenciada {
   codigo: string;
   status: string;
@@ -54,6 +57,9 @@ export interface ReservaGerenciada {
   pessoas: number;
   nome: string;
   token?: string | null;
+  /** 13/12/2026: o backend diz se a pessoa ainda pode confirmar a presença (status e horário). Ausente = o site decide
+   *  pela situação (confirmada/lembrada) e pelo horário, como fallback. */
+  podeConfirmarPresenca?: boolean;
 }
 export interface AlteracaoReserva { ambienteId?: string; data?: DataISO; hora?: Hora; pessoas?: number }
 

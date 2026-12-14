@@ -502,3 +502,31 @@ test.describe('origem da visita na reserva (backend)', () => {
     expect(nomes(eventos)).not.toContain('reservation_confirmed');
   });
 });
+
+test.describe('autoatendimento da reserva (13/12/2026)', () => {
+  test('link com token: nenhuma ferramenta vê o token; alterar e cancelar têm eventos próprios, nunca reservation_confirmed', async ({ page }) => {
+    await relogio(page);
+    const reg = await apiFalsa(page);
+    const { eventos, terceiros } = await medindo(page);
+    await page.goto('/reservar/gerenciar/?token=link-ok&utm_source=whatsapp');
+    await carregadas(page);
+    await expect(page.getByText('AMB-7Q2K')).toBeVisible();
+    // page_view do GA4 (config) e tudo o que o gtag recebeu: sem o token e sem query nenhuma neste caminho
+    const camadas = await page.evaluate(() => JSON.stringify((window as unknown as { dataLayer: unknown[] }).dataLayer.map((a) => Array.from(a as ArrayLike<unknown>))));
+    expect(camadas).not.toContain('link-ok');
+    expect(camadas).toContain('/reservar/gerenciar/"');
+    expect(JSON.stringify(terceiros)).not.toContain('link-ok');
+    expect(page.url()).not.toContain('link-ok');
+    await page.getByRole('button', { name: /Alterar data, horário/ }).click();
+    await page.getByRole('radio', { name: '10:30', exact: true }).click();
+    await page.getByRole('button', { name: 'Salvar alteração' }).click();
+    await expect(page.getByText('Reserva alterada.')).toBeVisible();
+    expect(reg.alteracoes).toEqual([{ hora: '10:30' }]);
+    await expect.poll(() => ultimo(eventos, 'reservation_changed')?.params).toMatchObject({ ambiente: 'jardim', pessoas: 2 });
+    expect(nomes(eventos)).not.toContain('reservation_confirmed');
+    expect(nomes(eventos)).not.toContain('reservation_pending');
+    const tudo = JSON.stringify([...eventos.todos, ...terceiros]);
+    for (const proibido of ['AMB-7Q2K', 'tok-teste', 'link-ok', '987654321']) expect(tudo, proibido).not.toContain(proibido);
+    expect(JSON.stringify(meta(terceiros))).not.toMatch(/Schedule|Lead|Purchase/);
+  });
+});

@@ -1,13 +1,20 @@
 ---
-// /reservar/gerenciar/ — autoatendimento da reserva (13/12/2026): abrir a própria reserva com código + telefone e
-// alterar (mesma reserva, mesmo código) ou cancelar. Mesmo cartão da confirmação; fora dos buscadores.
+// /reservar/gerenciar/ — autoatendimento da reserva (13/12/2026): abrir a própria reserva (link privado do WhatsApp,
+// código enviado ao telefone ou código da reserva + telefone) e alterar (mesma reserva, mesmo código), cancelar ou confirmar
+// presença. Mesmo cartão da confirmação; fora dos buscadores e do sitemap.
+// O link do botão “Gerenciar minha reserva” traz ?token=…: o script do <head> abaixo o tira da barra de endereço
+// (history.replaceState) ANTES de qualquer ferramenta de medição carregar — GA4, Clarity e Pixel só carregam depois do
+// `load` e nunca veem o token — e o deixa só na memória (window.__ambarLinkReserva) para a ilha trocar por uma sessão.
+// Medicao.astro, por garantia, manda este caminho sem query nenhuma.
 import BaseV3 from '../../layouts/BaseV3.astro';
 import Logo from '../../components/Logo.astro';
 import GerenciarReserva from '../../islands/GerenciarReserva';
 
 const apiUrl = import.meta.env.PUBLIC_RESERVAS_MODO === 'api' ? import.meta.env.PUBLIC_RESERVAS_API_URL || undefined : undefined;
 ---
-<BaseV3 titulo="Gerenciar reserva — Âmbar Café" descricao="Altere ou cancele sua reserva no Âmbar Café." indexar={false} enxuta rodape="nenhum">
+<BaseV3 titulo="Gerenciar reserva — Âmbar Café" descricao="Altere, cancele ou confirme sua reserva no Âmbar Café." indexar={false} enxuta rodape="nenhum">
+  <script is:inline slot="head">(function(){try{var u=new URL(location.href),t=u.searchParams.get('token');if(t===null)return;u.searchParams.delete('token');var q=u.searchParams.toString();history.replaceState(history.state,'',u.pathname+(q?'?'+q:'')+u.hash);if(t)window.__ambarLinkReserva=t;}catch(e){}})();</script>
+  <meta slot="head" name="referrer" content="no-referrer" />
   <div class="confirmada">
     <header class="confirmada__marca">
       <a href="/" aria-label="Âmbar Café — voltar ao início"><Logo versao="palavra" largura={112} alt="Âmbar Café" prioridade /></a>
