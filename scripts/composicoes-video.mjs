@@ -1,3 +1,7 @@
+// ATENÇÃO (2026-12-14): este script gera os vídeos do sistema ANTERIOR (public/media/video/<nome>.web.mp4, 30 fps, com
+// fusões). As páginas V3 usam public/media/video/v3-<nome>.web.mp4 (24 fps, cortes secos), feitos pelo gerador da curadoria
+// (Desktop/AMBAR_V3_12-12/midia/video/gerar-video-v3.mjs) e trazidos por scripts/video-v3.mjs. As capas home-capa,
+// experiencia, reservar-capa e eventos-capa foram refeitas em 14/12 (R3): plano a plano em docs/design/v3/MIDIA.md.
 // Composições cinematográficas do site (2026-12-11): os melhores takes dos reels do @ambarbrunch, cortados, enquadrados
 // para o formato de cada página (sem distorcer vertical em horizontal), com cor harmonizada, sem áudio (nunca a música
 // dos reels) e em loop sem emenda. Cada composição sai em H.264 com faststart + uma capa (poster) do 1º quadro.

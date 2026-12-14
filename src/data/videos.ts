@@ -19,11 +19,14 @@ export interface Composicao {
 // 2026-12-12 (refinamento): fotos atuais do espaço (27/11, celular do responsável) entram com aproximação lenta — é o
 // único registro do piano e do jardim de dia; takes de comida mais longos e com intenção (preparo → produto → espaço).
 export const composicoes = {
+  // 2026-12-14 (R3, pedido do dono): os arquivos V3 (public/media/video/v3-<nome>.web.mp4, 24 fps, cortes secos) saem do
+  // gerador da curadoria (gerar-video-v3.mjs, fora do repositório); plano a plano em docs/design/v3/MIDIA.md.
   homeCapa: {
     nome: 'home-capa', formato: 'retrato', producao: true, revisao: true,
-    alt: 'Espresso sendo extraído, sanduíche cortado, croissant caprese, cinnamon roll de red velvet, o salão e o jardim do Âmbar',
-    takes: ['Df2151GC2pm (extração)', 'DgktlWWxh6d 14,35–15,8 s (sanduíche cortado)', 'DgIRisPRmLj 6,0–7,8 s (croissant)', 'Dgf9cgZi65L 0–1,35 s (red velvet)',
-      'DgSROPcxVUD 4,0–5,8 s (salão)', 'IMG_7611 (jardim, foto de 27/11 com aproximação lenta)', 'revisão: DgYTrpRiTU5/IMG_9393 22,9 s (cliente com café) e 27,6 s (jardim) — criadora, aguarda autorização'],
+    alt: 'Uma bandeja de cinnamon rolls red velvet, o espresso caindo na leiteira, o sanduíche de steak aberto, o croissant caprese e o salão do Âmbar',
+    takes: ['DgxeriRxKuN 2,64–5,43 s, 2,1 s (bandeja de rolls red velvet — 1º quadro/pôster)', 'Dgz_vsLRAyJ 6,96–8,42 s (espresso na leiteira, sob a máquina)',
+      'DgktlWWxh6d 17,31–18,84 s (steak & herbs: metades empilhadas)', 'DgIRisPRmLj 8,33–11,2 s (croissant caprese no prato)',
+      'DgSROPcxVUD 3,96–5,97 s (salão com uma cliente ao fundo)', 'sem versão de revisão'],
   },
   gastronomia: {
     nome: 'gastronomia', formato: 'retrato', producao: true,
@@ -32,24 +35,27 @@ export const composicoes = {
   },
   experiencia: {
     nome: 'experiencia', formato: 'retrato', producao: true, revisao: true,
-    alt: 'O jardim de dia, o lounge, a sala com o piano e o salão do Âmbar',
-    takes: ['IMG_7611 jardim · IMG_7614 lounge · IMG_7621 piano · IMG_7617 salão (foto de 27/11 com aproximação lenta)', 'DgSROPcxVUD 4,0 s (salão)',
-      'revisão: IMG_9393 (entrada, cliente com café, lounge, jardim) + DggP2Duu-S0 (@_magall no lounge) — aguardam autorização'],
+    alt: 'O jardim de dia, o lounge, a sala privativa com o piano e o salão do Âmbar',
+    takes: ['_MG_2083 (jardim, foto profissional, movimento lento — 1º quadro/pôster)', 'DgSROPcxVUD 1,98–3,96 s, 1,7 s (lounge)', 'IMG_7619 (sala privativa: sofá e piano, foto 27/11)',
+      'DgSROPcxVUD 3,96–5,97 s, 1,7 s (salão, lado das janelas, sem ninguém)', 'revisão: IMG_9393 29,43 s (jardim sob o pergolado), 11,51 s (lounge), IMG_7619, IMG_9393 19,51 s (salão) — material de 30/11, aguarda autorização'],
   },
   reservarCapa: {
     nome: 'reservar-capa', formato: 'paisagem', producao: true,
-    alt: 'Os ambientes do Âmbar: o salão com a mesa longa, o jardim, o lounge e a sala com o piano',
-    takes: ['IMG_7611 · IMG_7614 · IMG_7617 · IMG_7621 (foto de 27/11 com aproximação lenta)', 'DgSROPcxVUD 2,05 s (lounge)'],
+    alt: 'Os ambientes do Âmbar: o jardim, o salão principal, a sala privativa com o piano e o lounge',
+    takes: ['_MG_2083 (jardim, foto profissional — 1º quadro/pôster)', 'DgSROPcxVUD 3,96–5,97 s (salão)', 'IMG_7619 (sala privativa)', 'DgSROPcxVUD 1,98–3,96 s (lounge)',
+      'revisão: IMG_9393 29,43 s (jardim), 19,51 s (salão), 5,52 s (sala clara), 11,51 s (lounge) + IMG_7619 — aguarda autorização'],
   },
   reservarCapaRetrato: {
     nome: 'reservar-capa-retrato', formato: 'retrato', producao: true, revisao: true,
     alt: 'Os ambientes do Âmbar: o salão com a mesa longa, o jardim, o lounge e a sala com o piano',
+    // (R3) sem arquivo V3: a página /reservar/ usa só reservar-capa (9:16); esta entrada é do sistema anterior
     takes: ['os mesmos de reservar-capa, em 4:5', 'revisão: IMG_9393 jardim, lounge e salão de dia — criadora, aguarda autorização'],
   },
   eventosCapa: {
     nome: 'eventos-capa', formato: 'retrato', producao: true, revisao: true,
-    alt: 'O salão com a mesa longa, a sala com o piano, o café servido e o jardim do Âmbar',
-    takes: ['IMG_7617 · IMG_7619 · IMG_7611 (foto de 27/11 com aproximação lenta)', 'Df2151GC2pm (café servido)', 'DgSROPcxVUD 4,0 s (salão)', 'revisão: IMG_9393 (salão, jardim, cliente) — aguarda autorização'],
+    alt: 'A mesa longa de madeira à espera do grupo, o salão do Âmbar, a mesa longa do salão e um prato chegando à mesa',
+    takes: ['_MG_2088 (mesa longa de madeira, foto profissional — 1º quadro/pôster)', 'DgSROPcxVUD 3,96–5,97 s (salão)', 'IMG_7617 (mesa longa do salão, foto 27/11)',
+      'DgktlWWxh6d 19,42–20,87 s (prato servido, de cima)', 'revisão: casa cheia 30/11 3,0–4,43 s (grupo à mesa longa) + IMG_9393 25,46 s (mesa posta) e 19,51 s (salão) — aguardam autorização'],
   },
   deliveryCapa: {
     nome: 'delivery-capa', formato: 'retrato', producao: true,

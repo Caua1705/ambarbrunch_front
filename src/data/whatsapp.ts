@@ -26,8 +26,9 @@ export const mensagensWhatsApp: Record<ContextoWhatsApp, string> = {
   gerenciar: 'Olá! Preciso de ajuda com uma reserva existente.',
   evento: 'Olá! Gostaria de informações sobre confraternizações no Âmbar Café.',
   /** “Consultar disponibilidade” do menu especial de confraternizações (/eventos/) */
-  menu60: 'Olá! Gostaria de informações sobre o menu de confraternizações de R$ 60 por pessoa do Âmbar Café.',
-  delivery: 'Olá! Gostaria de fazer um pedido.',
+  menu60: 'Olá! Gostaria de informações sobre o menu de confraternizações do Âmbar Café.',
+  /** 14/12/2026 (dono): o pedido abre o atendimento do Rapidex com esta frase exata */
+  delivery: 'Quero fazer um pedido',
   cardapio: 'Olá! Gostaria de informações sobre o cardápio presencial do Âmbar Café.',
 };
 

@@ -76,24 +76,17 @@ export function criarApiHttp(base: string): ReservasApi {
   };
 }
 
-/** Autoatendimento (backend 13/12/2026): abrir a reserva (link privado do WhatsApp, código enviado ao telefone ou código
- *  da reserva + telefone), consultar horários sem contar a própria reserva, alterar a MESMA reserva, cancelar e confirmar
- *  presença. O token de sessão (30 min) vale só para aquela reserva e fica só na memória da página. */
+/** Autoatendimento (backend 13/12/2026; só o link desde 14/12/2026): abrir a reserva pelo link privado do botão
+ *  “Gerenciar minha reserva” (WhatsApp), consultar horários sem contar a própria reserva, alterar a MESMA reserva, cancelar
+ *  e confirmar presença. Não existe acesso público por telefone nem por código. O token de sessão (30 min) vale só para
+ *  aquela reserva e fica só na memória da página. */
 export function criarGerenciarHttp(base: string) {
   const comToken = (token: string): RequestInit => ({ headers: { 'X-Reserva-Token': token } });
   return {
     /** link privado do botão “Gerenciar minha reserva” (WhatsApp) → a reserva com o token de sessão. 401 acesso_expirado. */
     link: (token: string) =>
       pedir<ReservaGerenciada>(base, 'reservas/gerenciar/link', { method: 'POST', body: JSON.stringify({ token }) }),
-    /** pede o código pelo WhatsApp: a resposta é SEMPRE a mesma (não revela se há reserva). 429; 503 verificacao_indisponivel. */
-    pedirCodigo: (telefone: string) =>
-      pedir<{ mensagem: string }>(base, 'reservas/gerenciar/codigo', { method: 'POST', body: JSON.stringify({ telefone }) }),
-    /** confere o código: as reservas em aberto do telefone, cada uma com o próprio token (lista vazia é possível). */
-    verificar: (telefone: string, codigo: string) =>
-      pedir<{ reservas: ReservaGerenciada[] }>(base, 'reservas/gerenciar/verificar', { method: 'POST', body: JSON.stringify({ telefone, codigo }) }),
     confirmarPresenca: (token: string) => pedir<ReservaGerenciada>(base, 'reservas/gerenciar/confirmar-presenca', { method: 'POST', ...comToken(token) }),
-    acessar: (codigo: string, telefone: string) =>
-      pedir<ReservaGerenciada>(base, 'reservas/gerenciar/acesso', { method: 'POST', body: JSON.stringify({ codigo, telefone }) }),
     disponibilidade: (token: string, q: { data: string; pessoas: number; ambienteId: string }, sinal?: AbortSignal) =>
       pedir<Disponibilidade>(base, `reservas/gerenciar/disponibilidade?${new URLSearchParams({ data: q.data, pessoas: String(q.pessoas), ambiente: q.ambienteId })}`, comToken(token), sinal),
     alterar: (token: string, a: AlteracaoReserva) => (a.data && ehSegunda(a.data)

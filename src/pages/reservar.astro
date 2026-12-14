@@ -10,7 +10,7 @@ import Midia from '../components/v3/Midia.astro';
 import Icone from '../components/v3/Icone.astro';
 import Reserva from '../sections/v3/Reserva.astro';
 import { reservar as r } from '../data/paginas';
-import { listaAmbientes } from '../data/ambientes';
+import Ambientes from '../components/v3/Ambientes.astro';
 import { peca } from '../data/galeria';
 import { jsonLd, SITE } from '../data/seo';
 
@@ -21,7 +21,7 @@ const ld = {
   potentialAction: { '@type': 'ReserveAction', target: `${SITE}/reservar/#reservar` },
 };
 ---
-<BaseV3 pagina="reservar" titulo="Reservar mesa — Âmbar Café, cafeteria e brunch no Meireles, Fortaleza" descricao="Reserve sua mesa no Âmbar Café, no Meireles, em Fortaleza: jardim, salão principal, lounge ou sala privativa. Escolha o ambiente, a data e o horário. Terça a domingo, das 07h30 às 18h." social={{ titulo: 'Reservar mesa — Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar.jpg', alt: 'Logo do Âmbar Café sobre creme, entre o salão principal e o jardim' }}>
+<BaseV3 pagina="reservar" titulo="Reservar mesa — Âmbar Café, cafeteria e brunch no Meireles, Fortaleza" descricao="Reserve sua mesa no Âmbar Café, no Meireles, em Fortaleza: jardim, salão, lounge ou sala privativa. Terça a domingo, das 07h30 às 18h." social={{ titulo: 'Reserve sua mesa no Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Reserve sua mesa' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <main class="reservar" id="conteudo">
     <Capa id="rcapa" rotulo={r.capa.rotulo} titulo={r.capa.titulo} curta>
@@ -36,21 +36,12 @@ const ld = {
     <section class="secao" id={r.ambientes.id} aria-labelledby="amb-titulo" data-origem="ambientes" tabindex="-1">
       <div class="contem">
         <div class="secao__cabeca">
+          <p class="t-ornado">{r.ambientes.rotulo}</p>
           <h2 class="t-h2" id="amb-titulo">{r.ambientes.titulo}</h2>
           <p class="t-lead">{r.ambientes.sub}</p>
         </div>
-        <ul class="grade-cartoes">
-          {listaAmbientes.map((a, i) => (
-            <li>
-              <a class="ambiente" href="#reservar" data-ambiente={a.id} data-posicao={String(i + 1)}>
-                <Midia foto={a.foto} alt={a.alt} proporcao="4x5" sizes="(min-width: 960px) 23vw, 46vw" widths={[240, 360, 540, 720]} />
-                <span class="ambiente__nome">{a.nome}</span>
-                <span class="ambiente__clima">{a.clima}</span>
-                <span class="ambiente__acao">Escolher <Icone nome="seta" /></span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <!-- 14/12/2026: cartões grandes em trilho (os ambientes são protagonistas sem alongar a página) -->
+        <Ambientes modo="reservar" rotulo="Ambientes para reservar" />
       </div>
     </section>
 

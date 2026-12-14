@@ -132,7 +132,7 @@ const ACOES: [string, string, string, RegExp][] = [
   ['/', 'Reservar mesa', 'Reservar', /^\/reservar\/$/],
   ['/cardapio/', 'Reservar mesa', 'Reservar', /^\/reservar\/$/],
   ['/reservar/', 'Reservar agora', 'Reservar', /^#reservar$/],
-  ['/delivery/', 'Fazer pedido', 'Fazer pedido', /^https:\/\/wa\.me\/5585958551280\?text=Ol%C3%A1!%20Gostaria%20de%20fazer%20um%20pedido\.$/],
+  ['/delivery/', 'Fazer pedido', 'Fazer pedido', /^https:\/\/wa\.me\/5585958551280\?text=Quero%20fazer%20um%20pedido$/],
   ['/eventos/', 'Solicitar orçamento', 'Orçamento', /^https:\/\/wa\.me\/5585958551280\?text=/],
 ];
 for (const [url, texto, curto, destino] of ACOES) {
@@ -192,7 +192,7 @@ test('/reservar/: a ação do cabeçalho some com os ambientes e com a comanda n
   await expect.poll(() => visivel(page, '[data-acao-pagina]')).toBe(false);
   await page.evaluate(() => scrollTo(0, 0));
   await page.locator('[data-cta-trigger]').click();
-  await expect.poll(() => page.locator('#reservar').evaluate((el) => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(80);
+  await expect.poll(() => page.locator('#reservar').evaluate((el) => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(82);   // scroll-margin = cabeçalho + 16 px (80), com folga de subpixel
 });
 
 test('/cardapio/: a ação do cabeçalho entra quando o “Reservar mesa” do topo sai da tela (nunca os dois juntos)', async ({ page }) => {
@@ -234,7 +234,7 @@ test('ambientes: tocar no card escolhe o ambiente na comanda e rola até a reser
     await rolarAte(page, '#ambientes', 200);
     // V3 (2026-12-12): os cards de ambiente são `a.ambiente[data-ambiente]` dentro de #ambientes (antes, `.ramb__lista`)
     await page.locator(`#ambientes a[data-ambiente="${id}"]`).click();
-    await expect.poll(() => page.locator('#reservar').evaluate((el) => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(80);
+    await expect.poll(() => page.locator('#reservar').evaluate((el) => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(82);   // scroll-margin = cabeçalho + 16 px (80), com folga de subpixel
     await expect(page.locator('#reservar .chip[aria-checked="true"]')).toHaveText(nome);
   }
   expect(await page.evaluate(() => location.hash)).toBe('');

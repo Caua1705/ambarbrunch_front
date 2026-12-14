@@ -96,6 +96,10 @@ const fontes = [
   {imagemSocial && <meta property="og:image:height" content="630" />}
   {imagemSocial && <meta property="og:image:alt" content={social?.alt ?? 'Salão do Âmbar, com paredes cor de âmbar e luminárias acesas'} />}
   <meta name="twitter:card" content={imagemSocial ? 'summary_large_image' : 'summary'} />
+  <meta name="twitter:title" content={social?.titulo ?? titulo} />
+  <meta name="twitter:description" content={social?.descricao ?? descricao} />
+  {imagemSocial && <meta name="twitter:image" content={imagemSocial} />}
+  {imagemSocial && <meta name="twitter:image:alt" content={social?.alt ?? 'Logo do Âmbar Café'} />}
   {medir && <Medicao />}
   <link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48" />
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />

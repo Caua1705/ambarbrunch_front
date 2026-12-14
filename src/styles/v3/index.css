@@ -18,6 +18,7 @@
 
 @import url("secoes.css") layer(v3-secoes);
 @import url("reserva.css") layer(v3-secoes);
+@import url("marca.css") layer(v3-secoes);
 
 @import url("cardapio.css") layer(v3-paginas);
 @import url("paginas.css") layer(v3-paginas);

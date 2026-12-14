@@ -8,16 +8,16 @@ import { lerFonte } from '../../src/lib/cardapio/fonte';
 const pdfConfere = (c: ReturnType<typeof validarCatalogo>) => assinaturaCatalogo(c) === manifesto.assinatura;
 
 const ROBO = { 'User-Agent': 'WhatsApp/2.23.20.0 A' };
-// 2026-12-11: marca única Âmbar Café, logo nova e uma arte por página (scripts/gerar-previews.mjs)
+// 2026-12-14: títulos do refinamento final e artes -v3 (logo oficial sobre creme, sem Roll — scripts/gerar-previews.mjs)
 const PAGINAS = [
-  { rota: '/', titulo: 'Âmbar Café — cafeteria e brunch no Meireles, Fortaleza', descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e cinnamon rolls, no salão ou no jardim. Terça a domingo, 07h30–18h.', imagem: '/og/home.jpg' },
-  { rota: '/reservar/', titulo: 'Reservar mesa — Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar.jpg' },
-  { rota: '/cardapio/', titulo: 'Cardápio — Âmbar Café', descricao: 'Cafés, brunchs, croissants, sanduíches e cinnamon rolls. Confira o cardápio do Âmbar Café.', imagem: '/og/cardapio.jpg' },
-  { rota: '/eventos/', titulo: 'Eventos e confraternizações — Âmbar Café', descricao: 'Celebre à mesa: confraternizações, aniversários e encontros no Âmbar. Peça seu orçamento.', imagem: '/og/eventos.jpg' },
+  { rota: '/', titulo: 'Âmbar Café — Café, brunch e bons encontros', descricao: 'Cafeteria e brunch no Meireles, em Fortaleza: café da manhã, brunch e cinnamon rolls, no salão ou no jardim. Terça a domingo, 07h30–18h.', imagem: '/og/home-v3.jpg' },
+  { rota: '/reservar/', titulo: 'Reserve sua mesa no Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar-v3.jpg' },
+  { rota: '/cardapio/', titulo: 'Conheça o cardápio do Âmbar Café', descricao: 'Cafés, brunchs, croissants, sanduíches e cinnamon rolls. Confira o cardápio do Âmbar Café.', imagem: '/og/cardapio-v3.jpg' },
+  { rota: '/eventos/', titulo: 'Confraternizações e eventos no Âmbar Café', descricao: 'Confraternizações, aniversários e encontros no Âmbar: quatro ambientes e menu especial. Peça seu orçamento.', imagem: '/og/eventos-v3.jpg' },
   // V3 (2026-12-12): o preview do delivery não cita mais o Rapidex (guia PAGINAS_E_CTAS: “sem explicar o Rapidex; entrega e
   // retirada em uma frase”) — texto novo em src/pages/delivery.astro; título, URL e arte são os mesmos
-  { rota: '/delivery/', titulo: 'Delivery — Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça em casa ou retire no café.', imagem: '/og/delivery.jpg' },
-  { rota: '/bio/', titulo: 'Âmbar Café', descricao: 'Reservas, delivery, eventos e cardápio.', imagem: '/og/bio.jpg' },
+  { rota: '/delivery/', titulo: 'Peça suas delícias favoritas do Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça pelo WhatsApp, em casa ou para retirada.', imagem: '/og/delivery-v3.jpg' },
+  { rota: '/bio/', titulo: 'Âmbar Café', descricao: 'Reservas, delivery, eventos e cardápio.', imagem: '/og/bio-v3.jpg' },
 ];
 
 const meta = (html: string, nome: string) => {

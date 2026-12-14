@@ -1,12 +1,11 @@
 /** @jsxImportSource preact */
-// /reservar/gerenciar/ — autoatendimento (13/12/2026): a pessoa abre a PRÓPRIA reserva e altera data, horário, ambiente ou
-// pessoas — a mesma reserva, mesmo código —, cancela ou confirma a presença. Três jeitos de abrir:
-//  1. link privado do botão “Gerenciar minha reserva” (WhatsApp, ?token=…): a página tira o token da barra de endereço
-//     ANTES de qualquer ferramenta de medição carregar (script no <head> de reservar/gerenciar.astro → window
-//     .__ambarLinkReserva) e o troca por um token de sessão (POST /gerenciar/link). Abrir o link não muda nada sozinho;
-//  2. telefone + código enviado pelo WhatsApp (config `gerenciarPorTelefone`): /gerenciar/codigo responde SEMPRE a mesma
-//     coisa (não revela se há reserva) e /gerenciar/verificar devolve as reservas em aberto, cada uma com o seu token;
-//  3. sem a verificação pelo telefone ligada: código da reserva + telefone (/gerenciar/acesso), como antes.
+// /reservar/gerenciar/ — autoatendimento (13/12/2026; só pelo link desde 14/12/2026): a pessoa abre a PRÓPRIA reserva e
+// altera data, horário, ambiente ou pessoas — a mesma reserva, mesmo código —, cancela ou confirma a presença.
+// O ÚNICO jeito de abrir é o link privado do botão “Gerenciar minha reserva” (WhatsApp, ?token=…): a página tira o token
+// da barra de endereço ANTES de qualquer ferramenta de medição carregar (script no <head> de reservar/gerenciar.astro →
+// window.__ambarLinkReserva) e o troca por um token de sessão (POST /gerenciar/link). Abrir o link não muda nada sozinho.
+// Não há identificação pública por telefone nem por código (decisão do dono, 14/12/2026): sem o link — ou com ele vencido —
+// a página orienta a abrir pelo botão do WhatsApp ou a falar com a equipe.
 // Toda alteração, cancelamento ou confirmação de presença exige um clique explícito. O token de sessão (30 min) fica só
 // na memória desta página (nada no navegador). Medição: reservation_changed / _cancelled / _presence_confirmed — nunca
 // reservation_confirmed (a conversão é só a reserva nova) e nunca código, token ou telefone.
@@ -14,18 +13,17 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { ErroReserva, type ReservaConfig, type ReservaGerenciada } from '../lib/reservas/contrato';
 import { criarApiHttp, criarGerenciarHttp } from '../lib/reservas/http';
 import { dataPermitida, ehSegunda, hojeNoFuso, MSG_SEGUNDA } from '../lib/reservas/datas';
-import { mascaraTel, telefoneNacional } from '../lib/telefone';
 import { medirGestaoReserva } from '../lib/medicao/eventos';
 import { linkWhatsApp } from '../data/whatsapp';
 import { Calendario } from '../components/reserva/Calendario';
 import { Escolha } from '../components/reserva/Escolha';
 
-type Etapa = 'iniciando' | 'telefone' | 'codigo' | 'escolher' | 'acesso' | 'reserva' | 'alterar' | 'cancelar' | 'pronto';
+type Etapa = 'iniciando' | 'semLink' | 'reserva' | 'alterar' | 'cancelar' | 'pronto';
 const FUSO = 'America/Fortaleza';
 const dataLonga = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 const longa = (d: string) => dataLonga.format(new Date(`${d}T12:00:00`));
-const MSG_LINK_EXPIRADO = 'Este link não vale mais (venceu ou foi substituído). Abra a reserva por aqui.';
-const MSG_CODIGO_INVALIDO = 'Código incorreto ou vencido. Confira o código recebido no WhatsApp ou peça outro.';
+const MSG_LINK_EXPIRADO = 'Este link não vale mais: a reserva já passou, foi cancelada ou o link foi substituído.';
+const MSG_SESSAO_EXPIRADA = 'Por segurança, o acesso à reserva expirou. Toque de novo em “Gerenciar minha reserva” no WhatsApp.';
 const MSG_GENERICA = 'Não foi possível concluir. Tente de novo em instantes.';
 /** Situações em que a pessoa ainda pode confirmar a presença (backend estados.py: pendente só a equipe confirma). */
 const CONFIRMAVEIS = new Set(['confirmada', 'lembrada']);
@@ -59,13 +57,6 @@ export default function GerenciarReserva({ apiUrl }: { apiUrl?: string }) {
   const api = useMemo(() => (apiUrl ? criarGerenciarHttp(apiUrl) : null), [apiUrl]);
   const site = useMemo(() => (apiUrl ? criarApiHttp(apiUrl) : null), [apiUrl]);
   const [etapa, setEtapa] = useState<Etapa>('iniciando');
-  /** jeito de abrir sem o link: pelo telefone (código no WhatsApp) ou com o código da reserva + telefone */
-  const [porTelefone, setPorTelefone] = useState(false);
-  const [codigo, setCodigo] = useState('');
-  const [telefone, setTelefone] = useState('');
-  const [codigoVerificacao, setCodigoVerificacao] = useState('');
-  const [enviado, setEnviado] = useState('');
-  const [opcoes, setOpcoes] = useState<ReservaGerenciada[]>([]);
   const [token, setToken] = useState('');
   const [reserva, setReserva] = useState<ReservaGerenciada | null>(null);
   const [cfg, setCfg] = useState<ReservaConfig | null>(null);
@@ -87,7 +78,7 @@ export default function GerenciarReserva({ apiUrl }: { apiUrl?: string }) {
   const abrir = (r: ReservaGerenciada) => { setToken(r.token ?? ''); setReserva(r); setErro(''); setAviso(''); setEtapa('reserva'); };
   const irPara = (e: Etapa) => { setErro(''); setEtapa(e); };
 
-  // 1ª carga: a configuração (diz se a verificação pelo telefone está ligada) e, se veio do WhatsApp, o link privado
+  // 1ª carga: a configuração (ambientes e regras para alterar) e o link privado vindo do WhatsApp
   useEffect(() => {
     if (!api || !site) return;
     const link = tokenDoLink();
@@ -96,71 +87,25 @@ export default function GerenciarReserva({ apiUrl }: { apiUrl?: string }) {
       const c = await site.config().catch(() => null);
       if (!vivo) return;
       if (c) setCfg(c);
-      const telefoneLigado = !!c?.gerenciarPorTelefone;
-      setPorTelefone(telefoneLigado);
-      if (link) {
-        try {
-          const r = await api.link(link);
-          if (vivo) abrir(r);
-          return;
-        } catch (e) {
-          if (!vivo) return;
-          setErro(e instanceof ErroReserva && e.codigo === 'acesso_expirado' ? MSG_LINK_EXPIRADO : mensagem(e));
-        }
+      if (!link) { setEtapa('semLink'); return; }
+      try {
+        const r = await api.link(link);
+        if (vivo) abrir(r);
+      } catch (e) {
+        if (!vivo) return;
+        setErro(e instanceof ErroReserva && e.codigo === 'acesso_expirado' ? MSG_LINK_EXPIRADO : mensagem(e));
+        setEtapa('semLink');
       }
-      setEtapa(telefoneLigado ? 'telefone' : 'acesso');
     })();
     return () => { vivo = false; };
   }, [api, site]);
 
   const falhou = (e: unknown) => {
     if (e instanceof ErroReserva && e.codigo === 'acesso_expirado') {
-      setToken(''); setReserva(null); setEtapa(porTelefone ? 'telefone' : 'acesso');
-      setErro(porTelefone ? 'O acesso à reserva expirou. Confirme seu telefone de novo.' : e.message);
+      setToken(''); setReserva(null); setEtapa('semLink'); setErro(MSG_SESSAO_EXPIRADA);
       return;
     }
     setErro(mensagem(e));
-  };
-
-  // 3. código da reserva + telefone (como antes)
-  const acessar = async (ev: Event) => {
-    ev.preventDefault();
-    if (!api || ocupado) return;
-    setErro(''); setOcupado(true);
-    try { abrir(await api.acessar(codigo.trim(), telefone)); } catch (e) { falhou(e); } finally { setOcupado(false); }
-  };
-
-  // 2. telefone → código pelo WhatsApp → reservas em aberto
-  const pedirCodigo = async (ev?: Event) => {
-    ev?.preventDefault();
-    if (!api || ocupado) return;
-    setErro(''); setOcupado(true);
-    try {
-      const r = await api.pedirCodigo(telefoneNacional(telefone));
-      setEnviado(r.mensagem || 'Se houver reserva em aberto para esse número, enviaremos um código pelo WhatsApp.');
-      setCodigoVerificacao(''); setEtapa('codigo');
-    } catch (e) {
-      // a verificação pelo WhatsApp ainda não está ligada no backend: volta ao jeito antigo (código da reserva + telefone)
-      if (e instanceof ErroReserva && e.codigo === 'verificacao_indisponivel') {
-        setPorTelefone(false); setEtapa('acesso');
-        setErro('A verificação pelo WhatsApp não está disponível agora. Abra a reserva com o código que chegou na confirmação.');
-        return;
-      }
-      falhou(e);
-    } finally { setOcupado(false); }
-  };
-
-  const verificar = async (ev: Event) => {
-    ev.preventDefault();
-    if (!api || ocupado) return;
-    setErro(''); setOcupado(true);
-    try {
-      const { reservas } = await api.verificar(telefoneNacional(telefone), codigoVerificacao.trim());
-      if (reservas.length === 1) abrir(reservas[0]);
-      else { setOpcoes(reservas); setEtapa('escolher'); }
-    } catch (e) {
-      if (e instanceof ErroReserva && e.codigo === 'codigo_invalido') setErro(MSG_CODIGO_INVALIDO); else falhou(e);
-    } finally { setOcupado(false); }
   };
 
   const abrirAlteracao = () => {
@@ -228,7 +173,6 @@ export default function GerenciarReserva({ apiUrl }: { apiUrl?: string }) {
   const naoComecou = !!reserva && `${reserva.data} ${reserva.hora.slice(0, 5)}` > agoraNoFuso(fuso);
   // o backend decide (podeConfirmarPresenca); sem o campo (backend anterior), a situação e o horário decidem
   const podeConfirmar = !!reserva && (typeof reserva.podeConfirmarPresenca === 'boolean' ? reserva.podeConfirmarPresenca : CONFIRMAVEIS.has(reserva.status) && naoComecou);
-  const telefoneValido = telefone.replace(/\D/g, '').length >= 10;
 
   const resumo = reserva && (
     <dl class="ticket__review">
@@ -249,80 +193,15 @@ export default function GerenciarReserva({ apiUrl }: { apiUrl?: string }) {
 
       {etapa === 'iniciando' && <p class="ticket__slots" role="status">Abrindo…</p>}
 
-      {etapa === 'telefone' && (
-        <form onSubmit={pedirCodigo} noValidate>
-          <p class="ticket__slots">Informe o telefone da reserva. Enviaremos um código pelo WhatsApp para abrir sua reserva.</p>
-          <div class="ticket__fields">
-            <label class="field">
-              <span class="field__label">WhatsApp ou telefone</span>
-              <input class="field__input" type="tel" inputMode="tel" autocomplete="tel-national" placeholder="(00) 00000-0000" value={telefone} onInput={(e) => setTelefone(mascaraTel((e.target as HTMLInputElement).value))} required />
-            </label>
-          </div>
+      {etapa === 'semLink' && (
+        <>
+          <p class="ticket__slots">Para alterar ou cancelar, abra sua reserva pelo botão <strong>Gerenciar minha reserva</strong> na confirmação que enviamos pelo WhatsApp.</p>
+          <p class="ticket__slots">Não encontrou a mensagem? Nossa equipe ajuda pelo WhatsApp.</p>
           <div class="ticket__actions">
-            <button class="btn btn--wine btn--block" type="submit" disabled={ocupado || !telefoneValido}>{ocupado ? 'Enviando…' : 'Receber código no WhatsApp'}</button>
-            <button class="ticket__link" type="button" onClick={() => irPara('acesso')}>Tenho o código da reserva</button>
+            <a class="btn btn--wine btn--block" href={linkWhatsApp('gerenciar')} target="_blank" rel="noopener" data-wa="gerenciar" data-marca="ambar" data-origem="gerenciar_reserva">Falar com a equipe</a>
             <a class="ticket__link" href="/reservar/#reservar">Fazer uma reserva nova</a>
           </div>
-        </form>
-      )}
-
-      {etapa === 'codigo' && (
-        <form onSubmit={verificar} noValidate>
-          <p class="ticket__slots" role="status">{enviado}</p>
-          <div class="ticket__fields">
-            <label class="field">
-              <span class="field__label">Código recebido</span>
-              <input class="field__input" inputMode="numeric" autocomplete="one-time-code" maxLength={10} value={codigoVerificacao} onInput={(e) => setCodigoVerificacao((e.target as HTMLInputElement).value.replace(/\s/g, ''))} required />
-            </label>
-          </div>
-          <div class="ticket__actions">
-            <button class="btn btn--wine btn--block" type="submit" disabled={ocupado || codigoVerificacao.trim().length < 4}>{ocupado ? 'Conferindo…' : 'Abrir minha reserva'}</button>
-            <button class="ticket__link" type="button" disabled={ocupado} onClick={() => pedirCodigo()}>Enviar outro código</button>
-            <button class="ticket__link" type="button" onClick={() => irPara('telefone')}>Trocar o telefone</button>
-          </div>
-        </form>
-      )}
-
-      {etapa === 'escolher' && (opcoes.length ? (
-        <>
-          <p class="ticket__slots">Este telefone tem {opcoes.length} reservas em aberto. Qual você quer abrir?</p>
-          <div class="ticket__actions">
-            {opcoes.map((r) => (
-              <button class="btn btn--butter btn--block" type="button" onClick={() => abrir(r)}>
-                {longa(r.data)} · {r.hora.slice(0, 5)} · {r.ambienteNome} · {r.pessoas} {r.pessoas === 1 ? 'pessoa' : 'pessoas'}
-              </button>
-            ))}
-          </div>
         </>
-      ) : (
-        <>
-          <p class="ticket__status" role="status">Não encontramos reserva em aberto para este telefone.</p>
-          <div class="ticket__actions">
-            <a class="btn btn--wine btn--block" href="/reservar/#reservar">Fazer uma reserva</a>
-            <button class="ticket__link" type="button" onClick={() => irPara('telefone')}>Tentar outro telefone</button>
-          </div>
-        </>
-      ))}
-
-      {etapa === 'acesso' && (
-        <form onSubmit={acessar} noValidate>
-          <p class="ticket__slots">Use o código que chegou no WhatsApp de confirmação (ex.: AMB-3K7Q2P) e o telefone da reserva.</p>
-          <div class="ticket__fields">
-            <label class="field">
-              <span class="field__label">Código da reserva</span>
-              <input class="field__input" autocomplete="off" autocapitalize="characters" maxLength={20} value={codigo} onInput={(e) => setCodigo((e.target as HTMLInputElement).value.toUpperCase())} required />
-            </label>
-            <label class="field">
-              <span class="field__label">WhatsApp ou telefone</span>
-              <input class="field__input" type="tel" inputMode="tel" autocomplete="tel-national" placeholder="(00) 00000-0000" value={telefone} onInput={(e) => setTelefone(mascaraTel((e.target as HTMLInputElement).value))} required />
-            </label>
-          </div>
-          <div class="ticket__actions">
-            <button class="btn btn--wine btn--block" type="submit" disabled={ocupado || codigo.trim().length < 4 || !telefoneValido}>{ocupado ? 'Procurando…' : 'Abrir minha reserva'}</button>
-            {porTelefone && <button class="ticket__link" type="button" onClick={() => irPara('telefone')}>Receber um código no WhatsApp</button>}
-            <a class="ticket__link" href="/reservar/#reservar">Fazer uma reserva nova</a>
-          </div>
-        </form>
       )}
 
       {etapa === 'reserva' && reserva && (
@@ -391,7 +270,7 @@ export default function GerenciarReserva({ apiUrl }: { apiUrl?: string }) {
         </>
       )}
 
-      {ajuda}
+      {etapa !== 'semLink' && ajuda}
     </article>
   );
 }

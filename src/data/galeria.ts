@@ -27,7 +27,7 @@ export const vagas = {
   // a capa da home é a mesma na prévia e em produção (sem versão de revisão): o que o dono aprova é o que vai ao ar
   homeCapa: {
     video: 'home-capa',
-    alt: 'Cenas do Âmbar Café: croissant caprese, espresso saindo na xícara, um sanduíche chegando à mesa e as mesas do jardim',
+    alt: 'Cenas do Âmbar Café: uma bandeja de cinnamon rolls red velvet, o espresso caindo na leiteira, o sanduíche de steak aberto, o croissant caprese e o salão',
     reserva: { foto: 'v3/gastronomia/croissant.webp', alt: 'Croissant dourado recheado com queijo branco, tomate assado e pesto, em prato claro' },
     ponto: '50% 40%',
   },
@@ -42,8 +42,8 @@ export const vagas = {
   },
   homeExperiencia: {
     video: 'experiencia',
-    alt: 'Os ambientes do Âmbar Café de dia: a sala com o piano, o salão com as janelas para o jardim e o lounge',
-    altRevisao: 'Os ambientes do Âmbar Café de dia: o lounge, a sala privativa com o sofá e o piano, o canto de leitura e o salão',
+    alt: 'Os ambientes do Âmbar Café de dia: o jardim com a mesa de madeira entre as plantas, o lounge, a sala privativa com o piano e o salão',
+    altRevisao: 'Os ambientes do Âmbar Café de dia: o jardim sob o pergolado, o lounge, a sala privativa com o piano e o salão com as luminárias',
     reserva: { foto: 'ambientes/jardim-mesas.webp', alt: 'Mesas e cadeiras de madeira no jardim, entre bananeiras e trepadeiras, com sol filtrado pelas folhas' },
   },
   deliveryCapa: {
@@ -65,14 +65,14 @@ export const vagas = {
   },
   reservarCapa: {
     video: 'reservar-capa',
-    alt: 'Os ambientes do Âmbar Café: o jardim, o salão principal, o lounge e a sala privativa com o piano',
-    altRevisao: 'O jardim sob o pergolado, uma cliente tomando café no salão, a sala clara, o lounge e o piano do Âmbar Café',
+    alt: 'Os ambientes do Âmbar Café: o jardim com a mesa de madeira entre as plantas, o salão principal, a sala privativa com o piano e o lounge',
+    altRevisao: 'Os ambientes do Âmbar Café: o jardim sob o pergolado, o salão principal, a sala clara, o lounge e a sala privativa com o piano',
     reserva: { foto: 'ambientes/jardim-mesas.webp', alt: 'Mesas e cadeiras de madeira no jardim, entre bananeiras e trepadeiras, com sol filtrado pelas folhas' },
   },
   eventosCapa: {
     video: 'eventos-capa',
-    alt: 'Pratos chegando à mesa, uma bandeja de cinnamon rolls e o salão do Âmbar Café com a mesa longa',
-    altRevisao: 'Mesa com cinnamon rolls e café, uma cliente tomando café, pratos chegando à mesa e o salão do Âmbar Café com a mesa longa',
+    alt: 'Uma mesa longa de madeira à espera do grupo, o salão do Âmbar Café, a mesa longa do salão e um prato chegando à mesa',
+    altRevisao: 'O salão cheio numa confraternização, uma mesa posta com cinnamon rolls, a mesa longa de madeira, o salão e um prato chegando à mesa',
     reserva: { foto: 'v3/ambientes/salao.webp', alt: 'Salão de paredes terracota com mesa longa de madeira e bancos, sofá, poltronas e duas janelas abertas para o jardim' },
   },
   // /eventos/ · “Para reunir quem importa.” — no celular a vaga é 3:2 (o ponto focal escolhe a faixa da foto 4:5); no

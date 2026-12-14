@@ -30,29 +30,28 @@
   background: var(--creme); border-block: 1px solid var(--linha);
 }
 .carta__nav ul {
-  position: relative; display: flex; gap: var(--e-4);
-  width: min(100%, var(--carta-largura) + 2 * var(--margem)); margin: 0 auto; padding: 0 var(--e-48) 0 calc(var(--margem) - var(--e-12));
+  position: relative; display: flex; align-items: center; gap: var(--e-8); min-height: 60px;
+  width: min(100%, var(--carta-largura) + 2 * var(--margem)); margin: 0 auto; padding: 0 var(--e-48) 0 var(--margem);
   list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
   /* a faixa continua para os lados: as pontas esmaecem em vez de cortar uma etiqueta ao meio (a última, no fim da
      rolagem, para antes da zona esmaecida — por isso o respiro à direita) */
-  -webkit-mask-image: linear-gradient(to right, transparent 0, black var(--e-12), black calc(100% - var(--e-48)), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, black var(--e-12), black calc(100% - var(--e-48)), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black var(--e-8), black calc(100% - var(--e-48)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, black var(--e-8), black calc(100% - var(--e-48)), transparent 100%);
 }
 .carta__nav ul::-webkit-scrollbar { display: none; }
 .carta__nav li { flex: none; }
+/* 14/12/2026: categorias em pílulas — a atual cheia em vinho, as outras em contorno leve (alvo de 40 px na pílula,
+   44 px com a folga vertical da faixa) */
 .carta__nav a {
-  position: relative; display: inline-flex; align-items: center; min-height: var(--alvo); padding: 0 var(--e-12);
+  position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--e-16);
+  border: 1px solid var(--linha-controle); border-radius: var(--raio-pilula); background: var(--superficie);
   color: var(--tinta-2); font-size: var(--t-botao-s); font-weight: var(--peso-forte); text-decoration: none; white-space: nowrap;
-  transition: color var(--tempo-1) var(--curva);
+  transition: color var(--tempo-1) var(--curva), background-color var(--tempo-1) var(--curva), border-color var(--tempo-1) var(--curva);
 }
-.carta__nav a::after {
-  content: ""; position: absolute; left: var(--e-12); right: var(--e-12); bottom: 0; height: 3px;
-  border-radius: 3px 3px 0 0; background: var(--vinho); scale: 0 1; transition: scale var(--tempo-2) var(--curva);
-}
-.carta__nav a:hover { color: var(--tinta); }
-.carta__nav a[aria-current="true"] { color: var(--vinho); }
-.carta__nav a[aria-current="true"]::after { scale: 1; }
-.carta__nav a:focus-visible { outline-offset: -3px; }
+.carta__nav a::before { content: ""; position: absolute; inset: -4px 0; } /* área de toque ≥ 44 px */
+.carta__nav a:hover { color: var(--tinta); border-color: var(--vinho); }
+.carta__nav a[aria-current="true"] { background: var(--vinho); border-color: var(--vinho); color: var(--sobre-vinho); }
+.carta__nav a:focus-visible { outline-offset: 2px; }
 
 .carta__grupo { width: min(100% - 2 * var(--margem), var(--carta-largura)); margin-inline: auto; }
 .carta__rotulo {
@@ -69,6 +68,7 @@
 :where(.carta .categoria *) { scroll-margin-top: calc(var(--cab-altura) + var(--carta-nav-altura, 49px) + 14px); }
 .categoria + .categoria { margin-top: var(--e-48); }
 .categoria__topo { display: grid; gap: var(--e-4); padding-bottom: var(--e-12); border-bottom: 1px solid var(--linha-controle); }
+.categoria__topo h2::before { content: "✻ " / ""; font-size: .62em; vertical-align: .22em; color: var(--ambar); }
 .categoria__topo h2 {
   font-family: var(--fonte-titulo); font-size: var(--t-h2); font-weight: var(--peso-titulo); line-height: var(--lh-titulo);
   letter-spacing: var(--tr-titulo); font-synthesis: none;
@@ -80,13 +80,13 @@
 .pratos { display: grid; margin: 0; padding: 0; list-style: none; }
 .prato {
   position: relative;
-  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--e-16); align-items: start;
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: var(--e-16); align-items: start;
   padding-block: var(--e-16); border-bottom: 1px solid var(--linha);
   transition: background-color var(--tempo-1) var(--curva);
 }
 .prato::after {
-  content: ""; position: absolute; right: 3px; top: calc(var(--e-16) + 7px); width: 7px; height: 7px;
-  border-top: 2px solid var(--areia); border-right: 2px solid var(--areia); rotate: 45deg; pointer-events: none;
+  content: ""; position: absolute; right: 4px; top: calc(var(--e-16) + 8px); width: 7px; height: 7px;
+  border-top: 2px solid var(--vinho); border-right: 2px solid var(--vinho); rotate: 45deg; opacity: .55; pointer-events: none;
 }
 .prato__abrir { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .prato__abrir::after { content: ""; position: absolute; inset: 0; }
@@ -98,14 +98,15 @@
 /* a imagem ainda baixando: a seta da linha vira um anel discreto; o modal só abre quando ela estiver pronta */
 .prato[data-abrindo]::after { width: 14px; height: 14px; rotate: none; border: 2px solid var(--areia); border-top-color: var(--vinho); border-radius: 50%; }
 .prato__foto {
-  display: grid; place-items: center; width: 64px; aspect-ratio: 1; overflow: hidden;
-  border-radius: var(--raio-s); background: var(--areia-clara); color: var(--tinta-2);
+  display: grid; place-items: center; width: 72px; aspect-ratio: 1; overflow: hidden;
+  border-radius: var(--raio-controle); background: var(--areia-clara); color: var(--tinta-2);
+  box-shadow: 0 1px 2px rgba(58, 35, 23, .12);
 }
 .prato__foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* miniatura que não carregou: só o quadro neutro (o nome do prato já está ao lado) */
 .prato[data-foto-falhou] .prato__foto img { visibility: hidden; }
 .prato__texto { display: grid; gap: var(--e-4); }
-.prato__texto h3 { font-size: var(--t-lead); font-weight: var(--peso-forte); line-height: var(--lh-ui); overflow-wrap: anywhere; }
+.prato__texto h3 { font-family: var(--fonte-titulo); font-size: var(--t-h3-s, 1.25rem); font-weight: var(--peso-titulo); font-synthesis: none; letter-spacing: -.005em; font-weight: var(--peso-forte); line-height: var(--lh-ui); overflow-wrap: anywhere; }
 .prato__texto p { font-size: var(--t-nota); line-height: var(--lh-corpo); color: var(--tinta-2); }
 .prato__preco { padding-right: var(--e-16); font-size: var(--t-lead); font-weight: var(--peso-forte); line-height: var(--lh-ui); font-variant-numeric: tabular-nums; color: var(--vinho); white-space: nowrap; }
 
@@ -122,6 +123,10 @@
 .adicional .precos li { min-height: 36px; padding-block: var(--e-4); }
 .adicionais { display: grid; }
 
+@media (max-width: 380px) {
+  .prato { grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--e-12); }
+  .prato__foto { width: 64px; }
+}
 @media (min-width: 720px) {
   .precos { grid-template-columns: 1fr 1fr; column-gap: var(--e-32); }
   .adicional .precos { grid-template-columns: 1fr; }
@@ -150,12 +155,15 @@ html:has(.produto-modal[open]) { overflow: hidden; }
    não muda quando a imagem chega */
 .produto-modal__quadro { position: relative; width: min(100%, var(--natural)); max-height: 62dvh; aspect-ratio: var(--proporcao); overflow: hidden; }
 .produto-modal__foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.produto-modal__texto { display: grid; gap: var(--e-8); padding: var(--e-16) var(--e-24) var(--e-24); }
+.produto-modal__texto { display: grid; gap: var(--e-8); padding: var(--e-20, 20px) var(--e-24) var(--e-24); justify-items: start; }
 .produto-modal__foto[hidden] + .produto-modal__texto { padding-top: var(--e-24); padding-right: 70px; }
 .produto-modal__texto h2 { font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: var(--lh-titulo); font-synthesis: none; overflow-wrap: anywhere; }
 .produto-modal__descricao { font-size: var(--t-nota); line-height: var(--lh-corpo); color: var(--tinta-2); }
 .produto-modal__descricao[hidden] { display: none; }
-.produto-modal__preco { font-size: var(--t-lead); font-weight: var(--peso-forte); font-variant-numeric: tabular-nums; color: var(--vinho); }
+.produto-modal__preco {
+  margin-top: var(--e-4); padding: 4px var(--e-12); border-radius: var(--raio-pilula); background: var(--vinho-suave);
+  font-size: var(--t-lead); font-weight: var(--peso-forte); font-variant-numeric: tabular-nums; color: var(--vinho);
+}
 @media (prefers-reduced-motion: no-preference) {
   .produto-modal[open] { animation: produto-abre var(--tempo-2) var(--curva); }
   .produto-modal[open]::backdrop { animation: produto-fundo var(--tempo-2) var(--curva); }

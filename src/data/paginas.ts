@@ -16,6 +16,7 @@ export const home = {
   },
   gastronomia: {
     id: 'gastronomia',
+    rotulo: 'Da nossa cozinha',
     titulo: 'Do primeiro café à última mordida.',
     // cada destaque leva a uma categoria do cardápio (âncoras de /cardapio/, data/cardapio.ts)
     // V3 (2026-12-12): três mídias fortes, só imagens reais da casa (curadoria em docs/design/v3/MIDIA.md). A 1ª é a
@@ -24,13 +25,15 @@ export const home = {
     destaques: [
       { nome: 'Sanduíches', ancora: 'sanduiches', vaga: 'homeGastronomia', foto: 'v3/gastronomia/sanduiche-steak-corte.webp', alt: 'Sanduíche tostado de steak com ervas sendo cortado ao meio numa tábua de madeira' },
       { nome: 'Cinnamon rolls', ancora: 'rolls', foto: 'v3/delivery/rolls-bandeja.webp', alt: 'Bandeja de cinnamon rolls cobertos com creme, geleia vermelha e farofa crocante' },
-      { nome: 'Cheesecakes', ancora: 'cheesecakes', foto: 'v3/gastronomia/cheesecake.webp', alt: 'Fatia de cheesecake com calda de frutas vermelhas em prato branco trabalhado, sobre mesa de madeira ao sol' },
+      // 14/12/2026 (dono): o cheesecake de Biscoff — foto real do post de 09/12/2026 (DgvOAZRETJ6_01), não ilustração
+      { nome: 'Cheesecakes', ancora: 'cheesecakes', foto: 'v3/gastronomia/cheesecake-biscoff.webp', alt: 'Fatia de cheesecake de Biscoff com doce de leite, farofa de biscoito e um biscoito Lotus por cima, em prato branco' },
     ] as { nome: string; ancora: string; foto: string; alt: string; vaga?: IdVaga }[],
     cta: 'Ver cardápio',
     secundario: 'Pedir delivery',
   },
   experiencia: {
     id: 'experiencia',
+    rotulo: 'Nossos ambientes',
     titulo: 'Um lugar para ficar.',
     texto: 'Jardim, salão, lounge e uma sala só sua.',
     cta: 'Conheça os ambientes',
@@ -50,6 +53,7 @@ export const reservar = {
   },
   ambientes: {
     id: 'ambientes',
+    rotulo: 'Quatro ambientes',
     titulo: 'Escolha seu lugar.',
     sub: 'Toque num ambiente para começar a reserva por ele.',
   },

@@ -1,22 +1,19 @@
-// /avaliar/ — endereço curto das placas NFC e dos QR codes de avaliação (13/12/2026). ÚNICO lugar com o destino: a placa
-// impressa aponta para ambarbrunch.com/avaliar/ e nunca muda; trocar o destino aqui e publicar basta.
-// Redirecionamento HTTP imediato (astro.config.mjs → `redirects`; na Vercel vira regra de rota, 302): sem página
-// intermediária, sem pergunta “foi boa a experiência?” e sem desconto ou brinde em troca de avaliação (regras do Google).
-// 302 (temporário) de propósito: o navegador não guarda o destino para sempre, então a troca vale na hora.
+// /avaliar/ — endereço curto das placas NFC, dos QR codes e do botão do template de avaliação (13/12/2026). ÚNICO lugar com
+// o destino: a placa impressa e o template apontam para ambarbrunch.com/avaliar/ e nunca mudam; trocar o destino aqui e
+// publicar basta.
+// Redirecionamento HTTP imediato (astro.config.mjs → `redirects`; na Vercel vira regra de rota, 302, com e sem barra
+// final): sem página intermediária, sem pergunta “foi boa a experiência?” e sem desconto ou brinde em troca de avaliação
+// (regras do Google). 302 (temporário) de propósito: o navegador não guarda o destino para sempre, então a troca vale na hora.
 // Fora do sitemap (pages/sitemap.xml.ts) e sem página para indexar.
 //
-// PENDENTE: o link próprio de avaliação do Perfil da Empresa no Google
-// (https://search.google.com/local/writereview?placeid=<PLACE_ID>) não existe no repositório e o Place ID NÃO pode ser
-// inventado. Até o dono informar o Place ID (Perfil da Empresa → “Pedir avaliações” mostra o link), o destino é o mesmo
-// link oficial do Google Maps que o site usa em “Como chegar” (data/visita.ts). Com o Place ID, trocar `destino` por
-// `https://search.google.com/local/writereview?placeid=${PLACE_ID}`.
-import { visita } from './visita';
+// 14/12/2026: destino = o link oficial do formulário de avaliação, copiado pelo dono da tela “Pedir avaliações” do Perfil
+// da Empresa no Google (abre direto a caixa de avaliação, não a ficha genérica do Maps). Não precisa de Place ID.
 
-/** Place ID do Perfil da Empresa no Google — vazio até o dono informar (nunca inventar). */
-export const PLACE_ID = '';
+/** Link “Pedir avaliações” do Perfil da Empresa no Google (Âmbar Café). */
+export const LINK_AVALIACAO_GOOGLE = 'https://g.page/r/CSjTYUeOk2w-ECE/review';
 
 export const avaliacao = {
   caminho: '/avaliar',
-  destino: PLACE_ID ? `https://search.google.com/local/writereview?placeid=${encodeURIComponent(PLACE_ID)}` : visita.mapaUrl,
+  destino: LINK_AVALIACAO_GOOGLE,
   status: 302 as const,
 };

@@ -1,0 +1,42 @@
+---
+// V3 · os quatro ambientes (14/12/2026) — UM componente para /reservar/ e /eventos/. Cartões grandes de foto (o ambiente
+// é o protagonista): no celular, um trilho com rolagem horizontal e encaixe (o próximo cartão aparece pela borda, a
+// página não cresce); no desktop, quatro colunas. Nome sobre um degradê curto na base da foto.
+//  - `reservar`: o cartão inteiro é um link para o formulário com `data-ambiente` (scripts/v3/site.js escolhe o
+//    ambiente na comanda; Medicao.astro registra select_environment);
+//  - `eventos`: figura sem link, com a capacidade comercial para eventos (data/ambientes.ts → capacidadeEventos).
+import Midia from './Midia.astro';
+import Icone from './Icone.astro';
+import { capacidadeEventos, listaAmbientes } from '../../data/ambientes';
+import { REVISAO } from '../../lib/conteudo';
+
+interface Props {
+  modo: 'reservar' | 'eventos';
+  /** nome acessível da lista */
+  rotulo: string;
+}
+const { modo, rotulo } = Astro.props;
+const capacidade = modo === 'eventos' && (capacidadeEventos.confirmada || REVISAO);
+---
+<ul class="ambientes" aria-label={rotulo} data-ambientes={modo}>
+  {listaAmbientes.map((a, i) => {
+    const conteudo = (
+      <>
+        <Midia foto={a.foto} alt={a.alt} proporcao="4x5" sizes="(min-width: 960px) 23vw, 74vw" widths={[320, 480, 640, 800]} qualidade={70} />
+        <span class="ambientes__texto">
+          <strong class="ambientes__nome">{a.nome}</strong>
+          <span class="ambientes__clima">{a.clima}</span>
+          {capacidade && <span class="ambientes__capacidade">{capacidadeEventos.porAmbiente[a.id]}</span>}
+          {modo === 'reservar' && <span class="ambientes__acao">Reservar aqui <Icone nome="seta" /></span>}
+        </span>
+      </>
+    );
+    return (
+      <li class="ambientes__item">
+        {modo === 'reservar'
+          ? <a class="ambientes__cartao" href="#reservar" data-ambiente={a.id} data-posicao={String(i + 1)}>{conteudo}</a>
+          : <figure class="ambientes__cartao">{conteudo}</figure>}
+      </li>
+    );
+  })}
+</ul>

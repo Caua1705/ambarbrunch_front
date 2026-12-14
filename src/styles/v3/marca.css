@@ -1,0 +1,126 @@
+/* V3 · acabamento de marca (14/12/2026, refinamento final). Poucos elementos gráficos, sempre os mesmos, tirados da
+   própria identidade (o ✻ do cardápio ilustrado e o fio âmbar): rótulo ornado das seções, trilho dos quatro ambientes,
+   etiquetas de ocasião, o cardápio ilustrado de eventos e os ajustes de composição da home e das reservas.
+   Nada de animação contínua; só transições curtas e o que já existia. */
+
+/* Rótulo ornado: “✻ Da nossa cozinha ✻” — o mesmo gesto do cardápio ilustrado (“* escolha sua opção *”) */
+.t-ornado {
+  display: inline-flex; align-items: center; gap: var(--e-8);
+  font-size: var(--t-rotulo); font-weight: var(--peso-forte); line-height: var(--lh-ui);
+  letter-spacing: var(--tr-rotulo); text-transform: uppercase; color: var(--vinho);
+}
+.t-ornado::before, .t-ornado::after { content: "✻" / ""; font-size: .95em; letter-spacing: 0; color: var(--ambar); }
+.sobre-escuro .t-ornado { color: var(--sobre-vinho); }
+.secao__cabeca--centro .t-ornado { justify-self: center; }
+
+/* ---- Os quatro ambientes (components/v3/Ambientes.astro) --------------------------------------------------------- */
+.ambientes {
+  display: grid; grid-auto-flow: column; grid-auto-columns: min(74vw, 300px); gap: var(--e-12);
+  margin-inline: calc(-1 * var(--margem)); padding: 0 var(--margem) var(--e-8);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--margem);
+  scrollbar-width: none;
+}
+.ambientes::-webkit-scrollbar { display: none; }
+.ambientes__item { scroll-snap-align: start; }
+.ambientes__cartao {
+  position: relative; display: block; margin: 0; border-radius: var(--raio-img); overflow: hidden; isolation: isolate;
+  color: var(--sobre-vinho); text-decoration: none; --foco: var(--vinho);
+}
+.ambientes__cartao .midia { border-radius: 0; }
+.ambientes__cartao .midia img { transition: scale var(--tempo-3) var(--curva); filter: saturate(1.06) brightness(1.03); }
+.ambientes__cartao:hover .midia img { scale: 1.035; }
+.ambientes__cartao::after { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--veu-cartao); pointer-events: none; }
+.ambientes__texto {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0;
+  display: grid; gap: 2px; padding: var(--e-16) var(--e-16) var(--e-16);
+  text-shadow: var(--sombra-texto);
+}
+.ambientes__nome { font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: var(--lh-titulo); font-synthesis: none; }
+.ambientes__clima { font-size: var(--t-nota); line-height: var(--lh-ui); color: var(--sobre-escuro-2); }
+.ambientes__capacidade {
+  justify-self: start; margin-top: var(--e-8); padding: 3px var(--e-8); border-radius: var(--raio-pilula);
+  background: rgba(255, 249, 240, .92); color: var(--vinho); text-shadow: none;
+  font-size: var(--t-nota); font-weight: var(--peso-forte); line-height: var(--lh-ui);
+}
+.ambientes__acao { display: inline-flex; align-items: center; gap: var(--e-4); margin-top: var(--e-8); font-size: var(--t-nota); font-weight: var(--peso-forte); }
+.ambientes__acao .ic { width: 16px; height: 16px; transition: translate var(--tempo-2) var(--curva); }
+.ambientes__cartao:hover .ambientes__acao .ic { translate: 3px 0; }
+@media (min-width: 960px) {
+  .ambientes { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-inline: 0; padding: 0; overflow: visible; gap: var(--e-16); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambientes__cartao .midia img, .ambientes__acao .ic { transition: none; }
+  .ambientes__cartao:hover .midia img { scale: none; }
+}
+
+/* ---- Home --------------------------------------------------------------------------------------------------------- */
+/* mosaico: cada peça diz que é clicável (etiqueta com seta no canto) */
+.mosaico__nome { display: flex; align-items: end; justify-content: space-between; gap: var(--e-8); }
+.mosaico__ir {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--raio-pilula);
+  background: rgba(255, 249, 240, .92); color: var(--vinho); text-shadow: none;
+  transition: translate var(--tempo-2) var(--curva), background-color var(--tempo-1) var(--curva);
+}
+.mosaico__ir .ic { width: 17px; height: 17px; }
+.mosaico__item:hover .mosaico__ir { translate: 3px 0; background: var(--sobre-vinho); }
+
+/* experiência: a seção escura termina arredondada sobre o creme (passagem suave para o rodapé) */
+.home > .secao--espresso:last-child { border-end-start-radius: 28px; border-end-end-radius: 28px; }
+.lugar__nomes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-8); width: 100%; margin-block: var(--e-8); }
+.lugar__nomes figure { margin: 0; display: grid; gap: var(--e-8); color: var(--sobre-vinho); text-decoration: none; font-size: var(--t-nota); font-weight: var(--peso-medio); line-height: var(--lh-ui); }
+.lugar__nomes .midia { border-radius: var(--raio-s); }
+
+
+/* ---- Reservas: capa mais luminosa (o vídeo dos ambientes é o protagonista) --------------------------------------- */
+.reservar .capa .midia img, .reservar .capa .midia__video { filter: brightness(1.06) saturate(1.08); }
+.reservar #ambientes { padding-block: var(--e-48) var(--e-32); }
+.reservar #ambientes .secao__cabeca { margin-bottom: var(--e-24); }
+
+/* ---- Eventos ------------------------------------------------------------------------------------------------------ */
+/* ocasiões: uma linha de etiquetas logo abaixo da capa (sem seção própria) */
+.ocasioes { display: flex; flex-wrap: wrap; gap: var(--e-8); }
+.ocasioes li {
+  padding: 6px var(--e-12); border: 1px solid var(--linha-controle); border-radius: var(--raio-pilula);
+  background: var(--superficie); font-size: var(--t-nota); font-weight: var(--peso-medio); line-height: var(--lh-ui); color: var(--tinta);
+}
+.eventos .capa__acoes .ocasioes { margin-top: var(--e-4); }
+/* eventos: as etiquetas ficam numa linha própria, abaixo da ação (a ação mantém a largura do rótulo) */
+@media (min-width: 720px) { .eventos .capa__acoes .ocasioes { grid-column: 1 / -1; } }
+@media (min-width: 960px) { .eventos .capa__acoes { grid-template-columns: minmax(0, 1fr); justify-items: start; } }
+
+/* menu de confraternizações: a arte ilustrada oficial como uma folha de papel, o preço em selo e a ação */
+.menu60 { display: grid; gap: var(--e-24); align-items: center; }
+.menu60__folha {
+  position: relative; width: min(100%, 420px); margin-inline: auto; rotate: -1.2deg;
+  border-radius: var(--raio-s); overflow: hidden; background: var(--superficie);
+  box-shadow: 0 2px 4px rgba(58, 35, 23, .08), 0 22px 44px -22px rgba(58, 35, 23, .45);
+}
+.menu60__folha img { display: block; width: 100%; height: auto; }
+.menu60__texto { display: grid; gap: var(--e-16); justify-items: start; }
+.menu60__preco {
+  display: inline-flex; align-items: baseline; gap: var(--e-8); padding: var(--e-8) var(--e-16);
+  border-radius: var(--raio-pilula); background: var(--vinho); color: var(--sobre-vinho);
+  font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); line-height: 1.1; font-synthesis: none;
+}
+.menu60__preco strong { font-size: 1.5em; font-weight: var(--peso-titulo); }
+.menu60__lista { display: grid; gap: var(--e-12); width: 100%; }
+.menu60__grupo { display: grid; gap: 2px; }
+.menu60__grupo h3 { font-size: var(--t-rotulo); font-weight: var(--peso-forte); letter-spacing: var(--tr-rotulo); text-transform: uppercase; color: var(--vinho); }
+.menu60__grupo ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0 var(--e-8); color: var(--tinta-2); line-height: var(--lh-corpo); }
+.menu60__grupo li + li::before { content: "·"; margin-right: var(--e-8); color: var(--ambar); }
+.menu60__inclui { font-size: var(--t-nota); color: var(--tinta-2); }
+@media (min-width: 960px) {
+  .menu60 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(40px, 5vw, 88px); }
+  .menu60__folha { width: min(100%, 460px); }
+}
+@media (prefers-reduced-motion: reduce) { .menu60__folha { rotate: none; } }
+
+/* galeria curta da experiência (eventos): duas mídias lado a lado */
+.par-midias { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-12); }
+.chamada__ajuda .ic { width: 16px; height: 16px; margin-left: 2px; }
+/* peças pequenas do mosaico no celular: nome um pouco menor e seta compacta, para “Cheesecakes” caber com a seta */
+@media (max-width: 719px) {
+  .mosaico__item:not(:first-child) .mosaico__nome { left: var(--e-12); right: var(--e-8); bottom: var(--e-8); font-size: 1.125rem; }
+  .mosaico__item:not(:first-child) .mosaico__ir { width: 28px; height: 28px; }
+  .mosaico__item:not(:first-child) .mosaico__ir .ic { width: 15px; height: 15px; }
+}

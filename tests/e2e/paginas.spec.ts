@@ -18,7 +18,9 @@ test('home: capa e dois blocos (gastronomia, experiência), nessa ordem, e o rod
   await expect(page.locator('#reacoes, #visite')).toHaveCount(0);
   await expect(page.locator('main#conteudo + footer#contato')).toHaveCount(1);
   await expect(page.locator('h1')).toHaveText('Bom café, boa companhia.', { useInnerText: true });
-  await expect(page.locator('#experiencia a[href="/reservar/#ambientes"]')).toHaveText(/Conheça os ambientes/);
+  await expect(page.locator('#experiencia a[href="/reservar/#ambientes"]').filter({ hasText: 'Conheça os ambientes' })).toHaveCount(1);
+  // 14/12/2026: os quatro ambientes com nome, em miniaturas diferentes dos quadros do vídeo
+  await expect(page.locator('#experiencia .lugar__nomes figcaption')).toHaveText(['Jardim', 'Salão principal', 'Lounge', 'Sala privativa']);
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('[data-cta-trigger]')).toHaveAttribute('href', '/reservar/');
   await expect(page.locator('[data-cta-trigger]')).toHaveText(/Reservar mesa/);
@@ -48,8 +50,8 @@ test('mensagens do WhatsApp por contexto, cada uma num lugar só (data/whatsapp.
     reserva: 'Olá! Gostaria de informações sobre reservas no Âmbar Café.',
     gerenciar: 'Olá! Preciso de ajuda com uma reserva existente.',
     evento: 'Olá! Gostaria de informações sobre confraternizações no Âmbar Café.',
-    menu60: 'Olá! Gostaria de informações sobre o menu de confraternizações de R$ 60 por pessoa do Âmbar Café.',
-    delivery: 'Olá! Gostaria de fazer um pedido.',
+    menu60: 'Olá! Gostaria de informações sobre o menu de confraternizações do Âmbar Café.',
+    delivery: 'Quero fazer um pedido',   // 14/12/2026 (dono): a frase que abre o pedido no Rapidex
     cardapio: 'Olá! Gostaria de informações sobre o cardápio presencial do Âmbar Café.',
   } as const;
   for (const [c, msg] of Object.entries(esperadas)) expect(texto(linkWhatsApp(c as keyof typeof esperadas)), c).toBe(msg);
@@ -86,7 +88,7 @@ test('/bio/: links na ordem configurada, com destino e posição, cabendo na tel
   expect(hrefs[0]).toBe('/reservar/');
   // 13/12/2026: pedir delivery = WhatsApp comercial único, com a mensagem de pedido
   expect(hrefs[1]).toBe(linkWhatsApp('delivery'));
-  expect(hrefs[1]).toBe('https://wa.me/5585958551280?text=Ol%C3%A1!%20Gostaria%20de%20fazer%20um%20pedido.');
+  expect(hrefs[1]).toBe('https://wa.me/5585958551280?text=Quero%20fazer%20um%20pedido');
   expect(hrefs[2]).toBe('/eventos/');
   expect(hrefs[3]).toBe('/cardapio/');
   expect(hrefs[4]).toBe(linkWhatsApp('geral'));
@@ -119,7 +121,7 @@ test('/delivery/: pedido pelo WhatsApp comercial e catálogo online como link se
   const whats = page.locator('main a[data-wa="delivery"]');
   expect(await whats.count()).toBeGreaterThanOrEqual(2);
   for (const a of await whats.all()) {
-    await expect(a).toHaveAttribute('href', 'https://wa.me/5585958551280?text=Ol%C3%A1!%20Gostaria%20de%20fazer%20um%20pedido.');
+    await expect(a).toHaveAttribute('href', 'https://wa.me/5585958551280?text=Quero%20fazer%20um%20pedido');
     await expect(a).toHaveAttribute('target', '_blank');
     await expect(a).toHaveAttribute('data-marca', 'ambar');
   }
@@ -160,7 +162,7 @@ test('/delivery/: um card por categoria de data/delivery.ts, cada um direto ao W
   await expect(page.locator('main section[data-origem="destaques"], main .destaques')).toHaveCount(0);
 });
 
-test('/eventos/: ação principal é pedir orçamento; menu especial de R$ 60 aprovado; sem menus antigos; capacidade só marcada como prévia', async ({ page }) => {
+test('/eventos/: ação principal é pedir orçamento; menu especial de R$ 60 aprovado; sem menus antigos; capacidades confirmadas nos ambientes', async ({ page }) => {
   await page.goto('/eventos/');
   const principal = page.locator('main .capa [data-cta-trigger]');
   await expect(principal).toHaveText(/Solicitar orçamento/);
@@ -169,28 +171,27 @@ test('/eventos/: ação principal é pedir orçamento; menu especial de R$ 60 ap
   for (const antigo of ['R$ 39', 'R$ 49', 'R$ 50', 'R$ 65', 'Essencial', 'Signature', 'cheesecake', 'Cheesecake']) expect(corpo, antigo).not.toContain(antigo);
   // 13/12/2026: o menu especial aprovado — um preço só (R$ 60 por pessoa), sem mínimo, taxa ou condição inventada
   const menu = page.locator('#menus');
-  await expect(menu.locator('h2')).toHaveText('Menu especial de confraternizações');
+  await expect(menu.locator('h2')).toHaveText('Menu de confraternizações');
   await expect(menu).toContainText('R$ 60 por pessoa');
-  const grupos = menu.locator('.menu-especial__grupo');
+  await expect(menu.locator('.menu60__preco')).toHaveText('R$ 60 por pessoa');
+  const grupos = menu.locator('.menu60__grupo');
   await expect(grupos.locator('h3')).toHaveText(['Escolha um prato', 'Escolha uma bebida', 'Cortesia']);
   await expect(grupos.nth(0).locator('li')).toHaveText(['Croissant Caprese', 'Toast Brie & Blueberry', 'Avocado Toast — abacate e ovos mexidos']);
   await expect(grupos.nth(1).locator('li')).toHaveText(['Suco de laranja', 'Cappuccino', 'Iced Latte', 'Espresso']);
   await expect(grupos.nth(2).locator('li')).toHaveText(['Mini cinnamon roll']);
   await expect(menu).toContainText('O valor inclui um prato, uma bebida e um mini roll por pessoa.');
   await expect(menu).not.toContainText(/mínimo|taxa|convidados/i);
-  expect(await page.$$eval('main *', (els) => els.filter((e) => e.children.length === 0 && /R\$\s?\d/.test(e.textContent || '')).map((e) => e.textContent!.trim()))).toEqual(['R$ 60 por pessoa']);
-  // a foto do menu é a do próprio Croissant Caprese (real), não a de outro produto
+  expect(corpo.match(/R\$\s?\d+/g)?.map((m) => m.replace(/\s+/, ' '))).toEqual(['R$ 60']);
+  // 14/12/2026: a peça visual é o cardápio ilustrado oficial (o texto dele está no alt e em HTML ao lado)
   await expect(menu.locator('img')).toHaveAttribute('alt', /Croissant Caprese/);
   const cta = menu.locator('a[data-wa]');
   await expect(cta).toHaveText(/Consultar disponibilidade/);
   await expect(cta).toHaveAttribute('data-wa', 'menu60');
   await expect(cta).toHaveAttribute('href', linkWhatsApp('menu60'));
   await expect(cta).toHaveAttribute('target', '_blank');
-  // capacidades só no bloco de prévia (aguardam confirmação)
-  const capacidades = await page.$$eval('#espacos .ambiente__capacidade', (els) => els.length);
-  // nenhuma capacidade fora dos cards de ambiente (ex.: “até 30 pessoas” solto no texto)
-  expect(await page.$$eval('main *', (els) => els.filter((e) => e.children.length === 0 && /\d+\s+pessoas/.test(e.textContent || '') && !e.closest('#espacos .ambiente__capacidade')).length)).toBe(0);
-  if (capacidades) await expect(page.locator('#espacos .aviso-revisao')).toHaveCount(1);
+  // 14/12/2026: capacidades para eventos confirmadas pelo dono, uma por ambiente e só nos cartões
+  await expect(page.locator('#espacos .ambientes__capacidade')).toHaveText(['Até 30 pessoas', 'Até 50 pessoas', 'Até 15 pessoas', 'De 15 a 25 pessoas']);
+  expect(await page.$$eval('main *', (els) => els.filter((e) => e.children.length === 0 && /\d+\s+pessoas/.test(e.textContent || '') && !e.closest('#espacos .ambientes__capacidade')).length)).toBe(0);
   await expect(page.locator('main a[href="/reservar/"]')).toHaveCount(1);   // só o “Só quer uma mesa?”
 });
 
@@ -204,7 +205,7 @@ test('nenhuma página pública apresenta a Roll como marca à parte', async ({ p
 });
 
 test('compartilhamento: imagem, título e descrição próprios em cada página', async ({ page, request }) => {
-  for (const [url, og] of [['/', '/og/home.jpg'], ['/reservar/', '/og/reservar.jpg'], ['/eventos/', '/og/eventos.jpg'], ['/delivery/', '/og/delivery.jpg'], ['/cardapio/', '/og/cardapio.jpg'], ['/bio/', '/og/bio.jpg']]) {
+  for (const [url, og] of [['/', '/og/home-v3.jpg'], ['/reservar/', '/og/reservar-v3.jpg'], ['/eventos/', '/og/eventos-v3.jpg'], ['/delivery/', '/og/delivery-v3.jpg'], ['/cardapio/', '/og/cardapio-v3.jpg'], ['/bio/', '/og/bio-v3.jpg']]) {
     await page.goto(url);
     const img = await page.locator('meta[property="og:image"]').getAttribute('content');
     expect(img, url).toContain(og);
@@ -219,8 +220,9 @@ test('logo nova no cabeçalho, no rodapé e nos ícones', async ({ page, request
   await expect(page.locator('.cab__marca img')).toHaveAttribute('src', /logo-ambar-palavra/);
   await expect(page.locator('.cab__marca img')).toBeVisible();
   // V3 (2026-12-12, guia DESIGN_SYSTEM: “Home não precisa de logotipo gigante separado do header”): a capa da home não
-  // repete a logo — a marca é a do cabeçalho; o rodapé compacto também não. A logo completa segue na /bio/ (sem cabeçalho).
-  await expect(page.locator('main img[src*="logo-"], footer img[src*="logo-"]')).toHaveCount(0);
+  // repete a logo — a marca é a do cabeçalho. 14/12/2026: o rodapé compacto assina com a logo completa (pequena).
+  await expect(page.locator('main img[src*="logo-"]')).toHaveCount(0);
+  await expect(page.locator('footer .rodape__marca img')).toHaveAttribute('src', /logo-ambar-cafe/);
   // a folha do menu leva a mesma logo compacta do cabeçalho
   await expect(page.locator('dialog#menu .sheet__topo img')).toHaveAttribute('src', /logo-ambar-palavra/);
   await page.goto('/bio/');

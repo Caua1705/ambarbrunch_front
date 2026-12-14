@@ -1,7 +1,10 @@
 ---
-// V3 · rodapé enxuto: onde fica (Como chegar) e o horário do SALÃO como núcleo; Instagram, WhatsApp (o número comercial
-// único, à vista — 13/12/2026), privacidade, preferências de cookies e © numa faixa discreta. Sem lista de rotas e sem logo grande. Leva o id “contato”.
-// `minimo`: uma linha (bio, confirmação da reserva).
+// V3 · rodapé compacto (14/12/2026, refinamento final): marca, onde fica, quando abre e os contatos num bloco só, sem
+// lista de páginas e sem vãos. Linha 1: logo + Instagram. O WhatsApp aparece UMA vez, com o número, na base (o número comercial único, data/whatsapp.ts). Linha 2:
+// endereço com “Como chegar” e o horário do SALÃO lado a lado. Linha 3: privacidade, preferências de cookies e ©.
+// Leva o id “contato” (item Contato do menu). `minimo`: uma linha (confirmação da reserva).
+import Logo from '../../components/Logo.astro';
+import Icone from '../../components/v3/Icone.astro';
 import { visita as v } from '../../data/visita';
 import { linkWhatsApp, linhaWhatsApp, NUMERO } from '../../data/whatsapp';
 import { MEDICAO_LIGADA } from '../../lib/medicao/config';
@@ -16,25 +19,32 @@ const ano = new Date().getFullYear();
 </footer>
 ) : (
 <footer class="rodape" id="contato" tabindex="-1" data-origem="rodape">
-  <div class="rodape__grade contem">
-    <section class="rodape__col" aria-labelledby="rodape-visite">
-      <h2 class="rodape__titulo" id="rodape-visite">Visite</h2>
-      <address class="rodape__texto">{v.endereco}<br />{v.cidade.replace(' - CE', '')}</address>
-      <a class="lk" href={v.mapaUrl} target="_blank" rel="noopener">Como chegar <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg></a>
-    </section>
-    <section class="rodape__col" aria-labelledby="rodape-horario">
-      <h2 class="rodape__titulo" id="rodape-horario">Horário do salão</h2>
-      <p class="rodape__texto">{v.horarios.map((h, i) => <>{i > 0 && <br />}<span>{h.dias}</span> {h.horas}</>)}</p>
-    </section>
-  </div>
-  <div class="rodape__base contem">
-    <nav class="rodape__legal" aria-label="Redes, contato e privacidade">
-      <a href={v.instagram.url} target="_blank" rel="noopener">Instagram</a>
-      <a href={linkWhatsApp('geral')} target="_blank" rel="noopener" data-wa="geral" data-marca={linhaWhatsApp('geral')}>WhatsApp {NUMERO.numero}</a>
-      <a href="/privacidade/">Privacidade</a>
-      {MEDICAO_LIGADA && <button type="button" data-abrir-consentimento>Preferências de cookies</button>}
-    </nav>
-    <p>© {ano} Âmbar Café</p>
+  <div class="contem rodape__dentro">
+    <div class="rodape__topo">
+      <a class="rodape__marca" href="/" aria-label="Âmbar Café — início"><Logo largura={116} alt="Âmbar Café" /></a>
+      <nav class="rodape__redes" aria-label="Instagram">
+        <a class="rodape__rede" href={v.instagram.url} target="_blank" rel="noopener" aria-label={`Instagram ${v.instagram.handle}`}><Icone nome="instagram" /></a>
+      </nav>
+    </div>
+    <div class="rodape__info">
+      <section aria-labelledby="rodape-visite">
+        <h2 class="rodape__titulo" id="rodape-visite">Visite</h2>
+        <address class="rodape__texto">{v.endereco}<br />{v.cidade.replace(' - CE', '')}</address>
+        <a class="rodape__chegar" href={v.mapaUrl} target="_blank" rel="noopener" data-origem="rodape">Como chegar <Icone nome="seta-fora" /></a>
+      </section>
+      <section aria-labelledby="rodape-horario">
+        <h2 class="rodape__titulo" id="rodape-horario">Salão</h2>
+        <p class="rodape__texto">{v.horarios.map((h, i) => <>{i > 0 && <br />}<span>{h.dias}</span><br />{h.horas}</>)}</p>
+      </section>
+    </div>
+    <div class="rodape__base">
+      <a class="rodape__fone" href={linkWhatsApp('geral')} target="_blank" rel="noopener" data-wa="geral" data-marca={linhaWhatsApp('geral')}>WhatsApp {NUMERO.numero}</a>
+      <nav class="rodape__legal" aria-label="Privacidade">
+        <a href="/privacidade/">Privacidade</a>
+        {MEDICAO_LIGADA && <button type="button" data-abrir-consentimento>Preferências de cookies</button>}
+      </nav>
+      <p>© {ano} Âmbar Café</p>
+    </div>
   </div>
 </footer>
 )}
