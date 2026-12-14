@@ -1,28 +1,23 @@
 // Modo Operação: a tela do tablet fixo do café (o painel do Atendente). Cabeçalho com hora de Fortaleza, quem está logado
-// e sair; abaixo, a seção em uso, sempre DENTRO desta tela: Conversas (o módulo Atendimento), Reservas (a agenda do dia) ou
-// Ponto (registrar ponto e checklist de abertura). Mesma sessão, mesmas permissões e mesmas rotas reais do painel.
-// A aba Conversas mostra quantas conversas esperam a equipe (o mesmo "Pendentes" da caixa), relido a cada 30 s com a aba
-// visível, também quando a pessoa está em Reservas ou Ponto.
+// e sair; abaixo, a seção em uso, sempre DENTRO desta tela: Reservas (a agenda do dia) ou Ponto (registrar ponto e
+// checklists). Mesma sessão, mesmas permissões e mesmas rotas reais do painel.
+// 13/12/2026: a aba Conversas (o antigo Atendimento) e o contador de conversas saíram — a caixa comercial é o Rapidex.
 import { useEffect, useState } from 'preact/hooks';
-import { Sun, Moon, LogOut, LayoutDashboard, ChevronDown, CalendarCheck, MessagesSquare, ScanFace } from 'lucide-preact';
+import { Sun, Moon, LogOut, LayoutDashboard, ChevronDown, CalendarCheck, ScanFace } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
 import { NOME_PAPEL } from '../../lib/sessao';
 import { painelCompletoDo, podeVer } from '../../lib/permissoes';
-import { useConsulta } from '../../lib/consulta';
-import { atendimento } from '../../lib/api/atendimento-clube';
-import { plural } from '../../lib/formato';
 import { sair } from '../../layout/sair';
 import { Raiz, Suspenso } from '../../ui/camadas';
 import { Vazio } from '../../ui/estados';
 import { secoesDe, type IdSecao } from './secoes';
 import { Agenda } from './Agenda';
 import { TerminalPonto } from './TerminalPonto';
-import Atendimento from '../atendimento';
 
 const FUSO = 'America/Fortaleza';
 const horaFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' });
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, weekday: 'long', day: 'numeric', month: 'long' });
-const ICONES: Record<IdSecao, typeof CalendarCheck> = { reservas: CalendarCheck, atendimento: MessagesSquare, ponto: ScanFace };
+const ICONES: Record<IdSecao, typeof CalendarCheck> = { reservas: CalendarCheck, ponto: ScanFace };
 
 /** Relógio da tela: acorda a cada virada de minuto (e ao voltar para a aba). */
 function useAgora() {
@@ -69,18 +64,11 @@ export default function Operacao({ contexto, apiUrl = null }: { contexto: Contex
     const url = new URL(location.href);
     if (secao === 'reservas') url.searchParams.delete('secao');
     else url.searchParams.set('secao', secao);
-    // Parâmetros de uma seção não ficam pendurados na outra.
-    if (secao !== 'atendimento') ['filtro', 'conversa', 'eventos'].forEach((p) => url.searchParams.delete(p));
+    // Parâmetros de uma seção não ficam pendurados na outra (e os da antiga aba Conversas, de links velhos, saem).
+    ['filtro', 'conversa', 'eventos'].forEach((p) => url.searchParams.delete(p));
     if (secao !== 'ponto') url.searchParams.delete('ponto');
     history.replaceState(history.state, '', url);
   }, [secao]);
-  // Contador da aba Conversas: a mesma consulta (e o mesmo cache) do resumo da caixa. Dentro de Conversas a própria caixa
-  // já relê o resumo a cada 30 s; fora dela, quem relê é esta tela. Sem a seção (perfil sem Conversas), nenhuma chamada.
-  const comConversas = !!contexto.unidade && secoes.some((s) => s.id === 'atendimento');
-  const resumo = useConsulta(comConversas ? 'atendimento/resumo' : null, () => atendimento.resumo(), {
-    intervalo: secao === 'atendimento' ? undefined : 30_000,
-  });
-  const pendentes = resumo.dados?.por_estado?.esperando ?? 0;
   const [saindo, setSaindo] = useState(false);
   const { usuario, unidade } = contexto;
   // O Atendente (conta do tablet) não tem painel administrativo: tudo dele está aqui.
@@ -151,18 +139,15 @@ export default function Operacao({ contexto, apiUrl = null }: { contexto: Contex
         <nav class="op-secoes" aria-label="Seções do Modo Operação">
           {secoes.map((s) => {
             const Icone = ICONES[s.id];
-            const conta = s.id === 'atendimento' ? pendentes : 0;
             return (
               <button
                 key={s.id}
                 type="button"
                 class="op-secoes__item"
                 aria-current={s.id === secao ? 'page' : undefined}
-                aria-label={conta ? `${s.rotulo}: ${plural(conta, 'conversa esperando a equipe', 'conversas esperando a equipe')}` : undefined}
                 onClick={() => setSecao(s.id)}
               >
                 <Icone aria-hidden="true" /> {s.rotulo}
-                {conta ? <span class="contador contador--atencao op-secoes__contador" aria-hidden="true">{conta > 99 ? '99+' : conta}</span> : null}
               </button>
             );
           })}
@@ -174,8 +159,6 @@ export default function Operacao({ contexto, apiUrl = null }: { contexto: Contex
           <Vazio titulo="Sua conta não tem unidade atribuída">Peça ao Proprietário para ligar sua conta ao Âmbar Café no painel.</Vazio>
         ) : secao === 'reservas' && secoes.some((s) => s.id === 'reservas') ? (
           <Agenda contexto={contexto} agora={agora} />
-        ) : secao === 'atendimento' && secoes.some((s) => s.id === 'atendimento') ? (
-          <div class="op-conversas"><Atendimento contexto={contexto} /></div>
         ) : secao === 'ponto' && secoes.some((s) => s.id === 'ponto') ? (
           <TerminalPonto apiUrl={apiUrl} />
         ) : (

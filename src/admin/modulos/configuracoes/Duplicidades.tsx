@@ -12,7 +12,15 @@ import { Gaveta, type useConfirmacao } from '../../ui/camadas';
 import { Botao, Etiqueta, Aviso, type Tom } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import type { CadastroContato, Duplicidades as TipoDuplicidades, GrupoDuplicidade } from '../../lib/tipos/atendimento-clube';
-import { ORIGEM, origemContato } from './comum';
+
+/** Origem do cadastro (origem_inicial do backend). */
+const ORIGEM: Record<string, string> = {
+  site: 'Site', telefone: 'Ligação', whatsapp: 'WhatsApp', balcao: 'Balcão', instagram: 'Instagram',
+  nfc: 'NFC', painel: 'Painel', pdv: 'PDV', importacao: 'Importado',
+};
+
+/** Cliente antigo importado do Giardini ou cadastro do Âmbar. */
+const origemContato = (giardini: boolean) => (giardini ? 'Cliente antigo Giardini' : 'Âmbar');
 
 type Confirmar = ReturnType<typeof useConfirmacao>['confirmar'];
 

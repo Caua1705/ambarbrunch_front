@@ -6,7 +6,7 @@
 import '@fontsource-variable/inter/wght.css';
 import '../estilos/painel.css';
 import logo from '../../assets/media/brand/logo-ambar.png?url';
-import { LayoutDashboard, CalendarCheck, MessagesSquare, Wallet, Package, Settings, Menu, Sun, Moon, PanelLeftClose, LogOut, ChevronDown, Bell, Tablet, Building2, UsersRound, Megaphone } from 'lucide-preact';
+import { LayoutDashboard, CalendarCheck, Wallet, Package, Settings, Menu, Sun, Moon, PanelLeftClose, LogOut, ChevronDown, Bell, Tablet, Building2, UsersRound, Megaphone } from 'lucide-preact';
 import { podeVer, type Area, type Modulo } from '../lib/permissoes';
 import { NOME_PAPEL, ehUnidadeTeste, unidadePadrao, type ContextoPainel } from '../lib/sessao';
 import TemaInicial from './TemaInicial.astro';
@@ -20,14 +20,13 @@ const { titulo, modulo, contexto } = Astro.props;
 const { usuario, unidade, unidades, modo } = contexto;
 const iniciais = usuario.nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 
-// `liberacao`: o módulo de PAINEL_MODULOS de que a área depende. Sem item Clientes desde 02/11/2026: o contato aparece na
-// ficha da conversa do Atendimento, e /admin/clientes só redireciona para lá.
+// `liberacao`: o módulo de PAINEL_MODULOS de que a área depende. Sem Atendimento desde 13/12/2026 (a caixa comercial é o
+// Rapidex): /admin/atendimento e /admin/clientes só redirecionam (Clientes ficam no Marketing).
 // O Clube Âmbar fica FORA da navegação nesta fase (ainda não lançado): a rota /admin/clube, as telas e os contratos seguem
 // intactos e quem tem o link continua entrando.
 const MODULOS: { id: Exclude<Area, 'configuracoes' | 'clube'>; liberacao: Modulo; rotulo: string; href: string; icone: typeof LayoutDashboard }[] = [
   { id: 'visao-geral', liberacao: 'visao-geral', rotulo: 'Visão Geral', href: '/admin', icone: LayoutDashboard },
   { id: 'reservas', liberacao: 'reservas', rotulo: 'Reservas', href: '/admin/reservas', icone: CalendarCheck },
-  { id: 'atendimento', liberacao: 'atendimento', rotulo: 'Atendimento', href: '/admin/atendimento', icone: MessagesSquare },
   { id: 'financeiro', liberacao: 'financeiro', rotulo: 'Financeiro', href: '/admin/financeiro', icone: Wallet },
   { id: 'estoque', liberacao: 'estoque', rotulo: 'Estoque', href: '/admin/estoque', icone: Package },
   { id: 'equipe', liberacao: 'equipe', rotulo: 'Equipe', href: '/admin/equipe', icone: UsersRound },
@@ -40,7 +39,7 @@ const veConfiguracoes = podeVer(usuario.papel, 'configuracoes');
 const veOperacao = podeVer(usuario.papel, 'reservas') && liberado('reservas');
 const teste = ehUnidadeTeste(unidade);
 // Fontes de pendência do sino: só módulos liberados e permitidos ao papel (o backend confere de novo em cada consulta).
-const fontes = (['reservas', 'atendimento', 'financeiro', 'estoque'] as const).filter((m) => podeVer(usuario.papel, m) && liberado(m));
+const fontes = (['reservas', 'financeiro', 'estoque'] as const).filter((m) => podeVer(usuario.papel, m) && liberado(m));
 const padrao = unidadePadrao(unidades);
 const foraDaPadrao = !!unidade && !!padrao && unidade.codigo !== padrao.codigo && !teste;
 ---

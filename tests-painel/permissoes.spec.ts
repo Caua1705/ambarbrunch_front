@@ -2,43 +2,24 @@
 import { test, expect } from '@playwright/test';
 import { DEMO, entrarDemo } from './apoio';
 
-test('Atendente: abre no Modo Operação com Conversas, Reservas e Ponto, tudo na mesma tela e sem código de tablet', async ({ page }) => {
+test('Atendente: abre no Modo Operação com Reservas e Ponto, tudo na mesma tela e sem código de tablet', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await entrarDemo(page, 'operador');
   await page.goto(`${DEMO}/admin`);
   await page.waitForURL(`${DEMO}/admin/operacao`);
   const secoes = page.getByRole('navigation', { name: /Seções/ });
   await expect(secoes.getByRole('link')).toHaveCount(0);   // nenhuma seção leva para fora
-  // Reservas continua sendo a tela inicial; as três abas cabem no toque (>= 48 px de altura).
-  await expect(secoes.getByRole('button')).toHaveCount(3);
+  // Reservas continua sendo a tela inicial; as duas abas cabem no toque (>= 48 px de altura). Conversas saiu em 13/12/2026.
+  await expect(secoes.getByRole('button')).toHaveCount(2);
   await expect(secoes.getByRole('button', { name: /Reservas/ })).toHaveAttribute('aria-current', 'page');
-  for (const nome of [/Conversas/, /Reservas/, /Ponto/]) {
+  for (const nome of [/Reservas/, /Ponto/]) {
     const caixa = await secoes.getByRole('button', { name: nome }).boundingBox();
     expect(caixa!.height, String(nome)).toBeGreaterThanOrEqual(48);
   }
-  // Contador da aba Conversas = conversas esperando a equipe (o mesmo "Não respondidas" da caixa), já visível em Reservas.
-  const abaConversas = secoes.getByRole('button', { name: /Conversas/ });
-  const contador = abaConversas.locator('.op-secoes__contador');
-  await expect(contador).toHaveText(/^\d+$/);
-  const pendentes = Number(await contador.textContent());
-  expect(pendentes).toBeGreaterThan(0);
-  await expect(abaConversas).toHaveAccessibleName(new RegExp(`Conversas: ${pendentes} conversas? esperando a equipe`));
-  await abaConversas.click();
-  await expect(page).toHaveURL(/\/admin\/operacao\?secao=atendimento/);
-  await expect(page.getByRole('list', { name: 'Conversas' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Filtrar conversas' }).getByRole('button', { name: /Não respondidas/ }).locator('.contador')).toHaveText(String(pendentes));
-  await expect(contador).toHaveText(String(pendentes));
-  // Gestão do atendimento fica com a gerência: sem Campanhas; a base de conhecimento só para ler.
-  await expect(page.getByRole('button', { name: /Campanhas/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Base de conhecimento' })).toBeVisible();
-  // Link de conversa (sino, aviso, favorito) abre a conversa dentro do Modo Operação, nunca no painel administrativo.
-  await page.getByRole('list', { name: 'Conversas' }).getByRole('button').first().click();
-  await expect(page).toHaveURL(/conversa=/);
-  const id = new URL(page.url()).searchParams.get('conversa')!;
-  await page.goto(`${DEMO}/admin/atendimento?conversa=${id}`);
-  await expect(page).toHaveURL(new RegExp(`/admin/operacao\\?secao=atendimento&conversa=${id}`));
+  // Sem aba Conversas nem contador de conversas (13/12/2026: a caixa comercial é o Rapidex).
+  await expect(secoes.getByRole('button', { name: /Conversas/ })).toHaveCount(0);
+  await expect(page.locator('.op-secoes__contador')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Módulos' })).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: 'Resposta' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await secoes.getByRole('button', { name: /Ponto/ }).click();
   await expect(page).toHaveURL(/secao=ponto/);
@@ -67,8 +48,9 @@ test('Atendente: nenhuma tela do painel administrativo; tudo leva ao Modo Opera�
     expect(r.status(), area).toBe(303);
     expect(r.headers().location, area).toBe('/admin/operacao');
   }
+  // o antigo Atendimento também leva ao Modo Operação (sem seção de conversas)
   const conversas = await page.request.get(`${DEMO}/admin/atendimento`, { maxRedirects: 0 });
-  expect(conversas.headers().location).toBe('/admin/operacao?secao=atendimento');
+  expect(conversas.headers().location).toBe('/admin/operacao');
   await page.goto(`${DEMO}/admin/financeiro`);
   await page.waitForURL(`${DEMO}/admin/operacao`);
   await expect(page.getByRole('navigation', { name: 'Módulos' })).toHaveCount(0);
@@ -99,9 +81,11 @@ test('gerência: vê os módulos (sem Clientes) e o financeiro na Visão Geral; 
   await page.goto(`${DEMO}/admin`);
   const nav = page.getByRole('navigation', { name: 'Módulos' });
   // 05/12/2026: entra a área Marketing (backend 0046) — requisito novo, a gerência vê (mascarado).
-  for (const m of ['Visão Geral', 'Reservas', 'Atendimento', 'Financeiro', 'Estoque', 'Equipe', 'Marketing']) await expect(nav.getByRole('link', { name: m })).toBeVisible();
-  await expect(nav.getByRole('listitem')).toHaveCount(7);
-  // a página Clientes saiu (o contato aparece na ficha da conversa do Atendimento)
+  // 13/12/2026: o Atendimento saiu do painel (a caixa comercial do WhatsApp é o Rapidex).
+  for (const m of ['Visão Geral', 'Reservas', 'Financeiro', 'Estoque', 'Equipe', 'Marketing']) await expect(nav.getByRole('link', { name: m })).toBeVisible();
+  await expect(nav.getByRole('listitem')).toHaveCount(6);
+  await expect(nav.getByRole('link', { name: 'Atendimento' })).toHaveCount(0);
+  // a página Clientes saiu (os clientes ficam no Marketing, aba Clientes)
   await expect(nav.getByRole('link', { name: 'Clientes' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: /Clube/ })).toHaveCount(0);
   const kpis = page.getByRole('region', { name: 'Indicadores do período' });

@@ -1,13 +1,13 @@
 // Configurações (Proprietário e Gerente), em grupos numa lista ao lado: Conta e aparência; Agenda e ambientes (política
 // e ambientes das reservas, só Proprietário); Equipe e acessos (a equipe só para o Proprietário; os perfis para todos);
-// Cardápio (0057: o catálogo comercial do site numa tabela, o vínculo com a Eyemobile e o PDF do cardápio — fica aqui, fora
-// do Atendimento, para continuar acessível quando o Atendimento estiver oculto: CardapioComercial.tsx); Atendimento (base de
-// conhecimento da IA e cadastros duplicados, cada um na própria gaveta); Financeiro (os cadastros
+// Cardápio (0057: o catálogo comercial do site numa tabela, o vínculo com a Eyemobile e o PDF do cardápio:
+// CardapioComercial.tsx e CardapioPdf.tsx); Clientes (cadastros duplicados, numa gaveta: Duplicidades.tsx — desde
+// 13/12/2026, quando o Atendimento saiu do painel e levou a base de conhecimento da IA); Financeiro (os cadastros
 // Categorias e Fornecedores, mais atalhos para contas fixas, taxas e contas bancárias: CadastrosFinanceiro.tsx); Ponto (tablets
 // autorizados e auditoria do ponto, só para quem tem ponto.dispositivos ou auditoria.visualizar: Ponto.tsx). Só o que tem
 // contrato no backend: contas novas e senhas só pela CLI, integrações sem rota de configuração — sem formulário de mentira.
 import { useEffect, useState } from 'preact/hooks';
-import { Sun, Moon, Monitor, LogOut, ShieldCheck, Pencil, CalendarCog, UserRound, Users, Wallet, ChevronRight, MessagesSquare, BookOpen, UsersRound, Tablet, UtensilsCrossed } from 'lucide-preact';
+import { Sun, Moon, Monitor, LogOut, ShieldCheck, Pencil, CalendarCog, UserRound, Users, Wallet, ChevronRight, UsersRound, Tablet, UtensilsCrossed } from 'lucide-preact';
 import type { ContextoPainel, Papel } from '../../lib/sessao';
 import { NOME_PAPEL } from '../../lib/sessao';
 import { pode, podeVer } from '../../lib/permissoes';
@@ -22,32 +22,31 @@ import { Dados, EsqueletoTabela } from '../../ui/estados';
 import { Equipe } from './Equipe';
 import { CadastrosFinanceiro } from './CadastrosFinanceiro';
 import { ConfiguracoesPonto, vePonto } from './Ponto';
-import { Conhecimento } from '../atendimento/Conhecimento';
-import { Duplicidades } from '../atendimento/Duplicidades';
-import { Cardapio } from '../atendimento/Cardapio';
+import { Duplicidades } from './Duplicidades';
+import { Cardapio } from './CardapioPdf';
 import { CardapioComercial } from './CardapioComercial';
 import { Tabela } from '../../ui/tabela';
 import type { AmbienteConfig, PoliticaReserva } from '../../lib/tipos/reservas';
 
 type Tema = 'claro' | 'escuro' | 'sistema';
-type Secao = 'conta' | 'agenda' | 'equipe' | 'cardapio' | 'atendimento' | 'financeiro' | 'ponto';
+type Secao = 'conta' | 'agenda' | 'equipe' | 'cardapio' | 'clientes' | 'financeiro' | 'ponto';
 
 export default function Configuracoes({ contexto }: { contexto: ContextoPainel }) {
   const { usuario, unidade, unidades } = contexto;
   const veAgenda = pode(usuario.papel, 'reservas.configurar') && contexto.modulos.includes('reservas') && !!unidade;
   const veFinanceiro = podeVer(usuario.papel, 'financeiro') && contexto.modulos.includes('financeiro');
-  const veAtendimento = podeVer(usuario.papel, 'atendimento') && contexto.modulos.includes('atendimento');
-  const veDuplicidades = pode(usuario.papel, 'clientes.visualizar');
+  // 13/12/2026: o Atendimento saiu do painel; os cadastros duplicados ficam em “Clientes” (seguem a liberação de Reservas)
+  const veDuplicidades = pode(usuario.papel, 'clientes.visualizar') && contexto.modulos.includes('reservas');
   const veCardapio = pode(usuario.papel, 'estoque.catalogo');
   const vePontoAqui = podeVer(usuario.papel, 'equipe') && contexto.modulos.includes('equipe') && vePonto(usuario.papel);
-  const [gaveta, setGaveta] = useState<'conhecimento' | 'duplicidades' | 'cardapio' | null>(null);
+  const [gaveta, setGaveta] = useState<'duplicidades' | 'cardapio' | null>(null);
   const { confirmar, elemento: dialogo } = useConfirmacao();
   const secoes: { id: Secao; rotulo: string; icone: typeof UserRound }[] = [
     { id: 'conta', rotulo: 'Conta e aparência', icone: UserRound },
     ...(veAgenda ? [{ id: 'agenda' as const, rotulo: 'Agenda e ambientes', icone: CalendarCog }] : []),
     { id: 'equipe', rotulo: 'Equipe e acessos', icone: Users },
     ...(veCardapio ? [{ id: 'cardapio' as const, rotulo: 'Cardápio', icone: UtensilsCrossed }] : []),
-    ...(veAtendimento ? [{ id: 'atendimento' as const, rotulo: 'Atendimento', icone: MessagesSquare }] : []),
+    ...(veDuplicidades ? [{ id: 'clientes' as const, rotulo: 'Clientes', icone: UsersRound }] : []),
     ...(veFinanceiro ? [{ id: 'financeiro' as const, rotulo: 'Financeiro', icone: Wallet }] : []),
     ...(vePontoAqui ? [{ id: 'ponto' as const, rotulo: 'Ponto: checklist e auditoria', icone: Tablet }] : []),
   ];
@@ -140,8 +139,8 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
           rotulo="Perfis de acesso"
           chave={(l) => l.papel}
           linhas={[
-            { papel: 'operador', ve: 'Reservas de hoje e dos próximos dias (sem telefone e e-mail do cliente), registrar a chegada, Atendimento', nao: 'Criar, alterar ou cancelar reservas, clientes, Financeiro, Estoque, Clube, Configurações' },
-            { papel: 'gerente', ve: 'Toda a operação: Visão Geral, Reservas (aprovar, alterar, cancelar, dias fechados e eventos), Atendimento, Clube, Financeiro operacional, Estoque', nao: 'Retiradas e distribuição aos sócios, capacidade e regras da casa, usuários, integrações' },
+            { papel: 'operador', ve: 'Reservas de hoje e dos próximos dias (sem telefone e e-mail do cliente), registrar a chegada, ponto e checklists', nao: 'Criar, alterar ou cancelar reservas, clientes, Financeiro, Estoque, Clube, Configurações' },
+            { papel: 'gerente', ve: 'Toda a operação: Visão Geral, Reservas (aprovar, alterar, cancelar, dias fechados e eventos), Clube, Financeiro operacional, Estoque', nao: 'Retiradas e distribuição aos sócios, capacidade e regras da casa, usuários, integrações' },
             { papel: 'admin', ve: 'Tudo na unidade, inclusive equipe, regras da casa e dados societários', nao: '—' },
           ]}
           colunas={[
@@ -156,25 +155,16 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
 
       {secao === 'cardapio' && veCardapio && <CardapioComercial abrirPdf={() => setGaveta('cardapio')} />}
 
-      {secao === 'atendimento' && veAtendimento && (
-        <Cartao titulo="Cadastros do Atendimento" justo>
+      {secao === 'clientes' && veDuplicidades && (
+        <Cartao titulo="Cadastros de clientes" justo>
           <ul class="lista">
             <li>
-              <button type="button" class="lista__item" onClick={() => setGaveta('conhecimento')}>
-                <span class="lista__icone"><BookOpen aria-hidden="true" /></span>
-                <span class="lista__texto"><strong>Base de conhecimento da IA</strong><span>O que o assistente pode afirmar, sempre com a fonte</span></span>
+              <button type="button" class="lista__item" onClick={() => setGaveta('duplicidades')}>
+                <span class="lista__icone"><UsersRound aria-hidden="true" /></span>
+                <span class="lista__texto"><strong>Cadastros duplicados</strong><span>Telefones e e-mails com mais de um cadastro, sem apagar nada</span></span>
                 <span class="lista__fim"><ChevronRight aria-hidden="true" /></span>
               </button>
             </li>
-            {veDuplicidades && (
-              <li>
-                <button type="button" class="lista__item" onClick={() => setGaveta('duplicidades')}>
-                  <span class="lista__icone"><UsersRound aria-hidden="true" /></span>
-                  <span class="lista__texto"><strong>Cadastros duplicados</strong><span>Telefones e e-mails com mais de um cadastro, sem apagar nada</span></span>
-                  <span class="lista__fim"><ChevronRight aria-hidden="true" /></span>
-                </button>
-              </li>
-            )}
           </ul>
         </Cartao>
       )}
@@ -186,12 +176,7 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
       </div>
       {dialogo}
       {veCardapio && <Cardapio aberta={gaveta === 'cardapio'} aoFechar={() => setGaveta(null)} podeEditar={pode(usuario.papel, 'atendimento.conhecimento')} />}
-      {veAtendimento && (
-        <>
-          <Conhecimento aberta={gaveta === 'conhecimento'} aoFechar={() => setGaveta(null)} podeEditar={pode(usuario.papel, 'atendimento.conhecimento')} confirmar={confirmar} />
-          {veDuplicidades && <Duplicidades aberta={gaveta === 'duplicidades'} aoFechar={() => setGaveta(null)} podeVincular={pode(usuario.papel, 'clientes.editar')} confirmar={confirmar} />}
-        </>
-      )}
+      {veDuplicidades && <Duplicidades aberta={gaveta === 'duplicidades'} aoFechar={() => setGaveta(null)} podeVincular={pode(usuario.papel, 'clientes.editar')} confirmar={confirmar} />}
     </Raiz>
   );
 }

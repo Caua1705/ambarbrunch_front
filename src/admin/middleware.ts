@@ -57,7 +57,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       if (carregado === 'sessao') return seguro(negar());
       if (carregado === 'backend') return seguro(paginaForaDoAr());
       // O Atendente (conta do tablet) vive no Modo Operação: nenhuma tela do painel administrativo tradicional.
-      const destino = destinoDoAtendente(carregado.usuario.papel, caminho, ctx.url.searchParams);
+      const destino = destinoDoAtendente(carregado.usuario.papel, caminho);
       if (destino) return seguro(ctx.redirect(destino, 303));
       // A ponte da API manda a unidade do cookie: ele precisa dizer a mesma unidade que esta página mostra no topo.
       if (carregado.unidade && carregado.unidade.codigo !== cookieUnidade) gravarUnidade(ctx.cookies, https, carregado.unidade.codigo);
@@ -70,17 +70,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 type Carregado = Omit<ContextoPainel, 'modo'>;
 
 /** Páginas do painel que o Atendente abre por link antigo ou favorito: todas levam ao Modo Operação (na seção equivalente). */
-function destinoDoAtendente(papel: string, caminho: string, busca: URLSearchParams): string | null {
+function destinoDoAtendente(papel: string, caminho: string): string | null {
   if (papel !== 'operador' || caminho === OPERACAO || caminho === '/admin/login') return null;
-  if (caminho === '/admin/atendimento') {
-    // Links de conversa (sino, avisos) continuam abrindo a conversa: ?conversa=, ?filtro=, ?eventos=.
-    const q = new URLSearchParams({ secao: 'atendimento' });
-    for (const k of ['conversa', 'filtro', 'eventos']) {
-      const v = busca.get(k);
-      if (v && /^[\w-]{1,64}$/.test(v)) q.set(k, v);
-    }
-    return `${OPERACAO}?${q}`;
-  }
   return OPERACAO;
 }
 

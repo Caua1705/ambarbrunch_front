@@ -652,53 +652,6 @@ button.op-secoes__item {
   font: inherit;
   cursor: pointer;
 }
-/* Contador de conversas esperando a equipe, na aba Conversas: legível no tablet e também na aba ativa. */
-.op-secoes__contador {
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
-  font-size: 13px;
-}
-.op-secoes__item[aria-current='page'] .op-secoes__contador {
-  background: var(--marca-contraste);
-  color: var(--marca);
-}
-
-/* Conversas dentro do Modo Operação (30/11/2026): a página vira uma coluna da altura da tela e a caixa ocupa, de ponta a
-   ponta, o que sobra abaixo do cabeçalho e das seções — a lista e o histórico rolam sozinhos, a resposta fica à vista. */
-body.op:has(.op-conversas) {
-  height: 100dvh;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-body.op:has(.op-conversas) .faixa-demo,
-body.op:has(.op-conversas) .faixa-teste,
-body.op:has(.op-conversas) .op-topo,
-body.op:has(.op-conversas) .op-secoes {
-  flex: none;
-}
-.op-conteudo:has(> .op-conversas) {
-  flex: 1;
-  min-height: 0;
-  max-width: none;
-  padding: var(--e-3) 0 env(safe-area-inset-bottom);
-  gap: 0;
-}
-.op-conversas {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.op-conversas .caixa {
-  flex: 1;
-  height: auto;
-  min-height: 0;
-  border-top: 1px solid var(--borda);
-}
-
 /* Ponto: Registrar ponto | Checklist de abertura -------------------------------------------------------------------- */
 .op-ponto__abas {
   display: grid;

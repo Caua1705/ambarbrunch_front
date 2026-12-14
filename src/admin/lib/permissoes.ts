@@ -3,28 +3,20 @@
 // Três perfis: Proprietário (admin), Gerente (gerente), Atendente (operador). Docs: PERFIS-E-PERMISSOES.md no backend.
 import type { Papel } from './sessao';
 
-export type Modulo = 'visao-geral' | 'reservas' | 'atendimento' | 'clube' | 'financeiro' | 'estoque' | 'equipe' | 'marketing';
-// Não há mais área Clientes (02/11/2026): quem é o contato aparece na ficha da conversa, no Atendimento. As permissões
-// clientes.visualizar e clientes.editar continuam no backend (e-mail completo na ficha, cadastros duplicados).
+// 13/12/2026: o Atendimento (caixa de conversas do WhatsApp, Conversas no tablet) saiu do painel — a caixa comercial é o
+// Rapidex. Mesmo com "atendimento" em PAINEL_MODULOS, o painel não o oferece (servidor/liberacao.ts). Clientes ficam no
+// Marketing (aba Clientes) e os cadastros duplicados em Configurações → Clientes (clientes.visualizar/editar).
+export type Modulo = 'visao-geral' | 'reservas' | 'clube' | 'financeiro' | 'estoque' | 'equipe' | 'marketing';
 export type Area = Modulo | 'configuracoes';
 
 const TODOS: Papel[] = ['admin', 'gerente', 'operador'];
 const GERENCIA: Papel[] = ['admin', 'gerente'];
 const ADMIN: Papel[] = ['admin'];
 
-/**
- * Conversas no Modo Operação do Atendente: LIGADO (saiu em 15/11 e voltou em 23/11/2026, pedido do dono).
- * O backend dá ao perfil ATENDENTE atendimento.visualizar/responder/transferir (CONVERSAS em
- * app/modulos/usuarios/permissoes.py). Desligar = false aqui E tirar CONVERSAS do ATENDENTE no backend (senão a API
- * continua aberta para a conta do tablet).
- */
-export const ATENDENTE_CONVERSAS = true;
-
-// O Atendente vive no Modo Operação (Conversas | Reservas | Ponto): o middleware leva qualquer página do painel para lá.
+// O Atendente vive no Modo Operação (Reservas | Ponto): o middleware leva qualquer página do painel para lá.
 const MODULOS: Record<Area, Papel[]> = {
   'visao-geral': GERENCIA,
   reservas: TODOS,
-  atendimento: ATENDENTE_CONVERSAS ? TODOS : GERENCIA,
   clube: GERENCIA,
   financeiro: GERENCIA,
   estoque: GERENCIA,
@@ -47,11 +39,8 @@ const ACOES = {
   'usuarios.gerenciar': ADMIN,
   'clientes.visualizar': GERENCIA,
   'clientes.editar': GERENCIA,
-  // Atendimento: conversas para todos; campanhas e a base de conhecimento do assistente com a gerência.
-  'atendimento.campanhas': GERENCIA,
+  // Trocar o PDF do cardápio (Configurações → Cardápio): o backend ainda chama a permissão de atendimento.conhecimento.
   'atendimento.conhecimento': GERENCIA,
-  // Eventos: todos veem, registram e corrigem os dados; status comercial, responsável e motivo da perda com a gerência.
-  'atendimento.eventos': GERENCIA,
   'clube.suspender': GERENCIA,
   'clube.revogar_sessoes': GERENCIA,
   'clube.confirmar_telefone': GERENCIA,
@@ -91,7 +80,7 @@ const ACOES = {
 export type Acao = keyof typeof ACOES;
 
 export const podeVer = (papel: Papel, area: Area) => MODULOS[area].includes(papel);
-/** Primeira tela de cada perfil: o Atendente começa no Modo Operação (o painel do tablet: Conversas | Reservas | Ponto). */
+/** Primeira tela de cada perfil: o Atendente começa no Modo Operação (o painel do tablet: Reservas | Ponto). */
 export const inicioDo = (papel: Papel) => (podeVer(papel, 'visao-geral') ? '/admin' : '/admin/operacao');
 /** "Abrir o painel completo" a partir do Modo Operação: Visão Geral, ou Reservas para o Atendente. */
 export const painelCompletoDo = (papel: Papel) => (podeVer(papel, 'visao-geral') ? '/admin' : '/admin/reservas');

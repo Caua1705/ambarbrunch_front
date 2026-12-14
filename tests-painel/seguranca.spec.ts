@@ -107,15 +107,17 @@ test.describe('modo api (backend falso)', () => {
   test('liberação controlada: só Visão Geral e Reservas; o resto bloqueado no menu, na página e na API', async ({ page }) => {
     await entrarApi(page);
     const nav = page.getByRole('navigation', { name: 'Módulos' });
-    // sem item Clientes (a página saiu em 02/11; o contato aparece na ficha da conversa do Atendimento)
+    // sem item Clientes (a página saiu em 02/11) nem Atendimento (saiu do painel em 13/12/2026)
     await expect(nav.getByRole('listitem')).toHaveCount(2);
     await expect(nav.getByRole('link', { name: 'Reservas' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Clientes' })).toHaveCount(0);
     for (const m of ['Atendimento', 'Clube', 'Financeiro', 'Estoque']) await expect(nav.getByRole('link', { name: new RegExp(m) })).toHaveCount(0);
-    for (const p of ['/admin/atendimento', '/admin/clube', '/admin/financeiro', '/admin/estoque']) {
+    for (const p of ['/admin/clube', '/admin/financeiro', '/admin/estoque']) {
       await page.goto(API + p);
       await expect(page.getByText('Este módulo ainda não foi liberado'), p).toBeVisible();
     }
+    // /admin/atendimento não é mais página: cai no início do painel
+    expect((await page.request.get(`${API}/admin/atendimento`, { maxRedirects: 0 })).headers().location).toBe('/admin');
     // a ponte recusa antes de chegar ao backend (o falso responderia 404)
     for (const r of ['financeiro/resumo', 'estoque/resumo', 'clube/resumo', 'atendimento/conversas', 'arquivos/x/url']) {
       const res = await page.request.get(`${API}/admin/api/${r}`);

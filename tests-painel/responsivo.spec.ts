@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { DEMO, entrarDemo, semRolagemHorizontal } from './apoio';
 
 const PAGINAS = [
-  '/admin', '/admin/reservas', '/admin/reservas?vista=semana', '/admin/atendimento', '/admin/atendimento?filtro=esperando', '/admin/clube', '/admin/clube?secao=membros',
+  '/admin', '/admin/reservas', '/admin/reservas?vista=semana', '/admin/clube', '/admin/clube?secao=membros',
   '/admin/financeiro', '/admin/financeiro?aba=vendas', '/admin/financeiro?aba=lancamentos', '/admin/financeiro?aba=contas', '/admin/financeiro?aba=revisao',
   '/admin/financeiro?aba=resultado', '/admin/financeiro?aba=contas-fixas',
   // Estoque em três abas (08/11) — e os nomes antigos, que continuam abrindo a área certa.

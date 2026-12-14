@@ -31,7 +31,6 @@ export function rotaPainel(rota: string | null | undefined): string | null {
   if (caminho.startsWith('/admin/financeiro/categorias')) return '/admin/configuracoes?secao=financeiro&cadastro=categorias';
   if (caminho.startsWith('/admin/financeiro')) return '/admin/financeiro';
   if (caminho.startsWith('/admin/reservas')) return '/admin/reservas';
-  if (caminho.startsWith('/admin/atendimento')) return '/admin/atendimento';
   return null;
 }
 

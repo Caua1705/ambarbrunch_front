@@ -8,9 +8,10 @@ const ROTAS = [
   ['/admin', 'index.astro'],
   ['/admin/login', 'login.astro'],
   ['/admin/reservas', 'reservas.astro'],
-  // A página Clientes saiu (02/11/2026): links antigos (inclusive ?id=) caem no Atendimento com 303.
+  // Sem páginas Clientes (02/11/2026) e Atendimento (13/12/2026): links antigos caem no Marketing (aba Clientes) e no
+  // início do painel com 303.
   ['/admin/clientes', 'clientes-redireciona.ts'],
-  ['/admin/atendimento', 'atendimento.astro'],
+  ['/admin/atendimento', 'atendimento-redireciona.ts'],
   ['/admin/clube', 'clube.astro'],
   ['/admin/financeiro', 'financeiro.astro'],
   ['/admin/estoque', 'estoque.astro'],
