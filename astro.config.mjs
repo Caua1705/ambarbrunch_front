@@ -1,3 +1,4 @@
+import { readFile, writeFile } from 'node:fs/promises';
 // @ts-check
 import { defineConfig, envField } from 'astro/config';
 import preact from '@astrojs/preact';
@@ -77,6 +78,26 @@ function podarMidiaNaoReferenciada({ podarCodigo = true } = {}) {
 const PAINEL = process.env.PAINEL_ADMIN === '1' || (!!process.env.VERCEL && process.env.PAINEL_ADMIN !== '0');
 
 // Site estático. Preact só nas ilhas (src/islands; o painel tem as próprias em src/admin/).
+// 14/12/2026: a Vercel casa os redirecionamentos do Astro exatamente (`^/avaliar$`), então ambarbrunch.com/avaliar/
+// — o endereço do botão do template de avaliação e das placas — dava 404. Depois do build (e do adaptador), cada
+// redirecionamento 30x passa a aceitar também a barra final. Só mexe em rotas com cabeçalho Location.
+const redirecionamentosComBarra = {
+  name: 'redirecionamentos-com-barra',
+  hooks: {
+    'astro:build:done': async () => {
+      const arquivo = new URL('./.vercel/output/config.json', import.meta.url);
+      let config;
+      try { config = JSON.parse(await readFile(arquivo, 'utf-8')); } catch { return; }
+      for (const r of config.routes ?? []) {
+        if (r.status >= 300 && r.status < 400 && r.headers?.Location && /^\^\/[^?*()]+[^/]\$$/.test(r.src)) {
+          r.src = r.src.replace(/\$$/, '/?$');
+        }
+      }
+      await writeFile(arquivo, JSON.stringify(config, null, 2));
+    },
+  },
+};
+
 export default defineConfig({
   site: 'https://ambarbrunch.com',
   output: 'static',
@@ -88,7 +109,7 @@ export default defineConfig({
     '/clube/membro': '/clube/conta/',
     [avaliacao.caminho]: { status: avaliacao.status, destination: avaliacao.destino },
   },
-  integrations: [preact(), podarMidiaNaoReferenciada({ podarCodigo: !PAINEL }), cardapio({ aoVivo: PAINEL }), ...(PAINEL ? [painel()] : [])],
+  integrations: [preact(), podarMidiaNaoReferenciada({ podarCodigo: !PAINEL }), cardapio({ aoVivo: PAINEL }), ...(PAINEL ? [painel()] : []), redirecionamentosComBarra],
   // Lidas pelo servidor do painel em tempo de execução (nunca chegam ao navegador). Ver src/admin/servidor/config.ts.
   env: {
     schema: {
