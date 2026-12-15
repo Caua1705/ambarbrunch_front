@@ -14,7 +14,7 @@ import { Botao, Cartao, Situacao } from '../../ui/base';
 import { Dados, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import { Gaveta } from '../../ui/camadas';
-import type { Recorrencia } from '../../lib/tipos/financeiro';
+import type { ProximaPendente, Recorrencia } from '../../lib/tipos/financeiro';
 import { temPermissao, atualizarFinanceiro, avisar, avisarFalha, useNomeCategoria } from './comum';
 import { EditarRecorrencia, EncerrarRecorrencia, ExcluirRecorrencia, DIAS_SEMANA } from './ContasFixas';
 
@@ -49,8 +49,19 @@ export function ContasRecorrentes({ contexto }: { contexto: ContextoPainel }) {
     },
     { id: 'valor', titulo: 'Valor previsto', numero: true, ordenar: (r) => Number(r.valor_previsto), celula: (r) => <span class="num">{moeda(r.valor_previsto)}</span> },
     {
-      id: 'proximo', titulo: 'Próximo vencimento', ordenar: (r) => r.proximas[0]?.vencimento ?? '9999',
-      celula: (r) => (r.ativo ? <span class="num">{r.proximas[0] ? dataCurta(r.proximas[0].vencimento) : '—'}</span> : <Situacao tom="apagado">Pausada</Situacao>),
+      id: 'proximo', titulo: 'Próximo vencimento', ordenar: (r) => proxima(r)?.vencimento ?? '9999',
+      celula: (r) => {
+        const p = proxima(r);
+        if (!r.ativo && !p) return <Situacao tom="apagado">Pausada</Situacao>;
+        if (!p) return <span class="fraco">—</span>;
+        return (
+          <>
+            <span class="num">{dataCurta(p.vencimento)}</span>
+            {p.vencida && <> <Situacao tom="perigo">Vencida</Situacao></>}
+            <span class="sub num">{moeda(p.saldo)}{p.referencia ? ` · semana ${p.referencia}` : ''}</span>
+          </>
+        );
+      },
     },
   ];
 
@@ -90,6 +101,15 @@ export function ContasRecorrentes({ contexto }: { contexto: ContextoPainel }) {
   );
 }
 
+/** 14/12/2026: a próxima conta que REALMENTE falta pagar (backend `proxima_pendente`): a gerada mais antiga com saldo, com o
+ * valor dela (já com os ajustes da semana/mês), ou a próxima ainda não gerada. Antes era a primeira data de hoje em diante,
+ * mesmo já paga, ao lado do valor previsto da recorrência. Backend antigo (sem o campo): cai na primeira de `proximas`. */
+function proxima(r: Recorrencia): ProximaPendente | null {
+  if (r.proxima_pendente !== undefined) return r.proxima_pendente;
+  const p = r.ativo ? r.proximas[0] : undefined;
+  return p ? { despesa_id: null, competencia: p.competencia, vencimento: p.vencimento, valor: r.valor_previsto, valor_pago: '0.00', saldo: r.valor_previsto, gerada: false, vencida: false } : null;
+}
+
 /** Detalhe da recorrência: dados, próximos vencimentos, observações (0043), detalhamento-base (folha) e as ações. */
 function DetalheRecorrencia({ r, lancar, ocupado, aoFechar, aoEditar, aoPausar, aoEncerrar, aoExcluir }: {
   r: Recorrencia | null; lancar: boolean; ocupado: string | null; aoFechar: () => void;
@@ -98,6 +118,7 @@ function DetalheRecorrencia({ r, lancar, ocupado, aoFechar, aoEditar, aoPausar, 
 }) {
   const nome = useNomeCategoria();
   if (!r) return null;
+  const pendente = proxima(r);
   return (
     <Gaveta aberta aoFechar={aoFechar} titulo={r.descricao} subtitulo={r.ativo ? 'Conta recorrente' : 'Conta recorrente · pausada'}
       rodape={lancar ? (
@@ -117,7 +138,17 @@ function DetalheRecorrencia({ r, lancar, ocupado, aoFechar, aoEditar, aoPausar, 
           <dt>Fornecedor</dt>
           <dd>{r.fornecedor ? r.fornecedor.nome : <span class="fraco">Não informado</span>}</dd>
           <dt>Vencimento</dt>
-          <dd>{r.periodicidade === 'semanal' ? `Toda ${DIAS_SEMANA[r.dia_vencimento]} (cobre a semana anterior)` : `Dia ${r.dia_vencimento}${r.intervalo_meses > 1 ? `, a cada ${r.intervalo_meses} meses` : ', todo mês'}`}</dd>
+          <dd>{r.periodicidade === 'semanal' ? `Toda ${DIAS_SEMANA[r.dia_vencimento]}, no início da semana (pago adiantado)` : `Dia ${r.dia_vencimento}${r.intervalo_meses > 1 ? `, a cada ${r.intervalo_meses} meses` : ', todo mês'}`}</dd>
+          <dt>A pagar</dt>
+          <dd>{pendente ? (
+            <>
+              <span class="num forte">{moeda(pendente.saldo)}</span> em {dataCurta(pendente.vencimento)}
+              {pendente.referencia && <span class="fraco"> · semana {pendente.referencia}</span>}
+              {pendente.vencida && <> <Situacao tom="perigo">Vencida</Situacao></>}
+              {!pendente.gerada && <span class="fraco"> · ainda não lançada (entra em Contas a pagar {r.antecedencia_dias} dias antes)</span>}
+              {Number(pendente.valor_pago) > 0 && <span class="fraco"> · já pago {moeda(pendente.valor_pago)} de {moeda(pendente.valor)}</span>}
+            </>
+          ) : <span class="fraco">Nada pendente</span>}</dd>
           <dt>Próximos</dt>
           <dd>{r.ativo && r.proximas.length ? r.proximas.slice(0, 3).map((p) => dataCurta(p.vencimento)).join(' · ') : <span class="fraco">—</span>}</dd>
         </dl>

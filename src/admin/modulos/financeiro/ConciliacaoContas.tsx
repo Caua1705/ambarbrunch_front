@@ -132,6 +132,9 @@ function FormConciliar({ conta, pagamento, aoFechar }: { conta: ContaConciliar; 
   const [data, setData] = useState(pagamento.pago_em);
   const [pagador, setPagador] = useState<string>(pagamento.conta_pagadora_id ?? '');
   const [motivo, setMotivo] = useState<MotivoDiferenca | null>(null);
+  // Conta semanal (14/12/2026): pagamento de outra semana — ou desta, com a anterior em aberto — só entra com a semana
+  // confirmada por quem concilia (um pagamento atrasado nunca quita a semana seguinte sozinho).
+  const [semanaOk, setSemanaOk] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<ErroApi | null>(null);
   const contas = useContasPagadoras();
@@ -147,12 +150,14 @@ function FormConciliar({ conta, pagamento, aoFechar }: { conta: ContaConciliar; 
     e.preventDefault();
     if (v === null || v <= 0) return setErro(new ErroApi('validacao', 'Informe o valor pago.', 0, null, { valor: 'Informe o valor pago.' }));
     if (opcoes.length && !motivo) return setErro(new ErroApi('validacao', 'Escolha o motivo da diferença.', 0, null, { motivo: 'Escolha o motivo.' }));
+    if (pagamento.outra_semana && !semanaOk) return setErro(new ErroApi('validacao', 'Confirme que este pagamento é da semana desta conta.', 0, null, { semana: 'Confirme a semana.' }));
     setEnviando(true);
     setErro(null);
     try {
       const r = await financeiro.conciliarConta(conta.parcela_id, {
         pagamento_id: pagamento.pagamento_id, valor: v.toFixed(2), pago_em: data,
         conta_pagadora_id: pagador || null, motivo_diferenca: opcoes.length ? motivo : null,
+        ...(pagamento.outra_semana ? { outra_semana: semanaOk } : {}),
       });
       atualizarFinanceiro();
       avisar(r.conta?.situacao === 'parcial' ? 'Conciliado: a conta ficou parcialmente paga.' : 'Conciliado: a conta está paga.', 'ok');
@@ -197,6 +202,16 @@ function FormConciliar({ conta, pagamento, aoFechar }: { conta: ContaConciliar; 
             </label>
           ))}
           {erro?.campos.motivo && <p class="campo__erro">{erro.campos.motivo}</p>}
+        </fieldset>
+      )}
+      {pagamento.outra_semana && (
+        <fieldset class="concilia-motivo">
+          <legend>{pagamento.evidencias.find((e) => e.includes('semana')) ?? 'Este pagamento parece ser de outra semana.'}</legend>
+          <label class="concilia-opcao">
+            <input type="checkbox" checked={semanaOk} onChange={(e) => setSemanaOk(e.currentTarget.checked)} />
+            <span>Confirmo que este pagamento é da semana desta conta{conta.descricao.includes('semana') ? ` (${conta.descricao.slice(conta.descricao.indexOf('semana'))})` : ''}</span>
+          </label>
+          {erro?.campos.semana && <p class="campo__erro">{erro.campos.semana}</p>}
         </fieldset>
       )}
       <p class="fraco">A conta fica: <strong>{opcoes.length && !motivo ? '—' : fica}</strong>. O pagamento sai da despesa avulsa “{pagamento.descricao}”, que é cancelada (era a mesma saída). Pode ser desfeito.</p>

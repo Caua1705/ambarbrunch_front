@@ -350,6 +350,19 @@ export interface CategoriaAlteracao {
   ativo?: boolean;
 }
 
+export interface ProximaPendente {
+  despesa_id: Uuid | null;
+  competencia: Data;
+  vencimento: Data;
+  valor: Dec;
+  valor_pago: Dec;
+  saldo: Dec;
+  gerada: boolean;
+  vencida: boolean;
+  /** Só na semanal: "14/12 a 20/12". */
+  referencia?: string;
+}
+
 export interface Recorrencia {
   itens?: ItemDetalhe[];
   /** 0043: observações livres, copiadas para cada competência gerada. */
@@ -372,6 +385,9 @@ export interface Recorrencia {
   ativo: boolean;
   versao: number;
   proximas: { competencia: Data; vencimento: Data }[];
+  /** 14/12/2026: a próxima conta que REALMENTE falta pagar, com o valor dela — a gerada mais antiga com saldo
+   * (`gerada`), ou a próxima ainda não gerada, com o valor com que vai nascer. `null` = nada pendente. */
+  proxima_pendente?: ProximaPendente | null;
   /** Só na resposta da alteração: competências em aberto já ajustadas/confirmadas que mantiveram valor e itens. */
   preservadas?: { despesa_id: Uuid; competencia: Data; valor: Dec; motivo: string }[];
 }
@@ -1480,6 +1496,10 @@ export interface PagamentoRegistrado {
   so_valor: boolean;
   outras_contas?: number;
   recusado?: boolean;
+  /** Conta semanal (14/12/2026): início da semana a que o pagamento se refere. */
+  semana_pagamento?: Data | null;
+  /** Conta semanal: o pagamento é de outra semana (ou desta, com a anterior em aberto) — conciliar exige confirmar. */
+  outra_semana?: boolean;
 }
 export interface SugestaoConciliacao {
   conta: ContaConciliar;

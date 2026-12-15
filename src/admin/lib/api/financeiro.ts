@@ -119,7 +119,7 @@ export const financeiro = {
   sugestoesConciliacao: async () => lista<SugestaoConciliacao>((await pedir<{ itens: SugestaoConciliacao[] }>('financeiro/conciliacao-contas/sugestoes'))?.itens),
   conciliacoesRecentes: async () => lista<ConciliacaoRecente>((await pedir<{ itens: ConciliacaoRecente[] }>('financeiro/conciliacao-contas/recentes'))?.itens),
   buscarPagamentos: (parcelaId: string, busca?: string) => pedir<{ conta: ContaConciliar; itens: PagamentoRegistrado[]; total: number }>(`financeiro/parcelas/${parcelaId}/pagamentos-candidatos`, { query: busca ? { busca } : {} }),
-  conciliarConta: (parcelaId: string, c: { pagamento_id: string; valor?: string | null; pago_em?: string | null; conta_pagadora_id?: string | null; motivo_diferenca?: MotivoDiferenca | null; observacao?: string | null }) =>
+  conciliarConta: (parcelaId: string, c: { pagamento_id: string; valor?: string | null; pago_em?: string | null; conta_pagadora_id?: string | null; motivo_diferenca?: MotivoDiferenca | null; observacao?: string | null; outra_semana?: boolean }) =>
     pedir<ConciliacaoFeita>(`financeiro/parcelas/${parcelaId}/conciliar`, { metodo: 'POST', corpo: c }),
   recusarPagamento: (parcelaId: string, pagamentoId: string) => pedir<ConciliacaoFeita>(`financeiro/parcelas/${parcelaId}/recusar-pagamento`, { metodo: 'POST', corpo: { pagamento_id: pagamentoId } }),
   desfazerConciliacao: (id: string, motivo: string) => pedir<ConciliacaoFeita>(`financeiro/conciliacao-contas/${id}/desfazer`, { metodo: 'POST', corpo: { motivo } }),

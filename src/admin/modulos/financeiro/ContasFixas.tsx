@@ -100,7 +100,7 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
   const [dia, setDia] = useState(10);
   const [intervalo, setIntervalo] = useState(1);
   const [aPartir, setAPartir] = useState(hojeISO().slice(0, 7));
-  // 0056: semanal = vence toda semana no dia escolhido; o pagamento cobre a semana anterior (a de referência).
+  // Semanal (14/12/2026): vence toda semana no dia escolhido, que ABRE a semana de referência (pago adiantado).
   const [periodicidade, setPeriodicidade] = useState<'mensal' | 'semanal'>('mensal');
   // Semanal: o primeiro vencimento (nova) ou o vencimento a partir do qual a mudança vale (alteração).
   const [desdeDia, setDesdeDia] = useState(hojeISO());
@@ -223,7 +223,7 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
                   </select>
                 )}
               </Campo>
-              <Campo rotulo={r ? 'Vale a partir do vencimento de' : 'Primeiro vencimento'} ajuda="O pagamento cobre a semana anterior ao vencimento (a de referência).">
+              <Campo rotulo={r ? 'Vale a partir do vencimento de' : 'Primeiro vencimento'} ajuda="A semana começa no vencimento e é paga adiantada (ex.: vence segunda 14/12 = semana de 14/12 a 20/12).">
                 {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={desdeDia} onChange={(e) => setDesdeDia(e.currentTarget.value)} />}
               </Campo>
             </>

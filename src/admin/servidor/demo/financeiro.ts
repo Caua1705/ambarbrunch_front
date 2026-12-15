@@ -1583,7 +1583,10 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     const ativas = query.get('ativas') !== 'false';
     return E.recorrencias.filter((r) => !ativas || r.ativo).map((r) => {
       const prox = [0, 1, 2].map((i) => { const m = mesMais(mesDe(hoje), i); return { competencia: `${m}-01`, vencimento: diaNoMes(m, r.dia_vencimento) }; }).filter((x) => x.vencimento >= hoje).slice(0, 3);
-      return { ...r, proximas: r.ativo ? prox : [] };
+      const p = r.ativo ? prox[0] : undefined;
+      // 14/12/2026: como o backend, a próxima conta pendente (no demo, a próxima a vencer, com o valor previsto).
+      const proxima_pendente = p ? { despesa_id: null, competencia: p.competencia, vencimento: p.vencimento, valor: r.valor_previsto, valor_pago: '0.00', saldo: r.valor_previsto, gerada: false, vencida: false } : null;
+      return { ...r, proximas: r.ativo ? prox : [], proxima_pendente };
     });
   }],
   ['POST', R('financeiro/recorrencias'), GERENCIA, async ({ corpo }) => {
