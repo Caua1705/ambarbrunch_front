@@ -22,6 +22,8 @@ const ROTAS = [
   ['/admin/configuracoes', 'configuracoes.astro'],
   // Modo Operação: tela do tablet fixo do café (Reservas do dia, chegada com um toque)
   ['/admin/operacao', 'operacao.astro'],
+  // Aprovação de mensagem proposta pelo Muse (só Proprietário; o backend confere tudo)
+  ['/admin/aprovar/[token]', 'aprovar.astro'],
   ['/admin/api/sessao', 'api/sessao.ts'],
   ['/admin/api/[...caminho]', 'api/[...caminho].ts'],
 ];

@@ -37,6 +37,8 @@ export interface Funcionario {
   horario_contratual: string | null;
   biometria_estado: BiometriaEstado;
   registro_supervisionado: boolean;
+  /** Pode receber mensagem individual da Júlia no WhatsApp (proposta pelo Muse e aprovada pelo dono). */
+  recebe_julia?: boolean;
   escala: EscalaResumo | null;
   versao: number;
   criado_em: string;

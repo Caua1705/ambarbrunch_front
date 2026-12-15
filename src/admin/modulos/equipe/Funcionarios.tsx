@@ -130,6 +130,7 @@ interface CamposFuncionario {
   carga_horas: string;
   horario_contratual: string;
   registro_supervisionado: boolean;
+  recebe_julia: boolean;
 }
 
 const dosCampos = (f?: Funcionario | null): CamposFuncionario => ({
@@ -143,6 +144,7 @@ const dosCampos = (f?: Funcionario | null): CamposFuncionario => ({
   carga_horas: f?.carga_semanal_min ? String(f.carga_semanal_min / 60).replace('.', ',') : '',
   horario_contratual: f?.horario_contratual ?? '',
   registro_supervisionado: f?.registro_supervisionado ?? false,
+  recebe_julia: f?.recebe_julia ?? false,
 });
 
 const CAMPOS_ADICIONAIS = ['nome_exibicao', 'data_admissao', 'matricula', 'telefone', 'email', 'carga_semanal_min', 'horario_contratual'];
@@ -205,6 +207,8 @@ function Formulario({ aberto, aoFechar, aoSalvar, atual }: { aberto: boolean; ao
       carga_semanal_min: v.carga_horas.trim() && Number.isFinite(horas) ? Math.round(horas * 60) : null,
       horario_contratual: v.horario_contratual.trim() || null,
       registro_supervisionado: v.registro_supervisionado,
+      // Só vai quando ligado ou quando o backend já conhece o campo (backend anterior à 0064 recusaria).
+      ...(v.recebe_julia || atual?.recebe_julia !== undefined ? { recebe_julia: v.recebe_julia } : {}),
     };
     // Na edição, só o que mudou: o backend registra exatamente isso na auditoria.
     const mudou = atual ? Object.fromEntries(Object.entries(corpo).filter(([c, valor]) => (atual as unknown as Record<string, unknown>)[c] !== valor)) : corpo;
@@ -295,6 +299,11 @@ function Formulario({ aberto, aoFechar, aoSalvar, atual }: { aberto: boolean; ao
               <input type="checkbox" checked={v.registro_supervisionado} onChange={(e) => setV({ ...v, registro_supervisionado: e.currentTarget.checked })} />
               <span>Registra o ponto com o gestor, sem reconhecimento facial</span>
             </label>
+            <label class="marcar inteiro">
+              <input type="checkbox" checked={v.recebe_julia} onChange={(e) => setV({ ...v, recebe_julia: e.currentTarget.checked })} />
+              <span>Recebe mensagens da Júlia no WhatsApp (avisos aprovados pelo dono)</span>
+            </label>
+            {v.recebe_julia && !v.telefone.trim() && <div class="inteiro"><Aviso tom="atencao">Cadastre o telefone para a Júlia conseguir enviar.</Aviso></div>}
             {apagaTemplate && <div class="inteiro"><Aviso tom="atencao">Salvar assim apaga o cadastro facial desta pessoa.</Aviso></div>}
           </div>
         </details>
