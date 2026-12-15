@@ -40,6 +40,11 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       if (r === 'backend') return seguro(api ? json(502, { detail: 'O sistema do Âmbar não respondeu. Tente de novo em instantes.', codigo: 'backend_indisponivel' }) : paginaForaDoAr());
       if (r !== 'sessao') sessao = { token: r.token, demoPapel: null };
     }
+    // Link aberto a partir de OUTRO site (WhatsApp Web, webmail): o cookie da sessão é SameSite=Strict e não vem nesta
+    // primeira navegação, embora a pessoa esteja logada. Recarrega a mesma página daqui (mesmo site: o cookie vem). Sem
+    // sessão de fato, a segunda ida já é do mesmo site e cai no login de sempre — não há laço.
+    if (!sessao && !api && ctx.request.method === 'GET' && ctx.request.headers.get('sec-fetch-site') === 'cross-site'
+      && ctx.request.headers.get('sec-fetch-mode') === 'navigate') return seguro(recarregar(caminho + ctx.url.search));
     // Sessão de demonstração só vale no modo demo (e vice-versa).
     if (!sessao || modo === 'indisponivel' || (modo === 'demo') !== (sessao.demoPapel !== null)) return seguro(negar());
 
@@ -68,6 +73,14 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 });
 
 type Carregado = Omit<ContextoPainel, 'modo'>;
+
+/** Página mínima que reabre `destino` (do próprio painel) como navegação do mesmo site. Sem script: passa pela CSP. */
+function recarregar(destino: string): Response {
+  const url = destino.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return new Response(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${url}"><title>Abrindo…</title>`
+    + `<p style="font-family:sans-serif;padding:24px">Abrindo o painel… <a href="${url}">Continuar</a></p>`,
+  { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
 
 /** Páginas do painel que o Atendente abre por link antigo ou favorito: todas levam ao Modo Operação (na seção equivalente). */
 function destinoDoAtendente(papel: string, caminho: string): string | null {

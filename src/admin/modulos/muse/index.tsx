@@ -64,20 +64,19 @@ export default function AprovarMensagem({ token }: { token: string }) {
     <div class="pilha" style="max-width:640px">
       <Cartao titulo="Mensagem proposta pelo Muse" descricao={<Situacao tom={pendente ? 'atencao' : feito?.status === 'aprovada' || acao.status === 'aprovada' ? 'ok' : 'neutro'}>
         {feito ? (feito.status === 'aprovada' ? SITUACAO.aprovada : SITUACAO.recusada) : SITUACAO[acao.status]}</Situacao>}>
-        <dl class="definicoes">
-          <dt>Para</dt><dd>{acao.destino}</dd>
-          {acao.resumo && <><dt>Problema</dt><dd>{acao.resumo}</dd></>}
-          <dt>Por quê</dt><dd>{acao.motivo}</dd>
-          {acao.caso && <><dt>Caso</dt><dd>{acao.caso}</dd></>}
-          <dt>{pendente ? 'Vale até' : 'Proposta em'}</dt><dd>{dataHora(pendente ? acao.expira_em : acao.criada_em)}</dd>
-        </dl>
+        {/* Simples no celular: para quem, a mensagem e as 3 opções; o contexto vem miúdo embaixo. */}
+        <p style="margin:0 0 8px"><span class="suave">Para</span> <strong>{acao.destino}</strong></p>
         {editando && pendente ? (
           <Campo rotulo="Mensagem" ajuda={`${texto.length}/${LIMITE} · sem links ou números de telefone`}>
-            {(id, d) => <textarea id={id} class="entrada" rows={5} maxLength={LIMITE} aria-describedby={d} value={texto} onInput={(e) => setTexto(e.currentTarget.value)} />}
+            {(id, d) => <textarea id={id} class="entrada" rows={6} maxLength={LIMITE} aria-describedby={d} value={texto} onInput={(e) => setTexto(e.currentTarget.value)} />}
           </Campo>
         ) : (
-          <blockquote style="white-space:pre-wrap;margin:12px 0;padding:12px 14px;border-left:3px solid var(--borda-forte, #c9a36a);background:var(--fundo-suave, rgba(0,0,0,.03));border-radius:6px">{acao.conteudo}</blockquote>
+          <blockquote style="white-space:pre-wrap;margin:0;padding:12px 14px;border-left:3px solid var(--borda-forte, #c9a36a);background:var(--fundo-suave, rgba(0,0,0,.03));border-radius:6px">{acao.conteudo}</blockquote>
         )}
+        <p class="suave pequeno" style="margin:8px 0 12px">
+          {[acao.resumo, acao.motivo, acao.caso && `Caso: ${acao.caso}`].filter(Boolean).join(' · ')}
+          {' · '}{pendente ? `vale até ${dataHora(acao.expira_em)}` : `proposta em ${dataHora(acao.criada_em)}`}
+        </p>
         {erro && <Aviso tom="perigo">{erro}</Aviso>}
         {feito?.status === 'aprovada' && (
           <Aviso tom="ok">
@@ -87,7 +86,7 @@ export default function AprovarMensagem({ token }: { token: string }) {
         )}
         {feito?.status === 'recusada' && <Aviso tom="info">Recusada. Nada foi enviado.</Aviso>}
         {pendente && (
-          <div class="acoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <div class="acoes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:4px">
             <Botao variante="primario" icone={<Check aria-hidden="true" />} carregando={enviando === 'aprovar'} disabled={!!enviando || invalido} onClick={() => decidir('aprovar')}>
               {mudou ? 'Aprovar com este texto' : 'Aprovar envio'}
             </Botao>
