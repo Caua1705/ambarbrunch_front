@@ -390,6 +390,8 @@ export interface Recorrencia {
   proxima_pendente?: ProximaPendente | null;
   /** Só na resposta da alteração: competências em aberto já ajustadas/confirmadas que mantiveram valor e itens. */
   preservadas?: { despesa_id: Uuid; competencia: Data; valor: Dec; motivo: string }[];
+  /** 0065: mudanças futuras do valor (os meses antes da data mantêm o valor atual). */
+  valores_programados?: { id: Uuid; a_partir_de: Data; valor_previsto: Dec }[];
 }
 
 /** Conta gerada pela recorrência, na prévia da exclusão (GET /recorrencias/{id}/exclusao). */

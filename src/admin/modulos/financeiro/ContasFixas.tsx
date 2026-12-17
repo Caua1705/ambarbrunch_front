@@ -163,7 +163,8 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
         const alterada = await financeiro.alterarRecorrencia(r.id, { versao: r.versao, aplicar_a_partir_de: inicio, descricao: descricao.trim(), valor_previsto: v, dia_vencimento: dia, valor_variavel: variavel, itens: base.itens, ...(semanal ? {} : { vencimento_dia_util: diaUtil, vencimento_mes_seguinte: mesSeguinte }), ...novaCategoria, ...novasObs });
         // 06/12: meses em aberto já ajustados ou com o valor confirmado mantêm o valor e o detalhamento deles.
         const mantidos = (alterada.preservadas ?? []).map((p) => mesAno(p.competencia).toLowerCase());
-        avisar(`Conta recorrente alterada a partir ${semanal ? `do vencimento de ${dataCurta(inicio)}` : `de ${mesAno(inicio).toLowerCase()}`}.${mantidos.length ? ` ${mantidos.length > 1 ? 'Mantidas como estavam (já ajustadas ou confirmadas no mês)' : 'Mantida como estava (já ajustada ou confirmada no mês)'}: ${mantidos.join(', ')}.` : ''}`, 'ok');
+        const programado = (alterada.valores_programados ?? []).find((x) => x.a_partir_de === inicio);
+        avisar(`${programado ? `Valor de ${moeda(programado.valor_previsto)} programado para ${mesAno(inicio).toLowerCase()}; até lá, a conta continua com o valor atual` : `Conta recorrente alterada a partir ${semanal ? `do vencimento de ${dataCurta(inicio)}` : `de ${mesAno(inicio).toLowerCase()}`}`}.${mantidos.length ? ` ${mantidos.length > 1 ? 'Mantidas como estavam (já ajustadas ou confirmadas no mês)' : 'Mantida como estava (já ajustada ou confirmada no mês)'}: ${mantidos.join(', ')}.` : ''}`, 'ok');
       } else {
         await financeiro.criarRecorrencia({
           descricao: descricao.trim(), observacoes: observacoes.trim() || null, categoria, valor_previsto: v, valor_variavel: variavel, dia_vencimento: dia, periodicidade,
@@ -230,7 +231,13 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
           ) : (
             <>
               <Campo rotulo={diaUtil ? 'Dia útil do vencimento (Nº)' : 'Dia do vencimento'}>{(id) => <input id={id} type="number" min={1} max={31} class="entrada num" value={dia} onInput={(e) => setDia(Number(e.currentTarget.value))} />}</Campo>
-              <Campo rotulo={r ? 'Vale a partir de' : 'Primeiro mês'}>{(id) => <input id={id} type="month" class="entrada" value={aPartir} onChange={(e) => setAPartir(e.currentTarget.value)} />}</Campo>
+              <Campo rotulo={r ? 'Vale a partir de' : 'Primeiro mês'} ajuda={r ? 'Mês futuro ainda não gerado: o valor novo fica programado e os meses anteriores mantêm o atual.' : undefined}>{(id, d) => <input id={id} type="month" class="entrada" aria-describedby={d} value={aPartir} onChange={(e) => setAPartir(e.currentTarget.value)} />}</Campo>
+              {r && (r.valores_programados ?? []).map((x) => (
+                <p key={x.id} class="fraco inteiro">
+                  Programado: {moeda(x.valor_previsto)} a partir de {mesAno(x.a_partir_de).toLowerCase()}.{' '}
+                  <button type="button" class="link" onClick={async () => { await financeiro.cancelarValorProgramado(r.id, x.id); atualizarFinanceiro(); avisar('Programação cancelada.', 'ok'); }}>Cancelar programação</button>
+                </p>
+              ))}
             </>
           )}
           {!r && periodicidade === 'mensal' && <Campo rotulo="A cada quantos meses">{(id) => <input id={id} type="number" min={1} max={12} class="entrada num" value={intervalo} onInput={(e) => setIntervalo(Number(e.currentTarget.value))} />}</Campo>}
