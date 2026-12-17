@@ -275,6 +275,8 @@ export interface DespesaCorrecao {
   confirmar_valor?: boolean;
 }
 export interface DespesaEntrada {
+  /** A6: viu o aviso de despesa parecida e é outro gasto. */
+  ciente_duplicidade?: boolean;
   itens?: ItemDetalhe[] | null;
   /** 0043: observações livres (opcional). */
   observacoes?: string | null;

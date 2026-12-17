@@ -70,6 +70,9 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<ErroApi | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
+  // A6: 409 despesa_parecida (mesmo valor, até 1 dia — ex.: já registrada pela Júlia).
+  const [ciente, setCiente] = useState(false);
+  const parecida = erro?.codigo === 'despesa_parecida';
   const chave = useRef(novaChave());
 
   useEffect(() => {
@@ -94,6 +97,7 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
     setArquivo(null);
     setErro(null);
     setErros({});
+    setCiente(false);
     setMotivo('');
     setConfirmo(false);
     setProximas('esta');
@@ -185,6 +189,7 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
       itens: detAtivo && itens.length ? paraApi(itens).itens : null,
       pagamento: situacao === 'paga' ? { pago_em: pagoEm, forma, identificador_transacao: ident.trim() || null, arquivo_id: arquivo?.id ?? null, conta_pagadora_id: pagador || null } : null,
       parcelas: situacao === 'a_pagar' ? [{ vencimento, valor: v! }] : situacao === 'parcelada' ? parcelas : null,
+      ciente_duplicidade: parecida && ciente,
     };
     setEnviando(true);
     setErro(null);
@@ -250,7 +255,17 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
       }
     >
       <form id="form-nova-despesa" class="pilha" onSubmit={enviar} noValidate>
-        {erro && <Aviso tom="perigo" icone={<Info aria-hidden="true" />}>{erro.message}</Aviso>}
+        {erro && (
+          <Aviso tom={parecida ? 'atencao' : 'perigo'} icone={<Info aria-hidden="true" />}>
+            {erro.message}
+            {parecida && (
+              <label style={{ display: 'flex', gap: '8px', marginTop: '8px', alignItems: 'center' }}>
+                <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.currentTarget.checked)} />
+                <span>Conferi: é outro gasto, registrar mesmo assim</span>
+              </label>
+            )}
+          </Aviso>
+        )}
         <Campo rotulo="Descrição" erro={erros.descricao}>
           {(id, d) => <input id={id} class="entrada" maxLength={300} placeholder="Ex.: Conta de energia de outubro" aria-describedby={d} aria-invalid={!!erros.descricao || undefined} value={descricao} onInput={(e) => setDescricao(e.currentTarget.value)} data-autofoco />}
         </Campo>
