@@ -372,8 +372,8 @@ const saidaCompra = ({ leitura: _l, arquivo_mime: _m, valor_pagamento: _v, ...c 
   void _l; void _m; void _v;
   return { ...c, despesa: { ...c.despesa, candidatas: c.etapa === 'aguardando_conferencia' ? candidatasDe(c as CompraDemo) : [] } };
 };
-// Espelha COMPROVANTES_HISTORICO_ATE do backend (18/12/2026 00h em Fortaleza).
-const historicoFinanceiro = (c: CompraDemo) => c.etapa === 'aguardando_conferencia' && !c.itens.length && c.criado_em < '2026-12-18T03:00:00Z';
+// Espelha COMPROVANTES_HISTORICO_ATE do backend (17/12/2026 00h em Fortaleza).
+const historicoFinanceiro = (c: CompraDemo) => c.etapa === 'aguardando_conferencia' && !c.itens.length && c.criado_em < '2026-12-17T03:00:00Z';
 
 function listaCompra(c: CompraDemo) {
   return {

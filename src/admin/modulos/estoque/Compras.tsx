@@ -1,6 +1,6 @@
 // Compras: a conferência do que foi comprado. A compra nasce no Financeiro (comprovante enviado à Júlia, lançamento do
 // painel) — o Estoque não cria compra nem despesa. Três listas: Pendentes (para conferir, sendo lidas, com problema —
-// inclusive comprovante NOVO sem itens), Comprovantes até 17/12 (pagamentos antigos sem a lista de produtos: histórico
+// inclusive comprovante NOVO sem itens), Comprovantes antigos (recebidos antes de 17/12/2026 sem a lista de produtos: histórico
 // financeiro, nunca cancelado — dono, 17/12/2026; dá para informar os itens a qualquer momento) e Histórico. O estoque só muda em "Confirmar recebimento", com os itens que chegaram; pagamento
 // e nota sozinhos não mexem no saldo, e a compra confere o MESMO registro do Financeiro (nenhuma despesa nova). Lista e
 // conferência: estoque.conferir.
@@ -20,7 +20,7 @@ type Lista = 'pendentes' | 'comprovantes' | 'historico';
 const soComprovante = (c: CompraLista) => !!c.historico_financeiro;
 const pendente = (c: CompraLista) => !soComprovante(c) && (c.etapa === 'aguardando_conferencia' || c.etapa === 'falhou' || LENDO.includes(c.etapa));
 const listaDe = (c: CompraLista): Lista => (soComprovante(c) ? 'comprovantes' : pendente(c) ? 'pendentes' : 'historico');
-const ROTULO: Record<Lista, string> = { pendentes: 'Compras pendentes', comprovantes: 'Comprovantes até 17/12', historico: 'Histórico de compras' };
+const ROTULO: Record<Lista, string> = { pendentes: 'Compras pendentes', comprovantes: 'Comprovantes antigos', historico: 'Histórico de compras' };
 
 /** De onde veio, em uma linha: quem mandou e que documento. */
 export function origemCompra(c: Pick<CompraLista, 'origem' | 'fonte_leitura' | 'despesa_origem_id'>): { quem: string; doc: string } {
@@ -78,13 +78,13 @@ export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; ab
           aoMudar={setLista}
           opcoes={[
             { valor: 'pendentes', rotulo: <>Pendentes{paraConferir ? <span class="contador">{paraConferir}</span> : null}</> },
-            { valor: 'comprovantes', rotulo: <>Comprovantes até 17/12{comprovantes ? <span class="sub"> {comprovantes}</span> : null}</> },
+            { valor: 'comprovantes', rotulo: <>Comprovantes antigos{comprovantes ? <span class="sub"> {comprovantes}</span> : null}</> },
             { valor: 'historico', rotulo: 'Histórico' },
           ]}
         />
       </div>
       {lista === 'comprovantes' && (
-        <p class="fraco">Pagamentos de insumos recebidos até 17/12 sem a lista de produtos. Ficam guardados como histórico financeiro e não contam como pendência do estoque. Os que chegarem depois aparecem em Pendentes. Para dar entrada, abra o comprovante e informe os itens ou anexe a nota.</p>
+        <p class="fraco">Pagamentos de insumos recebidos antes de 17/12 sem a lista de produtos. Ficam guardados como histórico financeiro e não contam como pendência do estoque. Os que chegarem a partir de 17/12 aparecem em Pendentes. Para dar entrada, abra o comprovante e informe os itens ou anexe a nota.</p>
       )}
       <Cartao justo>
         <Dados consulta={todas} recurso="As compras" esqueleto={<EsqueletoTabela />}>
