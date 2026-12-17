@@ -44,6 +44,10 @@ export const atendimento = {
   /** Só os campos enviados mudam (null apaga). Reabrir com outro aberto na conversa: 409 evento_aberto_na_conversa. */
   alterarEvento: (id: number, mudancas: EventoAlteracao) => pedir<EventoAtendimento>(`atendimento/eventos/${id}`, { metodo: 'PATCH', corpo: mudancas }),
   /** A equipe registra o evento da conversa. Já existe um aberto: 409 evento_aberto_na_conversa (dados.oportunidade_id). */
+  /** 0070 (F2): pedido de evento que chegou fora do sistema (atendimento.eventos). Sem tela até o dono liberar a aba
+   *  (o proxy bloqueia atendimento/eventos desde 13/12). */
+  registrarEventoSemConversa: (dados: EventoDados & { contato_nome: string; canal: NonNullable<EventoDados['canal']>; responsavel_id?: string | null }) =>
+    pedir<EventoAtendimento>('atendimento/eventos', { metodo: 'POST', corpo: dados }),
   registrarEvento: (conversaId: string, dados: EventoDados & { responsavel_id?: string | null } = {}) =>
     pedir<EventoAtendimento>(`atendimento/conversas/${conversaId}/evento`, { metodo: 'POST', corpo: dados }),
   templates: () => pedir<TemplateWhatsapp[]>('atendimento/templates'),

@@ -173,11 +173,12 @@ export type CanalEvento = 'whatsapp' | 'instagram' | 'site' | 'telefone' | 'pres
 
 export interface EventoAtendimento {
   id: number;
-  conversa_id: Uuid;
+  /** 0070 (F2): null = pedido registrado pela gerência fora do sistema (WhatsApp Business, telefone, presencial). */
+  conversa_id: Uuid | null;
   cliente_id: Uuid | null;
   nome_contato: string | null;
-  telefone_e164: string;
-  estado_conversa: EstadoConversa;
+  telefone_e164: string | null;
+  estado_conversa: EstadoConversa | 'fora_do_sistema';
   unidade_id: number;
   canal: CanalEvento;
   /** Quem registrou: o assistente (pela conversa) ou a equipe (no painel). */
@@ -239,6 +240,8 @@ export interface EventoDados {
   necessidades?: string | null;
   observacoes?: string | null;
   canal?: CanalEvento | null;
+  /** 0070: só vale no evento sem conversa. */
+  contato_nome?: string | null;
 }
 
 /** PATCH: só os campos enviados mudam. status, responsavel_id e motivo_perda exigem atendimento.eventos (senão 403). */

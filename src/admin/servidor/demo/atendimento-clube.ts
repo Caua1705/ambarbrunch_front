@@ -629,7 +629,7 @@ const ROTAS_ATENDIMENTO: Rota[] = [
     const responsavel = query.get('responsavel_id');
     const itens = oportunidades.map(eventoSaida)
       .filter((e) => (!status.length || status.includes(e.status)) && (abertas === null || e.aberta === (abertas === 'true')) && (!responsavel || e.responsavel_id === responsavel)
-        && (!busca || (e.nome_contato ?? '').toLowerCase().includes(busca) || (digitos.length >= 4 && e.telefone_e164.includes(digitos))))
+        && (!busca || (e.nome_contato ?? '').toLowerCase().includes(busca) || (digitos.length >= 4 && (e.telefone_e164 ?? '').includes(digitos))))
       .sort((a, b) => Number(b.status === 'aguardando_contato') - Number(a.status === 'aguardando_contato') || b.atualizado_em.localeCompare(a.atualizado_em) || b.id - a.id);
     const limite = Number(query.get('limite') ?? 50), deslocamento = Number(query.get('deslocamento') ?? 0);
     return {
@@ -659,7 +659,7 @@ const ROTAS_ATENDIMENTO: Rota[] = [
     if (e.status != null && !(String(e.status) in STATUS_EVENTO)) throw new ErroDemo(422, 'validacao', 'Status inválido.');
     if (e.responsavel_id && !EQUIPE_DEMO.some((u) => u.id === e.responsavel_id)) throw new ErroDemo(422, 'responsavel_invalido', 'Responsável precisa ser alguém ativo da equipe desta unidade.');
     const novo = (e.status ?? null) as StatusEvento | null;
-    if (novo && novo !== o.status && ABERTOS_EVENTO.includes(novo) && !ABERTOS_EVENTO.includes(o.status) && abertaDaConversa(o.conversa_id)) throw new ErroDemo(409, 'evento_aberto_na_conversa', 'Esta conversa já tem outro evento aberto.');
+    if (novo && novo !== o.status && ABERTOS_EVENTO.includes(novo) && !ABERTOS_EVENTO.includes(o.status) && o.conversa_id && abertaDaConversa(o.conversa_id)) throw new ErroDemo(409, 'evento_aberto_na_conversa', 'Esta conversa já tem outro evento aberto.');
     aplicarCamposEvento(o, e, ['status', 'responsavel_id', 'motivo_perda']);
     if ('responsavel_id' in e) o.responsavel_id = (e.responsavel_id as string | null) ?? null;
     if ('motivo_perda' in e) o.motivo_perda = String(e.motivo_perda ?? '').trim() || null;
@@ -670,7 +670,7 @@ const ROTAS_ATENDIMENTO: Rota[] = [
       if (novo !== 'perdido' && !('motivo_perda' in e)) o.motivo_perda = null;
     }
     o.atualizado_em = new Date().toISOString();
-    if (ABERTOS_EVENTO.includes(o.status)) achar(o.conversa_id).assunto = 'evento';
+    if (ABERTOS_EVENTO.includes(o.status) && o.conversa_id) achar(o.conversa_id).assunto = 'evento';
     return eventoSaida(o);
   }],
   ['POST', /^atendimento\/conversas\/([0-9a-f-]{36})\/evento$/, TODOS, async ({ params, papel, corpo }) => {
