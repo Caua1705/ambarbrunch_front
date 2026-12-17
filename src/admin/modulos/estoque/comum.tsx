@@ -290,7 +290,7 @@ export function useResponsavel(eu: Usuario) {
  *  português. Dados antigos ("outro: Uso interno: …") continuam legíveis. */
 export const MOTIVO_SAIDA: Record<string, string> = {
   vencido: 'Venceu', quebra: 'Quebrou ou estragou', preparo: 'Sobra de preparo', outro: 'Outro motivo', cancelamento_venda: 'Venda cancelada',
-  uso_interno: 'Uso interno', 'contagem física': 'Contagem física', contagem: 'Contagem física', contagem_fisica: 'Contagem física',
+  uso_interno: 'Uso interno', alimentacao_equipe: 'Alimentação da equipe', desperdicio: 'Desperdício', 'contagem física': 'Contagem física', contagem: 'Contagem física', contagem_fisica: 'Contagem física',
   erro_de_registro: 'Erro de registro', abertura: 'Saldo inicial',
 };
 export function textoMotivo(m: string | null): string | null {
@@ -308,9 +308,9 @@ export function textoMotivo(m: string | null): string | null {
 }
 
 /** Saída manual que não é perda (uso interno). Lê o motivo novo e o formato antigo ("outro: Uso interno…"). */
-export const ehUsoInterno = (m: { tipo: TipoMovimento; motivo: string | null }) => m.tipo === 'perda' && !!m.motivo && (m.motivo.startsWith('uso_interno') || m.motivo.startsWith('outro: Uso interno'));
+export const ehUsoInterno = (m: { tipo: TipoMovimento; motivo: string | null }) => m.tipo === 'perda' && !!m.motivo && (m.motivo.startsWith('uso_interno') || m.motivo.startsWith('alimentacao_equipe') || m.motivo.startsWith('outro: Uso interno'));
 /** Primeira contagem do insumo (abertura do estoque), marcada pelo backend desde 02/11. */
 export const ehAbertura = (m: { tipo: TipoMovimento; motivo: string | null }) => m.tipo === 'ajuste_inventario' && !!m.motivo && m.motivo.startsWith('abertura');
 /** Nome do movimento no histórico. */
 export const rotuloMovimento = (m: { tipo: TipoMovimento; motivo: string | null }) =>
-  ehUsoInterno(m) ? 'Uso interno' : ehAbertura(m) ? 'Contagem inicial' : TIPO_MOVIMENTO[m.tipo] ?? m.tipo;
+  ehUsoInterno(m) ? (m.motivo?.startsWith('alimentacao_equipe') ? 'Alimentação da equipe' : 'Uso interno') : ehAbertura(m) ? 'Contagem inicial' : TIPO_MOVIMENTO[m.tipo] ?? m.tipo;

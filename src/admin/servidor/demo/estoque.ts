@@ -1221,6 +1221,13 @@ export const ROTAS_ESTOQUE: Rota[] = [
       aviso: 'Preço por unidade-base do MESMO insumo confirmado (embalagens convertidas). Menor preço não é melhor fornecedor: qualidade, prazo e frete não entram na conta.',
     };
   }],
+  ['GET', /^estoque\/analises\/consumo-interno$/, GERENCIA, ({ query }) => ({
+    de: query.get('de') ?? hojeFortaleza(), ate: query.get('ate') ?? hojeFortaleza(),
+    alimentacao_equipe: null, uso_interno: null, perdas: [], perdas_custo_total: null, consumo_nao_comercial: [],
+    desconto_referencia_pct: 15,
+    observacoes: ['Alimentação fornecida pela empresa e uso interno não são perda.',
+      'Consumo de funcionário: valor do PDV e referência com 15% de desconto; nenhum desconto financeiro ou em salário é lançado automaticamente.'],
+  })],
   ['GET', /^estoque\/analises\/ruptura$/, GERENCIA, () => ({
     disponivel: false, tipo: 'previsao', dia: hojeFortaleza(), itens: [],
     motivos: [

@@ -184,7 +184,7 @@ function Resumo({ i, linha, inicioControle, movs, responsavel, aoMais }: {
  *  "contagem física" genérica do inventário não diz nada além do rótulo. */
 function motivoDoHistorico(m: MovimentoEstoque): string | null {
   if (!m.motivo) return null;
-  if (ehUsoInterno(m)) return m.motivo.replace(/^uso_interno:?\s*/, '').replace(/^outro: Uso interno:?\s*/, '') || null;
+  if (ehUsoInterno(m)) return m.motivo.replace(/^(uso_interno|alimentacao_equipe):?\s*/, '').replace(/^outro: Uso interno:?\s*/, '') || null;
   if (m.tipo === 'ajuste_inventario' && /^(abertura$|contagem física$)/.test(m.motivo)) return null;
   if (m.tipo === 'entrada_compra') return null;
   return textoMotivo(m.motivo);

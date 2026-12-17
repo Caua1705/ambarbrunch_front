@@ -5,10 +5,25 @@ import type { Data, Dec, Instante, Uuid } from './comum';
 export type UnidadeBase = 'g' | 'ml' | 'un';
 export type MotivoNaoConfiavel = 'sem_movimento' | 'baixa_desligada' | 'nunca_contado' | 'ficou_negativo';
 
+/** GET /admin/estoque/analises/consumo-interno (E4, 17/12): saídas que não são venda comercial, sem misturar. */
+export interface SaidaInterna { motivo: string; registros: number; custo: Dec | null }
+export interface ConsumoInterno {
+  de: string;
+  ate: string;
+  alimentacao_equipe: SaidaInterna | null;
+  uso_interno: SaidaInterna | null;
+  perdas: SaidaInterna[];
+  perdas_custo_total: Dec | null;
+  consumo_nao_comercial: { forma: string; vendas: number; valor_pdv: Dec; referencia_com_desconto: Dec }[];
+  desconto_referencia_pct: number;
+  observacoes: string[];
+}
+
 /** GET /admin/estoque/resumo (analises.resumo + identificação da unidade). */
 export interface ResumoEstoque {
   abaixo_minimo: { insumo_id: Uuid; insumo: string; unidade_base: UnidadeBase; saldo: Dec; estoque_minimo: Dec; saldo_confiavel: boolean }[];
-  compras_em_conferencia: { qtd: number; mais_antiga_em: Instante | null };
+  /** E2 (17/12): `qtd` sem os comprovantes antigos sem itens (histórico); `sem_itens` = novos sem itens; ausentes em backend anterior. */
+  compras_em_conferencia: { qtd: number; mais_antiga_em: Instante | null; sem_itens?: number; historico?: number };
   cancelamentos_pendentes: number;
   sem_ficha_mais_vendidos: { eye_product_id: string; produto: string; receita: Dec }[];
   /** Fração 0–1 (ex.: "0.6123"). */
@@ -399,6 +414,9 @@ export interface ItemFichaDetalhe {
   quantidade: Dec;
   perda_percentual: Dec;
   opcional: boolean;
+  /** 0069 (E5): troca — entra no lugar deste insumo de outro item da mesma venda. Ausente em backend anterior. */
+  substitui_insumo_id?: Uuid | null;
+  substitui_insumo?: string | null;
   custo_unitario: Dec | null;
   custo: Dec | null;
 }

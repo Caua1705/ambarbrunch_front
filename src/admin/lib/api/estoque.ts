@@ -8,8 +8,7 @@ import type {
   InsumoDetalhe, MovimentoEstoque, ResolucaoItem, ResumoEstoque, SugestaoInsumo, ProdutoAnalise, Ruptura, Reposicao, Cardapio,
   FornecedoresAnalise, CmvAnalise, SugestaoInventario, Inventario, InventarioResumo, ContagemItem, FechamentoInventario, UnidadeBase, EtapaCompra,
   CancelamentoEstoque, SituacaoCancelamento, DecisaoCancelamento, EscopoInventario, StatusInventario, AjusteSaldo, MotivoAjuste, MotivoDiferenca,
-  InsumoCriado, OpcaoInsumo, InsumoSemelhante, Correspondencia, VinculosCardapio, CardapioComercial, EdicaoCardapio, SincronizacaoCardapio,
-} from '../tipos/estoque';
+  InsumoCriado, OpcaoInsumo, InsumoSemelhante, Correspondencia, VinculosCardapio, CardapioComercial, EdicaoCardapio, SincronizacaoCardapio, ConsumoInterno } from '../tipos/estoque';
 import type { VisaoGeral, RadarInsight } from '../tipos/visao-geral';
 
 export type FiltroInsumos = { busca?: string; situacao?: 'abaixo_minimo' | 'negativo' | 'inativo'; tipo?: 'comprado' | 'preparo'; categoria?: string; limite?: number; deslocamento?: number };
@@ -64,7 +63,7 @@ export const estoque = {
     pedir<SugestaoInsumo>('estoque/insumos-sugestoes', { query: { texto, unidade_fiscal, fornecedor_id } }),
   /** Saída manual. `uso_interno` (backend 02/11) sai do estoque sem contar como perda; o backend anterior recusa (422).
    *  `ocorreu_em` opcional (padrão: agora). */
-  registrarPerda: (p: { insumo_id: string; quantidade: string; motivo: 'vencido' | 'quebra' | 'preparo' | 'uso_interno' | 'outro'; observacao?: string; ocorreu_em?: string }, chave = novaChave()) =>
+  registrarPerda: (p: { insumo_id: string; quantidade: string; motivo: 'vencido' | 'quebra' | 'preparo' | 'desperdicio' | 'uso_interno' | 'alimentacao_equipe' | 'outro'; observacao?: string; ocorreu_em?: string }, chave = novaChave()) =>
     pedir<MovimentoEstoque>('estoque/perdas', { metodo: 'POST', corpo: p, idempotencia: chave }),
   /** Ajuste avulso com motivo (backend 02/11): saldo anterior, novo, diferença e responsável. Backend anterior: 404. */
   ajustar: (a: { insumo_id: string; quantidade: string; motivo: MotivoAjuste; observacao?: string; custo_unitario?: string }, chave = novaChave()) =>
@@ -108,7 +107,7 @@ export const estoque = {
   fichas: (situacao: 'sem_ficha' | 'com_ficha' | 'todas' = 'todas', dias = 30, incluir_sem_venda = false) =>
     pedir<FichaLista[]>('estoque/fichas', { query: { situacao, dias, ...(incluir_sem_venda ? { incluir_sem_venda: true } : {}) } }),
   ficha: (alvo: 'produto' | 'preparo', id: string) => pedir<FichaDetalhe>(`estoque/fichas/${alvo}/${id}`),
-  salvarFicha: (alvo: 'produto' | 'preparo', id: string, f: { rendimento: string; itens: { insumo_id: string; quantidade: string; perda_percentual?: string; opcional?: boolean }[]; observacao?: string }) =>
+  salvarFicha: (alvo: 'produto' | 'preparo', id: string, f: { rendimento: string; itens: { insumo_id: string; quantidade: string; perda_percentual?: string; opcional?: boolean; substitui_insumo_id?: string }[]; observacao?: string }) =>
     pedir<FichaSalva>(`estoque/fichas/${alvo}/${id}`, { metodo: 'PUT', corpo: f }),
   // Vendas canceladas depois da baixa (estoque.visualizar). Sem `situacao` o backend usa "pendente".
   cancelamentos: (situacao: SituacaoCancelamento = 'pendente', limite = 100, deslocamento = 0) =>
@@ -123,6 +122,8 @@ export const estoque = {
   cardapio: (de: string, ate: string, q: { grupo?: string; minimo_vendas?: number } = {}) => pedir<Cardapio>('estoque/analises/cardapio', { query: { de, ate, ...q } }),
   fornecedores: (de: string, ate: string, insumo_id?: string) => pedir<FornecedoresAnalise>('estoque/analises/fornecedores', { query: { de, ate, insumo_id } }),
   ruptura: () => pedir<Ruptura>('estoque/analises/ruptura'),
+  /** E4: alimentação da equipe, uso interno, perdas por motivo e consumo de funcionário (backend 17/12; antes: 404). */
+  consumoInterno: (de: string, ate: string) => pedir<ConsumoInterno>('estoque/analises/consumo-interno', { query: { de, ate } }),
   reposicao: (dias_cobertura = 7) => pedir<Reposicao>('estoque/analises/reposicao', { query: { dias_cobertura } }),
 };
 

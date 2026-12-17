@@ -2,7 +2,7 @@
 // calcula, com o nome certo. CMV teórico (fichas × vendas) separado do físico (contagem
 // e diferenças); compras do mês aparecem como indicador próprio, nunca como CMV. Nenhum preço é alterado.
 import { useState } from 'preact/hooks';
-import { Lock, AlertTriangle, TrendingUp, Gauge, LayoutGrid, Scale, Truck, Hourglass, ShoppingCart } from 'lucide-preact';
+import { Lock, AlertTriangle, TrendingUp, Gauge, LayoutGrid, Scale, Truck, Hourglass, ShoppingCart, Coffee } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { estoque } from '../../lib/api/estoque';
 import { moeda, pct, decimal, custoBase, hojeISO, somarDias, mesAno, inicioMes, somarMeses, num, dataCurta, quantidade } from '../../lib/formato';
@@ -11,7 +11,7 @@ import { Dados, Esqueleto, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import { BarraParte } from '../../ui/graficos';
 import type { CmvAnalise, EstadoRuptura, ItemCardapio, ItemReposicao, ProdutoAnalise } from '../../lib/tipos/estoque';
-import type { PermissoesEstoque } from './comum';
+import { textoMotivo, type PermissoesEstoque } from './comum';
 
 // Todas as análises exigem estoque.visualizar no backend (api_analises.py). Previsão de falta e sugestão de reposição
 // dependem da baixa pelas vendas: com ela desligada não há consumo para prever, então não aparecem.
@@ -25,6 +25,7 @@ export function Relatorios({ perm, baixa }: { perm: PermissoesEstoque; baixa: bo
         <Fornecedores />
       </div>
       <Cardapio />
+      <ConsumoInternoCartao />
       {baixa && (
         <div class="colunas-iguais">
           <Ruptura />
@@ -273,6 +274,39 @@ function Reposicao() {
             </>
           )
         }
+      </Dados>
+    </Cartao>
+  );
+}
+
+/** E4: o que sai sem ser venda comercial, em quatro fatos separados (alimentação fornecida, uso interno, perdas e consumo
+ *  cobrado de funcionário). Valores do estoque ao custo médio; o do PDV pelo preço de venda. Nada é lançado no financeiro. */
+function ConsumoInternoCartao() {
+  const ate = hojeISO();
+  const de = inicioMes(ate);
+  const c = useConsulta(`estoque/analises/consumo-interno:${de}`, () => estoque.consumoInterno(de, ate));
+  const valor = (s: { custo: string | null } | null) => (s?.custo != null ? moeda(s.custo) : '—');
+  return (
+    <Cartao titulo={<span class="linha"><Coffee size={16} aria-hidden="true" /> Consumo interno e perdas</span>} descricao={`Mês atual até hoje (${dataCurta(de)}–${dataCurta(ate)})`} justo>
+      <Dados consulta={c} recurso="O consumo interno" compacto esqueleto={<div class="cartao__corpo"><Esqueleto linhas={4} /></div>}>
+        {(d) => (
+          <>
+            <ul class="lista">
+              <li class="linha linha--entre" style={{ padding: '10px 20px' }}><span>Alimentação da equipe (fornecida pela casa)</span><span class="num">{valor(d.alimentacao_equipe)}</span></li>
+              <li class="linha linha--entre" style={{ padding: '10px 20px' }}><span>Uso interno</span><span class="num">{valor(d.uso_interno)}</span></li>
+              {d.perdas.map((p) => (
+                <li key={p.motivo} class="linha linha--entre" style={{ padding: '10px 20px' }}><span>Perda · {textoMotivo(p.motivo)}</span><span class="num">{valor(p)}</span></li>
+              ))}
+              {d.consumo_nao_comercial.map((f) => (
+                <li key={f.forma} class="linha linha--entre" style={{ padding: '10px 20px' }}>
+                  <span>{f.forma} <span class="fraco">({f.vendas} {f.vendas === 1 ? 'venda' : 'vendas'}, preço do PDV)</span></span>
+                  <span class="num">{moeda(f.valor_pdv)} <span class="fraco">· com {d.desconto_referencia_pct}% de desconto: {moeda(f.referencia_com_desconto)}</span></span>
+                </li>
+              ))}
+            </ul>
+            <div class="cartao__rodape">{d.observacoes.join(' ')}</div>
+          </>
+        )}
       </Dados>
     </Cartao>
   );

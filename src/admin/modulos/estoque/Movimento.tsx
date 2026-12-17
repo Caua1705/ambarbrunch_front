@@ -100,7 +100,9 @@ const MOTIVOS_PERDA = [
   ['vencido', 'Venceu'],
   ['quebra', 'Quebrou ou estragou'],
   ['preparo', 'Sobra de preparo descartada'],
-  ['uso_interno', 'Uso interno (café da equipe, degustação)'],
+  ['desperdicio', 'Desperdício (preparado e jogado fora)'],
+  ['alimentacao_equipe', 'Alimentação da equipe (fornecida pela casa)'],
+  ['uso_interno', 'Uso interno (degustação, teste)'],
   ['outro', 'Outro motivo'],
 ] as const;
 type MotivoPerda = (typeof MOTIVOS_PERDA)[number][0];

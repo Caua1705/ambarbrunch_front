@@ -332,14 +332,17 @@ interface LinhaFicha {
   quantidade: string;
   perda: string;
   opcional: boolean;
+  /** 0069 (E5): troca — este ingrediente entra no lugar deste outro de um prato da mesma venda ("Troca Pão", "Leite de aveia"). */
+  substitui: InsumoEscolhido | null;
 }
-const linhaNova = (): LinhaFicha => ({ insumo: null, fator: 1, quantidade: '', perda: '', opcional: false });
+const linhaNova = (): LinhaFicha => ({ insumo: null, fator: 1, quantidade: '', perda: '', opcional: false, substitui: null });
 const decimalDigitado = (t: string) => quantidadeDigitada(t) ?? String(Number(t.replace(',', '.')));
 
 function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: FichaDetalhe | null; aoTerminar: (salvou: boolean) => void }) {
   const [linhas, setLinhas] = useState<LinhaFicha[]>(() =>
     atual?.itens.length
-      ? atual.itens.map((i) => ({ insumo: { id: i.insumo_id, nome: i.insumo, unidade_base: i.unidade_base, custo_medio: i.custo_unitario }, fator: 1, quantidade: String(Number(i.quantidade)).replace('.', ','), perda: Number(i.perda_percentual) ? String(Number(i.perda_percentual)).replace('.', ',') : '', opcional: i.opcional }))
+      ? atual.itens.map((i) => ({ insumo: { id: i.insumo_id, nome: i.insumo, unidade_base: i.unidade_base, custo_medio: i.custo_unitario }, fator: 1, quantidade: String(Number(i.quantidade)).replace('.', ','), perda: Number(i.perda_percentual) ? String(Number(i.perda_percentual)).replace('.', ',') : '', opcional: i.opcional,
+          substitui: i.substitui_insumo_id ? { id: i.substitui_insumo_id, nome: i.substitui_insumo ?? 'Insumo', unidade_base: i.unidade_base } : null }))
       : [linhaNova()],
   );
   const [rendimento, setRendimento] = useState(atual ? String(Number(atual.rendimento)).replace('.', ',') : '1');
@@ -347,7 +350,7 @@ function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: Fich
   // Rendimento, perda, opcional e observação ficam em "Opções avançadas" (receitas em lote). Abertas de saída só quando a
   // ficha já usa alguma delas, para ninguém editar sem ver. O preparo da casa mede o rendimento na sua unidade: fica à vista.
   const preparo = alvo.alvo === 'preparo';
-  const [avancado, setAvancado] = useState(() => !!atual && (Number(atual.rendimento) !== 1 || !!atual.observacao || atual.itens.some((i) => Number(i.perda_percentual) > 0 || i.opcional)));
+  const [avancado, setAvancado] = useState(() => !!atual && (Number(atual.rendimento) !== 1 || !!atual.observacao || atual.itens.some((i) => Number(i.perda_percentual) > 0 || i.opcional || !!i.substitui_insumo_id)));
   const [erro, setErro] = useState<string | null>(null);
   const [invalida, setInvalida] = useState<number | null>(null);
   const { confirmar, elemento } = useConfirmacao();
@@ -357,7 +360,7 @@ function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: Fich
     e.preventDefault();
     const usadas = linhas.map((l, k) => ({ l, k })).filter(({ l }) => l.insumo || l.quantidade);
     if (!usadas.length) return setErro('Adicione pelo menos um ingrediente.');
-    const itens: { insumo_id: string; quantidade: string; perda_percentual: string; opcional: boolean }[] = [];
+    const itens: { insumo_id: string; quantidade: string; perda_percentual: string; opcional: boolean; substitui_insumo_id?: string }[] = [];
     for (const { l, k } of usadas) {
       setInvalida(k);
       if (!l.insumo) return setErro(`Linha ${k + 1}: escolha o ingrediente no cadastro de insumos.`);
@@ -365,7 +368,10 @@ function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: Fich
       if (!q || !(Number(q) > 0)) return setErro(`${l.insumo.nome}: informe a quantidade.`);
       const p = Number(decimalDigitado(l.perda || '0'));
       if (!(p >= 0 && p < 100)) return setErro(`${l.insumo.nome}: a perda vai de 0 a 99%.`);
-      itens.push({ insumo_id: l.insumo.id, quantidade: q, perda_percentual: decimalDigitado(l.perda || '0'), opcional: l.opcional });
+      if (l.substitui && l.substitui.id === l.insumo.id) return setErro(`${l.insumo.nome}: a troca precisa ser por outro ingrediente.`);
+      // Só vai quando há troca: backend anterior à 0069 não conhece o campo.
+      itens.push({ insumo_id: l.insumo.id, quantidade: q, perda_percentual: decimalDigitado(l.perda || '0'), opcional: l.opcional,
+        ...(l.substitui && !preparo ? { substitui_insumo_id: l.substitui.id } : {}) });
     }
     setInvalida(null);
     if (new Set(itens.map((l) => l.insumo_id)).size !== itens.length) return setErro('Cada ingrediente entra uma vez só: some as quantidades na mesma linha.');
@@ -420,6 +426,16 @@ function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: Fich
                   aoEscolher={(i) => set(k, { insumo: i, fator: 1 })}
                 />
                 {l.insumo && <span class="item-lido__conv">{l.insumo.custo_medio != null ? `Preço médio ${custoBase(l.insumo.custo_medio, l.insumo.unidade_base)}` : 'Sem preço ainda: o custo fica incompleto'}</span>}
+                {avancado && !preparo && l.insumo && (
+                  <SeletorInsumo
+                    rotulo={`Troca da linha ${k + 1}: no lugar de`}
+                    placeholder="Troca: no lugar de… (opcional)"
+                    valor={l.substitui}
+                    excluir={l.insumo.id}
+                    descr="Para itens de troca (Troca Pão, leite vegetal): na venda, este ingrediente deixa de sair de um prato que o use."
+                    aoEscolher={(i) => set(k, { substitui: i })}
+                  />
+                )}
               </div>
               <label class="itens-tabela__celula">
                 <span class="itens-tabela__rotulo">Quantidade</span>
