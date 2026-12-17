@@ -78,7 +78,7 @@ export const estoque = {
   fecharInventario: (id: string) => pedir<FechamentoInventario>(`estoque/inventarios/${id}/fechar`, { metodo: 'POST' }),
   cancelarInventario: (id: string) => pedir<{ id: string; status: StatusInventario }>(`estoque/inventarios/${id}/cancelar`, { metodo: 'POST' }),
   // Compras (conferir: estoque.conferir; cancelar: estoque.editar)
-  compras: (q: { etapa?: EtapaCompra; fornecedor_id?: string; de?: string; ate?: string; limite?: number; deslocamento?: number }) => pedir<Pagina<CompraLista>>('estoque/compras', { query: { limite: 100, ...q } }),
+  compras: (q: { etapa?: EtapaCompra; sem_itens?: boolean; fornecedor_id?: string; de?: string; ate?: string; limite?: number; deslocamento?: number }) => pedir<Pagina<CompraLista>>('estoque/compras', { query: { limite: 100, ...q } }),
   compra: (id: string) => pedir<CompraDetalhe>(`estoque/compras/${id}`),
   enviarNota: (arquivo: File, unidade?: string | null) => {
     const f = new FormData();

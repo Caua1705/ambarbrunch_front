@@ -809,7 +809,8 @@ export const ROTAS_ESTOQUE: Rota[] = [
   ['GET', /^estoque\/compras$/, GERENCIA, ({ query }) => {
     montarCompras();
     const etapa = query.get('etapa');
-    const l = compras.filter((c) => !etapa || c.etapa === etapa).sort((a, b) => b.criado_em.localeCompare(a.criado_em)).map(listaCompra);
+    const semItens = query.get('sem_itens');
+    const l = compras.filter((c) => (!etapa || c.etapa === etapa) && (semItens === null || (semItens === 'true') === !c.itens.length)).sort((a, b) => b.criado_em.localeCompare(a.criado_em)).map(listaCompra);
     return pagina(l, query);
   }],
   ['POST', /^estoque\/compras$/, GERENCIA, () => {
