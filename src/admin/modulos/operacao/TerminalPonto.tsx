@@ -4,6 +4,7 @@
 // backend, nunca a conta do tablet.
 // Sem reconhecimento facial liberado, sem câmera ou sem internet, a tela diz que nada foi registrado e mostra o caminho do
 // gestor (registro pelo painel, com horário, motivo e auditoria).
+// Lembrete discreto (17/12/2026): uma faixa com QUANTAS saídas ainda não foram marcadas, sem nomes; nada é enviado.
 import { useEffect, useState } from 'preact/hooks';
 import { ClipboardCheck, ScanFace } from 'lucide-preact';
 import { terminal } from '../../lib/api/operacao';
@@ -28,6 +29,8 @@ export function TerminalPonto({ apiUrl }: { apiUrl: string | null }) {
   // Configuração do terminal (relógio do servidor, biometria liberada): relida a cada 5 min.
   const config = useConsulta('ponto:terminal', () => terminal.configuracao(), { intervalo: 5 * 60_000 });
   const desligado = config.erro?.codigo === 'ponto_desativado';
+  const lembrete = useConsulta(config.dados ? 'ponto:lembretes' : null, () => terminal.lembretes(), { intervalo: 2 * 60_000 });
+  const saidas = lembrete.dados?.saidas_pendentes ?? 0;
 
   return (
     <section class="op-ponto" aria-label="Ponto">
@@ -48,7 +51,14 @@ export function TerminalPonto({ apiUrl }: { apiUrl: string | null }) {
             <Abertura key={tipo} tipo={tipo} apiUrl={apiUrl} />
           </div>
         ) : config.dados ? (
-          <RegistrarPonto config={config.dados} apiUrl={apiUrl} aoRecarregar={config.recarregar} />
+          <>
+            {aba === 'registrar' && saidas > 0 && (
+              <p class="op-ponto__lembrete" role="status">
+                {saidas === 1 ? 'Há 1 saída ainda não marcada hoje.' : `Há ${saidas} saídas ainda não marcadas hoje.`} Quem já terminou o turno, registre a saída.
+              </p>
+            )}
+            <RegistrarPonto config={config.dados} apiUrl={apiUrl} aoRecarregar={() => { config.recarregar(); lembrete.recarregar(); }} />
+          </>
         ) : config.erro ? (
           <div class="op-terminal">
             <div class="op-terminal__cartao op-terminal__cartao--atencao" role="alert">

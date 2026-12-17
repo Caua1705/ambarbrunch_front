@@ -134,6 +134,7 @@ function hoje(ctx: Contexto) {
 
 export const ROTAS_PONTO: Rota[] = [
   ['GET', /^ponto\/terminal\/configuracao$/, TODOS, configuracaoTerminal],
+  ['GET', /^ponto\/terminal\/lembretes$/, TODOS, () => ({ saidas_pendentes: 0 })],
   ['POST', /^ponto\/terminal\/sessoes$/, TODOS, () => {
     throw new ErroDemo(503, 'identificacao_automatica_desligada', 'Identificação facial desligada. Procure o gestor.');
   }],

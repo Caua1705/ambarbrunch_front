@@ -683,6 +683,15 @@ button.op-secoes__item {
   padding-top: var(--e-2);
 }
 
+/* Lembrete de saída: discreto, só a quantidade (sem nomes). */
+.op-ponto__lembrete {
+  margin: 0 0 var(--e-2);
+  padding: var(--e-2) var(--e-3);
+  border-radius: var(--op-borda);
+  background: var(--atencao-suave);
+  color: var(--atencao);
+}
+
 /* Terminal --------------------------------------------------------------------------------------------------------- */
 .op-terminal {
   display: flex;

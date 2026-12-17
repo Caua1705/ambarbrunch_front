@@ -30,6 +30,8 @@ async function erroDireto(res: Response): Promise<ErroApi> {
 
 export const terminal = {
   configuracao: () => pedir<ConfiguracaoQuiosque>(`${T}/configuracao`),
+  /** Só a QUANTIDADE de saídas não marcadas (15 min depois do previsto); sem nomes — o tablet fica à vista de todos. */
+  lembretes: () => pedir<{ saidas_pendentes: number }>(`${T}/lembretes`),
   abrirSessao: () => pedir<SessaoTerminal>(`${T}/sessoes`, { metodo: 'POST' }),
   cancelar: (sessaoId: string, motivo: 'desistencia' | 'camera_indisponivel' | 'tempo_esgotado' | 'outro') =>
     pedir<void>(`${T}/sessoes/${sessaoId}/cancelar`, { metodo: 'POST', corpo: { motivo } }).catch(() => undefined),
