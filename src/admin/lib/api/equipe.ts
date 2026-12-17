@@ -2,6 +2,8 @@
 import { converterErro, ErroApi, novaChave, pedir, unidadeDaPagina, montarQuery } from './cliente';
 import type {
   AjusteEntrada,
+  ConferenciaPassagens,
+  Correspondencia,
   Ajuste,
   Dispositivo,
   Escala,
@@ -34,6 +36,10 @@ export const equipe = {
 
   funcionarios: (q: { ativo?: boolean; busca?: string; limite?: number; deslocamento?: number } = {}) => pedir<Pagina<Funcionario>>(`${P}/funcionarios`, { query: q }),
   funcionario: (id: string) => pedir<Funcionario>(`${P}/funcionarios/${id}`),
+  /** 0066: itens da folha/passagens × cadastro de Funcionários (ligado só por uma pessoa). */
+  correspondencia: () => pedir<Correspondencia>(`${P}/correspondencia`),
+  vincular: (corpo: { recorrencia_id: string; ordem: number; funcionario_id: string | null }) => pedir<{ ok: boolean }>(`${P}/correspondencia`, { metodo: 'POST', corpo }),
+  conferenciaPassagens: (semana: string) => pedir<ConferenciaPassagens>(`${P}/passagens/conferencia`, { query: { semana } }),
   criarFuncionario: (corpo: FuncionarioEntrada) => pedir<Funcionario>(`${P}/funcionarios`, { metodo: 'POST', corpo }),
   alterarFuncionario: (id: string, corpo: FuncionarioEntrada) => pedir<Funcionario>(`${P}/funcionarios/${id}`, { metodo: 'PATCH', corpo }),
   inativar: (id: string, motivo: string, data_desligamento?: string) => pedir<Funcionario>(`${P}/funcionarios/${id}/inativar`, { metodo: 'POST', corpo: { motivo, ...(data_desligamento ? { data_desligamento } : {}) } }),

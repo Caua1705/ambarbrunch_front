@@ -326,3 +326,37 @@ export interface PainelEquipe {
   pendencias: LinhaEspelho[];
   a_conferir: LinhaEspelho[];
 }
+
+/** 0066: item-base de conta recorrente × funcionário (vínculo confirmado por uma pessoa). */
+export interface ItemCorrespondencia {
+  recorrencia_id: string;
+  conta: string;
+  periodicidade: string;
+  ordem: number;
+  descricao: string;
+  valor_base: string;
+  funcionario_id: string | null;
+  /** Só dica: funcionários ativos com o nome de exibição IGUAL à descrição. */
+  mesmo_nome: string[];
+}
+
+export interface Correspondencia {
+  itens: ItemCorrespondencia[];
+  funcionarios: { id: string; nome_exibicao: string; nome_completo: string; ativo: boolean }[];
+  sem_vinculo: number;
+}
+
+export interface ConferenciaPassagens {
+  semana: string;
+  ate: string;
+  aviso: string;
+  pessoas: {
+    funcionario_id: string;
+    nome: string;
+    dias_previstos: number;
+    dias_com_entrada: number;
+    valor_previsto?: string;
+    valor_dias_divergentes?: string;
+    divergencias: { dia: string; tipo: string; texto: string }[];
+  }[];
+}
