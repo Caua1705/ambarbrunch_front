@@ -1,7 +1,7 @@
 // Compras: a conferência do que foi comprado. A compra nasce no Financeiro (comprovante enviado à Júlia, lançamento do
-// painel) — o Estoque não cria compra nem despesa. Três listas: Notas a conferir (com produtos, sendo lidas, com problema),
-// Comprovantes sem itens (pagamento sem a lista de produtos: histórico financeiro, nunca cancelado — dono, 17/12/2026; dá
-// para informar os itens ou anexar a nota a qualquer momento) e Histórico (conferidas e canceladas). O estoque só muda em "Confirmar recebimento", com os itens que chegaram; pagamento
+// painel) — o Estoque não cria compra nem despesa. Três listas: Pendentes (para conferir, sendo lidas, com problema —
+// inclusive comprovante NOVO sem itens), Comprovantes até 17/12 (pagamentos antigos sem a lista de produtos: histórico
+// financeiro, nunca cancelado — dono, 17/12/2026; dá para informar os itens a qualquer momento) e Histórico. O estoque só muda em "Confirmar recebimento", com os itens que chegaram; pagamento
 // e nota sozinhos não mexem no saldo, e a compra confere o MESMO registro do Financeiro (nenhuma despesa nova). Lista e
 // conferência: estoque.conferir.
 import { useMemo, useState } from 'preact/hooks';
@@ -17,10 +17,10 @@ import { SituacaoCompra, LENDO, type PermissoesEstoque } from './comum';
 import { Conferencia } from './Conferencia';
 
 type Lista = 'pendentes' | 'comprovantes' | 'historico';
-const soComprovante = (c: CompraLista) => c.etapa === 'aguardando_conferencia' && c.sem_itens;
+const soComprovante = (c: CompraLista) => !!c.historico_financeiro;
 const pendente = (c: CompraLista) => !soComprovante(c) && (c.etapa === 'aguardando_conferencia' || c.etapa === 'falhou' || LENDO.includes(c.etapa));
 const listaDe = (c: CompraLista): Lista => (soComprovante(c) ? 'comprovantes' : pendente(c) ? 'pendentes' : 'historico');
-const ROTULO: Record<Lista, string> = { pendentes: 'Notas a conferir', comprovantes: 'Comprovantes sem itens', historico: 'Histórico de compras' };
+const ROTULO: Record<Lista, string> = { pendentes: 'Compras pendentes', comprovantes: 'Comprovantes até 17/12', historico: 'Histórico de compras' };
 
 /** De onde veio, em uma linha: quem mandou e que documento. */
 export function origemCompra(c: Pick<CompraLista, 'origem' | 'fonte_leitura' | 'despesa_origem_id'>): { quem: string; doc: string } {
@@ -42,7 +42,7 @@ export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; ab
     [itens, lista],
   );
   // O contador é o mesmo da aba e do sino: o que espera conferência (lendo e falhou ficam na lista, sem contar).
-  const paraConferir = itens.filter((c) => c.etapa === 'aguardando_conferencia' && !c.sem_itens).length;
+  const paraConferir = itens.filter((c) => c.etapa === 'aguardando_conferencia' && !soComprovante(c)).length;
   const comprovantes = itens.filter(soComprovante).length;
 
   const colunas: Coluna<CompraLista>[] = [
@@ -77,14 +77,14 @@ export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; ab
           valor={lista}
           aoMudar={setLista}
           opcoes={[
-            { valor: 'pendentes', rotulo: <>Notas a conferir{paraConferir ? <span class="contador">{paraConferir}</span> : null}</> },
-            { valor: 'comprovantes', rotulo: <>Comprovantes sem itens{comprovantes ? <span class="sub"> {comprovantes}</span> : null}</> },
+            { valor: 'pendentes', rotulo: <>Pendentes{paraConferir ? <span class="contador">{paraConferir}</span> : null}</> },
+            { valor: 'comprovantes', rotulo: <>Comprovantes até 17/12{comprovantes ? <span class="sub"> {comprovantes}</span> : null}</> },
             { valor: 'historico', rotulo: 'Histórico' },
           ]}
         />
       </div>
       {lista === 'comprovantes' && (
-        <p class="fraco">Pagamentos de insumos sem a lista de produtos. Ficam guardados como histórico financeiro e não contam como pendência do estoque. Para dar entrada, abra o comprovante e informe os itens ou anexe a nota.</p>
+        <p class="fraco">Pagamentos de insumos recebidos até 17/12 sem a lista de produtos. Ficam guardados como histórico financeiro e não contam como pendência do estoque. Os que chegarem depois aparecem em Pendentes. Para dar entrada, abra o comprovante e informe os itens ou anexe a nota.</p>
       )}
       <Cartao justo>
         <Dados consulta={todas} recurso="As compras" esqueleto={<EsqueletoTabela />}>
@@ -96,7 +96,7 @@ export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; ab
                 linhas={linhas}
                 chave={(c) => c.id}
                 aoAbrir={(c) => aoAbrir(c.id)}
-                destaque={(c) => c.etapa === 'aguardando_conferencia' && !c.sem_itens}
+                destaque={(c) => c.etapa === 'aguardando_conferencia' && !soComprovante(c)}
                 apagada={(c) => c.etapa === 'cancelada'}
                 movel={(c) => <LinhaMovel c={c} />}
                 vazio={
@@ -105,7 +105,7 @@ export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; ab
                       As compras lançadas no Financeiro aparecem aqui para conferir o que chegou.
                     </Vazio>
                   ) : lista === 'comprovantes' ? (
-                    <Vazio compacto titulo="Nenhum comprovante sem itens" />
+                    <Vazio compacto titulo="Nenhum comprovante antigo sem itens" />
                   ) : (
                     <Vazio compacto titulo="Nenhuma compra conferida ainda" />
                   )

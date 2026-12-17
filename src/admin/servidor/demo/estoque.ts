@@ -372,11 +372,14 @@ const saidaCompra = ({ leitura: _l, arquivo_mime: _m, valor_pagamento: _v, ...c 
   void _l; void _m; void _v;
   return { ...c, despesa: { ...c.despesa, candidatas: c.etapa === 'aguardando_conferencia' ? candidatasDe(c as CompraDemo) : [] } };
 };
+// Espelha COMPROVANTES_HISTORICO_ATE do backend (18/12/2026 00h em Fortaleza).
+const historicoFinanceiro = (c: CompraDemo) => c.etapa === 'aguardando_conferencia' && !c.itens.length && c.criado_em < '2026-12-18T03:00:00Z';
+
 function listaCompra(c: CompraDemo) {
   return {
     id: c.id, etapa: c.etapa, etapa_painel: c.etapa_painel, fornecedor: c.fornecedor_lido.nome ?? c.fornecedor?.nome ?? null, numero: c.numero, emitida_em: c.emitida_em,
     valor_total: c.totais.total, itens: c.itens.length, pendentes: c.itens.filter((i) => i.situacao === 'pendente').length, fonte_leitura: c.fonte_leitura, origem: c.origem,
-    criado_em: c.criado_em, sem_itens: !c.itens.length, despesa_origem_id: c.despesa_origem_id,
+    criado_em: c.criado_em, sem_itens: !c.itens.length, historico_financeiro: historicoFinanceiro(c), despesa_origem_id: c.despesa_origem_id,
   };
 }
 function novaLeitura(origem: 'painel' | 'julia', arquivo?: { id: string | null; mime: string | null }): CompraDemo {
@@ -809,8 +812,8 @@ export const ROTAS_ESTOQUE: Rota[] = [
   ['GET', /^estoque\/compras$/, GERENCIA, ({ query }) => {
     montarCompras();
     const etapa = query.get('etapa');
-    const semItens = query.get('sem_itens');
-    const l = compras.filter((c) => (!etapa || c.etapa === etapa) && (semItens === null || (semItens === 'true') === !c.itens.length)).sort((a, b) => b.criado_em.localeCompare(a.criado_em)).map(listaCompra);
+    const historico = query.get('historico');
+    const l = compras.filter((c) => (!etapa || c.etapa === etapa) && (historico === null || (historico === 'true') === historicoFinanceiro(c))).sort((a, b) => b.criado_em.localeCompare(a.criado_em)).map(listaCompra);
     return pagina(l, query);
   }],
   ['POST', /^estoque\/compras$/, GERENCIA, () => {

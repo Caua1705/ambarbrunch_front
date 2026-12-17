@@ -176,6 +176,8 @@ export interface CompraLista {
   criado_em: Instante;
   /** Veio só do comprovante do pagamento: faltam produtos e quantidades. */
   sem_itens: boolean;
+  /** Comprovante sem itens recebido até 17/12/2026: histórico financeiro, fora das pendências (o backend decide). */
+  historico_financeiro?: boolean;
   despesa_origem_id: Uuid | null;
 }
 

@@ -91,7 +91,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
   }, [area, compra, insumo, secao, contando]);
 
   const resumo = useConsulta('estoque/resumo', () => estoque.resumo());
-  const pendentes = useConsulta(perm.conferir ? 'estoque/compras?conferir' : null, () => estoque.compras({ etapa: 'aguardando_conferencia', sem_itens: false, limite: 20 }));
+  const pendentes = useConsulta(perm.conferir ? 'estoque/compras?conferir' : null, () => estoque.compras({ etapa: 'aguardando_conferencia', historico: false, limite: 20 }));
   const inicio = resumo.dados?.inicio_controle ?? null;
 
   const irCompras = (id: string | null = null) => {
