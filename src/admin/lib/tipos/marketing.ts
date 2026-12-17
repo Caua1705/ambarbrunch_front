@@ -68,6 +68,15 @@ export interface FaturamentoMarketing {
   canais?: Partial<Record<'salao' | 'delivery' | 'retirada', { faturamento: Dec; vendas: number; ticket_medio: Dec | null }>>;
   fontes?: FonteFaturamento[];
   completo?: boolean;
+  /** F4 (17/12): % do faturamento com cliente identificado (telefone/CPF no caixa ou vínculo; delivery com telefone).
+   *  Ausente em backend anterior; `pct_identificado` null = sem faturamento no período (não é 0%). */
+  identificacao?: {
+    faturamento: Dec;
+    identificado: Dec;
+    pct_identificado: Dec | null;
+    por_grupo: Partial<Record<'presencial' | 'delivery', { faturamento: Dec; identificado: Dec; no_cadastro: Dec; pct_identificado: Dec | null }>>;
+    definicao: string;
+  };
 }
 
 export interface VisaoMarketing {

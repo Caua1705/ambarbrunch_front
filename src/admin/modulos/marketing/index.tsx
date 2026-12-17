@@ -12,7 +12,7 @@ import type { ContextoPainel, Usuario } from '../../lib/sessao';
 import { pode } from '../../lib/permissoes';
 import { useConsulta, invalidar } from '../../lib/consulta';
 import { marketing, baixarPublicoMeta, type FiltroClientes } from '../../lib/api/marketing';
-import { moeda, inteiro, plural, dataCurta, dataHora, decimal, hojeISO, somarDias } from '../../lib/formato';
+import { moeda, inteiro, plural, dataCurta, dataHora, decimal, hojeISO, somarDias, pct } from '../../lib/formato';
 import { lerParam, gravarParams } from '../../lib/rotas';
 import { Raiz, Gaveta, useConfirmacao, avisar, avisarErro } from '../../ui/camadas';
 import { Abas, Botao, Cartao, Indicador, Segmentado, Situacao, Aviso, Campo } from '../../ui/base';
@@ -113,6 +113,15 @@ function FaturamentoPorOrigem({ f }: { f: FaturamentoMarketing }) {
         })}
       </ul>
       <p class="fraco" data-situacao-fontes>{(f.fontes ?? []).map((x) => `${x.nome}: ${x.texto}`).join(' · ') || 'Nenhuma fonte de vendas configurada'}</p>
+      {f.identificacao && f.identificacao.pct_identificado !== null && (
+        <p class="fraco" title={f.identificacao.definicao}>
+          <strong class="num">{pct(f.identificacao.pct_identificado)}</strong> do faturamento com cliente identificado ({moeda(f.identificacao.identificado)} de {moeda(f.identificacao.faturamento)})
+          {(['presencial', 'delivery'] as const).map((g) => {
+            const x = f.identificacao?.por_grupo[g];
+            return x && x.pct_identificado !== null ? <span key={g}> · {g === 'presencial' ? 'Presencial' : 'Delivery'} {pct(x.pct_identificado)}</span> : null;
+          })}
+        </p>
+      )}
     </>
   );
 }
