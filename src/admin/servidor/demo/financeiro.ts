@@ -2006,6 +2006,11 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     definirPagadorDemo(params[0], e.conta_id ?? '', papel === 'admin');
     return saidaPagador(params[0]);
   }],
+  // FIN-14 (demonstração): sem auditoria simulada — histórico vazio e nada a desfazer.
+  ['GET', R(`financeiro/pagamentos/${UUID}/pagador/historico`), GERENCIA, () => ({ itens: [] })],
+  ['POST', R(`financeiro/pagamentos/${UUID}/pagador/reverter`), ADMIN, () => {
+    throw new ErroDemo(422, 'nada_a_desfazer', 'Na demonstração não há troca para desfazer.');
+  }],
   ['PUT', R(`financeiro/pagamentos/${UUID}/tratamento`), ADMIN, async ({ params, corpo }) => {
     montarPagadores();
     const x = PAG.pagadores.get(params[0]);

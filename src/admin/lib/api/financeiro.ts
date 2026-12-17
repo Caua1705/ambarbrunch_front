@@ -10,7 +10,7 @@ import type {
   RelatorioVendas, OutraReceitaEntrada, OutraReceitaSaida, OutraReceitaAlteracao, OpcoesReceita, TaxaPagamento, TaxaEntrada, RecorrenciaEntrada, Participacao,
   SimulacaoParticipacao, EstadoContaMes, DocumentoRevisao, CorrecaoDocumento, ResolucaoDocumento, AnexoDespesa,
   CategoriaEntrada, CategoriaAlteracao, CandidataRevisao, DespesaCandidata, FornecedorCadastro, FornecedorDetalhe,
-  ContaPagadora, ContaPagadoraCadastro, ContaPagadoraEntrada, ListaPendencias, Pendencia, PagadorPagamento, Acertos, RepassesConjunto, Ressarcimentos, DespesaCorrecao, ItemDetalhe,
+  ContaPagadora, ContaPagadoraCadastro, ContaPagadoraEntrada, ListaPendencias, Pendencia, PagadorPagamento, TrocaPagador, Acertos, RepassesConjunto, Ressarcimentos, DespesaCorrecao, ItemDetalhe,
   MovimentoAcerto, Responsavel, Tratamento, ConfiguracaoFinanceira, ResponsavelNovo, PreviaExclusaoRecorrencia, ExclusaoRecorrencia,
   SugestaoConciliacao, PagamentoRegistrado, ContaConciliar, ConciliacaoFeita, ConciliacaoRecente, MotivoDiferenca,
   ParcelamentoEntrada, Agrupamento, AgrupamentoResumo,
@@ -249,9 +249,16 @@ export const financeiro = {
   resolverPendencia: (despesaId: string, c: { versao: number; categoria?: string | null; conta_id?: string | null; responsavel?: ResponsavelNovo | null; competencia?: string | null }) =>
     pedir<{ resolvida: boolean; item: Pendencia | null }>(`financeiro/pendencias/${despesaId}`, { metodo: 'POST', corpo: c }),
   pagador: (pagamentoId: string) => pedir<PagadorPagamento>(`financeiro/pagamentos/${pagamentoId}/pagador`),
-  /** Trocar um pagador já definido: só financeiro.configurar (409 pagador_ja_definido para os outros). */
-  definirPagador: (pagamentoId: string, conta_id: string, versao?: number | null) =>
-    pedir<PagadorPagamento>(`financeiro/pagamentos/${pagamentoId}/pagador`, { metodo: 'PUT', corpo: { conta_id, versao: versao ?? null } }),
+  /** Trocar um pagador já definido (inclusive a empresa do histórico): só financeiro.configurar, com motivo
+   *  (409 pagador_ja_definido para os outros; 422 motivo_obrigatorio; 409 pagador_travado com conciliação/apuração). */
+  definirPagador: (pagamentoId: string, conta_id: string, versao?: number | null, motivo?: string | null) =>
+    pedir<PagadorPagamento>(`financeiro/pagamentos/${pagamentoId}/pagador`, { metodo: 'PUT', corpo: { conta_id, versao: versao ?? null, motivo: motivo || null } }),
+  /** FIN-14: trocas de pagador deste pagamento (anterior, novo, motivo, quem, quando). */
+  historicoPagador: (pagamentoId: string) =>
+    pedir<{ itens: TrocaPagador[] }>(`financeiro/pagamentos/${pagamentoId}/pagador/historico`),
+  /** FIN-14: desfaz a última troca (só o Proprietário), com motivo. */
+  reverterPagador: (pagamentoId: string, versao: number, motivo: string) =>
+    pedir<PagadorPagamento>(`financeiro/pagamentos/${pagamentoId}/pagador/reverter`, { metodo: 'POST', corpo: { versao, motivo } }),
   definirTratamento: (pagamentoId: string, t: { versao: number; tratamento: Exclude<Tratamento, 'nao_se_aplica'>; valor_reembolso?: string | null }) =>
     pedir<PagadorPagamento>(`financeiro/pagamentos/${pagamentoId}/tratamento`, { metodo: 'PUT', corpo: t }),
   definirResponsavel: (despesaId: string, versao: number, responsavel: Responsavel) =>

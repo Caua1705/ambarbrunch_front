@@ -15,6 +15,7 @@ import { Dados, Esqueleto } from '../../ui/estados';
 import type { DespesaSaida, DespesaCorrecao, Responsavel, ItemDetalhe } from '../../lib/tipos/financeiro';
 import { ORIGEM, MOTIVO_REVISAO, FORMAS, useCategorias, useNomeCategoria, OpcoesCategoria, atualizarFinanceiro, avisar, avisarFalha, usePermissao, useUnidades, useContasPagadoras, rotuloConta, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 import { Anexos } from './Anexos';
+import { CorrigirPagador, rotuloPagador } from './CorrigirPagador';
 import { RessarcimentosDaDespesa } from './Ressarcimentos';
 import { Pagar, type ContaParaPagar } from './Pagar';
 import { EditorItens, paraForm, paraApi, totalItens, deCentavos, type ItemForm } from './Detalhamento';
@@ -260,7 +261,7 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                             {Number(pg.encargos ?? 0) > 0 && <span class="fraco"> · {moeda(Number(pg.valor) - Number(pg.encargos))} da conta + <span class="num">{moeda(pg.encargos!)}</span> de juros/encargos</span>}
                             <span class="fraco"> · {ORIGEM[pg.origem] ?? pg.origem}{pg.conciliacao === 'automatica' ? ' (conciliado automaticamente)' : ''}</span>
                             {pg.estornado_em && <span class="fraco"> · estornado: {pg.estorno_motivo}</span>}
-                            {!pg.estornado_em && <PagadorDoPagamento pagamentoId={pg.id} />}
+                            {!pg.estornado_em && <PagadorDoPagamento pagamentoId={pg.id} titulo={`${moeda(pg.valor)} em ${dataCurta(pg.pago_em)}`} />}
                           </span>
                           {lancar && !pg.estornado_em && (
                             <Botao tamanho="p" variante="fantasma" icone={<Undo2 aria-hidden="true" />} onClick={() => confirmar({ titulo: `Estornar o pagamento de ${moeda(pg.valor)}?`, texto: 'A conta volta a ficar em aberto. Se o pagamento foi conciliado com o extrato, desfaça a conciliação antes.', confirmar: 'Estornar', perigo: true, motivo: { rotulo: 'Motivo do estorno' }, acao: async (m) => { await financeiro.estornarPagamento(pg.id, m); atualizarFinanceiro(); }, sucesso: 'Pagamento estornado.' })}>
@@ -667,35 +668,35 @@ function ResponsavelDespesa({ d }: { d: DespesaSaida }) {
   );
 }
 
-/** Conta que pagou. Sem pagador: escolher (financeiro.lancar). Já definido: só o administrador troca. */
-function PagadorDoPagamento({ pagamentoId }: { pagamentoId: string }) {
+/** Conta que pagou, por pagamento (cada um corrige o seu). Sem pagador nenhum: escolher (financeiro.lancar, como nas
+ *  Pendências). Já definido — conta ou empresa do histórico: só o Proprietário corrige, com motivo e histórico (FIN-14). */
+function PagadorDoPagamento({ pagamentoId, titulo }: { pagamentoId: string; titulo?: string }) {
   const lancar = usePermissao('financeiro.lancar');
   const admin = usePermissao('financeiro.configurar');
   const info = useConsulta(`financeiro/pagador:${pagamentoId}`, () => financeiro.pagador(pagamentoId));
   const contas = useContasPagadoras();
-  const [editando, setEditando] = useState(false);
+  const [corrigindo, setCorrigindo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const x = info.dados;
   if (!x) return null;
-  const podeMudar = lancar && (!x.conta || admin);
+  const definido = !!(x.conta || x.empresa_historica);
   async function escolher(conta: string) {
     if (!conta) return;
     setSalvando(true);
     try {
       await financeiro.definirPagador(pagamentoId, conta, x!.versao);
       atualizarFinanceiro();
-      setEditando(false);
     } catch (e) {
       avisarFalha(e);
     } finally {
       setSalvando(false);
     }
   }
-  if (editando || (!x.conta && podeMudar)) {
+  if (!definido && lancar && !admin) {
     return (
       <span class="bloco-linha">
         <select class="selecao selecao--auto" aria-label="Conta que pagou" disabled={salvando} value="" onChange={(e) => escolher(e.currentTarget.value)}>
-          <option value="">{x.conta ? 'Trocar a conta…' : 'Pagador não identificado — escolher'}</option>
+          <option value="">Pagador não identificado — escolher</option>
           {(contas.dados?.itens ?? []).map((c) => <option key={c.id} value={c.id}>{rotuloConta(c)}</option>)}
         </select>
       </span>
@@ -703,8 +704,9 @@ function PagadorDoPagamento({ pagamentoId }: { pagamentoId: string }) {
   }
   return (
     <span class="bloco-linha fraco">
-      Pago por {x.conta ? rotuloConta(x.conta) : <span class="fin-falta">não identificado</span>}{x.metodo === 'automatico' ? ' (pelo comprovante)' : ''}
-      {podeMudar && x.conta && <> · <button type="button" class="link" onClick={() => setEditando(true)}>corrigir</button></>}
+      Pago por {definido ? rotuloPagador(x) : <span class="fin-falta">não identificado</span>}{x.metodo === 'automatico' ? ' (pelo comprovante)' : ''}
+      {admin && <> · <button type="button" class="link" onClick={() => setCorrigindo(true)}>{definido ? 'corrigir' : 'escolher'}</button></>}
+      {corrigindo && <CorrigirPagador pagamentoId={pagamentoId} titulo={titulo} aoFechar={() => setCorrigindo(false)} />}
     </span>
   );
 }

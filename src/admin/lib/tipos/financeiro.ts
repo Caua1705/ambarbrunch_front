@@ -1274,6 +1274,23 @@ export interface PagadorPagamento {
   definido_por?: string | null;
   definido_em?: Instante | null;
   versao: number | null;
+  /** FIN-14: empresa do lote histórico importado (sem conta identificada). Só exibição. */
+  empresa_historica?: 'ambar' | 'roll' | 'ambarxroll' | null;
+  empresa_historica_nome?: string | null;
+  /** Última troca registrada (para o "Desfazer"); null quando só houve leitura automática. */
+  ultima_troca?: TrocaPagador | null;
+}
+
+/** Uma troca de pagador na auditoria (FIN-14): anterior, novo, motivo e quem. */
+export interface TrocaPagador {
+  id: number;
+  quando: Instante;
+  acao: 'pagador_definido' | 'pagador_revertido';
+  antes: string;
+  depois: string;
+  motivo: string | null;
+  por: string | null;
+  reverte?: number | null;
 }
 
 export interface SocioAcerto {

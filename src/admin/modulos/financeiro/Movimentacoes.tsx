@@ -46,6 +46,7 @@ import { NovoAgrupamento, GerenciarAgrupamento, useAgrupamentosDespesas, pedidoD
 import { ProdutosRapidex } from './ProdutosRapidex';
 import { FormAporte } from './EntreEmpresas';
 import { ArquivoLink } from './Repasses';
+import { CorrigirPagador } from './CorrigirPagador';
 
 /** 'aportes' (08/12, no lugar de Entre contas): aportes entre as empresas — só com financeiro.ver_societario. */
 export type VistaMovimentacoes = 'receitas' | 'despesas' | 'aportes';
@@ -162,7 +163,8 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
       />
 
       {vista === 'aportes' ? <Aportes {...filtroPeriodo(periodo, de, ate)} busca={buscaAtiva} confirmar={confirmar} editar={setAporteEditar} /> : <Lista
-        vista={vista} periodo={periodo} de={de} ate={ate} busca={buscaAtiva} empresa={empresa} situacao={situacao} lancar={lancar} confirmar={confirmar}
+        vista={vista} periodo={periodo} de={de} ate={ate} busca={buscaAtiva} empresa={empresa} situacao={situacao} lancar={lancar}
+        proprietario={temPermissao(contexto.usuario, 'financeiro.configurar')} confirmar={confirmar}
         abrirDespesa={setDespesa} abrirReceita={abrirReceita} abrirDia={setDia} editarDespesa={setEditar}
         abrirRapidex={(d) => setProdutos([d, d])}
         irPara={(d, a) => { setDe(d); setAte(a); setPeriodo('personalizado'); }}
@@ -210,10 +212,18 @@ function SituacaoDespesa({ l }: { l: Lancamento }) {
 /** Quem pagou: SÓ a empresa — ÂMBAR, ROLL ou ÂMBARXROLL (o lado da conta de onde o dinheiro saiu). 18/11 (pedido do
  *  dono): sem "pessoal" e sem a conta embaixo; a conta usada continua no banco e no detalhe da despesa. Responsabilidade
  *  (quem deve arcar) é a coluna ao lado, não esta. */
-function PagadorCelula({ l }: { l: Lancamento }) {
-  if (l.pagador_lado && PARTE[l.pagador_lado]) return <span>{PARTE[l.pagador_lado]}</span>;
-  if (l.detalhes.tem_pagamento === false || l.status === 'cancelada') return <span class="fraco">—</span>;
-  return <span class="fin-falta">Não identificado</span>;
+function PagadorCelula({ l, corrigir }: { l: Lancamento; corrigir?: (l: Lancamento) => void }) {
+  const texto = l.pagador_lado && PARTE[l.pagador_lado] ? <span>{PARTE[l.pagador_lado]}</span>
+    : l.detalhes.tem_pagamento === false || l.status === 'cancelada' ? <span class="fraco">—</span>
+      : <span class="fin-falta">Não identificado</span>;
+  // FIN-14: o Proprietário corrige o pagador de UM pagamento direto na linha (sem abrir a despesa).
+  if (!corrigir || l.tipo !== 'pagamento' || l.status === 'estornado') return texto;
+  return (
+    <button type="button" class="link" title="Corrigir o pagador deste pagamento" aria-label={`Corrigir o pagador de ${l.descricao}`}
+      onClick={(e) => { e.stopPropagation(); corrigir(l); }}>
+      {texto}
+    </button>
+  );
 }
 
 /** Linha da tabela de Despesas: um pagamento (`filho` = dentro de uma despesa expandida: mostra quem recebeu), um
@@ -239,6 +249,8 @@ function SituacaoGrupo({ g, itens }: { g: Agrupamento; itens: Lancamento[] }) {
 
 function Lista(p: {
   vista: Exclude<VistaMovimentacoes, 'aportes'>; periodo: Periodo; de: string; ate: string; busca: string; empresa: Empresa; situacao: SituacaoReceita; lancar: boolean;
+  /** FIN-14: financeiro.configurar (Proprietário) — corrige o pagador na linha. */
+  proprietario: boolean;
   confirmar: (p: PedidoConfirmacao) => void; abrirDespesa: (id: string) => void; abrirReceita: (id: string) => void;
   abrirDia: (l: Lancamento) => void; irPara: (de: string, ate: string) => void; editarDespesa: (id: string) => void;
   abrirRapidex: (dia: string) => void;
@@ -246,6 +258,8 @@ function Lista(p: {
 }) {
   const { vista, lancar, confirmar, abrirDespesa, abrirReceita, abrirDia, editarDespesa, abertos, alternarGrupo, gerenciarGrupo } = p;
   const situacao = vista === 'receitas' ? p.situacao : '';
+  const [corrigirPagamento, setCorrigirPagamento] = useState<Lancamento | null>(null);
+  const corrigir = p.proprietario ? setCorrigirPagamento : undefined;
   const cats = useCadastroCategorias();
   const opReceita = useConsulta('financeiro/outras-receitas/opcoes', () => financeiro.opcoesReceita());
   const [d1, d2] = intervaloPeriodo(p.periodo, p.de, p.ate);
@@ -408,7 +422,7 @@ function Lista(p: {
       { id: 'valor', titulo: 'Valor', numero: true, ordenar: (x) => Number(x.tipo === 'pag' ? x.l.valor : soma(x.itens)),
         celula: (x) => <span class="num forte" style={{ whiteSpace: 'nowrap' }}>{moeda(x.tipo === 'pag' ? x.l.valor : soma(x.itens))}</span> },
       { id: 'pagador', titulo: 'Pagador', prioridade: 'media', ordenar: (x) => (x.tipo === 'pag' ? x.l.pagador_lado ?? '' : unico(x.itens.map((l) => l.pagador_lado ?? '')) ?? ''),
-        celula: (x) => (x.tipo === 'pag' ? <PagadorCelula l={x.l} /> : unico(x.itens.map(pagadorDe)) !== null ? <PagadorCelula l={x.itens[0]} /> : varios) },
+        celula: (x) => (x.tipo === 'pag' ? <PagadorCelula l={x.l} corrigir={corrigir} /> : unico(x.itens.map(pagadorDe)) !== null ? <PagadorCelula l={x.itens[0]} /> : varios) },
       { id: 'responsavel', titulo: 'Responsável', prioridade: 'media', ordenar: (x) => (x.tipo === 'pag' ? String(x.l.detalhes.responsavel ?? '') : unico(x.itens.map((l) => String(l.detalhes.responsavel ?? ''))) ?? ''),
         celula: (x) => {
           const r = x.tipo === 'pag' ? String(x.l.detalhes.responsavel ?? '') : unico(x.itens.map((l) => String(l.detalhes.responsavel ?? '')));
@@ -511,6 +525,10 @@ function Lista(p: {
           </>
         )}
       </Dados>
+      {corrigirPagamento && (
+        <CorrigirPagador pagamentoId={corrigirPagamento.id} titulo={`${corrigirPagamento.descricao} · ${moeda(corrigirPagamento.valor)} em ${dataCurta(corrigirPagamento.data)}`}
+          aoFechar={() => setCorrigirPagamento(null)} />
+      )}
     </Cartao>
   );
 }
