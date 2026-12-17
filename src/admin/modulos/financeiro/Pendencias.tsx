@@ -1,4 +1,4 @@
-// Pendências (0029): só DOIS motivos — despesa sem categoria e/ou sem pagador identificado. Uma lista compacta, uma
+// Pendências (0029; competência em 17/12/2026): despesa sem categoria, sem pagador identificado e/ou sem competência. Uma lista compacta, uma
 // linha por despesa (Descrição, Data, Valor, Categoria, Pagador), só o que falta destacado. Clicar abre um modal simples
 // que corrige a MESMA despesa (POST /admin/financeiro/pendencias/{id}); com os dois campos certos, ela sai da lista.
 //
@@ -73,6 +73,7 @@ function ListaPendencias() {
       ),
     },
     { id: 'data', titulo: 'Data', prioridade: 'media', largura: '86px', ordenar: (p) => p.data, celula: (p) => <span class="num">{dataCurta(p.data)}</span> },
+    { id: 'competencia', titulo: 'Competência', prioridade: 'media', largura: '96px', celula: (p) => (p.falta.includes('competencia') ? <span class="fin-falta">Sem competência</span> : <span class="num">{dataCurta(p.competencia)}</span>) },
     { id: 'valor', titulo: 'Valor', numero: true, prioridade: 'media', ordenar: (p) => Number(p.valor), celula: (p) => <span class="num forte">{moeda(p.valor)}</span> },
     { id: 'categoria', titulo: 'Categoria', celula: (p) => (p.categoria ? <span>{p.categoria.nome}</span> : <span class="fin-falta">Sem categoria</span>) },
     {
@@ -90,13 +91,13 @@ function ListaPendencias() {
           <>
             <Cartao justo>
               <Tabela
-                rotulo="Pendências: sem categoria ou sem pagador"
+                rotulo="Pendências: sem categoria, sem pagador ou sem competência"
                 colunas={colunas}
                 linhas={r.itens}
                 chave={(p) => p.despesa_id}
                 aoAbrir={setAberta}
                 ordemInicial={{ coluna: 'data', desc: true }}
-                vazio={<Vazio compacto icone={<CircleCheck aria-hidden="true" />} titulo="Nenhuma pendência">Toda despesa tem categoria e pagador.</Vazio>}
+                vazio={<Vazio compacto icone={<CircleCheck aria-hidden="true" />} titulo="Nenhuma pendência">Toda despesa tem categoria, pagador e competência.</Vazio>}
               />
             </Cartao>
           </>
@@ -113,12 +114,14 @@ function CorrigirPendencia({ item, aoFechar }: { item: Pendencia | null; aoFecha
   const [categoria, setCategoria] = useState('');
   const [conta, setConta] = useState('');
   const [responsavel, setResponsavel] = useState<ResponsavelNovo | ''>('');
+  const [competencia, setCompetencia] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     if (!item) return;
     setCategoria(item.categoria?.codigo ?? '');
+    setCompetencia('');
     // Sugestão (nome parecido) vem pré-selecionada, mas só vale quando a pessoa salva.
     setConta(item.pagador?.id ?? item.sugestao_pagador?.id ?? '');
     setResponsavel(item.responsavel && item.responsavel !== 'compartilhada' ? item.responsavel : '');
@@ -128,15 +131,17 @@ function CorrigirPendencia({ item, aoFechar }: { item: Pendencia | null; aoFecha
   if (!item) return null;
   const faltaCategoria = item.falta.includes('categoria');
   const faltaPagador = item.falta.includes('pagador');
+  const faltaCompetencia = item.falta.includes('competencia');
   const semContas = contas.dados && contas.dados.itens.length === 0;
 
   async function salvar() {
     if (!item) return;
-    const corpo: { versao: number; categoria?: string; conta_id?: string; responsavel?: ResponsavelNovo } = { versao: item.versao };
+    const corpo: { versao: number; categoria?: string; conta_id?: string; responsavel?: ResponsavelNovo; competencia?: string } = { versao: item.versao };
+    if (faltaCompetencia && competencia) corpo.competencia = competencia;
     if (faltaCategoria && categoria) corpo.categoria = categoria;
     if (faltaPagador && conta) corpo.conta_id = conta;
     if (responsavel && responsavel !== item.responsavel) corpo.responsavel = responsavel;
-    if (!corpo.categoria && !corpo.conta_id && !corpo.responsavel) return setErro('Escolha a categoria ou o pagador.');
+    if (!corpo.categoria && !corpo.conta_id && !corpo.responsavel && !corpo.competencia) return setErro('Escolha a categoria, o pagador ou a competência.');
     setSalvando(true);
     setErro(null);
     try {
@@ -167,6 +172,11 @@ function CorrigirPendencia({ item, aoFechar }: { item: Pendencia | null; aoFecha
     >
       <p class="fraco" style={{ margin: '0 0 12px' }}>{dataCurta(item.data, { ano: true })} · <strong class="num">{moeda(item.valor)}</strong>{item.fornecedor ? ` · ${item.fornecedor}` : ''}</p>
       <div class="pilha">
+        {faltaCompetencia && (
+          <Campo rotulo="Competência" ajuda="O dia (ou mês) a que a despesa pertence: compra, serviço ou mês de referência. Sem ela, a despesa fica fora do Resultado.">
+            {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={competencia} onChange={(e) => setCompetencia(e.currentTarget.value)} />}
+          </Campo>
+        )}
         <Campo rotulo="Categoria">
           {(id) => (faltaCategoria
             ? (

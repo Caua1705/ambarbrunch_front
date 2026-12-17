@@ -164,6 +164,8 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
       return salvarEdicao(ed, v!);
     }
     if (situacao === 'paga' && !pagoEm) es.pago_em = 'Informe quando foi pago.';
+    // A2: sem competência a despesa ficaria fora do Resultado. Paga sem data: usa a do pagamento.
+    if (situacao !== 'paga' && !data) es.competencia = 'Informe a data da despesa (o mês a que ela pertence). O vencimento não serve.';
     if (situacao === 'parcelada') {
       const soma = parcelas.reduce((s, p) => s + Number(p.valor), 0);
       if (v && Math.abs(soma - Number(v)) > 0.009) es.parcelas = `A soma das parcelas (${moeda(soma)}) precisa ser igual ao valor (${moeda(v)}).`;
@@ -258,7 +260,7 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
               ? <input id={id} class="entrada num" aria-describedby={d} readOnly value={valor} title="Soma dos itens do detalhamento" />
               : <EntradaMoeda id={id} descr={d} valor={valor} aoMudar={setValor} invalido={!!erros.valor} />)}
           </Campo>
-          <Campo rotulo="Data (opcional)" erro={erros.competencia} ajuda="Dia da despesa (competência). Pode ser informada depois.">
+          <Campo rotulo={situacao === 'paga' ? 'Data da despesa (opcional)' : 'Data da despesa'} erro={erros.competencia} ajuda={situacao === 'paga' ? 'Competência: o dia da compra ou do serviço. Vazia = a data do pagamento.' : 'Competência: o mês a que a conta pertence (ex.: aluguel de dezembro), não o vencimento.'}>
             {(id, d) => <input id={id} type="date" class="entrada" aria-describedby={d} value={data} onChange={(e) => setData(e.currentTarget.value)} />}
           </Campo>
           <Campo rotulo="Categoria" class="inteiro" erro={erros.categoria}>

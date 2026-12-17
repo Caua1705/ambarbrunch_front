@@ -1231,14 +1231,15 @@ export interface ContaPagadoraEntrada {
   padrao?: boolean;
 }
 
-export type FaltaPendencia = 'categoria' | 'pagador';
+export type FaltaPendencia = 'categoria' | 'pagador' | 'competencia';
 export interface Pendencia {
   despesa_id: Uuid;
   descricao: string;
   valor: Dec;
   /** data do pagamento (ou a competência, se ainda não paga) */
   data: Data;
-  competencia: Data;
+  /** null = sem competência (fora do Resultado de todos os meses). */
+  competencia: Data | null;
   categoria: { codigo: string; nome: string } | null;
   pagador: ContaPagadora | null;
   /** Nome parecido no comprovante: só sugestão, nunca aplicada sozinha. */

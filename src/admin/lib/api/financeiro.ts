@@ -223,10 +223,19 @@ export const financeiro = {
   criarContaPagadora: (c: ContaPagadoraEntrada) => pedir<ContaPagadoraCadastro>('financeiro/contas-pagadoras', { metodo: 'POST', corpo: c }),
   alterarContaPagadora: (id: string, c: Partial<ContaPagadoraEntrada> & { versao: number; status?: 'ativa' | 'inativa' }) =>
     pedir<ContaPagadoraCadastro>(`financeiro/contas-pagadoras/${id}`, { metodo: 'PATCH', corpo: c }),
-  /** Uma lista: despesas sem categoria e/ou sem pagador. */
+  /** Uma lista: despesas sem categoria, sem pagador e/ou sem competência. Busca todas as páginas
+   *  (200 por vez, até 2.000): antes, o que passava de 200 ficava escondido. */
   pendencias: async (): Promise<ListaPendencias> => {
     const r = await pedir<Partial<ListaPendencias>>('financeiro/pendencias', { query: { limite: 200 } });
-    const itens = lista<Pendencia>(r?.itens).map((i) => ({ ...i, falta: lista<Pendencia['falta'][number]>(i.falta) }));
+    const brutos = lista<Pendencia>(r?.itens);
+    const total = typeof r?.total === 'number' ? r.total : brutos.length;
+    for (let desl = 200; brutos.length >= desl && desl < Math.min(total, 2000); desl += 200) {
+      const mais = lista<Pendencia>((await pedir<Partial<ListaPendencias>>('financeiro/pendencias', { query: { limite: 200, deslocamento: desl } }))?.itens);
+      if (!mais.length) break;
+      brutos.push(...mais);
+    }
+    const vistos = new Set<string>();
+    const itens = brutos.filter((i) => !vistos.has(i.despesa_id) && vistos.add(i.despesa_id)).map((i) => ({ ...i, falta: lista<Pendencia['falta'][number]>(i.falta) }));
     return {
       total: typeof r?.total === 'number' ? r.total : itens.length,
       itens,
@@ -234,7 +243,7 @@ export const financeiro = {
     };
   },
   /** Corrige a MESMA despesa. 409 conflito_versao quando outra pessoa mudou antes. */
-  resolverPendencia: (despesaId: string, c: { versao: number; categoria?: string | null; conta_id?: string | null; responsavel?: ResponsavelNovo | null }) =>
+  resolverPendencia: (despesaId: string, c: { versao: number; categoria?: string | null; conta_id?: string | null; responsavel?: ResponsavelNovo | null; competencia?: string | null }) =>
     pedir<{ resolvida: boolean; item: Pendencia | null }>(`financeiro/pendencias/${despesaId}`, { metodo: 'POST', corpo: c }),
   pagador: (pagamentoId: string) => pedir<PagadorPagamento>(`financeiro/pagamentos/${pagamentoId}/pagador`),
   /** Trocar um pagador já definido: só financeiro.configurar (409 pagador_ja_definido para os outros). */
