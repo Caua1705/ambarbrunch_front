@@ -180,7 +180,8 @@ function Formulario({ aberto, aoFechar, aoSalvar, atual }: { aberto: boolean; ao
   };
   const apagaTemplate = !!atual && v.registro_supervisionado && !atual.registro_supervisionado && (atual.biometria_estado === 'ativa' || atual.biometria_estado === 'pendente');
   const comHorario = novo && plano.dias.some(Boolean);
-  const mostraCarga = !novo && (!!atual?.carga_semanal_min || !!atual?.horario_contratual);
+  // 17/12/2026: sempre na edição (antes só aparecia se já preenchido, e ninguém tinha carga cadastrada).
+  const mostraCarga = !novo;
 
   const salvar = async (ev: Event) => {
     ev.preventDefault();
