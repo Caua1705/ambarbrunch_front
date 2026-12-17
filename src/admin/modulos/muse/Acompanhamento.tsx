@@ -256,7 +256,8 @@ function Detalhe({ id, aoFechar }: { id: number; aoFechar: () => void }) {
               <div class="pilha pilha--p">
                 <strong>Histórico</strong>
                 {d.eventos.length ? d.eventos.map((e, i) => (
-                  <span key={i} class="pequeno"><span class="fraco">{dataHora(e.ocorreu_em)} · {autor(e.autor)} · {EVENTOS[e.tipo] ?? e.tipo}</span> {e.texto}</span>
+                  <span key={i} class="pequeno"><span class="fraco">{dataHora(e.ocorreu_em)} · {autor(e.autor)} · {EVENTOS[e.tipo] ?? e.tipo}</span> {e.texto}
+                    {typeof e.dados?.solicitante === 'string' && <span class="fraco"> (pedido de {e.dados.solicitante})</span>}</span>
                 )) : <span class="fraco">Sem eventos registrados.</span>}
               </div>
               <Campo rotulo="Nota" opcional>

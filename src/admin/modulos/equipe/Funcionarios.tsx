@@ -144,6 +144,7 @@ interface CamposFuncionario {
   horario_contratual: string;
   registro_supervisionado: boolean;
   recebe_julia: boolean;
+  solicita_julia: boolean;
 }
 
 const dosCampos = (f?: Funcionario | null): CamposFuncionario => ({
@@ -158,6 +159,7 @@ const dosCampos = (f?: Funcionario | null): CamposFuncionario => ({
   horario_contratual: f?.horario_contratual ?? '',
   registro_supervisionado: f?.registro_supervisionado ?? false,
   recebe_julia: f?.recebe_julia ?? false,
+  solicita_julia: f?.solicita_julia ?? false,
 });
 
 const CAMPOS_ADICIONAIS = ['nome_exibicao', 'data_admissao', 'matricula', 'telefone', 'email', 'carga_semanal_min', 'horario_contratual'];
@@ -223,6 +225,8 @@ function Formulario({ aberto, aoFechar, aoSalvar, atual }: { aberto: boolean; ao
       registro_supervisionado: v.registro_supervisionado,
       // Só vai quando ligado ou quando o backend já conhece o campo (backend anterior à 0064 recusaria).
       ...(v.recebe_julia || atual?.recebe_julia !== undefined ? { recebe_julia: v.recebe_julia } : {}),
+      // 0068: idem — backend anterior não conhece o campo; ligar exige o Proprietário (403 para os demais).
+      ...(v.solicita_julia || atual?.solicita_julia !== undefined ? { solicita_julia: v.solicita_julia } : {}),
     };
     // Na edição, só o que mudou: o backend registra exatamente isso na auditoria.
     const mudou = atual ? Object.fromEntries(Object.entries(corpo).filter(([c, valor]) => (atual as unknown as Record<string, unknown>)[c] !== valor)) : corpo;
@@ -316,6 +320,10 @@ function Formulario({ aberto, aoFechar, aoSalvar, atual }: { aberto: boolean; ao
             <label class="marcar inteiro">
               <input type="checkbox" checked={v.recebe_julia} onChange={(e) => setV({ ...v, recebe_julia: e.currentTarget.checked })} />
               <span>Recebe mensagens da Júlia no WhatsApp (avisos aprovados pelo dono)</span>
+            </label>
+            <label class="marcar inteiro">
+              <input type="checkbox" checked={v.solicita_julia} onChange={(e) => setV({ ...v, solicita_julia: e.currentTarget.checked })} />
+              <span>Pode abrir pedidos pela Júlia (atraso, falta, ponto, compras…) — só o proprietário libera; a Júlia não responde sozinha</span>
             </label>
             {v.recebe_julia && !v.telefone.trim() && <div class="inteiro"><Aviso tom="atencao">Cadastre o telefone para a Júlia conseguir enviar.</Aviso></div>}
             {apagaTemplate && <div class="inteiro"><Aviso tom="atencao">Salvar assim apaga o cadastro facial desta pessoa.</Aviso></div>}

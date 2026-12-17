@@ -39,6 +39,8 @@ export interface Funcionario {
   registro_supervisionado: boolean;
   /** Pode receber mensagem individual da Júlia no WhatsApp (proposta pelo Muse e aprovada pelo dono). */
   recebe_julia?: boolean;
+  /** Pode abrir pedido administrativo pela Júlia (0068; só o dono liga; recebimento desligado no servidor). */
+  solicita_julia?: boolean;
   escala: EscalaResumo | null;
   versao: number;
   criado_em: string;
