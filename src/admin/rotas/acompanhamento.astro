@@ -1,0 +1,23 @@
+---
+// Central de acompanhamento do Muse (0067): investigações, ocorrências, tarefas, decisões, projetos e objetivos, com
+// responsável, prazo, histórico e o radar de valor. Só o Proprietário (o backend confere `muse.aprovar`).
+import Painel from '../layout/Painel.astro';
+import SemAcesso from '../layout/SemAcesso.astro';
+import Acompanhamento from '../modulos/muse/Acompanhamento';
+
+export const prerender = false;
+const contexto = Astro.locals.painel;
+if (!contexto) return Astro.redirect('/admin/login', 303);
+const pode = contexto.usuario.papel === 'admin';
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<Painel titulo="Acompanhamento" modulo="visao-geral" contexto={contexto}>
+  {pode ? (
+    <Acompanhamento client:only="preact">
+      <div slot="fallback" class="carregando-modulo" aria-busy="true" aria-label="Carregando"><span class="esqueleto" style="height:320px"></span></div>
+    </Acompanhamento>
+  ) : (
+    <SemAcesso />
+  )}
+</Painel>

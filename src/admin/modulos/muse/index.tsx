@@ -85,6 +85,7 @@ export default function AprovarMensagem({ token }: { token: string }) {
           </Aviso>
         )}
         {feito?.status === 'recusada' && <Aviso tom="info">Recusada. Nada foi enviado.</Aviso>}
+        {feito && <p class="pequeno"><a href="/admin/acompanhamento">Ver o acompanhamento do Muse</a></p>}
         {pendente && (
           <div class="acoes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:4px">
             <Botao variante="primario" icone={<Check aria-hidden="true" />} carregando={enviando === 'aprovar'} disabled={!!enviando || invalido} onClick={() => decidir('aprovar')}>
