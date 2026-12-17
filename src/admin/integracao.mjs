@@ -24,6 +24,8 @@ const ROTAS = [
   ['/admin/operacao', 'operacao.astro'],
   // Aprovação de mensagem proposta pelo Muse (só Proprietário; o backend confere tudo)
   ['/admin/aprovar/[token]', 'aprovar.astro'],
+  // Revisão de um lote (várias mensagens de uma investigação, decisão individual)
+  ['/admin/aprovar-lote/[lote]', 'aprovar-lote.astro'],
   ['/admin/acompanhamento', 'acompanhamento.astro'],
   ['/admin/api/sessao', 'api/sessao.ts'],
   ['/admin/api/[...caminho]', 'api/[...caminho].ts'],

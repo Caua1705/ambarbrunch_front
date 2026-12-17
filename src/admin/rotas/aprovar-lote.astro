@@ -1,0 +1,21 @@
+---
+// Revisão de um lote de mensagens do Muse (/admin/aprovar-lote/<lote>): várias perguntas de uma investigação numa tela,
+// cada uma aprovada ou recusada individualmente. Sem sessão, o middleware leva ao login e volta aqui; o backend confere
+// `muse.aprovar` (Proprietário), validade, uso único e a impressão digital de cada mensagem.
+import Painel from '../layout/Painel.astro';
+import LoteMensagens from '../modulos/muse/Lote';
+
+export const prerender = false;
+const contexto = Astro.locals.painel;
+if (!contexto) return Astro.redirect('/admin/login', 303);
+const lote = String(Astro.params.lote ?? '');
+if (!/^L[0-9A-F]{8}$/.test(lote)) return Astro.redirect('/admin', 303);
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+---
+
+<Painel titulo="Revisar mensagens" modulo="visao-geral" contexto={contexto}>
+  <LoteMensagens client:only="preact" lote={lote}>
+    <div slot="fallback" class="carregando-modulo" aria-busy="true" aria-label="Carregando"><span class="esqueleto" style="height:220px"></span></div>
+  </LoteMensagens>
+</Painel>
