@@ -5,7 +5,7 @@
 // (sugestão da leitura não passa sozinha). Os botões do rodapé têm key própria: sem ela o Preact reaproveitaria o
 // elemento de "Continuar" como o submit e o mesmo clique confirmaria a compra.
 import { useEffect, useState } from 'preact/hooks';
-import { FileText, ScanLine, RotateCw, ExternalLink, CheckCircle2, AlertTriangle, Info, PackageX, ArrowLeft, Check, FileCode } from 'lucide-preact';
+import { FileText, ScanLine, RotateCw, ExternalLink, CheckCircle2, AlertTriangle, Info, PackageX, ArrowLeft, Check, FileCode, Link2, Unlink, ListChecks } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { estoque } from '../../lib/api/estoque';
 import { financeiro } from '../../lib/api/financeiro';
@@ -15,7 +15,7 @@ import { Gaveta, useConfirmacao, avisar, avisarErro } from '../../ui/camadas';
 import { Botao, Aviso, Etiqueta, Campo } from '../../ui/base';
 import { Dados, Esqueleto, Falha } from '../../ui/estados';
 import { EnvioArquivo } from '../../ui/entradas';
-import type { CompraDetalhe } from '../../lib/tipos/estoque';
+import type { CompraDetalhe, NotaGuardada } from '../../lib/tipos/estoque';
 import { ETAPA, LENDO, FONTE, ERRO_LEITURA, PENDENCIA, atualizarEstoque, textoProblemas, type PermissoesEstoque } from './comum';
 import { ItemConferencia } from './ItemConferencia';
 import { ConfirmarCompra, MOTIVO_DIFERENCA, type Confirmado } from './ConfirmarCompra';
@@ -72,6 +72,37 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
       },
       sucesso: 'Lendo o documento de novo…',
     });
+  // Nota do grupo ligada à compra errada: volta a pendência do pagamento e a nota fica guardada de novo.
+  const desligarNota = () =>
+    confirmar({
+      titulo: 'Desligar esta nota da compra?',
+      texto: 'A leitura desta nota é cancelada, a compra volta a esperar os produtos do pagamento e a nota fica guardada para a compra certa. Nada muda no Financeiro.',
+      confirmar: 'Desligar a nota',
+      perigo: true,
+      motivo: { rotulo: 'Por que esta nota não é desta compra?' },
+      acao: async (m) => {
+        try {
+          const r = await estoque.desligarNota(c!.id, m);
+          if (r.id !== c!.id) aoAbrir(r.id);
+        } finally {
+          atualizarEstoque();
+        }
+      },
+      sucesso: 'Nota desligada. A compra voltou a esperar os produtos.',
+    });
+  async function confirmarSugestoes() {
+    setOcupado(true);
+    try {
+      await estoque.confirmarSugestoes(c!.id, c!.versao);
+      avisar('Sugestões confirmadas. Confira o resto e siga para o recebimento.', 'ok');
+    } catch (x) {
+      avisarErro(x);
+    } finally {
+      setOcupado(false);
+      consulta.recarregar();
+      atualizarEstoque();
+    }
+  }
   const cancelar = () =>
     confirmar({
       titulo: 'Cancelar esta compra?',
@@ -143,6 +174,7 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
               <Documento c={c} />
               <div class="conferencia__dados">
                 <Cabeca c={c} />
+                {c.nota_do_grupo && c.etapa !== 'confirmada' && <NotaDoGrupo c={c} podeDesligar={perm.editar && c.nota_do_grupo.pode_desligar} aoDesligar={desligarNota} />}
                 {c.etapa === 'confirmada' ? (
                   <Confirmada c={c} />
                 ) : semItens ? (
@@ -160,7 +192,14 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
                     <section class="pilha pilha--p" aria-label="Itens da nota">
                       <div class="linha linha--entre">
                         <h3 class="secao-titulo">Itens ({c.itens.length})</h3>
-                        {rascunho && perm.conferir && <Botao tamanho="p" variante="fantasma" onClick={() => setCorrigindo(true)}>Corrigir itens ou enviar a nota</Botao>}
+                        <span class="linha" style={{ gap: '6px' }}>
+                          {perm.conferir && (c.sugestoes_confiaveis ?? 0) > 1 && (
+                            <Botao tamanho="p" icone={<ListChecks aria-hidden="true" />} carregando={ocupado} onClick={confirmarSugestoes} data-teste="confirmar-sugestoes">
+                              Confirmar {c.sugestoes_confiaveis} sugestões
+                            </Botao>
+                          )}
+                          {rascunho && perm.conferir && <Botao tamanho="p" variante="fantasma" onClick={() => setCorrigindo(true)}>Corrigir itens ou enviar a nota</Botao>}
+                        </span>
                       </div>
                       <ul class="itens-tabela" aria-label="Itens lidos">
                         <li class="itens-tabela__cabeca itens-tabela__linha" aria-hidden="true">
@@ -215,6 +254,18 @@ function Cabeca({ c }: { c: CompraDetalhe }) {
         {(num(t.desconto) || num(t.frete)) ? <dd class="nota-cabeca__sub num">{num(t.desconto) ? `desconto ${moeda(t.desconto)}` : ''}{num(t.desconto) && num(t.frete) ? ' · ' : ''}{num(t.frete) ? `frete ${moeda(t.frete)}` : ''}</dd> : null}
       </div>
     </dl>
+  );
+}
+
+/** A nota fiscal desta compra chegou pelo grupo Financeiro e foi ligada sozinha (mesmo dia e total do pagamento). Uma
+ *  linha discreta; a gerência pode desligar se a ligação estiver errada (antes de confirmar). */
+function NotaDoGrupo({ c, podeDesligar, aoDesligar }: { c: CompraDetalhe; podeDesligar: boolean; aoDesligar: () => void }) {
+  const n = c.nota_do_grupo!;
+  return (
+    <p class="conferencia-status linha linha--entre" data-teste="nota-do-grupo">
+      <span><Link2 size={14} aria-hidden="true" /> Nota fiscal recebida pelo grupo Financeiro em {dataHora(n.recebida_em)}.</span>
+      {podeDesligar && <Botao tamanho="p" variante="fantasma" icone={<Unlink aria-hidden="true" />} onClick={aoDesligar}>Não é desta compra</Botao>}
+    </p>
   );
 }
 
@@ -333,7 +384,7 @@ function Leitura({ c }: { c: CompraDetalhe }) {
 }
 
 /** Abre o documento original em outra aba (URL assinada do backend, vale 5 min). */
-function DocumentoLink({ c }: { c: CompraDetalhe }) {
+function DocumentoLink({ c, rotulo = 'Ver o documento' }: { c: CompraDetalhe; rotulo?: string }) {
   const [abrindo, setAbrindo] = useState(false);
   async function abrir() {
     // A janela abre já no clique (senão o navegador bloqueia) e recebe a URL quando ela chega.
@@ -351,7 +402,7 @@ function DocumentoLink({ c }: { c: CompraDetalhe }) {
       setAbrindo(false);
     }
   }
-  return <Botao style={{ alignSelf: 'flex-start' }} icone={<ExternalLink aria-hidden="true" />} carregando={abrindo} onClick={abrir}>Ver o documento</Botao>;
+  return <Botao tamanho={rotulo === 'Ver o documento' ? undefined : 'p'} style={{ alignSelf: 'flex-start' }} icone={<ExternalLink aria-hidden="true" />} carregando={abrindo} onClick={abrir}>{rotulo}</Botao>;
 }
 
 function Falhou({ c }: { c: CompraDetalhe }) {
@@ -444,6 +495,7 @@ function PreencherItens({ c, gerencia, aoAbrir, aoSalvar }: { c: CompraDetalhe; 
   return (
     <form class="pilha" onSubmit={salvar} noValidate>
       <p class="conferencia-status" role="status" data-teste="status-conferencia">{c.itens.length ? 'Corrija os itens desta compra.' : 'Itens ainda não informados.'}</p>
+      {!!c.notas_guardadas?.length && <NotasGuardadas c={c} aoAbrir={aoAbrir} aoErro={setErro} />}
       <section class="pilha pilha--p" aria-label="Itens da compra">
         <div class="linha linha--entre">
           <h3 class="secao-titulo">Itens</h3>
@@ -468,6 +520,45 @@ function PreencherItens({ c, gerencia, aoAbrir, aoSalvar }: { c: CompraDetalhe; 
         </details>
       )}
     </form>
+  );
+}
+
+/** Notas que chegaram pelo grupo Financeiro com o mesmo dia e total desta compra, mas não puderam ser ligadas sozinhas
+ *  (duas compras iguais no dia, por exemplo). A pessoa vê a nota e escolhe: a leitura sugere os itens, sem novo envio
+ *  e sem outra despesa. */
+function NotasGuardadas({ c, aoAbrir, aoErro }: { c: CompraDetalhe; aoAbrir: (id: string) => void; aoErro: (m: string) => void }) {
+  const [usando, setUsando] = useState<string | null>(null);
+  async function usar(n: NotaGuardada) {
+    setUsando(n.comprovante_id);
+    try {
+      const r = await estoque.ligarNotaGuardada(c.id, n.comprovante_id);
+      avisar('Nota ligada. Lendo os produtos… O pagamento continua o mesmo.', 'ok');
+      aoAbrir(r.id);
+    } catch (x) {
+      aoErro(x instanceof ErroApi ? x.message : 'Não foi possível usar esta nota.');
+    } finally {
+      setUsando(null);
+      atualizarEstoque();
+    }
+  }
+  return (
+    <section class="pilha pilha--p" aria-label="Notas recebidas no grupo" data-teste="notas-guardadas">
+      <h3 class="secao-titulo">{c.notas_guardadas!.length === 1 ? 'Nota recebida no grupo com este valor' : 'Notas recebidas no grupo com este valor'}</h3>
+      <ul class="lista" style={{ border: '1px solid var(--borda)', borderRadius: '12px' }}>
+        {c.notas_guardadas!.map((n) => (
+          <li key={n.comprovante_id} class="linha linha--entre" style={{ padding: '10px 14px', gap: '8px', flexWrap: 'wrap' }}>
+            <span>
+              <strong style={{ fontWeight: 500 }}>{n.fornecedor ?? 'Fornecedor não lido'}</strong>
+              <span class="fraco"> · {n.dia ? dataCurta(n.dia, { ano: true }) : 'sem data'} · {moeda(n.valor)}</span>
+            </span>
+            <span class="linha" style={{ gap: '6px' }}>
+              <DocumentoLink c={{ ...c, arquivo_id: n.arquivo_id }} rotulo="Ver a nota" />
+              <Botao tamanho="p" variante="primario" icone={<Link2 aria-hidden="true" />} carregando={usando === n.comprovante_id} disabled={!!usando} onClick={() => usar(n)}>Usar esta nota</Botao>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

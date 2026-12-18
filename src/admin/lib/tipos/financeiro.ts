@@ -704,7 +704,8 @@ export type ResultadoMes =
 
 export interface DespesasPorCategoria {
   total: Dec;
-  itens: { grupo: string; categoria: string; nome: string; valor: Dec; despesas: number; pct: Dec | null }[];
+  /** `grupo_relatorio` (0077): equipe, estoque, estrutura, operacao, administrativo, comercial, financeiro. */
+  itens: { grupo: string; grupo_relatorio?: string; categoria: string; nome: string; valor: Dec; despesas: number; pct: Dec | null }[];
 }
 
 // Regimes (18/12/2026, financeiro/regimes.py): a estrutura única de competência × caixa ----------------------------

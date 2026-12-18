@@ -104,6 +104,14 @@ export const estoque = {
   resolverItem: (compraId: string, itemId: string, r: ResolucaoItem) => pedir<CompraDetalhe>(`estoque/compras/${compraId}/itens/${itemId}`, { metodo: 'PATCH', corpo: r }),
   confirmarCompra: (id: string, c: { versao: number; despesa?: DespesaDaCompra; motivo_divergencia?: string; diferenca_financeira?: { motivo: MotivoDiferenca; observacao: string } }) => pedir<ConfirmacaoCompra>(`estoque/compras/${id}/confirmar`, { metodo: 'POST', corpo: c }),
   cancelarCompra: (id: string, motivo: string) => pedir<CompraDetalhe>(`estoque/compras/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
+  /** Liga à pendência uma das notas guardadas do grupo Financeiro (sem novo envio): nasce a compra da nota (`id`), que
+   *  confere o MESMO pagamento. 409 nota_nao_confere se a nota não bate (dia e total). */
+  ligarNotaGuardada: (id: string, comprovanteId: string) => pedir<{ id: string; etapa: EtapaCompra; substitui: string }>(`estoque/compras/${id}/nota-guardada`, { metodo: 'POST', corpo: { comprovante_id: comprovanteId } }),
+  /** Nota do grupo ligada à compra errada (antes de confirmar): a compra da nota é cancelada, a pendência volta e a nota
+   *  fica guardada de novo. Devolve a pendência (`id` novo). */
+  desligarNota: (id: string, motivo: string) => pedir<CompraDetalhe>(`estoque/compras/${id}/desligar-nota`, { metodo: 'POST', corpo: { motivo } }),
+  /** Confirma de uma vez as sugestões confiáveis; nada entra no estoque aqui. */
+  confirmarSugestoes: (id: string, versao: number) => pedir<CompraDetalhe>(`estoque/compras/${id}/confirmar-sugestoes`, { metodo: 'POST', corpo: { versao } }),
   /** Lê de novo (falhou ou ficou sem itens): nasce uma compra NOVA (`id`), a antiga é cancelada. */
   reprocessar: (id: string) => pedir<{ id: string; etapa: EtapaCompra; substitui: string }>(`estoque/compras/${id}/reprocessar`, { metodo: 'POST' }),
   // Fichas técnicas (estoque.editar)

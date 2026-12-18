@@ -256,6 +256,20 @@ export const GRUPO: Record<string, string> = {
   pendente: 'Sem categoria',
 };
 
+/** Grupos do relatório (0077): a estrutura enxuta que o dono lê. O grupo contábil (GRUPO) segue no DRE e no CMV. */
+export const GRUPO_RELATORIO: Record<string, string> = {
+  equipe: 'Equipe',
+  estoque: 'Estoque',
+  estrutura: 'Estrutura',
+  operacao: 'Operação',
+  administrativo: 'Administrativo',
+  comercial: 'Comercial',
+  financeiro: 'Financeiro',
+  fora: 'Fora do resultado',
+  pendente: 'Sem categoria',
+};
+export const ORDEM_GRUPO_RELATORIO = Object.keys(GRUPO_RELATORIO);
+
 /** O que cada grupo significa no resultado (tela Categorias e formulário). */
 export const GRUPO_AJUDA: Record<string, string> = {
   compras_estoque: 'Entra no CMV pela compra para o estoque.',

@@ -291,6 +291,13 @@ export interface CompraDetalhe {
   /** Diferença produtos × pagamento justificada na confirmação (backend 02/11). */
   diferenca_justificada?: DiferencaJustificada | null;
   aviso: string | null;
+  /** Notas fiscais que chegaram pelo grupo Financeiro e conferem com esta pendência (mesmo dia e total), quando a
+   *  ligação automática não foi possível (duas compras iguais, nota antes do comprovante). Backend 0077. */
+  notas_guardadas?: NotaGuardada[];
+  /** A nota do grupo ligada a esta compra (em silêncio, sem mensagem). Backend 0077. */
+  nota_do_grupo?: { comprovante_id: Uuid; arquivo_id: Uuid | null; recebida_em: Instante; motivos: string[]; pode_desligar: boolean } | null;
+  /** Sugestões confiáveis (insumo e conversão conhecidos, sem alerta) que podem ser confirmadas de uma vez. */
+  sugestoes_confiaveis?: number;
   pendencias: string[];
   pode_confirmar: boolean;
   versao: number;
@@ -298,6 +305,15 @@ export interface CompraDetalhe {
   cancelada_em: Instante | null;
   cancelada_motivo: string | null;
   criado_em: Instante;
+}
+
+export interface NotaGuardada {
+  comprovante_id: Uuid;
+  valor: Dec;
+  dia: Data | null;
+  fornecedor: string | null;
+  arquivo_id: Uuid;
+  recebida_em: Instante;
 }
 
 export type MotivoDiferenca = 'desconto' | 'pagamento_parcial' | 'frete' | 'itens_fora_do_estoque' | 'outro';
