@@ -2379,6 +2379,14 @@ button.lista__item {
     flex-wrap: wrap;
   }
 }
+/* Regime (Competência | Caixa): discreto, à direita do período; em tela estreita desce para a linha de baixo. */
+.filtro-periodo__regime {
+  margin-left: auto;
+}
+.filtro-periodo__regime .segmentado button {
+  min-height: 26px;
+  font-size: var(--t-xs, 12px);
+}
 .filtro-periodo__datas {
   display: flex;
   align-items: center;

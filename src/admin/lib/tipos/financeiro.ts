@@ -672,6 +672,8 @@ export type ResultadoMes =
         descontos: Dec | null;
         devolucoes: Dec | null;
         receita_liquida_vendas: Dec | null;
+        /** 18/12/2026: delivery (Rapidex) na receita do resultado. */
+        delivery?: Dec;
         outras_receitas: Dec;
         receita_liquida: Dec | null;
         taxa_servico_fora_da_receita: Dec | null;
@@ -689,6 +691,9 @@ export type ResultadoMes =
       financeiro: Dec;
       resultado_gerencial: Dec | null;
       resultado_gerencial_pct: Dec | null;
+      /** Sem CMV (ou outro dado): o resultado com o que se sabe, rotulado, e o que falta. */
+      resultado_antes_do_cmv?: Dec | null;
+      resultado_parcial?: ResultadoParcial;
       /** `retirada` só vem para quem tem financeiro.ver_societario (sigilo.py): sem ela, a chave não existe. */
       fora_do_resultado: { investimento: Dec; retirada?: Dec; repasse: Dec };
       compras_estoque_no_mes: Dec;
@@ -700,6 +705,82 @@ export type ResultadoMes =
 export interface DespesasPorCategoria {
   total: Dec;
   itens: { grupo: string; categoria: string; nome: string; valor: Dec; despesas: number; pct: Dec | null }[];
+}
+
+// Regimes (18/12/2026, financeiro/regimes.py): a estrutura única de competência × caixa ----------------------------
+
+export type Regime = 'competencia' | 'caixa';
+
+export interface FaltaResultado {
+  codigo: 'cmv' | 'taxas_cartao' | 'tributos' | 'receita' | string;
+  texto: string;
+}
+
+/** Resultado do período: gerencial (tudo conhecido), parcial (sem o que falta, rotulado) ou indisponível. Nunca é lucro. */
+export interface ResultadoParcial {
+  valor: Dec | null;
+  tipo: 'gerencial' | 'parcial' | 'indisponivel';
+  rotulo: string;
+  completo: boolean;
+  faltam: FaltaResultado[];
+  pct?: Dec | null;
+}
+
+export interface SaldoCaixa {
+  tipo: 'caixa';
+  valor: Dec | null;
+  rotulo: string;
+  entradas: Dec | null;
+  saidas: Dec;
+  faltam: FaltaResultado[];
+}
+
+export interface Balde {
+  inicio: Data;
+  valor: Dec | null;
+}
+
+export interface PainelFinanceiro {
+  regime: Regime;
+  de: Data;
+  ate: Data;
+  hoje: Data;
+  receitas: {
+    disponivel: boolean;
+    total: Dec | null;
+    faturamento: Dec | null;
+    presencial: Dec | null;
+    delivery: Dec | null;
+    outras: Dec;
+    vendas: number;
+    completo: boolean;
+    periodos?: Balde[];
+  };
+  despesas: {
+    total: Dec;
+    itens: (DespesasPorCategoria['itens'][number] & { ressarcido: Dec })[];
+    por_grupo: Record<string, Dec>;
+    periodos?: Balde[];
+    detalhe: {
+      // competência
+      pago?: Dec;
+      a_pagar?: { qtd: number; valor: Dec; vencido: Dec };
+      valor_previsto?: { qtd: number; valor: Dec };
+      em_revisao?: { qtd: number; valor: Dec };
+      // caixa
+      pago_bruto?: Dec;
+      ressarcido?: Dec;
+      encargos?: Dec;
+      de_despesas_em_revisao?: Dec;
+      por_competencia?: { anterior: Dec; no_periodo: Dec; posterior: Dec; sem_competencia: Dec };
+    };
+  };
+  /** Competência: resultado gerencial/parcial. Caixa: saldo de caixa do período (entradas − saídas; não é saldo bancário). */
+  resultado: ResultadoParcial | SaldoCaixa;
+  obrigacoes: { contas: ContasResumo; em_aberto: { qtd: number; valor: Dec } };
+  anterior?: { de: Data; ate: Data; receitas: Dec | null; despesas: Dec; resultado: Dec | null; resultado_tipo: string };
+  mes_completo?: { de: Data; ate: Data; despesas: Dec; despesas_apos_o_periodo: Dec; transcorrido_dias: number; dias_no_mes: number };
+  qualidade: { despesas_sem_competencia: { qtd: number; valor: Dec } };
 }
 
 // Vendas (GET /relatorios/vendas) ---------------------------------------------------------------------------------------

@@ -14,7 +14,7 @@ import type {
   MovimentoBancario, NivelConciliacao, ContaPagar, Lancamento, MesEvolucao, ResultadoMes, Qualidade,
   NivelQualidade, ItemFechamento, EstadoConciliacao, EstadoContaMes, FormaPagamento, TaxaPagamento, MeioPdv,
   AgrupamentoVendas, PeriodoVendas, SimulacaoParticipacao, MovimentoBancario as Mov, TipoDocumento,
-  ContaPagadoraCadastro, Pendencia, Responsavel, Tratamento, MovimentoAcerto, ItemDetalhe,
+  ContaPagadoraCadastro, Pendencia, Responsavel, Tratamento, MovimentoAcerto, ItemDetalhe, Regime,
 } from '../../lib/tipos/financeiro';
 import type { RadarInsight, VisaoGeral } from '../../lib/tipos/visao-geral';
 
@@ -702,6 +702,86 @@ function semRetirada(r: ResultadoMes, papel: Papel): ResultadoMes {
   const { retirada, ...fora } = r.fora_do_resultado;
   void retirada;
   return { ...r, fora_do_resultado: fora };
+}
+
+/** relatorios/painel (18/12/2026): a mesma forma de financeiro/regimes.painel. Competência = despesas confirmadas pela
+ * competência; caixa = pagamentos vivos pela data. Resultado por competência sem CMV = "parcial" (o demo não tem CMV). */
+function inicioBaldeDemo(d: string, agrupar: AgrupamentoVendas) {
+  if (agrupar === 'mes') return `${mesDe(d)}-01`;
+  if (agrupar === 'semana') return dia(-((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7), d);
+  return d;
+}
+function baldesDemo(de: string, ate: string, agrupar: AgrupamentoVendas) {
+  const lista: string[] = [];
+  for (let b = inicioBaldeDemo(de, agrupar); b <= ate; b = agrupar === 'dia' ? dia(1, b) : agrupar === 'semana' ? dia(7, b) : `${mesMais(mesDe(b), 1)}-01`) lista.push(b);
+  return lista;
+}
+function despesasRegime(de: string, ate: string, regime: Regime, papel: Papel, agrupar?: AgrupamentoVendas) {
+  const sigilo = (d: DespesaSaida) => veSocietario(papel) || d.grupo !== 'retirada';
+  const linhas = regime === 'caixa'
+    ? vivas().filter(sigilo).flatMap((d) => pagamentosVivos(d).filter((pg) => pg.pago_em >= de && pg.pago_em <= ate).map((pg) => ({ cat: d.categoria_codigo, valor: Number(pg.valor), dia: pg.pago_em, comp: d.competencia, id: d.id })))
+    : vivas().filter((d) => d.status === 'confirmada' && d.competencia >= de && d.competencia <= ate && sigilo(d)).map((d) => ({ cat: d.categoria_codigo, valor: Number(d.valor), dia: d.competencia, comp: d.competencia, id: d.id }));
+  const total = linhas.reduce((t, x) => t + x.valor, 0);
+  const por = new Map<string, { valor: number; ids: Set<string> }>();
+  for (const x of linhas) { const c = por.get(x.cat) ?? { valor: 0, ids: new Set<string>() }; c.valor += x.valor; c.ids.add(x.id); por.set(x.cat, c); }
+  const porGrupo: Record<string, string> = {};
+  for (const [cat, x] of por) porGrupo[grupoDe(cat)] = d2(Number(porGrupo[grupoDe(cat)] ?? 0) + x.valor);
+  const itens = [...por].sort(([, a], [, b]) => b.valor - a.valor).map(([cat, x]) => ({ grupo: grupoDe(cat), categoria: cat, nome: CATEGORIAS.find((c) => c.codigo === cat)?.nome ?? cat, valor: d2(x.valor), despesas: x.ids.size, pct: total ? d2((x.valor / total) * 100) : null, ressarcido: '0.00' }));
+  const periodos = agrupar ? baldesDemo(de, ate, agrupar).map((b) => ({ inicio: b, valor: d2(linhas.filter((x) => inicioBaldeDemo(x.dia, agrupar) === b).reduce((t, x) => t + x.valor, 0)) })) : undefined;
+  const soma = (f: (x: (typeof linhas)[number]) => boolean) => d2(linhas.filter(f).reduce((t, x) => t + x.valor, 0));
+  const detalhe = regime === 'caixa'
+    ? { pago_bruto: d2(total), ressarcido: '0.00', encargos: '0.00', de_despesas_em_revisao: '0.00', por_competencia: { anterior: soma((x) => x.comp < de), no_periodo: soma((x) => x.comp >= de && x.comp <= ate), posterior: soma((x) => x.comp > ate), sem_competencia: '0.00' } }
+    : { pago: d2(total), a_pagar: { qtd: 0, valor: '0.00', vencido: '0.00' }, valor_previsto: { qtd: 0, valor: '0.00' }, em_revisao: { qtd: 0, valor: '0.00' } };
+  return { total: d2(total), itens, por_grupo: porGrupo, ...(periodos ? { periodos } : {}), detalhe };
+}
+function receitasRegime(de: string, ate: string, regime: Regime, agrupar?: AgrupamentoVendas) {
+  const v = vendasPorPeriodo(de, ate, agrupar ?? 'dia');
+  const total = v.consolidado.receita_consolidada ?? v.consolidado.totais.faturamento;
+  const porBalde = new Map(v.periodos.map((x) => [x.inicio, x.faturamento_pdv]));
+  return {
+    regime, de, ate, disponivel: true, total, faturamento: total, presencial: total, delivery: null, outras: '0.00', vendas: v.totais.vendas, completo: true,
+    ...(agrupar ? { periodos: baldesDemo(de, ate, agrupar).map((b) => ({ inicio: b, valor: porBalde.get(b) ?? '0.00' })) } : {}),
+  };
+}
+function resultadoRegime(rec: { total: string | null }, desp: { total: string; por_grupo: Record<string, string> }, regime: Regime) {
+  const entradas = rec.total === null ? null : Number(rec.total);
+  if (regime === 'caixa') return { tipo: 'caixa' as const, rotulo: 'Saldo de caixa do período', entradas: rec.total, saidas: desp.total, valor: entradas === null ? null : d2(entradas - Number(desp.total)), faltam: [] };
+  const fora = ['compras_estoque', 'investimento', 'retirada', 'repasse'].reduce((t, g) => t + Number(desp.por_grupo[g] ?? 0), 0);
+  return {
+    tipo: 'parcial' as const, rotulo: 'Resultado parcial (sem CMV)', completo: false,
+    valor: entradas === null ? null : d2(entradas - (Number(desp.total) - fora)),
+    faltam: [{ codigo: 'cmv', texto: 'CMV (custo do que foi vendido): sem contagem de estoque nem fichas técnicas suficientes.' }, { codigo: 'tributos', texto: 'Nenhum tributo lançado no período: o resultado está sem impostos.' }],
+  };
+}
+function painelDemo(query: URLSearchParams, papel: Papel) {
+  const de = query.get('de') ?? '';
+  const ate = query.get('ate') ?? '';
+  const regime = (query.get('regime') ?? 'competencia') as Regime;
+  if (!['competencia', 'caixa'].includes(regime)) throw new ErroDemo(422, 'regime_invalido', 'Regime deve ser competencia ou caixa.');
+  const agrupar = (query.get('agrupar') ?? undefined) as AgrupamentoVendas | undefined;
+  const n = (new Date(`${ate}T12:00Z`).getTime() - new Date(`${de}T12:00Z`).getTime()) / 86400_000;
+  if (!de || !ate || n < 0 || n > 400) throw new ErroDemo(422, 'periodo_invalido', 'Período inválido.');
+  const rec = receitasRegime(de, ate, regime, agrupar);
+  const desp = despesasRegime(de, ate, regime, papel, agrupar);
+  const saida: Record<string, unknown> = {
+    regime, de, ate, hoje: hojeFortaleza(), receitas: rec, despesas: desp, resultado: resultadoRegime(rec, desp, regime),
+    obrigacoes: { contas: { vencidas: { qtd: 0, valor: '0.00' }, hoje: { qtd: 0, valor: '0.00' }, proximas: { qtd: 0, valor: '0.00' } }, em_aberto: { qtd: 0, valor: '0.00' } },
+    qualidade: { despesas_sem_competencia: { qtd: 0, valor: '0.00' } },
+  };
+  const ad = query.get('anterior_de');
+  const aa = query.get('anterior_ate');
+  if (ad && aa) {
+    const r2 = receitasRegime(ad, aa, regime);
+    const d2_ = despesasRegime(ad, aa, regime, papel);
+    const res2 = resultadoRegime(r2, d2_, regime);
+    saida.anterior = { de: ad, ate: aa, receitas: r2.total, despesas: d2_.total, resultado: res2.valor, resultado_tipo: res2.tipo };
+  }
+  const fim = ultimoDia(mesDe(de));
+  if (de.endsWith('-01') && mesDe(ate) === mesDe(de) && ate < fim) {
+    const mes = despesasRegime(de, fim, regime, papel);
+    saida.mes_completo = { de, ate: fim, despesas: mes.total, despesas_apos_o_periodo: d2(Number(mes.total) - Number(desp.total)), transcorrido_dias: Number(ate.slice(8)), dias_no_mes: Number(fim.slice(8)) };
+  }
+  return saida;
 }
 
 /** relatorios/vendas: os mesmos campos de resultado.vendas_por_periodo (date_trunc: semana começa na segunda). */
@@ -1658,6 +1738,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     if (!['todos', 'presencial', 'delivery'].includes(canal)) throw new ErroDemo(422, 'regra_violada', 'Canal deve ser todos, presencial ou delivery.');
     return vendasPorPeriodo(de, ate, agrupar, canal);
   }],
+  ['GET', R('financeiro/relatorios/painel'), GERENCIA, ({ query, papel }) => { montar(); return painelDemo(query, papel); }],
   ['GET', R('financeiro/relatorios/despesas-por-categoria'), GERENCIA, ({ query, papel }) => {
     montar();
     const de = query.get('de') ?? '';

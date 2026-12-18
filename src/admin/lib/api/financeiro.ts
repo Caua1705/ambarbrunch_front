@@ -3,7 +3,7 @@
 import { pedir, novaChave, ErroApi } from './cliente';
 import type { Pagina } from '../tipos/comum';
 import type {
-  PropostasCompetencia, ParDuplicidade,
+  PropostasCompetencia, ParDuplicidade, PainelFinanceiro, Regime,
   RessarcimentosDespesa, RessarcimentoEntrada, FormaRessarcimento, DespesaParaRessarcir,
   Categoria, ContaBancaria, ConciliacaoMes, DespesaEntrada, DespesaSaida, DespesasPorCategoria, Fechamento, FilaRevisao,
   Importacao, ListaContas, ListaLancamentos, MapeamentoCsv, MesEvolucao, MovimentoBancario, PagamentoEntrada, ParcelaSaida,
@@ -173,6 +173,9 @@ export const financeiro = {
   resultado: (mes: string) => pedir<ResultadoMes>('financeiro/relatorios/resultado', { query: { mes } }),
   // base 'pagamentos': só o efetivamente pago no período (data real do pagamento); sem base: competência.
   porCategoria: (de: string, ate: string, base?: 'pagamentos') => pedir<DespesasPorCategoria>('financeiro/relatorios/despesas-por-categoria', { query: { de, ate, base } }),
+  /** Visão Geral num regime (competência é o padrão): tudo do backend (financeiro/regimes.py), nada calculado aqui. */
+  painel: (q: { de: string; ate: string; regime: Regime; agrupar?: AgrupamentoVendas; anterior_de?: string; anterior_ate?: string }) =>
+    pedir<PainelFinanceiro>('financeiro/relatorios/painel', { query: q }),
   fechamento: (mes: string) => pedir<Fechamento>(`financeiro/fechamento/${mes}`),
   // Banco e conciliação
   contasBancarias: () => pedir<ContaBancaria[]>('financeiro/contas-bancarias'),

@@ -11,7 +11,7 @@ import { useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
 import { moeda, num, pct, mesAno, mesCurto, hojeISO, somarMeses, fimMes, plural } from '../../lib/formato';
 import { lerParam, gravarParams } from '../../lib/rotas';
-import { Cartao, Aviso, Variacao, Segmentado } from '../../ui/base';
+import { Cartao, Aviso, Variacao, Segmentado, Situacao } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import { GraficoLinhas, Legenda, BarraParte } from '../../ui/graficos';
 import type { ResultadoMes, DespesasPorCategoria, MesEvolucao } from '../../lib/tipos/financeiro';
@@ -87,6 +87,7 @@ function ResultadoDoMes({ mes }: { mes: string }) {
               <div class="fin-dre">
                 <Linha rotulo="Faturamento bruto" valor={x.receita.faturamento_bruto} nota={plural(x.receita.vendas, 'venda', 'vendas')} />
                 <Linha rotulo="Descontos e devoluções" valor={num(x.receita.descontos) === null && num(x.receita.devolucoes) === null ? null : String((num(x.receita.descontos) ?? 0) + (num(x.receita.devolucoes) ?? 0))} recuo negativo />
+                {num(x.receita.delivery ?? null) ? <Linha rotulo="Delivery (Rapidex)" valor={x.receita.delivery!} recuo /> : null}
                 <Linha rotulo="Outras receitas" valor={x.receita.outras_receitas} recuo />
                 {Number(x.receita.entradas_fora_da_receita ?? 0) > 0 && <Linha rotulo="Entradas fora da receita" valor={x.receita.entradas_fora_da_receita!} recuo nota="empréstimo, aporte, transferência: não somam" />}
                 <Linha rotulo="Receita líquida" valor={x.receita.receita_liquida} forte />
@@ -104,7 +105,20 @@ function ResultadoDoMes({ mes }: { mes: string }) {
                   <span>Resultado gerencial</span>
                   <span class="num">{moeda(x.resultado_gerencial)} {x.resultado_gerencial_pct !== null && <span class="fraco">({pct(x.resultado_gerencial_pct)})</span>}</span>
                 </div>
+                {/* 18/12/2026: sem CMV (ou outro dado), o resultado com o que se sabe, rotulado, e o que falta. Não é lucro. */}
+                {x.resultado_parcial && x.resultado_parcial.tipo === 'parcial' && x.resultado_parcial.valor !== null && (
+                  <div class="fin-dre__total">
+                    <span>{x.resultado_parcial.rotulo} <Situacao tom="atencao">Parcial</Situacao></span>
+                    <span class="num">{moeda(x.resultado_parcial.valor)} {x.resultado_parcial.pct != null && <span class="fraco">({pct(x.resultado_parcial.pct)})</span>}</span>
+                  </div>
+                )}
               </div>
+              {x.resultado_parcial && x.resultado_parcial.faltam.length > 0 && (
+                <div class="fraco" style={{ marginTop: '8px' }}>
+                  Falta para o resultado completo:
+                  <ul style={{ margin: '4px 0 0', paddingLeft: '18px' }}>{x.resultado_parcial.faltam.map((f) => <li key={f.codigo}>{f.texto}</li>)}</ul>
+                </div>
+              )}
               <details class="fin-detalhes">
                 <summary>Fora do resultado</summary>
                 <div class="fin-dre">
@@ -163,16 +177,16 @@ function ResultadoDoMes({ mes }: { mes: string }) {
 function Categorias({ mes }: { mes: string }) {
   const de = `${mes}-01`;
   const ate = fimMes(de);
-  // 17/11: padrão = o que foi PAGO no mês (data real do pagamento, parcela a parcela), como Movimentações. A competência
-  // (gerencial, com o rateio das compras; a mesma base do Resultado) continua a um clique.
-  const [base, setBase] = useState<'pagamentos' | 'competencia'>(() => (lerParam('base') === 'competencia' ? 'competencia' : 'pagamentos'));
-  useEffect(() => gravarParams({ base: base === 'pagamentos' ? null : base }), [base]);
+  // 18/12/2026: padrão = COMPETÊNCIA (a base do Resultado e da Visão Geral; folha de novembro paga em dezembro é de
+  // novembro). O que foi PAGO no mês (data real do pagamento, parcela a parcela, como Movimentações) fica a um clique.
+  const [base, setBase] = useState<'pagamentos' | 'competencia'>(() => (lerParam('base') === 'pagamentos' ? 'pagamentos' : 'competencia'));
+  useEffect(() => gravarParams({ base: base === 'competencia' ? null : base }), [base]);
   const r = useConsulta(`financeiro/por-categoria:${base}:${mes}`, () => financeiro.porCategoria(de, ate, base === 'pagamentos' ? 'pagamentos' : undefined));
   return (
     <Cartao
       titulo={`Despesas por categoria · ${mesAno(de)}`}
       descricao={base === 'pagamentos' ? 'Pagas no mês, na data do pagamento (compra parcelada: só as parcelas pagas)' : 'Competência do mês (gerencial, a base do Resultado), com o rateio das compras'}
-      acoes={<Segmentado<'pagamentos' | 'competencia'> rotulo="Base do relatório" valor={base} aoMudar={setBase} opcoes={[{ valor: 'pagamentos', rotulo: 'Pagas' }, { valor: 'competencia', rotulo: 'Competência' }]} />}
+      acoes={<Segmentado<'pagamentos' | 'competencia'> rotulo="Base do relatório" valor={base} aoMudar={setBase} opcoes={[{ valor: 'competencia', rotulo: 'Competência' }, { valor: 'pagamentos', rotulo: 'Pagas' }]} />}
     >
       <Dados consulta={r} recurso="O relatório por categoria" esqueleto={<Esqueleto linhas={8} />}>
         {(x: DespesasPorCategoria) => {
