@@ -710,7 +710,9 @@ export interface DespesasPorCategoria {
 
 // Regimes (18/12/2026, financeiro/regimes.py): a estrutura única de competência × caixa ----------------------------
 
-export type Regime = 'competencia' | 'caixa';
+/** competencia = DRE (reconhece o não pago); caixa = pela data do pagamento; realizado = o PAGO, na competência da despesa
+ * (visão gerencial da Visão Geral). */
+export type Regime = 'competencia' | 'caixa' | 'realizado';
 
 export interface FaltaResultado {
   codigo: 'cmv' | 'taxas_cartao' | 'tributos' | 'receita' | string;

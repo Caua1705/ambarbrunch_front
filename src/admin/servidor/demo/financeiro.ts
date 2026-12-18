@@ -705,7 +705,7 @@ function semRetirada(r: ResultadoMes, papel: Papel): ResultadoMes {
 }
 
 /** relatorios/painel (18/12/2026): a mesma forma de financeiro/regimes.painel. Competência = despesas confirmadas pela
- * competência; caixa = pagamentos vivos pela data. Resultado por competência sem CMV = "parcial" (o demo não tem CMV). */
+ * competência; caixa = pagamentos vivos pela data; realizado = pagamentos vivos de despesas confirmadas, na competência. Resultado por competência sem CMV = "parcial" (o demo não tem CMV). */
 function inicioBaldeDemo(d: string, agrupar: AgrupamentoVendas) {
   if (agrupar === 'mes') return `${mesDe(d)}-01`;
   if (agrupar === 'semana') return dia(-((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7), d);
@@ -718,7 +718,9 @@ function baldesDemo(de: string, ate: string, agrupar: AgrupamentoVendas) {
 }
 function despesasRegime(de: string, ate: string, regime: Regime, papel: Papel, agrupar?: AgrupamentoVendas) {
   const sigilo = (d: DespesaSaida) => veSocietario(papel) || d.grupo !== 'retirada';
-  const linhas = regime === 'caixa'
+  const linhas = regime === 'realizado'
+    ? vivas().filter((d) => d.status === 'confirmada' && d.competencia >= de && d.competencia <= ate && sigilo(d)).flatMap((d) => pagamentosVivos(d).map((pg) => ({ cat: d.categoria_codigo, valor: Number(pg.valor), dia: d.competencia, comp: d.competencia, id: d.id })))
+    : regime === 'caixa'
     ? vivas().filter(sigilo).flatMap((d) => pagamentosVivos(d).filter((pg) => pg.pago_em >= de && pg.pago_em <= ate).map((pg) => ({ cat: d.categoria_codigo, valor: Number(pg.valor), dia: pg.pago_em, comp: d.competencia, id: d.id })))
     : vivas().filter((d) => d.status === 'confirmada' && d.competencia >= de && d.competencia <= ate && sigilo(d)).map((d) => ({ cat: d.categoria_codigo, valor: Number(d.valor), dia: d.competencia, comp: d.competencia, id: d.id }));
   const total = linhas.reduce((t, x) => t + x.valor, 0);
@@ -729,7 +731,9 @@ function despesasRegime(de: string, ate: string, regime: Regime, papel: Papel, a
   const itens = [...por].sort(([, a], [, b]) => b.valor - a.valor).map(([cat, x]) => ({ grupo: grupoDe(cat), categoria: cat, nome: CATEGORIAS.find((c) => c.codigo === cat)?.nome ?? cat, valor: d2(x.valor), despesas: x.ids.size, pct: total ? d2((x.valor / total) * 100) : null, ressarcido: '0.00' }));
   const periodos = agrupar ? baldesDemo(de, ate, agrupar).map((b) => ({ inicio: b, valor: d2(linhas.filter((x) => inicioBaldeDemo(x.dia, agrupar) === b).reduce((t, x) => t + x.valor, 0)) })) : undefined;
   const soma = (f: (x: (typeof linhas)[number]) => boolean) => d2(linhas.filter(f).reduce((t, x) => t + x.valor, 0));
-  const detalhe = regime === 'caixa'
+  const detalhe = regime === 'realizado'
+    ? { encargos: '0.00', ressarcido: '0.00', pago_de_despesas_em_revisao: { qtd: 0, valor: '0.00' } }
+    : regime === 'caixa'
     ? { pago_bruto: d2(total), ressarcido: '0.00', encargos: '0.00', de_despesas_em_revisao: '0.00', por_competencia: { anterior: soma((x) => x.comp < de), no_periodo: soma((x) => x.comp >= de && x.comp <= ate), posterior: soma((x) => x.comp > ate), sem_competencia: '0.00' } }
     : { pago: d2(total), a_pagar: { qtd: 0, valor: '0.00', vencido: '0.00' }, valor_previsto: { qtd: 0, valor: '0.00' }, em_revisao: { qtd: 0, valor: '0.00' } };
   return { total: d2(total), itens, por_grupo: porGrupo, ...(periodos ? { periodos } : {}), detalhe };
@@ -757,7 +761,7 @@ function painelDemo(query: URLSearchParams, papel: Papel) {
   const de = query.get('de') ?? '';
   const ate = query.get('ate') ?? '';
   const regime = (query.get('regime') ?? 'competencia') as Regime;
-  if (!['competencia', 'caixa'].includes(regime)) throw new ErroDemo(422, 'regime_invalido', 'Regime deve ser competencia ou caixa.');
+  if (!['competencia', 'caixa', 'realizado'].includes(regime)) throw new ErroDemo(422, 'regime_invalido', 'Regime deve ser competencia, caixa ou realizado.');
   const agrupar = (query.get('agrupar') ?? undefined) as AgrupamentoVendas | undefined;
   const n = (new Date(`${ate}T12:00Z`).getTime() - new Date(`${de}T12:00Z`).getTime()) / 86400_000;
   if (!de || !ate || n < 0 || n > 400) throw new ErroDemo(422, 'periodo_invalido', 'Período inválido.');

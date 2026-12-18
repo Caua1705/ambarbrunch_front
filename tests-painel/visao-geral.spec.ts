@@ -1,5 +1,5 @@
-// Visão Geral (demonstração e respostas simuladas): os números na tela são os do backend (GET /relatorios/painel, SÓ por
-// competência desde 18/12/2026: sem seletor Competência | Caixa, sem parágrafos explicativos, sem "a pagar" no KPI), sem
+// Visão Geral (demonstração e respostas simuladas): os números na tela são os do backend (GET /relatorios/painel, no PAGO
+// por competência desde 18/12/2026: sem seletor de regime, sem parágrafos explicativos, sem "a pagar" no KPI), sem
 // loja ligada não há zero nem faixa de aviso, e falha de API aparece onde aconteceu, com nova tentativa. Não prova a
 // integração real com a Eyemobile.
 import { test, expect, type Page } from '@playwright/test';
@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
   await entrarDemo(page, 'gerente');
 });
 
-test('receitas, despesas e resultado vêm do painel do backend (competência por padrão); ticket do relatório de vendas', async ({ page }) => {
+test('receitas, despesas e resultado vêm do painel do backend (pago por competência); ticket do relatório de vendas', async ({ page }) => {
   // "Este mês", o período padrão: do dia 1 até hoje (as outras consultas pedem o mês anterior e a janela do gráfico).
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
   const doPeriodo = (u: string) => u.includes(`de=${hoje.slice(0, 8)}01`) && u.includes(`ate=${hoje}`);
@@ -37,8 +37,8 @@ test('receitas, despesas e resultado vêm do painel do backend (competência por
   const vendas = await (await respostaVendas).json();
   const rPainel = await respostaPainel;
   const painel = await rPainel.json();
-  // 18/12/2026: só competência, sem seletor de regime; o painel não calcula nada.
-  expect(new URL(rPainel.url()).searchParams.get('regime')).toBe('competencia');
+  // 18/12/2026: o pago por competência (visão gerencial), sem seletor de regime; o painel não calcula nada.
+  expect(new URL(rPainel.url()).searchParams.get('regime')).toBe('realizado');
   await expect(page.getByRole('group', { name: 'Regime' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Caixa', exact: true })).toHaveCount(0);
   await expect(kpi(page, 'Receitas').locator('.indicador__valor')).toHaveText(brl(painel.receitas.total));
@@ -57,13 +57,13 @@ test('receitas, despesas e resultado vêm do painel do backend (competência por
   const grafico = page.locator('.cartao', { has: page.getByRole('heading', { name: 'Receitas × despesas' }) });
   await expect(grafico).not.toContainText('Por competência: vendas');
   await expect(grafico).not.toContainText('Pelo caixa');
-  await expect(grafico.locator('.dica-info')).toHaveAttribute('title', /competência/);
+  await expect(grafico.locator('.dica-info')).toHaveAttribute('title', /só o valor já pago/);
 });
 
-test('endereço antigo com ?regime=caixa continua por competência (o caixa fica em Movimentações)', async ({ page }) => {
+test('endereço antigo com ?regime=caixa continua no pago por competência (o caixa fica em Movimentações)', async ({ page }) => {
   const pedido = page.waitForResponse((r) => /relatorios\/painel\?/.test(r.url()) && r.ok());
   await page.goto(`${DEMO}/admin?regime=caixa`);
-  expect(new URL((await pedido).url()).searchParams.get('regime')).toBe('competencia');
+  expect(new URL((await pedido).url()).searchParams.get('regime')).toBe('realizado');
   await expect(kpi(page, 'Despesas').locator('.indicador__valor')).not.toHaveText('—');
   for (const sumiu of ['Despesas pagas', 'Receitas recebidas', 'Saldo de caixa']) await expect(kpi(page, sumiu)).toHaveCount(0);
   await expect(page.locator('.cartao', { has: page.getByRole('heading', { name: 'Despesas por categoria' }) }).getByRole('link', { name: 'Movimentações' })).toBeVisible();
@@ -182,7 +182,7 @@ test('período sem nenhum dado: estados vazios, não números inventados', async
   });
   await page.route('**/admin/api/estoque/analises/produtos*', (r) => r.fulfill({ json: [] }));
   await page.goto(`${DEMO}/admin`);
-  await expect(page.getByText('Nenhuma despesa reconhecida no período')).toBeVisible();
+  await expect(page.getByText('Nenhuma despesa paga no período')).toBeVisible();
   await expect(page.getByText('Sem vendas por produto no período')).toBeVisible();
   await expect(kpi(page, 'Ticket médio')).toContainText('Nenhuma venda no período');
 });

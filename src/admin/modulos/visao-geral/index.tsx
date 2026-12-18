@@ -11,16 +11,18 @@
 //    Eyemobile × sistema, diferença e motivo). Consumo de funcionário/cortesia (forma que não totaliza) já fica fora do
 //    faturamento no backend (0055) e não gera divergência.
 //  - Receitas, Despesas, Resultado, gráfico Receitas × despesas e Despesas por categoria (18/12/2026): UMA chamada,
-//    GET /financeiro/relatorios/painel?regime=competencia (financeiro/regimes.py, a estrutura única do backend). A Visão
-//    Geral é SÓ por competência (18/12/2026, noite: sem seletor Competência | Caixa; o caixa fica em Movimentações e nos
-//    relatórios de fluxo de caixa do Financeiro). Competência = cada despesa no período a que se refere (folha de novembro
-//    paga em dezembro é de novembro; a folha mensal entra proporcional aos dias do período). O resultado é o gerencial
-//    quando tudo é conhecido e, sem CMV, o "Resultado parcial" com o que falta. Sem parágrafos explicativos: a regra do
-//    gráfico fica numa dica discreta. Nada aqui soma ou recalcula: baldes, categorias e comparação vêm prontos.
+//    GET /financeiro/relatorios/painel?regime=realizado (financeiro/regimes.py, a estrutura única do backend). Decisão
+//    definitiva do dono (18/12/2026): a Visão Geral é a visão GERENCIAL dos gastos realizados — só o valor efetivamente
+//    PAGO de cada despesa, somado no mês de COMPETÊNCIA dela, qualquer que seja a data do pagamento (folha de novembro paga
+//    em dezembro fica em novembro; folha de dezembro em aberto não aparece; aluguel de dezembro pago em janeiro entra em
+//    dezembro quando for pago; parcial pelo pago; estorno sai). Nada previsto, nada proporcional, sem seletor de regime:
+//    a DRE por competência (reconhece o não pago) e o fluxo de caixa ficam no Financeiro, e contas a pagar também. O
+//    resultado é rotulado parcial (sem CMV) e nunca é lucro contábil. Sem parágrafos explicativos: a regra fica numa
+//    dica discreta. Nada aqui soma ou recalcula: baldes, categorias e comparação vêm prontos.
 //  - Produtos mais vendidos: GET /estoque/analises/produtos?consolidado=true — Eyemobile (presencial) + itens do Rapidex
 //    (delivery e retirada), só vendas que faturam. 0056: o produto do Rapidex vinculado ao produto interno (Financeiro →
 //    Produtos do Rapidex) soma numa linha só; sem vínculo, cada um fica com a sua fonte (nome parecido nunca junta). Sem eles, as vendas por forma de pagamento do próprio relatório de vendas.
-//  - Receitas: faturamento (Presencial + Delivery, com as taxas) + outras receitas pela competência. Ticket médio
+//  - Receitas: faturamento (Presencial + Delivery, com as taxas) + outras receitas pela competência (as mesmas da DRE). Ticket médio
 //    continua comercial (relatório de vendas).
 //
 // Estados: sem a loja do PDV ligada, o backend responde `disponivel: false` e a tela mostra "—", nunca zero, sem faixa de
@@ -44,8 +46,8 @@ import type { FaltaResultado, PainelFinanceiro, RelatorioVendas } from '../../li
 import { statusBase } from '../reservas/comum';
 import { OPCOES, MAX_DIAS, periodoDe, anterior, mesDoPeriodo, agrupamento, janelaGrafico, dias, type TipoPeriodo, type Periodo } from './periodo';
 
-/** A Visão Geral é só por competência (18/12/2026): o caixa mora em Movimentações e nos relatórios de fluxo de caixa. */
-const REGIME = 'competencia' as const;
+/** Visão gerencial (18/12/2026): o pago, na competência. DRE e fluxo de caixa ficam no Financeiro. */
+const REGIME = 'realizado' as const;
 
 const COR_RECEITA = 'var(--receita)';
 const COR_DESPESA = 'var(--despesa)';
@@ -117,8 +119,8 @@ function Executiva({ produtos }: { produtos: boolean }) {
 
   const vendas = useConsulta(`financeiro/relatorios/vendas:${p.de}:${p.ate}`, () => financeiro.vendas(p.de, p.ate, 'dia'));
   const vendasAnt = useConsulta(`financeiro/relatorios/vendas:${ant.de}:${ant.ate}`, () => financeiro.vendas(ant.de, ant.ate, 'dia'));
-  // 18/12/2026: receitas, despesas, resultado, gráfico e categorias saem de UMA chamada (financeiro/regimes.py), por
-  // competência. O painel não soma nem recalcula nada.
+  // 18/12/2026: receitas, despesas, resultado, gráfico e categorias saem de UMA chamada (financeiro/regimes.py), no
+  // pago por competência. O painel não soma nem recalcula nada.
   const painel = useConsulta(
     `financeiro/relatorios/painel:${REGIME}:${p.de}:${p.ate}:${janela.ampliada ? '-' : agrupar}:${ant.de}:${ant.ate}`,
     () => financeiro.painel({ de: p.de, ate: p.ate, regime: REGIME, agrupar: janela.ampliada ? undefined : agrupar, anterior_de: ant.de, anterior_ate: ant.ate }),
@@ -287,7 +289,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
                     .map((x) => ({ nome: x.nome, valor: num(x.valor) ?? 0, texto: moeda(x.valor), detalhe: x.pct !== null ? `${decimal(x.pct, 1)}%` : undefined }))}
                 />
               ) : (
-                <Vazio compacto titulo="Nenhuma despesa reconhecida no período" />
+                <Vazio compacto titulo="Nenhuma despesa paga no período" />
               )
             }
           </Dados>
@@ -301,7 +303,7 @@ const FALTA: Record<string, string> = { cmv: 'CMV', tributos: 'tributos', taxas_
 const faltamCurto = (faltam: FaltaResultado[]) => faltam.map((f) => FALTA[f.codigo] ?? f.codigo).join(', ');
 
 /** Regra do gráfico numa dica discreta (sem parágrafo embaixo do gráfico). */
-const REGRA_GRAFICO = 'Por competência: vendas pela data da venda; despesas no período a que se referem, mesmo pagas depois (a folha do mês entra proporcional aos dias). Juros entram no dia do pagamento.';
+const REGRA_GRAFICO = 'Vendas pela data da venda. Despesas: só o valor já pago, no mês a que cada despesa se refere. Contas em aberto ficam em Contas a pagar.';
 
 function Dica({ texto }: { texto: string }) {
   return (
