@@ -44,6 +44,63 @@ export const muse = {
   recusar: (token: string, impressao: string) => pedir<Decisao>(`${caminho(token)}/recusar`, { metodo: 'POST', corpo: { impressao } }),
 };
 
+// --- operações administrativas propostas pelo Muse (0074, Missão 3) -----------------------------------------------
+export type SituacaoOperacao = 'aguardando' | 'executando' | 'executada' | 'falhou' | 'recusada' | 'cancelada' | 'expirada' | 'substituida';
+
+export interface LinhaResumo { campo: string; valor: string }
+
+export interface OperacaoMuse {
+  operacao_id: string;
+  tipo: string;
+  titulo: string;
+  status: SituacaoOperacao;
+  resumo: LinhaResumo[];
+  avisos: string[];
+  motivo: string;
+  impressao: string;
+  criada_em: string;
+  expira_em: string;
+  decidida_em: string | null;
+  executada_em: string | null;
+  resultado: Record<string, unknown> | null;
+  erro: string | null;
+  caso: string | null;
+  arquivo_id: string | null;
+  aceita_documento: boolean;
+  pode_aprovar: boolean;
+  permissao_exigida: string | null;
+}
+
+export interface OperacaoResumo {
+  operacao_id: string;
+  tipo: string;
+  titulo: string;
+  status: SituacaoOperacao;
+  resumo: LinhaResumo[];
+  criada_em: string;
+  expira_em: string;
+  erro: string | null;
+}
+
+export interface DecisaoOperacao {
+  operacao_id: string;
+  status: 'executada' | 'recusada';
+  resultado?: Record<string, unknown>;
+}
+
+const op = (token: string) => `muse/operacoes/${encodeURIComponent(token)}`;
+const opId = (id: string) => `muse/operacoes/id/${encodeURIComponent(id)}`;
+
+export const operacoesMuse = {
+  listar: () => pedir<{ operacoes: OperacaoResumo[] }>('muse/operacoes'),
+  porToken: (token: string) => pedir<OperacaoMuse>(op(token)),
+  porId: (id: string) => pedir<OperacaoMuse>(opId(id)),
+  aprovar: (alvo: { token?: string; id?: string }, corpo: { impressao: string; ciente_duplicidade?: boolean; arquivo_id?: string }) =>
+    pedir<DecisaoOperacao>(`${alvo.token ? op(alvo.token) : opId(alvo.id ?? '')}/aprovar`, { metodo: 'POST', corpo }),
+  recusar: (alvo: { token?: string; id?: string }, impressao: string) =>
+    pedir<DecisaoOperacao>(`${alvo.token ? op(alvo.token) : opId(alvo.id ?? '')}/recusar`, { metodo: 'POST', corpo: { impressao } }),
+};
+
 // --- central de acompanhamento (0067) -------------------------------------------------------------------------------
 export type TipoCaso = 'investigacao' | 'ocorrencia' | 'tarefa' | 'decisao' | 'projeto' | 'objetivo';
 export type StatusCaso = 'aberto' | 'aguardando_resposta' | 'monitorando' | 'resolvido' | 'descartado';

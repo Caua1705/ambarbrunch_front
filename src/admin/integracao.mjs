@@ -26,6 +26,8 @@ const ROTAS = [
   ['/admin/aprovar/[token]', 'aprovar.astro'],
   // Revisão de um lote (várias mensagens de uma investigação, decisão individual)
   ['/admin/aprovar-lote/[lote]', 'aprovar-lote.astro'],
+  // Operação administrativa proposta pelo Muse (Missão 3): execução pela rota do painel, em nome de quem aprova
+  ['/admin/aprovar-operacao/[token]', 'aprovar-operacao.astro'],
   ['/admin/acompanhamento', 'acompanhamento.astro'],
   // Pedidos de evento (Reservas → Eventos; gerência; Missão 2 — 17/12/2026)
   ['/admin/eventos', 'eventos.astro'],

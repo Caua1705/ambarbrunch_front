@@ -1,0 +1,21 @@
+---
+// Operação administrativa proposta pelo Muse (/admin/aprovar-operacao/<token>, Missão 3). Sem sessão, o middleware leva ao
+// login e volta aqui; o backend confere `muse.aprovar` + a permissão da tela original, validade, uso único, impressão
+// digital e se o registro mudou. O link sozinho não executa nada.
+import Painel from '../layout/Painel.astro';
+import AprovarOperacao from '../modulos/muse/Operacao';
+
+export const prerender = false;
+const contexto = Astro.locals.painel;
+if (!contexto) return Astro.redirect('/admin/login', 303);
+const token = String(Astro.params.token ?? '');
+if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return Astro.redirect('/admin', 303);
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+---
+
+<Painel titulo="Aprovar operação" modulo="visao-geral" contexto={contexto}>
+  <AprovarOperacao client:only="preact" token={token}>
+    <div slot="fallback" class="carregando-modulo" aria-busy="true" aria-label="Carregando"><span class="esqueleto" style="height:220px"></span></div>
+  </AprovarOperacao>
+</Painel>

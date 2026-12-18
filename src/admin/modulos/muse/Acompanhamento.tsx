@@ -9,8 +9,9 @@ import { useState } from 'preact/hooks';
 import { Plus, Users } from 'lucide-preact';
 import { pedir } from '../../lib/api/cliente';
 import { equipe } from '../../lib/api/equipe';
+import AprovarOperacao from './Operacao';
 import {
-  acompanhamento, type Andamento, type Caso, type CasoEntrada, type EtapaMensagem, type FuncaoResponsavel, type Prioridade,
+  acompanhamento, operacoesMuse, type Andamento, type Caso, type CasoEntrada, type EtapaMensagem, type FuncaoResponsavel, type Prioridade,
   type Setor, type StatusCaso, type TipoCaso, type TipoImpacto,
 } from '../../lib/api/muse';
 import { invalidar, useConsulta } from '../../lib/consulta';
@@ -64,6 +65,40 @@ function Seletor<T extends string>({ rotulo, valor, opcoes, aoMudar, vazio }: { 
   );
 }
 
+const SITUACAO_OP: Record<string, [string, 'atencao' | 'ok' | 'perigo' | 'neutro']> = {
+  aguardando: ['Aguardando você', 'atencao'], executada: ['Feita', 'ok'], falhou: ['Falhou', 'perigo'],
+  recusada: ['Recusada', 'neutro'], executando: ['Executando', 'atencao'],
+};
+
+/** Operações administrativas que o Muse propôs (0074): pendentes e as decididas nos últimos 3 dias. */
+function PropostasMuse() {
+  const [aberta, setAberta] = useState<string | null>(null);
+  const lista = useConsulta('muse:operacoes', () => operacoesMuse.listar());
+  const itens = lista.dados?.operacoes ?? [];
+  if (!itens.length) return null;
+  return (
+    <Cartao titulo="Propostas do Muse" descricao="Lançamentos e alterações que o Muse preparou. Nada é gravado sem a sua aprovação.">
+      <ul class="lista" aria-label="Propostas do Muse">
+        {itens.map((o) => {
+          const [rotulo, tom] = SITUACAO_OP[o.status] ?? [o.status, 'neutro'];
+          return (
+            <li key={o.operacao_id} class="lista__item">
+              <div class="pilha pilha--p" style="flex:1">
+                <span><strong>{o.titulo}</strong> <Etiqueta tom={tom}>{rotulo}</Etiqueta></span>
+                <span class="fraco">{o.resumo.map((l) => `${l.campo}: ${l.valor}`).join(' · ')} · {dataHora(o.criada_em)}</span>
+              </div>
+              <Botao tamanho="p" onClick={() => setAberta(o.operacao_id)}>{o.status === 'aguardando' ? 'Revisar' : 'Ver'}</Botao>
+            </li>
+          );
+        })}
+      </ul>
+      <Gaveta aberta={aberta !== null} aoFechar={() => { setAberta(null); invalidar('muse:operacoes'); }} titulo="Proposta do Muse">
+        {aberta && <AprovarOperacao id={aberta} />}
+      </Gaveta>
+    </Cartao>
+  );
+}
+
 export default function Acompanhamento() {
   const [tipo, setTipo] = useState<TipoCaso | ''>('');
   const [setor, setSetor] = useState<Setor | ''>('');
@@ -75,6 +110,7 @@ export default function Acompanhamento() {
   const lista = useConsulta(`muse:casos?${JSON.stringify(q)}`, () => acompanhamento.listar(q));
   return (
     <div class="pilha">
+      <PropostasMuse />
       <Cartao
         titulo="Acompanhamento"
         descricao="O que o Muse e a gerência estão acompanhando. Nada aqui envia mensagem: avisos a pessoas só com a sua aprovação."
