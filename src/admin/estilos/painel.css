@@ -2380,12 +2380,22 @@ button.lista__item {
   }
 }
 /* Regime (Competência | Caixa): discreto, à direita do período; em tela estreita desce para a linha de baixo. */
-.filtro-periodo__regime {
-  margin-left: auto;
+/* Dica discreta (ícone ⓘ com a regra no title), no lugar de parágrafos explicativos. */
+.dica-info {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 2px;
+  color: var(--texto-3);
+  opacity: 0.7;
+  cursor: help;
 }
-.filtro-periodo__regime .segmentado button {
-  min-height: 26px;
-  font-size: var(--t-xs, 12px);
+.dica-info:hover,
+.dica-info:focus-visible {
+  opacity: 1;
+}
+.dica-info svg {
+  width: 14px;
+  height: 14px;
 }
 .filtro-periodo__datas {
   display: flex;

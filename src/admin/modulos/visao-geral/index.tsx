@@ -11,24 +11,23 @@
 //    Eyemobile × sistema, diferença e motivo). Consumo de funcionário/cortesia (forma que não totaliza) já fica fora do
 //    faturamento no backend (0055) e não gera divergência.
 //  - Receitas, Despesas, Resultado, gráfico Receitas × despesas e Despesas por categoria (18/12/2026): UMA chamada,
-//    GET /financeiro/relatorios/painel?regime= (financeiro/regimes.py, a estrutura única do backend), no regime escolhido no
-//    seletor discreto Competência | Caixa (padrão: competência). Competência = cada despesa no período a que se refere
-//    (folha de novembro paga em dezembro é de novembro); caixa = o que saiu pela data do pagamento. O resultado por
-//    competência é o gerencial quando tudo é conhecido e, sem CMV, o "Resultado parcial" com o que falta; no caixa é o
-//    "Saldo de caixa" (entradas − saídas, não é saldo bancário). Nada aqui soma ou recalcula: os baldes do gráfico, as
-//    categorias, a comparação com o período anterior e o mês completo × transcorrido vêm prontos.
+//    GET /financeiro/relatorios/painel?regime=competencia (financeiro/regimes.py, a estrutura única do backend). A Visão
+//    Geral é SÓ por competência (18/12/2026, noite: sem seletor Competência | Caixa; o caixa fica em Movimentações e nos
+//    relatórios de fluxo de caixa do Financeiro). Competência = cada despesa no período a que se refere (folha de novembro
+//    paga em dezembro é de novembro; a folha mensal entra proporcional aos dias do período). O resultado é o gerencial
+//    quando tudo é conhecido e, sem CMV, o "Resultado parcial" com o que falta. Sem parágrafos explicativos: a regra do
+//    gráfico fica numa dica discreta. Nada aqui soma ou recalcula: baldes, categorias e comparação vêm prontos.
 //  - Produtos mais vendidos: GET /estoque/analises/produtos?consolidado=true — Eyemobile (presencial) + itens do Rapidex
 //    (delivery e retirada), só vendas que faturam. 0056: o produto do Rapidex vinculado ao produto interno (Financeiro →
 //    Produtos do Rapidex) soma numa linha só; sem vínculo, cada um fica com a sua fonte (nome parecido nunca junta). Sem eles, as vendas por forma de pagamento do próprio relatório de vendas.
-//  - Receitas: competência = faturamento (Presencial + Delivery, com as taxas) + outras receitas pela competência;
-//    caixa = faturamento + outras pela data do recebimento (receitas_recebidas, a mesma conta da Júlia). Ticket médio
+//  - Receitas: faturamento (Presencial + Delivery, com as taxas) + outras receitas pela competência. Ticket médio
 //    continua comercial (relatório de vendas).
 //
 // Estados: sem a loja do PDV ligada, o backend responde `disponivel: false` e a tela mostra "—", nunca zero, sem faixa de
 // aviso. Falha de API é outra coisa: fica no próprio indicador ou cartão, com "Tentar de novo", e nunca vira "sem vendas".
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { AlertTriangle, CalendarCheck, Users } from 'lucide-preact';
+import { AlertTriangle, CalendarCheck, Info, Users } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
 import { pode, type Modulo } from '../../lib/permissoes';
 import { useConsulta, type Consulta } from '../../lib/consulta';
@@ -41,16 +40,12 @@ import { Raiz, Dialogo } from '../../ui/camadas';
 import { Indicador, Cartao, Segmentado, Variacao, Situacao, Aviso, Botao } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import { GraficoBarras, Legenda, Ranking } from '../../ui/graficos';
-import type { FaltaResultado, PainelFinanceiro, Regime, RelatorioVendas } from '../../lib/tipos/financeiro';
+import type { FaltaResultado, PainelFinanceiro, RelatorioVendas } from '../../lib/tipos/financeiro';
 import { statusBase } from '../reservas/comum';
 import { OPCOES, MAX_DIAS, periodoDe, anterior, mesDoPeriodo, agrupamento, janelaGrafico, dias, type TipoPeriodo, type Periodo } from './periodo';
 
-/** Regime dos números financeiros (18/12/2026): competência é o padrão dos indicadores de desempenho. */
-const REGIMES: { valor: Regime; rotulo: string }[] = [
-  { valor: 'competencia', rotulo: 'Competência' },
-  { valor: 'caixa', rotulo: 'Caixa' },
-];
-const lerRegime = (v: string | null): Regime => (v === 'caixa' ? 'caixa' : 'competencia');
+/** A Visão Geral é só por competência (18/12/2026): o caixa mora em Movimentações e nos relatórios de fluxo de caixa. */
+const REGIME = 'competencia' as const;
 
 const COR_RECEITA = 'var(--receita)';
 const COR_DESPESA = 'var(--despesa)';
@@ -108,15 +103,10 @@ function FalhaIndicador({ consulta }: { consulta: Consulta<unknown> }) {
 function Executiva({ produtos }: { produtos: boolean }) {
   const hoje = hojeISO();
   const [tipo, setTipoEstado] = useState<TipoPeriodo>(() => lerTipo(lerParam('periodo')));
-  const [regime, setRegimeEstado] = useState<Regime>(() => lerRegime(lerParam('regime')));
   const [pers, setPers] = useState(() => ({ de: lerParam('de') ?? periodoDe('30d').de, ate: lerParam('ate') ?? hoje }));
   const setTipo = (t: TipoPeriodo) => {
     setTipoEstado(t);
     gravarParams({ periodo: t === 'mes' ? null : t, de: t === 'personalizado' ? pers.de : null, ate: t === 'personalizado' ? pers.ate : null });
-  };
-  const setRegime = (r: Regime) => {
-    setRegimeEstado(r);
-    gravarParams({ regime: r === 'competencia' ? null : r });
   };
   const persValido = pers.de <= pers.ate && pers.ate <= hoje && dias(pers.de, pers.ate) <= MAX_DIAS;
   const p = periodoDe(tipo === 'personalizado' && !persValido ? '30d' : tipo, pers);
@@ -127,15 +117,15 @@ function Executiva({ produtos }: { produtos: boolean }) {
 
   const vendas = useConsulta(`financeiro/relatorios/vendas:${p.de}:${p.ate}`, () => financeiro.vendas(p.de, p.ate, 'dia'));
   const vendasAnt = useConsulta(`financeiro/relatorios/vendas:${ant.de}:${ant.ate}`, () => financeiro.vendas(ant.de, ant.ate, 'dia'));
-  // 18/12/2026: receitas, despesas, resultado, gráfico e categorias saem de UMA chamada (financeiro/regimes.py), no regime
-  // escolhido. O painel não soma nem recalcula nada.
+  // 18/12/2026: receitas, despesas, resultado, gráfico e categorias saem de UMA chamada (financeiro/regimes.py), por
+  // competência. O painel não soma nem recalcula nada.
   const painel = useConsulta(
-    `financeiro/relatorios/painel:${regime}:${p.de}:${p.ate}:${janela.ampliada ? '-' : agrupar}:${ant.de}:${ant.ate}`,
-    () => financeiro.painel({ de: p.de, ate: p.ate, regime, agrupar: janela.ampliada ? undefined : agrupar, anterior_de: ant.de, anterior_ate: ant.ate }),
+    `financeiro/relatorios/painel:${REGIME}:${p.de}:${p.ate}:${janela.ampliada ? '-' : agrupar}:${ant.de}:${ant.ate}`,
+    () => financeiro.painel({ de: p.de, ate: p.ate, regime: REGIME, agrupar: janela.ampliada ? undefined : agrupar, anterior_de: ant.de, anterior_ate: ant.ate }),
   );
   const painelJanela = useConsulta(
-    janela.ampliada ? `financeiro/relatorios/painel:${regime}:${janela.de}:${janela.ate}:${agrupar}` : null,
-    () => financeiro.painel({ de: janela.de, ate: janela.ate, regime, agrupar }),
+    janela.ampliada ? `financeiro/relatorios/painel:${REGIME}:${janela.de}:${janela.ate}:${agrupar}` : null,
+    () => financeiro.painel({ de: janela.de, ate: janela.ate, regime: REGIME, agrupar }),
   );
   const grafico = janela.ampliada ? painelJanela : painel;
   const maisVendidos = useConsulta(produtos ? `estoque/analises/produtos:consolidado:${p.de}:${p.ate}` : null, () => estoque.produtos(p.de, p.ate, 'quantidade', true));
@@ -150,10 +140,9 @@ function Executiva({ produtos }: { produtos: boolean }) {
   const rec = fin?.receitas;
   const desp = fin?.despesas;
   const res = fin?.resultado;
-  const competencia = regime === 'competencia';
   // Só cai para "formas de pagamento" quando não há análise por produto. Erro de API aparece no cartão, com nova tentativa.
   const semProdutos = !produtos || maisVendidos.erro?.tipo === 'nao_implantado' || (maisVendidos.dados?.length === 0 && !!v?.por_meio.length);
-  const linkResultado = competencia ? (mes ? `/admin/financeiro?aba=relatorios&relatorio=resultado&mes=${mes}` : '/admin/financeiro?aba=relatorios&relatorio=resultado') : '/admin/financeiro?tipo=despesas';
+  const linkResultado = mes ? `/admin/financeiro?aba=relatorios&relatorio=resultado&mes=${mes}` : '/admin/financeiro?aba=relatorios&relatorio=resultado';
 
   return (
     <>
@@ -169,9 +158,6 @@ function Executiva({ produtos }: { produtos: boolean }) {
             {!persValido && <span class="campo__erro" role="alert">Escolha até {MAX_DIAS} dias, sem datas futuras. Mostrando os últimos 30 dias.</span>}
           </div>
         )}
-        <div class="filtro-periodo__regime" title={competencia ? 'Cada despesa no período a que se refere, mesmo paga antes ou depois.' : 'O que efetivamente entrou e saiu, pela data do pagamento.'}>
-          <Segmentado rotulo="Regime" valor={regime} aoMudar={setRegime} opcoes={REGIMES} />
-        </div>
       </div>
 
       {v?.sincronizacao.atrasada && p.ate === hoje && (
@@ -205,7 +191,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
 
       <section class="indicadores" aria-label="Indicadores do período">
         <Indicador
-          rotulo={competencia ? 'Receitas' : 'Receitas recebidas'}
+          rotulo="Receitas"
           carregando={painel.carregando}
           valor={rec?.total != null ? moeda(rec.total) : '—'}
           rodape={
@@ -221,29 +207,24 @@ function Executiva({ produtos }: { produtos: boolean }) {
           href={painel.erro ? undefined : '/admin/financeiro?aba=relatorios&relatorio=vendas'}
         />
         <Indicador
-          rotulo={competencia ? 'Despesas' : 'Despesas pagas'}
+          rotulo="Despesas"
           carregando={painel.carregando}
           valor={desp ? moeda(desp.total) : '—'}
           rodape={
             painel.erro ? <FalhaIndicador consulta={painel} />
-            : desp ? rodape(
-                competencia && num(desp.detalhe.a_pagar?.valor ?? null) ? <span>{moeda(desp.detalhe.a_pagar!.valor)} a pagar</span> : null,
-                !competencia && num(desp.detalhe.ressarcido ?? null) ? <span>{moeda(desp.detalhe.ressarcido!)} ressarcidos</span> : null,
-                variacao(num(desp.total), fin?.anterior ? num(fin.anterior.despesas) : null, true),
-              )
+            : desp ? rodape(variacao(num(desp.total), fin?.anterior ? num(fin.anterior.despesas) : null, true))
             : null
           }
           href={painel.erro ? undefined : '/admin/financeiro?tipo=despesas'}
         />
         <Indicador
-          rotulo={!competencia ? 'Saldo de caixa' : res && res.tipo === 'parcial' ? 'Resultado parcial' : 'Resultado gerencial'}
+          rotulo={res && res.tipo === 'parcial' ? 'Resultado parcial' : 'Resultado gerencial'}
           carregando={painel.carregando}
           valor={res && res.valor !== null ? <span class={num(res.valor)! < 0 ? 'negativo' : 'positivo'}>{moeda(res.valor)}</span> : '—'}
           rodape={
             painel.erro ? <FalhaIndicador consulta={painel} />
             : res ? rodape(
-                res.tipo === 'caixa' ? <span>Entradas − saídas · não é saldo bancário</span>
-                : res.tipo === 'gerencial' ? <Situacao tom={res.completo ? 'ok' : 'atencao'}>{res.completo ? 'Completo' : 'Parcial'}</Situacao>
+                res.tipo === 'gerencial' ? <Situacao tom={res.completo ? 'ok' : 'atencao'}>{res.completo ? 'Completo' : 'Parcial'}</Situacao>
                 : res.tipo === 'parcial' ? <><Situacao tom="atencao">Parcial</Situacao><span>sem {faltamCurto(res.faltam)}</span></>
                 : <Situacao tom="apagado">Indisponível</Situacao>,
                 variacao(num(res.valor), fin?.anterior && fin.anterior.resultado_tipo === res.tipo ? num(fin.anterior.resultado) : null),
@@ -260,9 +241,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
         />
       </section>
 
-      {fin && <NotasRegime painel={fin} tipo={tipo} />}
-
-      <Cartao titulo="Receitas × despesas" descricao={`${agrupar === 'dia' ? 'Por dia' : agrupar === 'semana' ? 'Por semana' : 'Por mês'} · ${competencia ? 'por competência' : 'pelo caixa'}${janela.ampliada ? ' · últimos 7 dias' : ''}`} acoes={<Legenda series={[{ nome: 'Receitas', cor: COR_RECEITA }, { nome: 'Despesas', cor: COR_DESPESA }]} />}>
+      <Cartao titulo="Receitas × despesas" descricao={<>{agrupar === 'dia' ? 'Por dia' : agrupar === 'semana' ? 'Por semana' : 'Por mês'}{janela.ampliada ? ' · últimos 7 dias' : ''} <Dica texto={REGRA_GRAFICO} /></>} acoes={<Legenda series={[{ nome: 'Receitas', cor: COR_RECEITA }, { nome: 'Despesas', cor: COR_DESPESA }]} />}>
         <Dados consulta={grafico} recurso="O gráfico" esqueleto={<Esqueleto linhas={6} altura={28} />} compacto>
           {(g) => <GraficoEvolucao painel={g} agrupar={agrupar} />}
         </Dados>
@@ -296,7 +275,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
           </Cartao>
         )}
 
-        <Cartao titulo="Despesas por categoria" descricao={`${competencia ? 'Por competência' : 'Pagas'}, ${naPeriodo}`} acoes={<a class="btn btn--p btn--fantasma" href="/admin/financeiro?tipo=despesas">Movimentações</a>}>
+        <Cartao titulo="Despesas por categoria" descricao={`${naPeriodo[0].toUpperCase()}${naPeriodo.slice(1)}`} acoes={<a class="btn btn--p btn--fantasma" href="/admin/financeiro?tipo=despesas">Movimentações</a>}>
           <Dados consulta={painel} recurso="O relatório de despesas" esqueleto={<Esqueleto linhas={5} />} compacto>
             {(f) =>
               f.despesas.itens.length ? (
@@ -308,7 +287,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
                     .map((x) => ({ nome: x.nome, valor: num(x.valor) ?? 0, texto: moeda(x.valor), detalhe: x.pct !== null ? `${decimal(x.pct, 1)}%` : undefined }))}
                 />
               ) : (
-                <Vazio compacto titulo={competencia ? 'Nenhuma despesa reconhecida no período' : 'Nenhum pagamento de despesa no período'} />
+                <Vazio compacto titulo="Nenhuma despesa reconhecida no período" />
               )
             }
           </Dados>
@@ -321,27 +300,15 @@ function Executiva({ produtos }: { produtos: boolean }) {
 const FALTA: Record<string, string> = { cmv: 'CMV', tributos: 'tributos', taxas_cartao: 'taxas de cartão', receita: 'vendas' };
 const faltamCurto = (faltam: FaltaResultado[]) => faltam.map((f) => FALTA[f.codigo] ?? f.codigo).join(', ');
 
-/** Uma linha discreta que diz o que o número é: mês transcorrido × completo (competência) ou de que competência eram os
- * pagamentos (caixa). Os valores vêm prontos do backend. */
-function NotasRegime({ painel, tipo }: { painel: PainelFinanceiro; tipo: TipoPeriodo }) {
-  const partes: ComponentChildren[] = [];
-  const d = painel.despesas.detalhe;
-  if (painel.regime === 'competencia') {
-    const mc = painel.mes_completo;
-    if (mc && tipo === 'mes') {
-      partes.push(<>{mesAno(mc.de)} até hoje ({mc.transcorrido_dias} de {mc.dias_no_mes} dias). Despesas do mês completo: {moeda(mc.despesas)}{num(mc.despesas_apos_o_periodo) ? <> ({moeda(mc.despesas_apos_o_periodo)} com competência depois de hoje)</> : null}.</>);
-    }
-    if (d.em_revisao?.qtd) partes.push(<>{plural(d.em_revisao.qtd, 'despesa em revisão', 'despesas em revisão')} ({moeda(d.em_revisao.valor)}) fora da conta.</>);
-  } else {
-    const anteriores = num(d.por_competencia?.anterior ?? null);
-    if (anteriores) partes.push(<>{moeda(d.por_competencia!.anterior)} pagos eram de competências anteriores (ex.: folha do mês passado).</>);
-  }
-  const res = painel.resultado;
-  if (res.tipo === 'parcial' && res.faltam.length) {
-    partes.push(<>Resultado parcial: sem {faltamCurto(res.faltam)}. Compras de estoque não entram (não são CMV).</>);
-  }
-  if (!partes.length) return null;
-  return <p class="suave pequeno" role="note" style={{ margin: 0 }}>{partes.map((x, i) => <span key={i}>{i ? ' ' : ''}{x}</span>)}</p>;
+/** Regra do gráfico numa dica discreta (sem parágrafo embaixo do gráfico). */
+const REGRA_GRAFICO = 'Por competência: vendas pela data da venda; despesas no período a que se referem, mesmo pagas depois (a folha do mês entra proporcional aos dias). Juros entram no dia do pagamento.';
+
+function Dica({ texto }: { texto: string }) {
+  return (
+    <span class="dica-info" tabIndex={0} role="img" aria-label={texto} title={texto}>
+      <Info aria-hidden="true" />
+    </span>
+  );
 }
 
 function rotuloBalde(iso: string, agrupar: 'dia' | 'semana' | 'mes') {
@@ -362,7 +329,6 @@ function GraficoEvolucao({ painel, agrupar }: { painel: PainelFinanceiro; agrupa
   const receita = new Map((painel.receitas.periodos ?? []).map((b) => [b.inicio, b.valor]));
   const semVendas = !painel.receitas.disponivel;
   if (semVendas && !eixo.some((b) => num(b.valor))) return <Vazio compacto titulo="Sem dados no período">Vendas sincronizadas e despesas aparecem aqui.</Vazio>;
-  const competencia = painel.regime === 'competencia';
   return (
     <div class="pilha pilha--p">
       <GraficoBarras
@@ -377,11 +343,6 @@ function GraficoEvolucao({ painel, agrupar }: { painel: PainelFinanceiro; agrupa
         ]}
       />
       {semVendas && <span class="fraco">Receita indisponível: as vendas da Eyemobile ainda não estão sincronizadas.</span>}
-      <span class="fraco">
-        {competencia
-          ? 'Por competência: vendas pela data da venda e outras receitas pela competência; despesas no período a que se referem (folha no mês trabalhado, aluguel no mês de referência), mesmo pagas depois. Juros entram no dia do pagamento.'
-          : 'Pelo caixa: vendas pela data da venda e outras receitas pela data do recebimento; despesas pela data do pagamento (conta em aberto só entra quando é paga; parcelada, parcela a parcela).'}
-      </span>
     </div>
   );
 }

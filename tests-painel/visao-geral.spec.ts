@@ -1,6 +1,7 @@
-// Visão Geral (demonstração e respostas simuladas): os números na tela são os do backend (GET /relatorios/painel, no regime
-// escolhido: competência por padrão, caixa no seletor), sem loja ligada não há zero nem faixa de aviso, e falha de API
-// aparece onde aconteceu, com nova tentativa. Não prova a integração real com a Eyemobile.
+// Visão Geral (demonstração e respostas simuladas): os números na tela são os do backend (GET /relatorios/painel, SÓ por
+// competência desde 18/12/2026: sem seletor Competência | Caixa, sem parágrafos explicativos, sem "a pagar" no KPI), sem
+// loja ligada não há zero nem faixa de aviso, e falha de API aparece onde aconteceu, com nova tentativa. Não prova a
+// integração real com a Eyemobile.
 import { test, expect, type Page } from '@playwright/test';
 import { DEMO, entrarDemo } from './apoio';
 
@@ -36,38 +37,36 @@ test('receitas, despesas e resultado vêm do painel do backend (competência por
   const vendas = await (await respostaVendas).json();
   const rPainel = await respostaPainel;
   const painel = await rPainel.json();
-  // 18/12/2026: competência é o padrão dos indicadores; o painel não calcula nada.
+  // 18/12/2026: só competência, sem seletor de regime; o painel não calcula nada.
   expect(new URL(rPainel.url()).searchParams.get('regime')).toBe('competencia');
-  await expect(page.getByRole('group', { name: 'Regime' }).getByRole('button', { name: 'Competência' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Regime' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Caixa', exact: true })).toHaveCount(0);
   await expect(kpi(page, 'Receitas').locator('.indicador__valor')).toHaveText(brl(painel.receitas.total));
   await expect(kpi(page, 'Despesas').locator('.indicador__valor')).toHaveText(brl(painel.despesas.total));
   await expect(kpi(page, 'Resultado parcial').locator('.indicador__valor')).toHaveText(brl(painel.resultado.valor));
   await expect(kpi(page, 'Resultado parcial')).toContainText('sem CMV');
   await expect(kpi(page, 'Ticket médio por venda').locator('.indicador__valor')).toHaveText(brl(vendas.totais.ticket_medio_venda));
-  for (const t of ['Total da Eyemobile', 'sem a taxa de serviço', 'Pagas em', 'Não é lucro contábil', 'por pagamento']) await expect(page.locator('.indicadores')).not.toContainText(t);
+  for (const t of ['Total da Eyemobile', 'sem a taxa de serviço', 'Pagas em', 'Não é lucro contábil', 'por pagamento', 'a pagar']) await expect(page.locator('.indicadores')).not.toContainText(t);
+  // Sem o parágrafo explicativo embaixo dos KPIs.
+  for (const t of ['até hoje (', 'Despesas do mês completo', 'fora da conta', 'Compras de estoque não entram']) await expect(page.locator('body')).not.toContainText(t);
   await expect(page.getByText('Em conferência')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Produtos mais vendidos' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Despesas por categoria' })).toBeVisible();
-  await expect(page.locator('.cartao', { has: page.getByRole('heading', { name: 'Despesas por categoria' }) })).toContainText('Por competência');
   await expect(page.getByRole('heading', { name: 'Receitas × despesas' })).toBeVisible();
-  // Nenhuma soma no navegador: a lista de pagamentos não é mais pedida para o gráfico.
-  await expect(page.locator('.cartao', { has: page.getByRole('heading', { name: 'Receitas × despesas' }) })).toContainText('por competência');
+  // A regra do gráfico fica numa dica discreta, não num texto embaixo do gráfico.
+  const grafico = page.locator('.cartao', { has: page.getByRole('heading', { name: 'Receitas × despesas' }) });
+  await expect(grafico).not.toContainText('Por competência: vendas');
+  await expect(grafico).not.toContainText('Pelo caixa');
+  await expect(grafico.locator('.dica-info')).toHaveAttribute('title', /competência/);
 });
 
-test('o seletor Caixa pede o regime caixa e troca os rótulos; volta a Competência', async ({ page }) => {
-  await page.goto(`${DEMO}/admin`);
+test('endereço antigo com ?regime=caixa continua por competência (o caixa fica em Movimentações)', async ({ page }) => {
+  const pedido = page.waitForResponse((r) => /relatorios\/painel\?/.test(r.url()) && r.ok());
+  await page.goto(`${DEMO}/admin?regime=caixa`);
+  expect(new URL((await pedido).url()).searchParams.get('regime')).toBe('competencia');
   await expect(kpi(page, 'Despesas').locator('.indicador__valor')).not.toHaveText('—');
-  const pedido = page.waitForResponse((r) => /relatorios\/painel\?/.test(r.url()) && /regime=caixa/.test(r.url()) && r.ok());
-  await page.getByRole('group', { name: 'Regime' }).getByRole('button', { name: 'Caixa' }).click();
-  const painel = await (await pedido).json();
-  await expect(kpi(page, 'Despesas pagas').locator('.indicador__valor')).toHaveText(brl(painel.despesas.total));
-  await expect(kpi(page, 'Receitas recebidas').locator('.indicador__valor')).toHaveText(brl(painel.receitas.total));
-  await expect(kpi(page, 'Saldo de caixa')).toContainText('não é saldo bancário');
-  await expect(page.locator('.cartao', { has: page.getByRole('heading', { name: 'Despesas por categoria' }) })).toContainText('Pagas');
-  expect(new URL(page.url()).searchParams.get('regime')).toBe('caixa');
-  await page.getByRole('group', { name: 'Regime' }).getByRole('button', { name: 'Competência' }).click();
-  await expect(kpi(page, 'Resultado parcial')).toBeVisible();
-  expect(new URL(page.url()).searchParams.get('regime')).toBeNull();
+  for (const sumiu of ['Despesas pagas', 'Receitas recebidas', 'Saldo de caixa']) await expect(kpi(page, sumiu)).toHaveCount(0);
+  await expect(page.locator('.cartao', { has: page.getByRole('heading', { name: 'Despesas por categoria' }) }).getByRole('link', { name: 'Movimentações' })).toBeVisible();
 });
 
 test('receitas × despesas: receita verde e despesa vermelha nas barras, na legenda e na dica; o vinho fica na marca', async ({ page }) => {
@@ -101,7 +100,7 @@ test('receitas × despesas sem vendas sincronizadas: nenhuma barra verde (receit
   expect(fills).not.toContain('rgb(47, 107, 70)');
 });
 
-test('o filtro de período muda o intervalo pedido ao backend, nos dois regimes', async ({ page }) => {
+test('o filtro de período (Hoje, 7 dias, 30 dias, Este mês, Personalizado) muda o intervalo pedido ao backend', async ({ page }) => {
   await page.goto(`${DEMO}/admin`);
   await expect(kpi(page, 'Receitas').locator('.indicador__valor')).not.toHaveText('—');
   for (const [botao, n] of [['Hoje', 0], ['7 dias', 6], ['30 dias', 29]] as const) {
@@ -113,10 +112,7 @@ test('o filtro de período muda o intervalo pedido ao backend, nos dois regimes'
   }
   // Resultado também fora do mês civil: parcial, rotulado, nunca "apurado por mês".
   await expect(kpi(page, 'Resultado parcial')).toContainText('Parcial');
-  const caixa = page.waitForRequest((r) => /relatorios\/painel\?/.test(r.url()) && /regime=caixa/.test(r.url()));
-  await page.getByRole('group', { name: 'Regime' }).getByRole('button', { name: 'Caixa' }).click();
-  await caixa;
-  await expect(kpi(page, 'Saldo de caixa').locator('.indicador__valor')).toContainText('R$');
+  await expect(page.getByRole('group', { name: 'Período' }).getByRole('button')).toHaveText(['Hoje', '7 dias', '30 dias', 'Este mês', 'Personalizado']);
   await page.getByRole('group', { name: 'Período' }).getByRole('button', { name: 'Personalizado' }).click();
   await expect(page.locator('#vg-de')).toBeVisible();
 });
