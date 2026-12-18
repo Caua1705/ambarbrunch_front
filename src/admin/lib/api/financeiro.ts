@@ -200,6 +200,8 @@ export const financeiro = {
   reabrirMes: (mes: string, contaId: string, motivo: string) => pedir<EstadoContaMes & { estado_calculado?: string; marcado?: unknown }>(`financeiro/conciliacao/meses/${mes}/contas/${contaId}/reabrir`, { metodo: 'POST', corpo: { motivo } }),
   desfazerVinculo: (conciliacaoId: string, motivo: string) => pedir<MovimentoDetalhe>(`financeiro/conciliacao/vinculos/${conciliacaoId}/desfazer`, { metodo: 'POST', corpo: { motivo } }),
   repasses: (de: string, ate: string) => pedir<Repasses>('financeiro/conciliacao/repasses', { query: { de, ate } }),
+  /** Missão 3: só as saídas do extrato, em grupos, e os pagamentos sem saída (só leitura). */
+  conciliacaoDespesas: (de: string, ate: string) => pedir<ConciliacaoDespesas>('financeiro/conciliacao/despesas', { query: { de, ate } }),
   // Apuração mensal (ver e conferir: financeiro.visualizar; fechar e reabrir: financeiro.configurar = Proprietário)
   apuracao: (mes: string) => pedir<Apuracao>(`financeiro/apuracoes/${mes}`),
   conferirApuracao: (mes: string) => pedir<Apuracao>(`financeiro/apuracoes/${mes}/conferir`, { metodo: 'POST' }),
@@ -328,3 +330,38 @@ export const financeiro = {
     pedir<ConfiguracaoFinanceira>('financeiro/configuracao', { metodo: 'PUT', corpo: { versao, ...r } }),
   cancelarAcerto: (id: string, motivo: string) => pedir<MovimentoAcerto>(`financeiro/acertos/movimentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
 };
+
+export type GrupoSaida = 'conciliado' | 'transferencia' | 'estorno' | 'parcial' | 'sugerida' | 'revisao' | 'sem_lancamento' | 'duplicado';
+export interface SaidaExtrato {
+  movimento_id: string;
+  data: string;
+  valor: string;
+  descricao: string | null;
+  conta: string | null;
+  situacao: string;
+  nivel: string;
+  valor_conciliado: string;
+  sugestao: { tipo: string; descricao: string | null; valor: string; data: string | null; alertas: string[] } | null;
+}
+export interface PagamentoSemSaida {
+  pagamento_id: string;
+  despesa_id: string;
+  valor: string;
+  pago_em: string;
+  forma: string;
+  descricao: string;
+  fornecedor: string | null;
+  conta: string | null;
+}
+export interface ConciliacaoDespesas {
+  de: string;
+  ate: string;
+  analisadas: { quantidade: number; valor: string };
+  totais: Record<GrupoSaida, { rotulo: string; quantidade: number; valor: string }>;
+  itens: Record<GrupoSaida, SaidaExtrato[]>;
+  pagamentos_sem_movimento: PagamentoSemSaida[];
+  resumo_pagamentos_sem_movimento: { quantidade: number; valor: string };
+  pagamentos_sem_extrato: { quantidade: number; valor: string };
+  extratos: { conta: string; de: string; ate: string; arquivos: number }[];
+  aviso: string;
+}

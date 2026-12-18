@@ -25,6 +25,10 @@ export const estoque = {
     i: { nome: string; unidade_base: UnidadeBase; tipo?: 'comprado' | 'preparo'; controle_preparo?: 'explodir' | 'lote' | null; categoria?: string | null; estoque_minimo?: string | null; estoque_ideal?: string | null; quantidade_inicial?: string; custo_unitario_inicial?: string },
     chave = novaChave(),
   ) => pedir<InsumoCriado>('estoque/insumos', { metodo: 'POST', corpo: i, idempotencia: chave }),
+  /** Missão 3: vários de uma vez. Sem `confirmar` só a prévia; com, cria numa transação (semelhante só com ciência). */
+  insumosLote: (itens: { nome: string; unidade_base: UnidadeBase; categoria?: string | null; estoque_minimo?: string | null; ciente_semelhante?: boolean }[], confirmar = false) =>
+    pedir<{ criados: number; linhas: { linha: number; nome: string; unidade_base: UnidadeBase; situacao: 'novo' | 'semelhante' | 'ja_existe' | 'repetido_na_lista' | 'invalido' | 'criado'; mensagem?: string; semelhantes?: { nome: string }[] }[] }>(
+      'estoque/insumos/lote', { metodo: 'POST', corpo: { itens, confirmar } }),
   /** Campos omitidos não mudam; `estoque_ideal: null` LIMPA o ideal (0028). */
   alterarInsumo: (id: string, i: { versao: number; nome?: string; categoria?: string; estoque_minimo?: string; estoque_ideal?: string | null; controle_preparo?: 'explodir' | 'lote'; prazo_reposicao_dias?: number; ativo?: boolean }) =>
     pedir<InsumoCadastro>(`estoque/insumos/${id}`, { metodo: 'PATCH', corpo: i }),

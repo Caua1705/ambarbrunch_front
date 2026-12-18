@@ -4,7 +4,8 @@
 // aparece "Não conferido", nunca com um zero que ninguém contou. Baixa pelas vendas desligada = os saldos não descontam o
 // que foi vendido: uma nota discreta no rodapé enquanto for verdade.
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { Search, Plus, ClipboardList, Info, Undo2, ChevronRight } from 'lucide-preact';
+import { Search, Plus, ClipboardList, Info, Undo2, ChevronRight, ListPlus } from 'lucide-preact';
+import { CadastroEmLote } from './CadastroEmLote';
 import { useConsulta } from '../../lib/consulta';
 import { estoque } from '../../lib/api/estoque';
 import { plural, custoBase } from '../../lib/formato';
@@ -25,6 +26,7 @@ export function Insumos({ perm, aoAbrir, aoNovo, aoContar, aoCancelamentos }: {
 }) {
   const [digitado, setDigitado] = useState('');
   const [busca, setBusca] = useState('');
+  const [lote, setLote] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setBusca(digitado.trim()), ESPERA_BUSCA_MS);
     return () => clearTimeout(t);
@@ -80,6 +82,7 @@ export function Insumos({ perm, aoAbrir, aoNovo, aoContar, aoCancelamentos }: {
           <div class="estoque-filtros__acao">
             {perm.visualizar && itens.length > 0 && <Botao icone={<ClipboardList aria-hidden="true" />} onClick={aoContar}>Contar estoque</Botao>}
             {/* Lista vazia: o cadastro fica só no convite do meio da tela (um botão por vez). */}
+            {perm.editar && <Botao icone={<ListPlus aria-hidden="true" />} onClick={() => setLote(true)}>Cadastrar vários</Botao>}
             {perm.editar && itens.length > 0 && <Botao variante="primario" icone={<Plus aria-hidden="true" />} onClick={aoNovo}>Novo insumo</Botao>}
           </div>
         </div>
@@ -118,6 +121,7 @@ export function Insumos({ perm, aoAbrir, aoNovo, aoContar, aoCancelamentos }: {
           )}
         </Dados>
       </Cartao>
+      {lote && <CadastroEmLote aoFechar={() => setLote(false)} />}
     </>
   );
 }

@@ -26,8 +26,9 @@ import { Banco } from './Banco';
 import { ImportarExtrato } from './ImportarExtrato';
 import { Movimento } from './Movimento';
 import { Taxas } from './ContasFixas';
+import { ConciliacaoDespesas } from './ConciliacaoDespesas';
 
-export type VistaConciliacao = 'banco' | 'stone' | 'divergencias';
+export type VistaConciliacao = 'banco' | 'stone' | 'divergencias' | 'despesas';
 
 /** Meio do relatório de repasses (cartão junta crédito e débito) → meios das taxas cadastradas. */
 const MEIO_REPASSE: Record<string, { rotulo: string; taxas: string[] }> = {
@@ -67,6 +68,7 @@ export function Conciliacao({ contexto, vista, aoMudarVista }: { contexto: Conte
 
       {vista === 'banco' && <Banco importacao={importacao} aoLimparImportacao={() => setImportacao(null)} aoImportar={aoImportar} confirmar={confirmar} />}
       {vista === 'stone' && <Stone mes={mes} lancar={lancar} aoImportar={aoImportar} />}
+      {vista === 'despesas' && <ConciliacaoDespesas mes={mes} confirmar={confirmar} aoImportar={aoImportar} />}
       {vista === 'divergencias' && <Divergencias mes={mes} confirmar={confirmar} aoVerStone={() => aoMudarVista('stone')} aoImportar={aoImportar} />}
 
       <ImportarExtrato aberta={importar} aoFechar={() => setImportar(false)} aoVerDiferencas={(id) => { setImportar(false); setImportacao(id); aoMudarVista('banco'); }} />

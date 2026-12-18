@@ -25,9 +25,9 @@ import { Conciliacao, type VistaConciliacao } from './Conciliacao';
 import { temPermissao, useCategorias, OpcoesCategoria, useContasPagadoras, rotuloConta, atualizarFinanceiro, avisar, PARTE, LADOS, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 
 export type VistaPendencias = 'lista' | 'revisao' | 'competencias' | 'duplicidades' | VistaConciliacao;
-const VISTAS: VistaPendencias[] = ['lista', 'revisao', 'competencias', 'duplicidades', 'banco', 'stone', 'divergencias'];
+const VISTAS: VistaPendencias[] = ['lista', 'revisao', 'competencias', 'duplicidades', 'banco', 'stone', 'divergencias', 'despesas'];
 const NOME_VISTA: Record<Exclude<VistaPendencias, 'lista'>, string> = {
-  revisao: 'Documentos para conferir', competencias: 'Competências em lote', duplicidades: 'Possíveis duplicidades', banco: 'Banco', stone: 'Stone e recebíveis', divergencias: 'Divergências do extrato',
+  revisao: 'Documentos para conferir', competencias: 'Competências em lote', duplicidades: 'Possíveis duplicidades', banco: 'Banco', stone: 'Stone e recebíveis', divergencias: 'Divergências do extrato', despesas: 'Conciliação de despesas',
 };
 
 export function Pendencias({ contexto }: { contexto: ContextoPainel; revisar?: number | null }) {
@@ -54,14 +54,14 @@ export function Pendencias({ contexto }: { contexto: ContextoPainel; revisar?: n
         {vista === 'revisao' && <Revisao contexto={contexto} />}
         {vista === 'competencias' && <RevisaoCompetencias contexto={contexto} />}
         {vista === 'duplicidades' && <Duplicidades contexto={contexto} />}
-        {(vista === 'banco' || vista === 'stone' || vista === 'divergencias') && <Conciliacao contexto={contexto} vista={vista} aoMudarVista={ir} />}
+        {(vista === 'banco' || vista === 'stone' || vista === 'divergencias' || vista === 'despesas') && <Conciliacao contexto={contexto} vista={vista} aoMudarVista={ir} />}
       </>
     );
   }
-  return <ListaPendencias aoIr={ir} />;
+  return <ListaPendencias aoIr={ir} conciliar={conciliar} />;
 }
 
-function ListaPendencias({ aoIr }: { aoIr: (v: VistaPendencias) => void }) {
+function ListaPendencias({ aoIr, conciliar }: { aoIr: (v: VistaPendencias) => void; conciliar: boolean }) {
   const lista = useConsulta('financeiro/pendencias', () => financeiro.pendencias());
   const [aberta, setAberta] = useState<Pendencia | null>(null);
 
@@ -95,6 +95,7 @@ function ListaPendencias({ aoIr }: { aoIr: (v: VistaPendencias) => void }) {
             <div class="linha">
               {r.itens.some((p) => p.falta.includes('competencia')) && <Botao tamanho="p" onClick={() => aoIr('competencias')}>Revisar competências em lote</Botao>}
               <Botao tamanho="p" onClick={() => aoIr('duplicidades')}>Possíveis duplicidades</Botao>
+              {conciliar && <Botao tamanho="p" onClick={() => aoIr('despesas')}>Conciliação de despesas (extrato)</Botao>}
             </div>
             <Cartao justo>
               <Tabela
