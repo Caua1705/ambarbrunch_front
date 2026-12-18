@@ -17,6 +17,10 @@ export const permissoesEquipe = (papel: Papel) => ({
   valores: pode(papel, 'financeiro.ver'),
   /** Salário e salário × folha: só o Proprietário (financeiro.configurar no backend). */
   salarios: pode(papel, 'financeiro.configurar'),
+  /** Chave Pix e relação de pagamentos (0075): só o Proprietário. */
+  pagamentos: pode(papel, 'equipe.dados_financeiros'),
+  /** Atestados e documentos pessoais (0075): só o Proprietário. */
+  documentos: pode(papel, 'equipe.documentos_restritos'),
 });
 export type PermissoesEquipe = ReturnType<typeof permissoesEquipe>;
 

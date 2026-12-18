@@ -19,6 +19,7 @@ import { PontoFuncionario } from './PontoFuncionario';
 import { Escalas } from './Escalas';
 import { Correspondencia } from './Correspondencia';
 import { PassagemFuncionario, SalarioFuncionario } from './Remuneracao';
+import { DocumentosFuncionario, PixFuncionario } from './PixDocumentos';
 import { DiasHorarios, EditorSemana, explicarHorario, salvarHorario, textoHorario } from './DiasHorarios';
 import { nomeNoTablet, planoVazio, problemaDoPlano, resumoIntervalos, versaoAtual, type PlanoSemana } from './horario';
 
@@ -428,6 +429,18 @@ function Ficha({ id, perm, aoFechar }: { id: string | null; perm: PermissoesEqui
               <>
                 <h3 class="secao-titulo">Salário</h3>
                 <SalarioFuncionario funcionarioId={f.id} />
+              </>
+            )}
+            {perm.pagamentos && (
+              <>
+                <h3 class="secao-titulo">Chave Pix</h3>
+                <PixFuncionario funcionarioId={f.id} nome={f.nome_completo ?? f.nome_exibicao} />
+              </>
+            )}
+            {perm.documentos && (
+              <>
+                <h3 class="secao-titulo">Atestados e documentos</h3>
+                <DocumentosFuncionario funcionarioId={f.id} />
               </>
             )}
 

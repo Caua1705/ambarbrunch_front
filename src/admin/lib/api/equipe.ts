@@ -37,7 +37,88 @@ import type {
 const P = 'ponto';
 const TEMPO_ENVIO = 30_000;
 
+/** 0075: chave Pix (só máscara; a completa só por `revelarPix`, auditado). */
+export interface ChavePix {
+  id: string;
+  tipo: 'cpf' | 'cnpj' | 'telefone' | 'email' | 'aleatoria';
+  tipo_rotulo: string;
+  chave: string;
+  beneficiario: string;
+  vigente_de: string;
+  observacao: string | null;
+  criado_em: string;
+  cancelado_em: string | null;
+  cancelado_motivo: string | null;
+  futura: boolean;
+}
+export interface DocumentoRestrito {
+  id: string;
+  tipo: 'atestado' | 'declaracao' | 'outro';
+  tipo_rotulo: string;
+  arquivo_id: string | null;
+  inicio: string | null;
+  fim: string | null;
+  situacao: 'recebido' | 'conferido';
+  observacao: string | null;
+  criado_em: string;
+  cancelado_em: string | null;
+  cancelado_motivo: string | null;
+}
+export interface ItemPagamento {
+  despesa_id: string;
+  conta: string;
+  categoria: string;
+  competencia: string;
+  vencimento: string | null;
+  item: string;
+  valor_base: string;
+  acrescimos: string;
+  descontos: string;
+  ajustes: { tipo: 'acrescimo' | 'desconto'; descricao: string; valor: string }[];
+  previsto: string;
+  confirmado: string | null;
+  pago: string;
+  saldo: string | null;
+  situacao: 'pago' | 'parcial' | 'pendente' | 'pago_agrupado' | 'agrupado' | null;
+}
+export interface PessoaPagamento {
+  funcionario_id: string;
+  nome: string;
+  cargo: string | null;
+  ativo: boolean;
+  beneficiario: string | null;
+  pix: { id: string; tipo: ChavePix['tipo']; chave: string } | null;
+  salario_vigente: { tipo: string; valor: string } | null;
+  itens: ItemPagamento[];
+  fechamentos_semana: { semana: string; situacao: string; lancado: boolean }[];
+  previsto: string;
+  confirmado: string;
+  pago: string;
+  a_pagar: string;
+  pendencias: string[];
+}
+export interface RelacaoPagamentos {
+  de: string;
+  ate: string;
+  pessoas: PessoaPagamento[];
+  total: { previsto: string; confirmado: string; pago: string; a_pagar: string };
+  itens_sem_vinculo: ItemPagamento[];
+  aviso: string;
+}
+
 export const equipe = {
+  pix: (funcionarioId: string) => pedir<{ atual: ChavePix | null; itens: ChavePix[] }>(`${P}/funcionarios/${funcionarioId}/pix`),
+  registrarPix: (funcionarioId: string, corpo: { tipo: ChavePix['tipo']; chave: string; beneficiario: string; vigente_de: string; observacao: string | null }) =>
+    pedir<{ id: string; chave: string; aviso: string | null }>(`${P}/funcionarios/${funcionarioId}/pix`, { metodo: 'POST', corpo }),
+  cancelarPix: (id: string, motivo: string) => pedir<void>(`${P}/pix/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
+  revelarPix: (id: string) => pedir<{ chave: string }>(`${P}/pix/${id}/revelar`, { metodo: 'POST' }),
+  pagamentos: (de: string, ate: string) => pedir<RelacaoPagamentos>(`${P}/pagamentos`, { query: { de, ate } }),
+  documentos: (funcionarioId: string) => pedir<{ itens: DocumentoRestrito[] }>(`${P}/funcionarios/${funcionarioId}/documentos`),
+  registrarDocumento: (funcionarioId: string, corpo: { tipo: DocumentoRestrito['tipo']; arquivo_id: string | null; inicio: string | null; fim: string | null; observacao: string | null }) =>
+    pedir<{ id: string }>(`${P}/funcionarios/${funcionarioId}/documentos`, { metodo: 'POST', corpo }),
+  conferirDocumento: (id: string) => pedir<void>(`${P}/documentos/${id}/conferir`, { metodo: 'POST' }),
+  cancelarDocumento: (id: string, motivo: string) => pedir<void>(`${P}/documentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
+  linkDocumento: (id: string) => pedir<{ url: string; mime: string }>(`${P}/documentos/${id}/arquivo`),
   painel: (data?: string) => pedir<PainelEquipe>(`${P}/painel`, { query: { data } }),
 
   funcionarios: (q: { ativo?: boolean; busca?: string; limite?: number; deslocamento?: number } = {}) => pedir<Pagina<Funcionario>>(`${P}/funcionarios`, { query: q }),
@@ -164,6 +245,24 @@ export async function baixarRelatorio(relatorio: 'espelho' | 'resumo' | 'correco
   const a = document.createElement('a');
   a.href = url;
   a.download = `ponto-${relatorio}-${de}-${ate}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** 0075: relação de pagamentos em CSV, com a chave Pix completa (auditado no backend). */
+export async function baixarPagamentos(de: string, ate: string) {
+  const unidade = unidadeDaPagina();
+  const res = await fetch(`/admin/api/${P}/pagamentos.csv${montarQuery({ de, ate })}`, {
+    headers: unidade ? { 'X-Painel-Unidade': unidade } : {},
+    credentials: 'same-origin',
+  }).catch(() => {
+    throw new ErroApi('rede', 'Sem conexão. Confira a internet e tente de novo.');
+  });
+  if (!res.ok) throw await converterErro(res);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `pagamentos-${de}-${ate}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
