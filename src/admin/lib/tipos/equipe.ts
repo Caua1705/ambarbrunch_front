@@ -362,3 +362,138 @@ export interface ConferenciaPassagens {
     divergencias: { dia: string; tipo: string; texto: string }[];
   }[];
 }
+
+// --- Missão 2 (17/12/2026): salário, regra de passagem, fechamento semanal e salário × folha ---------------------------
+
+export interface Remuneracao {
+  id: string;
+  vigente_de: string;
+  tipo: 'mensal' | 'diaria' | 'hora';
+  valor: string;
+  observacao: string | null;
+  criado_em: string;
+  cancelado_em: string | null;
+}
+
+export interface RegraPassagem {
+  id: string;
+  vigente_de: string;
+  tarifa_dia: string;
+  tarifa_domingo: string | null;
+  dias_semana: number[];
+  folga_ultimo_domingo: boolean;
+  /** 0072: valor por dia da semana ("1" = segunda … "7" = domingo). */
+  tarifas_dia: Record<string, string> | null;
+  observacao: string | null;
+  criado_em: string;
+  cancelado_em: string | null;
+}
+
+export interface RegraPassagemEntrada {
+  vigente_de: string;
+  tarifa_dia: string;
+  tarifa_domingo?: string | null;
+  dias_semana: number[];
+  folga_ultimo_domingo: boolean;
+  tarifas_dia?: Record<string, string> | null;
+  observacao?: string | null;
+}
+
+export type SituacaoDiaFechamento = 'presente' | 'incompleta' | 'sem_marcacao' | 'folga_escala' | 'extra' | 'futuro' | 'nao_previsto';
+export type MotivoDiaFechamento = 'presente' | 'falta' | 'falta_justificada' | 'folga' | 'extra' | 'outro';
+
+export interface DecisaoDia {
+  conta: boolean;
+  motivo: MotivoDiaFechamento;
+  obs?: string | null;
+}
+
+export interface DiaFechamento {
+  data: string;
+  dia_semana: string;
+  status_ponto: string;
+  entrada: string | null;
+  saida: string | null;
+  trabalhado_min: number;
+  atraso_min: number;
+  saida_antecipada_min: number;
+  sinalizacoes: string[];
+  passagem_prevista: boolean;
+  situacao: SituacaoDiaFechamento;
+  conta_automatico: boolean;
+  conta_final: boolean;
+  decisao: DecisaoDia | null;
+  tarifa?: string | null;
+}
+
+export interface PessoaFechamento {
+  funcionario_id: string;
+  nome: string;
+  cargo: string;
+  ponto: {
+    dias_previstos: number;
+    dias_trabalhados: number;
+    previsto_min: number;
+    trabalhado_min: number;
+    atrasos: number;
+    atraso_min: number;
+    saidas_antecipadas: number;
+    jornadas_incompletas: number;
+    ausencias: number;
+    excedente_min: number;
+  };
+  dias: DiaFechamento[];
+  tem_regra: boolean;
+  dias_pendentes: number;
+  fechamento: {
+    id: string;
+    situacao: 'em_revisao' | 'confirmado';
+    versao: number;
+    observacao: string | null;
+    confirmado_em: string | null;
+    lancado_em: string | null;
+    ajuste_motivo: string | null;
+    ajuste_valor?: string | null;
+    lancado_valor?: string | null;
+    decisoes: Record<string, DecisaoDia>;
+  } | null;
+  passagem?: {
+    previsto: string;
+    calculado: string;
+    revisado: string;
+    pago: string | null;
+    diferenca: string;
+    congelado: { previsto: string; calculado: string; revisado: string } | null;
+    item: { despesa_id: string; conta: string; id: string; total: string; situacao: string | null } | null;
+    divergencias: { tipo: string; texto: string }[];
+  };
+}
+
+export interface FechamentoSemana {
+  semana: string;
+  ate: string;
+  rotulo: string;
+  pessoas: PessoaFechamento[];
+  resumo: { pessoas: number; com_regra: number; confirmados: number; dias_pendentes: number; atrasos: number; jornadas_incompletas: number };
+  aviso: string;
+  contas?: { recorrencia_id: string; conta: string; despesa_id: string | null; valor: string | null; status: string | null; itens_sem_vinculo: string[] }[];
+  regra_sem_item?: string[];
+  totais?: { previsto: string; calculado: string; revisado: string; pago: string };
+}
+
+export interface ConferenciaFolha {
+  mes: string;
+  pessoas: {
+    funcionario_id: string;
+    nome: string;
+    cargo: string;
+    salario: { vigente_de: string; tipo: string; valor: string } | null;
+    proxima: { vigente_de: string; tipo: string; valor: string } | null;
+    contas: { recorrencia_id: string; conta: string; ordem: number; item: string; valor_base: string; competencia: { valor_base: string; total: string; situacao: string | null } | null }[];
+    situacao: 'igual' | 'diferente' | 'sem_vinculo' | 'sem_salario' | 'nao_mensal' | 'sem_dados';
+    diferencas: { conta: string; onde: 'conta_fixa' | 'competencia'; diferenca: string }[];
+  }[];
+  itens_sem_vinculo: { recorrencia_id: string; conta: string; ordem: number; item: string; valor_base: string }[];
+  resumo: Record<string, number>;
+  aviso: string;
+}

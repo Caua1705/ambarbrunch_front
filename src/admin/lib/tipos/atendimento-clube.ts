@@ -203,6 +203,10 @@ export interface EventoAtendimento {
   status_rotulo: string;
   aberta: boolean;
   motivo_perda: string | null;
+  /** 0073: acompanhamento comercial da gerência. */
+  valor_estimado: string | null;
+  proxima_acao: string | null;
+  proxima_acao_em: Data | null;
   cliente_desistiu_em: Instante | null;
   encaminhada_em: Instante | null;
   concluida_em: Instante | null;
@@ -249,6 +253,9 @@ export interface EventoAlteracao extends EventoDados {
   status?: StatusEvento;
   responsavel_id?: Uuid | null;
   motivo_perda?: string | null;
+  valor_estimado?: string | null;
+  proxima_acao?: string | null;
+  proxima_acao_em?: Data | null;
 }
 
 export interface FalhaAtendimento extends MensagemPainel {

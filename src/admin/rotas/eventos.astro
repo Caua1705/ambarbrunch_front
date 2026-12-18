@@ -1,0 +1,25 @@
+---
+// Pedidos de evento (Missão 2 — 17/12/2026): acompanhamento comercial pela gerência, dentro de Reservas. O backend confere
+// atendimento.visualizar/eventos em cada chamada; aqui só a gerência (Proprietário e Gerente) vê a página.
+import Painel from '../layout/Painel.astro';
+import SemAcesso from '../layout/SemAcesso.astro';
+import { Eventos } from '../modulos/reservas/Eventos';
+import { podeVer } from '../lib/permissoes';
+
+export const prerender = false;
+const contexto = Astro.locals.painel;
+if (!contexto) return Astro.redirect('/admin/login', 303);
+const liberado = contexto.modulos.includes('reservas');
+const pode = liberado && podeVer(contexto.usuario.papel, 'reservas') && ['admin', 'gerente'].includes(contexto.usuario.papel);
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<Painel titulo="Eventos" modulo="reservas" contexto={contexto}>
+  {pode ? (
+    <Eventos client:only="preact">
+      <div slot="fallback" class="carregando-modulo" aria-busy="true" aria-label="Carregando"><span class="esqueleto" style="height:320px"></span></div>
+    </Eventos>
+  ) : (
+    <SemAcesso naoLiberado={!liberado} />
+  )}
+</Painel>

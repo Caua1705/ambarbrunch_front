@@ -20,18 +20,19 @@ import { Dados, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import type { Pendencia, ResponsavelNovo } from '../../lib/tipos/financeiro';
 import { Revisao } from './Revisao';
+import { Duplicidades, RevisaoCompetencias } from './RevisaoLote';
 import { Conciliacao, type VistaConciliacao } from './Conciliacao';
 import { temPermissao, useCategorias, OpcoesCategoria, useContasPagadoras, rotuloConta, atualizarFinanceiro, avisar, PARTE, LADOS, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 
-export type VistaPendencias = 'lista' | 'revisao' | VistaConciliacao;
-const VISTAS: VistaPendencias[] = ['lista', 'revisao', 'banco', 'stone', 'divergencias'];
+export type VistaPendencias = 'lista' | 'revisao' | 'competencias' | 'duplicidades' | VistaConciliacao;
+const VISTAS: VistaPendencias[] = ['lista', 'revisao', 'competencias', 'duplicidades', 'banco', 'stone', 'divergencias'];
 const NOME_VISTA: Record<Exclude<VistaPendencias, 'lista'>, string> = {
-  revisao: 'Documentos para conferir', banco: 'Banco', stone: 'Stone e recebíveis', divergencias: 'Divergências do extrato',
+  revisao: 'Documentos para conferir', competencias: 'Competências em lote', duplicidades: 'Possíveis duplicidades', banco: 'Banco', stone: 'Stone e recebíveis', divergencias: 'Divergências do extrato',
 };
 
 export function Pendencias({ contexto }: { contexto: ContextoPainel; revisar?: number | null }) {
   const conciliar = temPermissao(contexto.usuario, 'financeiro.conciliar');
-  const permitida = (v: VistaPendencias) => v === 'lista' || v === 'revisao' || conciliar;
+  const permitida = (v: VistaPendencias) => v === 'lista' || v === 'revisao' || v === 'competencias' || v === 'duplicidades' || conciliar;
   const [vista, setVista] = useState<VistaPendencias>(() => {
     const v = lerParam('vista') as VistaPendencias | null;
     return v && VISTAS.includes(v) && permitida(v) ? v : 'lista';
@@ -51,14 +52,16 @@ export function Pendencias({ contexto }: { contexto: ContextoPainel; revisar?: n
           <strong>{NOME_VISTA[vista]}</strong>
         </div>
         {vista === 'revisao' && <Revisao contexto={contexto} />}
+        {vista === 'competencias' && <RevisaoCompetencias contexto={contexto} />}
+        {vista === 'duplicidades' && <Duplicidades contexto={contexto} />}
         {(vista === 'banco' || vista === 'stone' || vista === 'divergencias') && <Conciliacao contexto={contexto} vista={vista} aoMudarVista={ir} />}
       </>
     );
   }
-  return <ListaPendencias />;
+  return <ListaPendencias aoIr={ir} />;
 }
 
-function ListaPendencias() {
+function ListaPendencias({ aoIr }: { aoIr: (v: VistaPendencias) => void }) {
   const lista = useConsulta('financeiro/pendencias', () => financeiro.pendencias());
   const [aberta, setAberta] = useState<Pendencia | null>(null);
 
@@ -89,6 +92,10 @@ function ListaPendencias() {
       <Dados consulta={lista} recurso="As pendências" esqueleto={<Cartao justo><EsqueletoTabela linhas={4} /></Cartao>}>
         {(r) => (
           <>
+            <div class="linha">
+              {r.itens.some((p) => p.falta.includes('competencia')) && <Botao tamanho="p" onClick={() => aoIr('competencias')}>Revisar competências em lote</Botao>}
+              <Botao tamanho="p" onClick={() => aoIr('duplicidades')}>Possíveis duplicidades</Botao>
+            </div>
             <Cartao justo>
               <Tabela
                 rotulo="Pendências: sem categoria, sem pagador ou sem competência"

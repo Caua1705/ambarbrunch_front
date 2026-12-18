@@ -13,6 +13,10 @@ export const permissoesEquipe = (papel: Papel) => ({
   biometria: pode(papel, 'ponto.biometria'),
   dispositivos: pode(papel, 'ponto.dispositivos'),
   auditoria: pode(papel, 'auditoria.visualizar'),
+  /** Valores de passagem e o lançamento da diferença na conta da semana (gerência, como no backend). */
+  valores: pode(papel, 'financeiro.ver'),
+  /** Salário e salário × folha: só o Proprietário (financeiro.configurar no backend). */
+  salarios: pode(papel, 'financeiro.configurar'),
 });
 export type PermissoesEquipe = ReturnType<typeof permissoesEquipe>;
 

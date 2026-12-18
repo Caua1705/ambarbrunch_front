@@ -1727,3 +1727,46 @@ export interface ProdutosRapidex {
   adicionais: { grupo: string; nome: string; quantidade: string; itens: string }[];
   conciliacao: { soma_itens: Dec; descontos: Dec; cashback: Dec; taxa_entrega: Dec; estornado: Dec; faturado: Dec; outros: Dec; sem_itens: { pedidos: number; faturado: Dec } };
 }
+
+// --- Missão 2 (17/12/2026): revisão em lote ----------------------------------------------------------------------------
+
+export interface PropostaCompetencia {
+  despesa_id: string;
+  descricao: string;
+  valor: string;
+  grupo: string | null;
+  categoria: string | null;
+  origem: string;
+  criado_por: string | null;
+  pago_em: string | null;
+  versao: number;
+  competencia_proposta: string | null;
+  regra: string;
+  confianca: 'alta' | 'media' | 'nenhuma';
+  motivo: string;
+  lancada_em?: string | null;
+  fornecedor?: string | null;
+  tem_comprovante?: boolean;
+  formas?: string | null;
+}
+
+export interface PropostasCompetencia {
+  itens: PropostaCompetencia[];
+  resumo: Record<string, unknown>;
+  aviso: string;
+}
+
+export interface ParDuplicidade {
+  automatica_id: string;
+  automatica: string;
+  automatica_origem: string;
+  automatica_pago_em: string;
+  automatica_comprovante: boolean;
+  manual_id: string;
+  manual: string;
+  manual_pago_em: string;
+  manual_comprovante: boolean;
+  manual_versao: number;
+  valor: string;
+  manual_lancada_em: string;
+}

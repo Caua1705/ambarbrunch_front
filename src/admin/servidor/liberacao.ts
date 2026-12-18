@@ -36,7 +36,10 @@ export function rotaLiberada(caminho: string, modulos: Modulo[]): boolean {
     if (/^atendimento\/(cardapio|capacidades)(\/|$)/.test(caminho)) return modulos.includes('estoque');
     // cadastros duplicados e vínculos (Configurações → Clientes), com Reservas — como clientes/*
     if (/^atendimento\/(duplicidades|vinculos)(\/|$)/.test(caminho)) return modulos.includes('reservas');
-    // conversas, campanhas, eventos e base de conhecimento: o Atendimento saiu do painel (13/12/2026)
+    // pedidos de evento (Reservas → Eventos, Missão 2 — 17/12/2026): só a lista e a ficha, com Reservas. As conversas
+    // continuam fechadas (o comercial segue manual no WhatsApp Business).
+    if (/^atendimento\/eventos(\/|$)/.test(caminho)) return modulos.includes('reservas');
+    // conversas, campanhas e base de conhecimento: o Atendimento saiu do painel (13/12/2026)
     return false;
   }
   return modulos.includes(dono);

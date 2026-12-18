@@ -3,6 +3,12 @@ import { converterErro, ErroApi, novaChave, pedir, unidadeDaPagina, montarQuery 
 import type {
   AjusteEntrada,
   ConferenciaPassagens,
+  ConferenciaFolha,
+  DecisaoDia,
+  FechamentoSemana,
+  RegraPassagem,
+  RegraPassagemEntrada,
+  Remuneracao,
   Correspondencia,
   Ajuste,
   Dispositivo,
@@ -40,6 +46,30 @@ export const equipe = {
   correspondencia: () => pedir<Correspondencia>(`${P}/correspondencia`),
   vincular: (corpo: { recorrencia_id: string; ordem: number; funcionario_id: string | null }) => pedir<{ ok: boolean }>(`${P}/correspondencia`, { metodo: 'POST', corpo }),
   conferenciaPassagens: (semana: string) => pedir<ConferenciaPassagens>(`${P}/passagens/conferencia`, { query: { semana } }),
+  /** Salário com vigência (só o Proprietário — o backend confere financeiro.configurar). */
+  remuneracoes: (funcionarioId: string) => pedir<{ itens: Remuneracao[] }>(`${P}/funcionarios/${funcionarioId}/remuneracoes`),
+  registrarRemuneracao: (funcionarioId: string, corpo: { vigente_de: string; tipo: string; valor: string; observacao?: string | null }) =>
+    pedir<{ id: string }>(`${P}/funcionarios/${funcionarioId}/remuneracoes`, { metodo: 'POST', corpo }),
+  cancelarRemuneracao: (id: string) => pedir<void>(`${P}/remuneracoes/${id}`, { metodo: 'DELETE' }),
+  /** Regra de passagem com vigência (gerência). */
+  regrasPassagem: (funcionarioId: string) => pedir<{ itens: RegraPassagem[] }>(`${P}/funcionarios/${funcionarioId}/passagens`),
+  registrarRegraPassagem: (funcionarioId: string, corpo: RegraPassagemEntrada) =>
+    pedir<{ id: string }>(`${P}/funcionarios/${funcionarioId}/passagens`, { metodo: 'POST', corpo }),
+  cancelarRegraPassagem: (id: string) => pedir<void>(`${P}/passagens/${id}`, { metodo: 'DELETE' }),
+  /** 0072: fechamento semanal (ponto + passagens por pessoa). */
+  fechamentoSemana: (semana: string) => pedir<FechamentoSemana>(`${P}/fechamento-semana`, { query: { semana } }),
+  revisarFechamento: (semana: string, funcionarioId: string, corpo: { decisoes: Record<string, DecisaoDia>; ajuste_valor: string | null; ajuste_motivo: string | null; observacao: string | null; versao: number | null }) =>
+    pedir<{ id: string; versao: number }>(`${P}/fechamento-semana/${semana}/${funcionarioId}`, { metodo: 'PUT', corpo }),
+  confirmarFechamento: (semana: string, funcionarioId: string, versao: number | null) =>
+    pedir<{ situacao: string; diferenca: string | null }>(`${P}/fechamento-semana/${semana}/${funcionarioId}/confirmar`, { metodo: 'POST', corpo: { versao } }),
+  reabrirFechamento: (semana: string, funcionarioId: string, motivo: string) =>
+    pedir<void>(`${P}/fechamento-semana/${semana}/${funcionarioId}/reabrir`, { metodo: 'POST', corpo: { motivo } }),
+  lancarFechamento: (semana: string, funcionarioId: string) =>
+    pedir<{ despesa_id: string; competencia: string; valor: string }>(`${P}/fechamento-semana/${semana}/${funcionarioId}/lancar`, { metodo: 'POST' }),
+  /** Salário × folha (só o Proprietário). */
+  conferenciaFolha: (mes: string) => pedir<ConferenciaFolha>(`${P}/folha/conferencia`, { query: { mes } }),
+  aplicarSalario: (corpo: { funcionario_id: string; recorrencia_id: string; ordem: number; a_partir_de: string }) =>
+    pedir<{ valor_previsto: string }>(`${P}/folha/aplicar-salario`, { metodo: 'POST', corpo }),
   criarFuncionario: (corpo: FuncionarioEntrada) => pedir<Funcionario>(`${P}/funcionarios`, { metodo: 'POST', corpo }),
   alterarFuncionario: (id: string, corpo: FuncionarioEntrada) => pedir<Funcionario>(`${P}/funcionarios/${id}`, { metodo: 'PATCH', corpo }),
   inativar: (id: string, motivo: string, data_desligamento?: string) => pedir<Funcionario>(`${P}/funcionarios/${id}/inativar`, { metodo: 'POST', corpo: { motivo, ...(data_desligamento ? { data_desligamento } : {}) } }),
@@ -100,6 +130,24 @@ export async function enviarCapturaFacial(sessao: SessaoFacial, formulario: Form
   }
   if (res.ok) return (await res.json()) as ResultadoFacial;
   throw await converterErro(res);
+}
+
+/** CSV do fechamento semanal (0072). */
+export async function baixarFechamento(semana: string) {
+  const unidade = unidadeDaPagina();
+  const res = await fetch(`/admin/api/${P}/fechamento-semana/exportar${montarQuery({ semana })}`, {
+    headers: unidade ? { 'X-Painel-Unidade': unidade } : {},
+    credentials: 'same-origin',
+  }).catch(() => {
+    throw new ErroApi('rede', 'Sem conexão. Confira a internet e tente de novo.');
+  });
+  if (!res.ok) throw await converterErro(res);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `fechamento-semana-${semana}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /** CSV do relatório: baixado pela ponte e salvo pelo navegador. */

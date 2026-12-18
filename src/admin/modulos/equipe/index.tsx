@@ -1,5 +1,6 @@
 // Equipe em abas: Hoje, Funcionários (ponto dia a dia e dias e horários na ficha; escalas em ?vista=escalas) e Checklists
 // (abertura, reabertura e fechamento enviados pelo tablet, para a gerência; ?aba=abertura, o endereço de sempre).
+// Fechamento semanal (?aba=fechamento, 0072): ponto + passagens por pessoa, decisões por dia, confirmar e lançar a diferença.
 // Revisão do ponto (?aba=registros: revisão e correções) voltou à navegação em 17/12/2026, com a contagem do que falta revisar. Tablets e Auditoria moram em Configurações →
 // Ponto. Endereços antigos continuam valendo (abaDaUrl). O painel só esconde o que daria 403: quem decide é o backend. Com o
 // módulo desligado no backend, a área mostra isso de forma honesta, sem dados de exemplo.
@@ -18,18 +19,19 @@ import { Hoje } from './Hoje';
 import { Funcionarios } from './Funcionarios';
 import { Registros } from './Registros';
 import { Aberturas } from './Aberturas';
+import { Fechamento } from './Fechamento';
 import { pode } from '../../lib/permissoes';
 import { useFilasRevisao } from './Correcoes';
 import { useTecladoNaTela } from './tablet';
 
-type Aba = 'hoje' | 'funcionarios' | 'registros' | 'abertura';
+type Aba = 'hoje' | 'funcionarios' | 'registros' | 'fechamento' | 'abertura';
 
 export const hrefPonto = (item?: 'auditoria') => `/admin/configuracoes?secao=ponto${item ? `&item=${item}` : ''}`;
 
 /** Aba e vista a partir da URL, inclusive dos endereços de antes das três abas. `redirecionar`: a área mudou de lugar. */
 function abaDaUrl(): { aba: Aba; vista?: string; redirecionar?: string } {
   const aba = lerParam('aba');
-  if (aba === 'funcionarios' || aba === 'registros' || aba === 'abertura') return { aba };
+  if (aba === 'funcionarios' || aba === 'registros' || aba === 'fechamento' || aba === 'abertura') return { aba };
   if (aba === 'escalas') return { aba: 'funcionarios', vista: 'escalas' };
   if (aba === 'correcoes') return { aba: 'registros', vista: 'revisar' };
   if (aba === 'tablets') return { aba: 'hoje', redirecionar: hrefPonto() };
@@ -47,6 +49,7 @@ export default function Equipe({ contexto }: { contexto: ContextoPainel }) {
     { id: 'hoje', rotulo: 'Hoje' },
     { id: 'funcionarios', rotulo: 'Funcionários' },
     ...(perm.ajustar ? [{ id: 'registros' as const, rotulo: 'Revisão do ponto', contagem: filas.total }] : []),
+    ...(perm.gerenciar ? [{ id: 'fechamento' as const, rotulo: 'Fechamento semanal' }] : []),
     ...(veAbertura ? [{ id: 'abertura' as const, rotulo: 'Checklists' }] : []),
   ];
   const [aba, setAba] = useState<Aba | null>(null);
@@ -93,6 +96,7 @@ export default function Equipe({ contexto }: { contexto: ContextoPainel }) {
             {aba === 'hoje' && <Hoje consulta={painel} perm={perm} aoCadastrar={() => mudarAba('funcionarios')} aoRevisar={() => mudarAba('registros', 'revisar')} aRevisar={filas.total} />}
             {aba === 'funcionarios' && <Funcionarios perm={perm} />}
             {aba === 'registros' && <Registros perm={perm} />}
+            {aba === 'fechamento' && perm.gerenciar && <Fechamento perm={perm} />}
             {aba === 'abertura' && veAbertura && <Aberturas podeReenviar={pode(contexto.usuario.papel, 'abertura.configurar')} />}
           </div>
         )}

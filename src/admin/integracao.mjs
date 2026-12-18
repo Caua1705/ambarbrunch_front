@@ -27,6 +27,8 @@ const ROTAS = [
   // Revisão de um lote (várias mensagens de uma investigação, decisão individual)
   ['/admin/aprovar-lote/[lote]', 'aprovar-lote.astro'],
   ['/admin/acompanhamento', 'acompanhamento.astro'],
+  // Pedidos de evento (Reservas → Eventos; gerência; Missão 2 — 17/12/2026)
+  ['/admin/eventos', 'eventos.astro'],
   ['/admin/api/sessao', 'api/sessao.ts'],
   ['/admin/api/[...caminho]', 'api/[...caminho].ts'],
 ];

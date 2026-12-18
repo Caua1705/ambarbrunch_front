@@ -6,7 +6,7 @@
 import '@fontsource-variable/inter/wght.css';
 import '../estilos/painel.css';
 import logo from '../../assets/media/brand/logo-ambar.png?url';
-import { LayoutDashboard, CalendarCheck, Wallet, Package, Settings, Menu, Sun, Moon, PanelLeftClose, LogOut, ChevronDown, Bell, Tablet, Building2, UsersRound, Megaphone } from 'lucide-preact';
+import { LayoutDashboard, CalendarCheck, Wallet, Package, Settings, Menu, Sun, Moon, PanelLeftClose, LogOut, ChevronDown, Bell, Tablet, Building2, UsersRound, Megaphone, ListChecks } from 'lucide-preact';
 import { podeVer, type Area, type Modulo } from '../lib/permissoes';
 import { NOME_PAPEL, ehUnidadeTeste, unidadePadrao, type ContextoPainel } from '../lib/sessao';
 import TemaInicial from './TemaInicial.astro';
@@ -35,6 +35,9 @@ const MODULOS: { id: Exclude<Area, 'configuracoes' | 'clube'>; liberacao: Modulo
 const liberado = (m: Modulo) => contexto.modulos.includes(m);
 const visiveis = MODULOS.filter((m) => podeVer(usuario.papel, m.id) && liberado(m.liberacao));
 const veConfiguracoes = podeVer(usuario.papel, 'configuracoes');
+// Acompanhamento (0067; no menu desde 17/12/2026 — Missão 2): central de tarefas, ocorrências e decisões. Só o Proprietário.
+const veAcompanhamento = usuario.papel === 'admin';
+const naAcompanhamento = Astro.url.pathname.startsWith('/admin/acompanhamento');
 // Modo Operação (tablet do café): para quem opera Reservas, quando o módulo está liberado.
 const veOperacao = podeVer(usuario.papel, 'reservas') && liberado('reservas');
 const teste = ehUnidadeTeste(unidade);
@@ -75,13 +78,21 @@ const foraDaPadrao = !!unidade && !!padrao && unidade.codigo !== padrao.codigo &
           <ul class="nav">
             {visiveis.map((m) => (
               <li>
-                <a class="nav__item" href={m.href} aria-current={m.id === modulo ? 'page' : undefined} title={m.rotulo} data-modulo={m.id}>
+                <a class="nav__item" href={m.href} aria-current={m.id === modulo && !naAcompanhamento ? 'page' : undefined} title={m.rotulo} data-modulo={m.id}>
                   <m.icone aria-hidden="true" />
                   <span class="nav__rotulo">{m.rotulo}</span>
                   {m.id === 'reservas' && <span class="nav__conta" data-pendentes hidden></span>}
                 </a>
               </li>
             ))}
+            {veAcompanhamento && (
+              <li>
+                <a class="nav__item" href="/admin/acompanhamento" aria-current={naAcompanhamento ? 'page' : undefined} title="Acompanhamento">
+                  <ListChecks aria-hidden="true" />
+                  <span class="nav__rotulo">Acompanhamento</span>
+                </a>
+              </li>
+            )}
           </ul>
         </nav>
         <div class="lateral__base">

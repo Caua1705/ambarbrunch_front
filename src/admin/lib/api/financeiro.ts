@@ -3,6 +3,7 @@
 import { pedir, novaChave, ErroApi } from './cliente';
 import type { Pagina } from '../tipos/comum';
 import type {
+  PropostasCompetencia, ParDuplicidade,
   RessarcimentosDespesa, RessarcimentoEntrada, FormaRessarcimento, DespesaParaRessarcir,
   Categoria, ContaBancaria, ConciliacaoMes, DespesaEntrada, DespesaSaida, DespesasPorCategoria, Fechamento, FilaRevisao,
   Importacao, ListaContas, ListaLancamentos, MapeamentoCsv, MesEvolucao, MovimentoBancario, PagamentoEntrada, ParcelaSaida,
@@ -91,6 +92,16 @@ export const financeiro = {
   /** Classifica/confirma a MESMA despesa (nada é lançado de novo). Insumos/embalagens abrem a conferência em Estoque → Compras. */
   confirmarDespesa: (id: string, categoria?: string, descricao?: string) =>
     pedir<DespesaSaida>(`financeiro/despesas/${id}/confirmar`, { metodo: 'POST', corpo: categoria || descricao ? { ...(categoria ? { categoria } : {}), ...(descricao ? { descricao } : {}) } : null }),
+  /** Missão 2: revisão em lote das competências (sugestão + evidência; só aplica o que o dono marca) e duplicidades. */
+  propostasCompetencia: () => pedir<PropostasCompetencia>('financeiro/competencias/propostas'),
+  aplicarCompetencias: (itens: { despesa_id: string; versao: number; competencia: string }[]) =>
+    pedir<{ aplicadas: { despesa_id: string }[]; ja_aplicadas: unknown[]; conflitos: unknown[] }>('financeiro/competencias/aplicar', { metodo: 'POST', corpo: { itens } }),
+  lotesCompetencia: () => pedir<{ itens: { lote: string; em: string; quantidade: number; desfeitas: number }[] }>('financeiro/competencias/lotes'),
+  desfazerLoteCompetencia: (lote: string) => pedir<{ revertidas: unknown[] }>(`financeiro/competencias/lotes/${encodeURIComponent(lote)}/desfazer`, { metodo: 'POST' }),
+  duplicidades: () => pedir<{ itens: ParDuplicidade[]; aviso: string }>('financeiro/duplicidades'),
+  descartarDuplicidade: (corpo: { despesa_id: string; par_id: string; motivo: string }) => pedir<void>('financeiro/duplicidades/descartar', { metodo: 'POST', corpo }),
+  cancelarDuplicada: (corpo: { despesa_id: string; par_id: string; versao: number; motivo: string }) =>
+    pedir<{ cancelada: string; pagamentos_estornados: number }>('financeiro/duplicidades/cancelar', { metodo: 'POST', corpo }),
   cancelarDespesa: (id: string, motivo: string) => pedir<DespesaSaida>(`financeiro/despesas/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
   // 0060: ressarcimento de despesa compartilhada (entrada de quem dividiu; não é receita).
   ressarcimentosDespesa: (despesaId: string) => pedir<RessarcimentosDespesa>(`financeiro/despesas/${despesaId}/ressarcimentos`),

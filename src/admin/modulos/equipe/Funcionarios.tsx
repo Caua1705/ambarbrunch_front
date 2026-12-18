@@ -18,6 +18,7 @@ import { RegistroAssistido } from './Assistido';
 import { PontoFuncionario } from './PontoFuncionario';
 import { Escalas } from './Escalas';
 import { Correspondencia } from './Correspondencia';
+import { PassagemFuncionario, SalarioFuncionario } from './Remuneracao';
 import { DiasHorarios, EditorSemana, explicarHorario, salvarHorario, textoHorario } from './DiasHorarios';
 import { nomeNoTablet, planoVazio, problemaDoPlano, resumoIntervalos, versaoAtual, type PlanoSemana } from './horario';
 
@@ -416,6 +417,19 @@ function Ficha({ id, perm, aoFechar }: { id: string | null; perm: PermissoesEqui
               {f.carga_semanal_min ? <><dt>Carga semanal</dt><dd>{inteiro(f.carga_semanal_min / 60)} h</dd></> : null}
               {f.horario_contratual && <><dt>Horário contratual</dt><dd>{f.horario_contratual}</dd></>}
             </dl>
+
+            {perm.gerenciar && (
+              <>
+                <h3 class="secao-titulo">Passagem</h3>
+                <PassagemFuncionario funcionarioId={f.id} podeEditar={perm.gerenciar} />
+              </>
+            )}
+            {perm.salarios && (
+              <>
+                <h3 class="secao-titulo">Salário</h3>
+                <SalarioFuncionario funcionarioId={f.id} />
+              </>
+            )}
 
             <h3 class="secao-titulo">Reconhecimento facial</h3>
             <div class="linha linha--entre">

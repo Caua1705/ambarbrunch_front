@@ -244,7 +244,7 @@ function rascunhoOportunidade(c: ConversaDemo, origem: OportunidadeDemo['origem'
   return {
     id: 0, conversa_id: c.id, cliente_id: c.cliente_id, unidade_id: 1, canal: 'whatsapp', origem, tipo: null, data_pretendida: null,
     horario: null, convidados: null, ambiente_codigo: null, necessidades: null, observacoes: null, responsavel_id: null, status: 'novo_interesse',
-    motivo_perda: null, cliente_desistiu_em: null, encaminhada_em: null, concluida_em: null, criado_em: quando, atualizado_em: quando, ...dados,
+    motivo_perda: null, valor_estimado: null, proxima_acao: null, proxima_acao_em: null, cliente_desistiu_em: null, encaminhada_em: null, concluida_em: null, criado_em: quando, atualizado_em: quando, ...dados,
   };
 }
 function guardarOportunidade(c: ConversaDemo, o: OportunidadeDemo): OportunidadeDemo {
@@ -653,14 +653,14 @@ const ROTAS_ATENDIMENTO: Rota[] = [
   }],
   ['PATCH', /^atendimento\/eventos\/(\d+)$/, TODOS, async ({ params, papel, corpo }) => {
     const e = await corpo<Record<string, unknown>>();
-    if (['status', 'responsavel_id', 'motivo_perda'].some((k) => k in e) && papel === 'operador') throw new ErroDemo(403, 'sem_permissao', 'Só a gerência muda o status comercial e o responsável.');
+    if (['status', 'responsavel_id', 'motivo_perda', 'valor_estimado', 'proxima_acao', 'proxima_acao_em'].some((k) => k in e) && papel === 'operador') throw new ErroDemo(403, 'sem_permissao', 'Só a gerência muda o status comercial e o responsável.');
     const o = oportunidades.find((x) => x.id === Number(params[0]));
     if (!o) throw new ErroDemo(404, 'nao_encontrado', 'Oportunidade não encontrada.');
     if (e.status != null && !(String(e.status) in STATUS_EVENTO)) throw new ErroDemo(422, 'validacao', 'Status inválido.');
     if (e.responsavel_id && !EQUIPE_DEMO.some((u) => u.id === e.responsavel_id)) throw new ErroDemo(422, 'responsavel_invalido', 'Responsável precisa ser alguém ativo da equipe desta unidade.');
     const novo = (e.status ?? null) as StatusEvento | null;
     if (novo && novo !== o.status && ABERTOS_EVENTO.includes(novo) && !ABERTOS_EVENTO.includes(o.status) && o.conversa_id && abertaDaConversa(o.conversa_id)) throw new ErroDemo(409, 'evento_aberto_na_conversa', 'Esta conversa já tem outro evento aberto.');
-    aplicarCamposEvento(o, e, ['status', 'responsavel_id', 'motivo_perda']);
+    aplicarCamposEvento(o, e, ['status', 'responsavel_id', 'motivo_perda', 'valor_estimado', 'proxima_acao', 'proxima_acao_em']);
     if ('responsavel_id' in e) o.responsavel_id = (e.responsavel_id as string | null) ?? null;
     if ('motivo_perda' in e) o.motivo_perda = String(e.motivo_perda ?? '').trim() || null;
     if (novo && novo !== o.status) {

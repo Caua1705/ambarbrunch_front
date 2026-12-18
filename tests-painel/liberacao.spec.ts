@@ -13,7 +13,7 @@ test('atendimento não é mais um módulo do painel', () => {
 
 test('conversas, resumo, templates, campanhas, eventos e base de conhecimento ficam fechados — mesmo com "atendimento" pedido', () => {
   const comAtendimento = [...TODOS_OS_MODULOS, 'atendimento'] as Modulo[];
-  for (const r of ['atendimento/conversas', 'atendimento/resumo', 'atendimento/templates', 'atendimento/eventos', 'atendimento/campanhas', 'atendimento/conhecimento', 'atendimento/contatos/x']) {
+  for (const r of ['atendimento/conversas', 'atendimento/resumo', 'atendimento/templates', 'atendimento/campanhas', 'atendimento/conhecimento', 'atendimento/contatos/x']) {
     expect(rotaLiberada(r, comAtendimento), r).toBe(false);
   }
 });
@@ -31,4 +31,11 @@ test('o PDF do cardápio segue com o Estoque; duplicidades com Reservas; Ponto, 
   expect(rotaLiberada('atendimento/cardapio', ['visao-geral', 'reservas'])).toBe(false);
   expect(rotaLiberada('atendimento/duplicidades', ['visao-geral', 'estoque'])).toBe(false);
   expect(rotaLiberada('atendimento/cardapiox', TODOS_OS_MODULOS)).toBe(false);
+});
+
+test('pedidos de evento (Reservas → Eventos) abrem só com Reservas; a conversa do evento continua fechada', () => {
+  expect(rotaLiberada('atendimento/eventos', ['reservas'])).toBe(true);
+  expect(rotaLiberada('atendimento/eventos/12', ['reservas'])).toBe(true);
+  expect(rotaLiberada('atendimento/eventos', ['financeiro'])).toBe(false);
+  expect(rotaLiberada('atendimento/conversas/x/evento', ['reservas'])).toBe(false);
 });

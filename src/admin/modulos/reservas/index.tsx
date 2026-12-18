@@ -253,6 +253,7 @@ export default function Reservas({ contexto }: { contexto: ContextoPainel }) {
         <div class="agenda-barra__acoes">
           <Segmentado rotulo="Visualização" valor={modo} aoMudar={trocarModo} opcoes={MODOS} />
           <Botao icone={<Search aria-hidden="true" />} onClick={() => setBuscar(true)}>Buscar</Botao>
+          {gerencia && <a class="btn" href="/admin/eventos">Eventos</a>}
           {podeCriar && (
             <Botao variante="primario" icone={<Plus aria-hidden="true" />} onClick={() => setNova(true)} title={criacaoDesligada ? 'A criação de reservas pelo painel está desligada no sistema do Âmbar' : undefined} aria-describedby={criacaoDesligada ? 'criacao-desligada' : undefined}>
               Nova reserva
