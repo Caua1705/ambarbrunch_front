@@ -719,10 +719,11 @@ export interface FaltaResultado {
   texto: string;
 }
 
-/** Resultado do período: gerencial (tudo conhecido), parcial (sem o que falta, rotulado) ou indisponível. Nunca é lucro. */
+/** Resultado do período. DRE (competência): gerencial (tudo conhecido), parcial (sem o que falta, rotulado) ou
+ *  indisponível. Visão Geral (`realizado`): Receitas − Despesas pagas, exatamente os dois números da tela. */
 export interface ResultadoParcial {
   valor: Dec | null;
-  tipo: 'gerencial' | 'parcial' | 'indisponivel';
+  tipo: 'gerencial' | 'parcial' | 'indisponivel' | 'realizado';
   rotulo: string;
   completo: boolean;
   faltam: FaltaResultado[];

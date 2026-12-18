@@ -66,6 +66,10 @@ test('Proprietário: Equipe e acessos com a equipe real; não muda o próprio pe
   for (const perfil of ['Proprietário', 'Gerente', 'Atendente']) await expect(equipe.getByText(perfil, { exact: true })).toBeVisible();
   await expect(equipe.getByRole('row', { name: /(você)/ }).getByRole('button', { name: 'Gerenciar' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Proprietário|Ana Administradora/ }).first()).toBeVisible();
+  // 18/12/2026: Acompanhamento saiu do menu (administrado pelo WhatsApp do Muse); a rota continua.
+  await expect(page.getByRole('navigation', { name: 'Módulos' }).getByRole('link', { name: 'Acompanhamento' })).toHaveCount(0);
+  const rota = await page.goto(`${DEMO}/admin/acompanhamento`);
+  expect(rota?.status()).toBeLessThan(400);
 });
 
 test('Gerente: Configurações sem Equipe e sem regras da casa', async ({ page }) => {
@@ -89,7 +93,7 @@ test('gerência: vê os módulos (sem Clientes) e o financeiro na Visão Geral; 
   await expect(nav.getByRole('link', { name: 'Clientes' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: /Clube/ })).toHaveCount(0);
   const kpis = page.getByRole('region', { name: 'Indicadores do período' });
-  for (const k of ['Receitas', 'Despesas', 'Resultado parcial', 'Ticket médio por venda']) await expect(kpis.getByText(k, { exact: true })).toBeVisible();
+  for (const k of ['Receitas', 'Despesas', 'Resultado', 'Ticket médio por venda']) await expect(kpis.getByText(k, { exact: true })).toBeVisible();
   // Clube oculto da navegação, não apagado: quem tem o link continua entrando.
   await page.goto(`${DEMO}/admin/clube`);
   await expect(page.getByRole('heading', { name: 'Clube Âmbar', level: 1 })).toBeVisible();

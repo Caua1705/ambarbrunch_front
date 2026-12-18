@@ -243,7 +243,7 @@ export function nomeCategoria(cats: Categoria[] | undefined, codigo: string | nu
 export const categoriaValida = (c: Categoria) => c.ativo && c.ativa_na_unidade !== false && !c.pendencia && c.grupo !== 'pendente';
 
 export const GRUPO: Record<string, string> = {
-  compras_estoque: 'Compra para estoque (CMV)',
+  compras_estoque: 'Compra para estoque',
   pessoal: 'Pessoal',
   ocupacao: 'Fixo / ocupação',
   operacional: 'Operacional',
@@ -256,26 +256,32 @@ export const GRUPO: Record<string, string> = {
   pendente: 'Sem categoria',
 };
 
-/** Grupos do relatório (0077): a estrutura enxuta que o dono lê. O grupo contábil (GRUPO) segue no DRE e no CMV. */
+/** Grupos do relatório (0078): como o dono lê, nesta ordem. O grupo contábil (GRUPO) segue no DRE e no CMV. Os
+ *  códigos antigos (0077) continuam com nome, para um backend anterior não aparecer cru. */
 export const GRUPO_RELATORIO: Record<string, string> = {
-  equipe: 'Equipe',
+  pessoal: 'Pessoal',
   estoque: 'Estoque',
-  estrutura: 'Estrutura',
-  operacao: 'Operação',
-  administrativo: 'Administrativo',
-  comercial: 'Comercial',
+  fixo: 'Fixo',
+  operacional: 'Operacional',
+  marketing: 'Marketing',
+  investimentos: 'Investimentos',
   financeiro: 'Financeiro',
   fora: 'Fora do resultado',
   pendente: 'Sem categoria',
+  equipe: 'Pessoal',
+  estrutura: 'Estrutura',
+  operacao: 'Operacional',
+  administrativo: 'Operacional',
+  comercial: 'Marketing',
 };
 export const ORDEM_GRUPO_RELATORIO = Object.keys(GRUPO_RELATORIO);
 
 /** O que cada grupo significa no resultado (tela Categorias e formulário). */
 export const GRUPO_AJUDA: Record<string, string> = {
-  compras_estoque: 'Entra no CMV pela compra para o estoque.',
+  compras_estoque: 'Compra para o estoque. Não é custo do que foi vendido (CMV): vira custo quando é consumida.',
   pessoal: 'Salários, encargos e benefícios.',
-  ocupacao: 'Custos fixos do ponto: aluguel, energia, água, internet.',
-  operacional: 'Despesas do dia a dia: limpeza, xerox, transporte, manutenção.',
+  ocupacao: 'Custos fixos do ponto: aluguel, energia, conta de água, gás, alarme.',
+  operacional: 'Despesas do dia a dia: limpeza, manutenção, entregas, sistemas, serviços de terceiros.',
   marketing: 'Divulgação e eventos de marketing.',
   impostos: 'Impostos e taxas do governo.',
   financeiro: 'Tarifas bancárias, juros e taxas de cartão.',

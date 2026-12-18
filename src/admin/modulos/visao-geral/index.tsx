@@ -16,9 +16,11 @@
 //    PAGO de cada despesa, somado no mês de COMPETÊNCIA dela, qualquer que seja a data do pagamento (folha de novembro paga
 //    em dezembro fica em novembro; folha de dezembro em aberto não aparece; aluguel de dezembro pago em janeiro entra em
 //    dezembro quando for pago; parcial pelo pago; estorno sai). Nada previsto, nada proporcional, sem seletor de regime:
-//    a DRE por competência (reconhece o não pago) e o fluxo de caixa ficam no Financeiro, e contas a pagar também. O
-//    resultado é rotulado parcial (sem CMV) e nunca é lucro contábil. Sem parágrafos explicativos: a regra fica numa
-//    dica discreta. Nada aqui soma ou recalcula: baldes, categorias e comparação vêm prontos.
+//    a DRE por competência (reconhece o não pago) e o fluxo de caixa ficam no Financeiro, e contas a pagar também.
+//    Resultado = Receitas − Despesas, exatamente os dois números da tela (backend `resultado_simples`; nenhuma outra
+//    base). Despesas aparecem por grupo (Pessoal, Estoque, Fixo, Operacional, Marketing, Investimentos, Financeiro),
+//    cada um expansível nas categorias. Sem parágrafos explicativos: a regra fica numa dica discreta. Nada aqui soma ou
+//    recalcula: baldes, grupos e comparação vêm prontos.
 //  - Produtos mais vendidos: GET /estoque/analises/produtos?consolidado=true — Eyemobile (presencial) + itens do Rapidex
 //    (delivery e retirada), só vendas que faturam. 0056: o produto do Rapidex vinculado ao produto interno (Financeiro →
 //    Produtos do Rapidex) soma numa linha só; sem vínculo, cada um fica com a sua fonte (nome parecido nunca junta). Sem eles, as vendas por forma de pagamento do próprio relatório de vendas.
@@ -29,7 +31,7 @@
 // aviso. Falha de API é outra coisa: fica no próprio indicador ou cartão, com "Tentar de novo", e nunca vira "sem vendas".
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { AlertTriangle, CalendarCheck, Info, Users } from 'lucide-preact';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarCheck, Info, Users } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
 import { pode, type Modulo } from '../../lib/permissoes';
 import { useConsulta, type Consulta } from '../../lib/consulta';
@@ -41,8 +43,9 @@ import { lerParam, gravarParams } from '../../lib/rotas';
 import { Raiz, Dialogo } from '../../ui/camadas';
 import { Indicador, Cartao, Segmentado, Variacao, Situacao, Aviso, Botao } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
-import { GraficoBarras, Legenda, Ranking } from '../../ui/graficos';
-import type { FaltaResultado, PainelFinanceiro, RelatorioVendas } from '../../lib/tipos/financeiro';
+import { GraficoBarras, Legenda, Ranking, GruposDespesas } from '../../ui/graficos';
+import { GRUPO_RELATORIO, ORDEM_GRUPO_RELATORIO } from '../financeiro/comum';
+import type { PainelFinanceiro, RelatorioVendas } from '../../lib/tipos/financeiro';
 import { statusBase } from '../reservas/comum';
 import { OPCOES, MAX_DIAS, periodoDe, anterior, mesDoPeriodo, agrupamento, janelaGrafico, dias, type TipoPeriodo, type Periodo } from './periodo';
 
@@ -220,17 +223,12 @@ function Executiva({ produtos }: { produtos: boolean }) {
           href={painel.erro ? undefined : '/admin/financeiro?tipo=despesas'}
         />
         <Indicador
-          rotulo={res && res.tipo === 'parcial' ? 'Resultado parcial' : 'Resultado gerencial'}
+          rotulo="Resultado"
           carregando={painel.carregando}
           valor={res && res.valor !== null ? <span class={num(res.valor)! < 0 ? 'negativo' : 'positivo'}>{moeda(res.valor)}</span> : '—'}
           rodape={
             painel.erro ? <FalhaIndicador consulta={painel} />
-            : res ? rodape(
-                res.tipo === 'gerencial' ? <Situacao tom={res.completo ? 'ok' : 'atencao'}>{res.completo ? 'Completo' : 'Parcial'}</Situacao>
-                : res.tipo === 'parcial' ? <><Situacao tom="atencao">Parcial</Situacao><span>sem {faltamCurto(res.faltam)}</span></>
-                : <Situacao tom="apagado">Indisponível</Situacao>,
-                variacao(num(res.valor), fin?.anterior && fin.anterior.resultado_tipo === res.tipo ? num(fin.anterior.resultado) : null),
-              )
+            : res ? rodape(<VariacaoResultado atual={num(res.valor)} anterior={fin?.anterior && fin.anterior.resultado_tipo === res.tipo ? num(fin.anterior.resultado) : null} />)
             : null
           }
           href={painel.erro ? undefined : linkResultado}
@@ -277,17 +275,11 @@ function Executiva({ produtos }: { produtos: boolean }) {
           </Cartao>
         )}
 
-        <Cartao titulo="Despesas por categoria" descricao={`${naPeriodo[0].toUpperCase()}${naPeriodo.slice(1)}`} acoes={<a class="btn btn--p btn--fantasma" href="/admin/financeiro?tipo=despesas">Movimentações</a>}>
+        <Cartao titulo="Despesas por grupo" descricao={`${naPeriodo[0].toUpperCase()}${naPeriodo.slice(1)}`} acoes={<a class="btn btn--p btn--fantasma" href="/admin/financeiro?tipo=despesas">Movimentações</a>}>
           <Dados consulta={painel} recurso="O relatório de despesas" esqueleto={<Esqueleto linhas={5} />} compacto>
             {(f) =>
               f.despesas.itens.length ? (
-                <Ranking
-                  rotulo="Despesas por categoria"
-                  cor={COR_DESPESA}
-                  itens={f.despesas.itens
-                    .slice(0, 6)
-                    .map((x) => ({ nome: x.nome, valor: num(x.valor) ?? 0, texto: moeda(x.valor), detalhe: x.pct !== null ? `${decimal(x.pct, 1)}%` : undefined }))}
-                />
+                <GruposDespesas itens={f.despesas.itens} rotulos={GRUPO_RELATORIO} ordem={ORDEM_GRUPO_RELATORIO} formatar={moeda} cor={COR_DESPESA} />
               ) : (
                 <Vazio compacto titulo="Nenhuma despesa paga no período" />
               )
@@ -299,8 +291,22 @@ function Executiva({ produtos }: { produtos: boolean }) {
   );
 }
 
-const FALTA: Record<string, string> = { cmv: 'CMV', tributos: 'tributos', taxas_cartao: 'taxas de cartão', receita: 'vendas' };
-const faltamCurto = (faltam: FaltaResultado[]) => faltam.map((f) => FALTA[f.codigo] ?? f.codigo).join(', ');
+/** Variação do Resultado: em % só quando o atual e o anterior têm o mesmo sinal (de prejuízo para lucro, % não diz
+ *  nada: −R$ 100 → +R$ 50 não é "+150%"). Com troca de sinal ou anterior zero, a diferença em reais. */
+function VariacaoResultado({ atual, anterior }: { atual: number | null; anterior: number | null }) {
+  if (atual === null || anterior === null) return null;
+  if (anterior !== 0 && atual !== 0 && Math.sign(atual) === Math.sign(anterior)) return <Variacao atual={atual} anterior={anterior} />;
+  const d = atual - anterior;
+  if (Math.abs(d) < 0.005) return null;
+  const Icone = d > 0 ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span class={`variacao ${d > 0 ? 'variacao--alta' : 'variacao--baixa'}`}>
+      <Icone size={13} aria-hidden="true" />
+      <span class="sr">{d > 0 ? 'alta de' : 'queda de'}</span>
+      {moeda(Math.abs(d))}
+    </span>
+  );
+}
 
 /** Regra do gráfico numa dica discreta (sem parágrafo embaixo do gráfico). */
 const REGRA_GRAFICO = 'Vendas pela data da venda. Despesas: só o valor já pago, no mês a que cada despesa se refere. Contas em aberto ficam em Contas a pagar.';

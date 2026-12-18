@@ -3860,3 +3860,16 @@ button.ambiente-reservas__item:hover {
   align-items: center;
   gap: 3px;
 }
+
+/* Despesas por grupo, cada grupo expansível com as categorias (Visão Geral e relatórios do Financeiro). */
+.grupos-despesas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.grupo-despesas > summary {
+  display: flex; justify-content: space-between; align-items: baseline; gap: var(--e-3);
+  padding: 8px 0 4px; cursor: pointer; list-style: none;
+}
+.grupo-despesas > summary::-webkit-details-marker { display: none; }
+.grupo-despesas > summary::before { content: '▸'; color: var(--texto-3); margin-right: 6px; font-size: 11px; }
+.grupo-despesas[open] > summary::before { content: '▾'; }
+.grupo-despesas__nome { flex: 1; font-weight: 500; }
+.grupo-despesas__itens { list-style: none; margin: 6px 0 4px; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 4px; }
+.grupo-despesas__itens > li { display: flex; justify-content: space-between; gap: var(--e-3); font-size: var(--t-s); color: var(--texto-2); }

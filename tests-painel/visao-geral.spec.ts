@@ -43,15 +43,27 @@ test('receitas, despesas e resultado vêm do painel do backend (pago por compet�
   await expect(page.getByRole('button', { name: 'Caixa', exact: true })).toHaveCount(0);
   await expect(kpi(page, 'Receitas').locator('.indicador__valor')).toHaveText(brl(painel.receitas.total));
   await expect(kpi(page, 'Despesas').locator('.indicador__valor')).toHaveText(brl(painel.despesas.total));
-  await expect(kpi(page, 'Resultado parcial').locator('.indicador__valor')).toHaveText(brl(painel.resultado.valor));
-  await expect(kpi(page, 'Resultado parcial')).toContainText('sem CMV');
+  // Resultado = Receitas − Despesas: os MESMOS dois números da tela, sem outra base nem frase de CMV.
+  await expect(kpi(page, 'Resultado').locator('.indicador__valor')).toHaveText(brl(painel.resultado.valor));
+  expect(Number(painel.resultado.valor)).toBeCloseTo(Number(painel.receitas.total) - Number(painel.despesas.total), 2);
+  for (const t of ['parcial', 'Parcial', 'CMV', 'tributos', 'taxas de cartão']) await expect(kpi(page, 'Resultado')).not.toContainText(t);
   await expect(kpi(page, 'Ticket médio por venda').locator('.indicador__valor')).toHaveText(brl(vendas.totais.ticket_medio_venda));
   for (const t of ['Total da Eyemobile', 'sem a taxa de serviço', 'Pagas em', 'Não é lucro contábil', 'por pagamento', 'a pagar']) await expect(page.locator('.indicadores')).not.toContainText(t);
   // Sem o parágrafo explicativo embaixo dos KPIs.
   for (const t of ['até hoje (', 'Despesas do mês completo', 'fora da conta', 'Compras de estoque não entram']) await expect(page.locator('body')).not.toContainText(t);
   await expect(page.getByText('Em conferência')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Produtos mais vendidos' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Despesas por categoria' })).toBeVisible();
+  // Despesas por GRUPO (fechados), cada um abre nas categorias; a soma dos grupos é o total.
+  const grupos = page.locator('.cartao', { has: page.getByRole('heading', { name: 'Despesas por grupo' }) });
+  await expect(grupos.locator('.grupo-despesas')).not.toHaveCount(0);
+  const nomes = await grupos.locator('.grupo-despesas__nome').allTextContents();
+  for (const n of nomes) expect(['Pessoal', 'Estoque', 'Fixo', 'Operacional', 'Marketing', 'Investimentos', 'Financeiro', 'Fora do resultado', 'Sem categoria']).toContain(n);
+  const primeiro = grupos.locator('.grupo-despesas').first();
+  await expect(primeiro.locator('.grupo-despesas__itens')).toBeHidden();
+  await primeiro.locator('summary').click();
+  await expect(primeiro.locator('.grupo-despesas__itens li').first()).toBeVisible();
+  const somaGrupos = painel.despesas.itens.reduce((t: number, i: { valor: string }) => t + Number(i.valor), 0);
+  expect(somaGrupos).toBeCloseTo(Number(painel.despesas.total), 2);
   await expect(page.getByRole('heading', { name: 'Receitas × despesas' })).toBeVisible();
   // A regra do gráfico fica numa dica discreta, não num texto embaixo do gráfico.
   const grafico = page.locator('.cartao', { has: page.getByRole('heading', { name: 'Receitas × despesas' }) });
@@ -66,7 +78,7 @@ test('endereço antigo com ?regime=caixa continua no pago por competência (o ca
   expect(new URL((await pedido).url()).searchParams.get('regime')).toBe('realizado');
   await expect(kpi(page, 'Despesas').locator('.indicador__valor')).not.toHaveText('—');
   for (const sumiu of ['Despesas pagas', 'Receitas recebidas', 'Saldo de caixa']) await expect(kpi(page, sumiu)).toHaveCount(0);
-  await expect(page.locator('.cartao', { has: page.getByRole('heading', { name: 'Despesas por categoria' }) }).getByRole('link', { name: 'Movimentações' })).toBeVisible();
+  await expect(page.locator('.cartao', { has: page.getByRole('heading', { name: 'Despesas por grupo' }) }).getByRole('link', { name: 'Movimentações' })).toBeVisible();
 });
 
 test('receitas × despesas: receita verde e despesa vermelha nas barras, na legenda e na dica; o vinho fica na marca', async ({ page }) => {
@@ -110,8 +122,9 @@ test('o filtro de período (Hoje, 7 dias, 30 dias, Este mês, Personalizado) mud
     await expect(page.getByRole('group', { name: 'Período' }).getByRole('button', { name: botao })).toHaveAttribute('aria-pressed', 'true');
     await expect(kpi(page, 'Despesas').locator('.indicador__valor')).toContainText('R$');
   }
-  // Resultado também fora do mês civil: parcial, rotulado, nunca "apurado por mês".
-  await expect(kpi(page, 'Resultado parcial')).toContainText('Parcial');
+  // Resultado também fora do mês civil: Receitas − Despesas, sem rótulo de parcial.
+  await expect(kpi(page, 'Resultado').locator('.indicador__valor')).toContainText('R$');
+  await expect(kpi(page, 'Resultado')).not.toContainText('Parcial');
   await expect(page.getByRole('group', { name: 'Período' }).getByRole('button')).toHaveText(['Hoje', '7 dias', '30 dias', 'Este mês', 'Personalizado']);
   await page.getByRole('group', { name: 'Período' }).getByRole('button', { name: 'Personalizado' }).click();
   await expect(page.locator('#vg-de')).toBeVisible();

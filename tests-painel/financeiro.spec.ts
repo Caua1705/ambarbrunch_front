@@ -620,6 +620,12 @@ test('Relatórios: os três principais primeiro, fechamento e vendas num grupo d
   await expect(page.getByText(/Resultado gerencial ·/)).toBeVisible();
   await nav.getByRole('button', { name: 'Despesas por categoria' }).click();
   await expect(page.getByRole('heading', { name: /Despesas por categoria ·/ })).toBeVisible();
+  // 0078: grupos fechados (Pessoal, Estoque, Fixo…), cada um abre nas categorias com valores.
+  const grupos = page.getByRole('list', { name: 'Despesas por grupo' });
+  await expect(grupos.locator('.grupo-despesas')).not.toHaveCount(0);
+  for (const n of await grupos.locator('.grupo-despesas__nome').allTextContents()) expect(['Pessoal', 'Estoque', 'Fixo', 'Operacional', 'Marketing', 'Investimentos', 'Financeiro', 'Fora do resultado', 'Sem categoria']).toContain(n);
+  await grupos.locator('summary').first().click();
+  await expect(grupos.locator('.grupo-despesas__itens li').first()).toContainText('R$');
   await nav.getByRole('button', { name: 'Evolução financeira' }).click();
   await expect(page.getByRole('heading', { name: 'Evolução mensal' })).toBeVisible();
 });

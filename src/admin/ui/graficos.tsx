@@ -240,3 +240,64 @@ export function Ranking({ itens, rotulo, cor = 'var(--grafico-1)' }: { itens: { 
     </ol>
   );
 }
+
+/** Uma categoria de despesa, como o backend manda (`grupo_relatorio` desde a 0077). */
+export interface ItemDespesaGrupo {
+  categoria: string;
+  nome: string;
+  valor: string | number;
+  grupo: string;
+  grupo_relatorio?: string;
+  despesas?: number;
+}
+
+/**
+ * Despesas por GRUPO (Pessoal, Estoque, Fixo, Operacional, Marketing, Investimentos, Financeiro), cada grupo
+ * expansível com as suas categorias e valores. Só reagrupa os itens recebidos: a soma dos grupos é o total.
+ * `rotulos`/`ordem`: nomes e ordem de desempate dos grupos; `formatar`: o valor escrito (moeda).
+ */
+export function GruposDespesas({ itens, rotulos, ordem, formatar, cor = 'var(--grafico-1)', rotulo = 'Despesas por grupo' }: {
+  itens: ItemDespesaGrupo[];
+  rotulos: Record<string, string>;
+  ordem: string[];
+  formatar: (valor: number) => string;
+  cor?: string;
+  rotulo?: string;
+}) {
+  const chave = (i: ItemDespesaGrupo) => i.grupo_relatorio ?? i.grupo;
+  const total = itens.reduce((s, i) => s + Number(i.valor), 0);
+  const grupos = new Map<string, ItemDespesaGrupo[]>();
+  for (const i of itens) grupos.set(chave(i), [...(grupos.get(chave(i)) ?? []), i]);
+  const soma = (lista: ItemDespesaGrupo[]) => lista.reduce((s, i) => s + Number(i.valor), 0);
+  const ordenados = [...grupos.entries()].sort(([a, x], [b, y]) => soma(y) - soma(x) || ordem.indexOf(a) - ordem.indexOf(b));
+  const pct = (v: number) => (total > 0 ? `${((v / total) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '');
+  return (
+    <ul class="grupos-despesas" aria-label={rotulo}>
+      {ordenados.map(([g, lista]) => {
+        const valor = soma(lista);
+        return (
+          <li key={g}>
+            <details class="grupo-despesas">
+              <summary>
+                <span class="grupo-despesas__nome">{rotulos[g] ?? g}</span>
+                <span class="num">{formatar(valor)} <span class="fraco">{pct(valor)}</span></span>
+              </summary>
+              <BarraParte valor={valor} total={total} cor={cor} />
+              <ul class="grupo-despesas__itens">
+                {lista
+                  .slice()
+                  .sort((a, b) => Number(b.valor) - Number(a.valor))
+                  .map((i) => (
+                    <li key={i.categoria}>
+                      <span>{i.nome}{i.despesas ? <span class="fraco"> · {i.despesas} {i.despesas === 1 ? 'lançamento' : 'lançamentos'}</span> : null}</span>
+                      <span class="num">{formatar(Number(i.valor))}</span>
+                    </li>
+                  ))}
+              </ul>
+            </details>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

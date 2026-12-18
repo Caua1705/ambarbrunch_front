@@ -13,7 +13,7 @@ import { moeda, num, pct, mesAno, mesCurto, hojeISO, somarMeses, fimMes, plural 
 import { lerParam, gravarParams } from '../../lib/rotas';
 import { Cartao, Aviso, Variacao, Segmentado, Situacao } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
-import { GraficoLinhas, Legenda, BarraParte } from '../../ui/graficos';
+import { GraficoLinhas, Legenda, GruposDespesas } from '../../ui/graficos';
 import type { ResultadoMes, DespesasPorCategoria, MesEvolucao } from '../../lib/tipos/financeiro';
 import { FechamentoMes } from './FechamentoMes';
 import { Participacao } from './Participacao';
@@ -191,34 +191,14 @@ function Categorias({ mes }: { mes: string }) {
       <Dados consulta={r} recurso="O relatório por categoria" esqueleto={<Esqueleto linhas={8} />}>
         {(x: DespesasPorCategoria) => {
           if (!x.itens.length) return <Vazio compacto titulo={base === 'pagamentos' ? 'Nenhum pagamento de despesa no mês' : 'Nenhuma despesa confirmada no mês'} />;
-          const total = num(x.total) ?? 0;
-          // 0077: agrupado como o dono lê (Equipe, Estoque, Estrutura, Operação…), grupos com mais valor primeiro; o
-          // backend anterior não manda `grupo_relatorio` e o agrupamento contábil antigo continua valendo.
-          const chave = (i: DespesasPorCategoria['itens'][number]) => i.grupo_relatorio ?? i.grupo;
-          const rotulo = (g: string) => (x.itens.some((i) => i.grupo_relatorio) ? GRUPO_RELATORIO[g] : GRUPO[g]) ?? g;
-          const somaDe = (g: string) => x.itens.filter((i) => chave(i) === g).reduce((s, i) => s + Number(i.valor), 0);
-          const grupos = [...new Set(x.itens.map(chave))].sort((a, b) => somaDe(b) - somaDe(a) || ORDEM_GRUPO_RELATORIO.indexOf(a) - ORDEM_GRUPO_RELATORIO.indexOf(b));
+          // 0078: grupos como o dono lê (Pessoal, Estoque, Fixo, Operacional, Marketing, Investimentos, Financeiro),
+          // fechados; cada um abre nas suas categorias. A soma dos grupos é o total. Backend anterior sem
+          // `grupo_relatorio`: cai no grupo contábil.
+          const comRelatorio = x.itens.some((i) => i.grupo_relatorio);
           return (
             <div class="pilha">
               <div class="linha linha--entre"><span class="suave">Total</span><strong class="num" style={{ fontSize: '18px' }}>{moeda(x.total)}</strong></div>
-              {grupos.map((g) => {
-                const itens = x.itens.filter((i) => chave(i) === g).sort((a, b) => Number(b.valor) - Number(a.valor));
-                const soma = itens.reduce((s, i) => s + Number(i.valor), 0);
-                return (
-                  <section key={g} class="pilha pilha--p">
-                    <div class="linha linha--entre"><h3 class="secao-titulo">{rotulo(g)}</h3><span class="num fraco">{moeda(soma)}</span></div>
-                    {itens.map((i) => (
-                      <div key={i.categoria} class="fin-categoria">
-                        <div class="linha linha--entre">
-                          <span>{i.nome} <span class="fraco">· {plural(i.despesas, 'lançamento', 'lançamentos')}</span></span>
-                          <span class="num">{moeda(i.valor)} <span class="fraco">{pct(i.pct)}</span></span>
-                        </div>
-                        <BarraParte valor={Number(i.valor)} total={total} cor={i.grupo === 'compras_estoque' ? 'var(--grafico-2)' : 'var(--grafico-1)'} />
-                      </div>
-                    ))}
-                  </section>
-                );
-              })}
+              <GruposDespesas itens={x.itens} rotulos={comRelatorio ? GRUPO_RELATORIO : GRUPO} ordem={ORDEM_GRUPO_RELATORIO} formatar={moeda} />
             </div>
           );
         }}

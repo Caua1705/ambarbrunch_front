@@ -38,7 +38,7 @@ const CATEGORIAS: CategoriaDemo[] = [
   C('obras_e_equipamentos', 'Obras e equipamentos', 'investimento', { ordem: 50, padrao: true, ativas: AMBAS(), descricao: 'Aquisição de equipamento e obra (fora do resultado). Conserto e manutenção são Operacional.', aliases: ['obra', 'reforma', 'equipamento', 'freezer', 'forno'] }),
   C('impostos', 'Tributos', 'impostos', { ordem: 60, padrao: true, ativas: AMBAS(), descricao: 'DAS, ISS, taxas e impostos.', aliases: ['imposto', 'das', 'simples', 'iss', 'tributo'] }),
   // antigas (antes da 0019): no cadastro, fora de uso nas unidades
-  C('bebidas_revenda', 'Bebidas para revenda', 'compras_estoque'), C('encargos', 'Encargos (INSS, FGTS)', 'pessoal'), C('diarias_extras', 'Diárias e extras', 'pessoal'), C('beneficios', 'Benefícios (VT, alimentação)', 'pessoal'), C('pro_labore', 'Pró-labore', 'pessoal'),
+  C('bebidas_revenda', 'Bebidas para revenda', 'compras_estoque'), C('encargos', 'Encargos (INSS, FGTS)', 'pessoal'), C('diarias_extras', 'Extras', 'pessoal'), C('beneficios', 'Benefícios (VT, alimentação)', 'pessoal'), C('pro_labore', 'Pró-labore', 'pessoal'),
   C('aluguel', 'Aluguel', 'ocupacao'), C('condominio_iptu', 'Condomínio e IPTU', 'ocupacao'), C('energia', 'Energia', 'ocupacao'), C('agua', 'Água', 'ocupacao'), C('gas', 'Gás', 'ocupacao'),
   C('limpeza_higiene', 'Limpeza e higiene', 'operacional'), C('manutencao', 'Manutenção', 'operacional'), C('transporte', 'Transporte', 'operacional'), C('sistemas_assinaturas', 'Sistemas e assinaturas', 'operacional'), C('servicos_terceiros', 'Serviços de terceiros', 'operacional'), C('utensilios', 'Utensílios', 'operacional'), C('outras_operacionais', 'Outras despesas operacionais', 'operacional'),
   C('marketing', 'Marketing', 'marketing'), C('tarifas_bancarias', 'Tarifas bancárias', 'financeiro'), C('taxas_cartao', 'Taxas de cartão', 'financeiro'), C('juros', 'Juros e multas', 'financeiro'),
@@ -728,7 +728,7 @@ function despesasRegime(de: string, ate: string, regime: Regime, papel: Papel, a
   for (const x of linhas) { const c = por.get(x.cat) ?? { valor: 0, ids: new Set<string>() }; c.valor += x.valor; c.ids.add(x.id); por.set(x.cat, c); }
   const porGrupo: Record<string, string> = {};
   for (const [cat, x] of por) porGrupo[grupoDe(cat)] = d2(Number(porGrupo[grupoDe(cat)] ?? 0) + x.valor);
-  const itens = [...por].sort(([, a], [, b]) => b.valor - a.valor).map(([cat, x]) => ({ grupo: grupoDe(cat), categoria: cat, nome: CATEGORIAS.find((c) => c.codigo === cat)?.nome ?? cat, valor: d2(x.valor), despesas: x.ids.size, pct: total ? d2((x.valor / total) * 100) : null, ressarcido: '0.00' }));
+  const itens = [...por].sort(([, a], [, b]) => b.valor - a.valor).map(([cat, x]) => ({ grupo: grupoDe(cat), grupo_relatorio: grupoRelatorioDe(cat), categoria: cat, nome: CATEGORIAS.find((c) => c.codigo === cat)?.nome ?? cat, valor: d2(x.valor), despesas: x.ids.size, pct: total ? d2((x.valor / total) * 100) : null, ressarcido: '0.00' }));
   const periodos = agrupar ? baldesDemo(de, ate, agrupar).map((b) => ({ inicio: b, valor: d2(linhas.filter((x) => inicioBaldeDemo(x.dia, agrupar) === b).reduce((t, x) => t + x.valor, 0)) })) : undefined;
   const soma = (f: (x: (typeof linhas)[number]) => boolean) => d2(linhas.filter(f).reduce((t, x) => t + x.valor, 0));
   const detalhe = regime === 'realizado'
@@ -747,8 +747,13 @@ function receitasRegime(de: string, ate: string, regime: Regime, agrupar?: Agrup
     ...(agrupar ? { periodos: baldesDemo(de, ate, agrupar).map((b) => ({ inicio: b, valor: porBalde.get(b) ?? '0.00' })) } : {}),
   };
 }
+/** Grupo do relatório (0078) pelo grupo do resultado, como no backend. */
+const GRUPO_RELATORIO_DEMO: Record<string, string> = { pessoal: 'pessoal', compras_estoque: 'estoque', ocupacao: 'fixo', investimento: 'investimentos', operacional: 'operacional', marketing: 'marketing', impostos: 'financeiro', financeiro: 'financeiro', retirada: 'fora', repasse: 'fora', pendente: 'pendente' };
+const grupoRelatorioDe = (cat: string) => GRUPO_RELATORIO_DEMO[grupoDe(cat)] ?? 'operacional';
 function resultadoRegime(rec: { total: string | null }, desp: { total: string; por_grupo: Record<string, string> }, regime: Regime) {
   const entradas = rec.total === null ? null : Number(rec.total);
+  // Visão Geral (realizado): Receitas − Despesas, exatamente os dois números da tela.
+  if (regime === 'realizado') return { tipo: 'realizado' as const, rotulo: 'Resultado', completo: entradas !== null, valor: entradas === null ? null : d2(entradas - Number(desp.total)), faltam: [] };
   if (regime === 'caixa') return { tipo: 'caixa' as const, rotulo: 'Saldo de caixa do período', entradas: rec.total, saidas: desp.total, valor: entradas === null ? null : d2(entradas - Number(desp.total)), faltam: [] };
   const fora = ['compras_estoque', 'investimento', 'retirada', 'repasse'].reduce((t, g) => t + Number(desp.por_grupo[g] ?? 0), 0);
   return {
@@ -1754,7 +1759,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     const total = desp.reduce((s, d) => s + Number(d.valor), 0);
     const por = new Map<string, { valor: number; n: number }>();
     for (const d of desp) { const x = por.get(d.categoria_codigo) ?? { valor: 0, n: 0 }; x.valor += Number(d.valor); x.n++; por.set(d.categoria_codigo, x); }
-    return { total: d2(total), itens: [...por].map(([cat, x]) => ({ grupo: grupoDe(cat), categoria: cat, nome: CATEGORIAS.find((c) => c.codigo === cat)?.nome ?? cat, valor: d2(x.valor), despesas: x.n, pct: total ? d2((x.valor / total) * 100) : null })) };
+    return { total: d2(total), itens: [...por].map(([cat, x]) => ({ grupo: grupoDe(cat), grupo_relatorio: grupoRelatorioDe(cat), categoria: cat, nome: CATEGORIAS.find((c) => c.codigo === cat)?.nome ?? cat, valor: d2(x.valor), despesas: x.n, pct: total ? d2((x.valor / total) * 100) : null })) };
   }],
   ['GET', R('financeiro/fechamento/(\\d{4}-\\d{2})'), GERENCIA, ({ params }) => { montar(); return fechamento(params[0]); }],
   ['GET', R('financeiro/apuracoes/(\\d{4}-\\d{2})'), GERENCIA, ({ params }) => { montar(); const a = E.apuracoes.get(params[0]) ?? { status: 'rascunho', excecao: null }; return { mes: `${params[0]}-01`, status: a.status, excecao_conciliacao: a.excecao }; }],
