@@ -1,7 +1,7 @@
 // Ponto de um funcionário, dia a dia: entrada, saída, intervalo, horas trabalhadas e saldo, com o saldo acumulado do
 // período. Dados reais do espelho (GET /relatorios/espelho): nada é recalculado além da soma dos saldos. Saldo do dia =
-// `diferenca_min` do backend (trabalhado − previsto, só com a jornada encerrada); falta (ausente) conta o previsto inteiro
-// como negativo; dia em andamento, folga e sem escala não entram. Abrir o dia leva às marcações e às correções.
+// `diferenca_min` do backend (trabalhado − previsto, só com a jornada encerrada). Dia sem marcação NÃO vira falta (19/12/2026,
+// ordem do dono): fica fora do saldo, como dia em andamento, folga e sem escala. Abrir o dia leva às marcações e às correções.
 import { useState } from 'preact/hooks';
 import { equipe } from '../../lib/api/equipe';
 import { useConsulta } from '../../lib/consulta';
@@ -25,7 +25,6 @@ function intervaloDe(p: Periodo, hoje: string): [string, string] {
 /** Saldo do dia em minutos, ou null quando o dia não conta (em andamento, folga, sem escala). */
 export function saldoDoDia(l: LinhaEspelho): number | null {
   if (l.diferenca_min !== null && l.diferenca_min !== undefined) return l.diferenca_min;
-  if (l.status === 'ausente') return -(l.previsto.previsto_min || 0);
   return null;
 }
 

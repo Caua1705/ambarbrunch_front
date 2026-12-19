@@ -187,7 +187,24 @@ export interface ParcelaSaida {
   pagamentos: PagamentoSaida[];
 }
 
+/** 0079: para quê a despesa de uma pessoa da equipe foi paga (complementa a categoria). */
+export type FinalidadePessoal = 'salario' | 'adiantamento' | 'passagem' | 'extra' | 'comissao' | 'ajuste' | 'alimentacao' | 'outros';
+
+/** 0079: adiantamentos de uma pessoa na competência da folha. */
+export interface AdiantamentosDaPessoa {
+  item_id: Uuid;
+  item: string;
+  funcionario_id: Uuid;
+  funcionario: string | null;
+  total_item: Dec;
+  adiantamentos: { id: Uuid; descricao: string; valor: Dec; competencia: Data; pago: boolean; situacao: 'a_descontar' | 'descontado_nesta' | 'descontado_em_outra' | 'nao_pago' }[];
+}
+
 export interface DespesaSaida {
+  /** 0079: funcionário ligado (backend antigo não manda). */
+  funcionario_id?: Uuid | null;
+  funcionario_nome?: string | null;
+  finalidade_pessoal?: FinalidadePessoal | null;
   /** 0034: detalhamento (composição do valor). */
   itens?: ItemDetalhe[];
   /** 0043: observações livres (separadas da descrição). Backend antigo não manda. */
@@ -248,6 +265,8 @@ export interface ItemDetalhe {
   descontos?: { descricao: string; valor: Dec }[];
   /** 0056 (só recorrência semanal): desconto fixo na semana com o último domingo do mês (folga). */
   desconto_ultimo_domingo?: Dec | null;
+  /** 0066: funcionário do item (folha/passagens). */
+  funcionario_id?: Uuid | null;
   /** Só na leitura. */
   total?: Dec;
   /** 0050 (só leitura): pago para esta pessoa, o que falta e os pagamentos dela. Backend antigo: ausentes. */
@@ -275,6 +294,9 @@ export interface DespesaCorrecao {
   confirmar_valor?: boolean;
 }
 export interface DespesaEntrada {
+  /** 0079: funcionário a quem a despesa se refere (opcional; coletiva fica sem). */
+  funcionario_id?: Uuid | null;
+  finalidade_pessoal?: FinalidadePessoal | null;
   /** A6: viu o aviso de despesa parecida e é outro gasto. */
   ciente_duplicidade?: boolean;
   itens?: ItemDetalhe[] | null;

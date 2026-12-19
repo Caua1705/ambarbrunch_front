@@ -19,6 +19,48 @@ import { CorrigirPagador, rotuloPagador } from './CorrigirPagador';
 import { RessarcimentosDaDespesa } from './Ressarcimentos';
 import { Pagar, type ContaParaPagar } from './Pagar';
 import { EditorItens, paraForm, paraApi, totalItens, deCentavos, type ItemForm } from './Detalhamento';
+import { rotuloFinalidade } from './Pessoa';
+
+/** 0079: adiantamentos já registrados de cada pessoa na competência desta folha. Descontar é escolha de quem confere:
+ * o desconto entra no item da pessoa e aponta o adiantamento (o backend recusa descontar o mesmo duas vezes). */
+function Adiantamentos({ d }: { d: DespesaSaida }) {
+  const consulta = useConsulta(`financeiro/despesa:${d.id}:adiantamentos:${d.versao}`, () => financeiro.adiantamentosDaFolha(d.id));
+  const [escolhidos, setEscolhidos] = useState<string[]>([]);
+  const [ocupado, setOcupado] = useState(false);
+  const linhas = consulta.dados?.itens ?? [];
+  if (!linhas.length) return null;
+  const SIT = { a_descontar: 'A descontar', descontado_nesta: 'Descontado nesta folha', descontado_em_outra: 'Descontado em outra folha', nao_pago: 'Ainda não pago' } as const;
+  async function descontar() {
+    setOcupado(true);
+    try {
+      await financeiro.descontarAdiantamentos(d.id, d.versao, escolhidos);
+      setEscolhidos([]);
+      atualizarFinanceiro();
+      avisar('Adiantamento descontado na folha.', 'ok');
+    } catch (e) {
+      avisarFalha(e);
+    } finally {
+      setOcupado(false);
+    }
+  }
+  return (
+    <div class="pilha pilha--p">
+      <h4 class="secao-titulo">Adiantamentos do mês</h4>
+      <ul class="lista">
+        {linhas.flatMap((l) => l.adiantamentos.map((a) => (
+          <li key={a.id} class="lista__item">
+            <label class="linha" style={{ gap: '8px' }}>
+              {a.situacao === 'a_descontar' && <input type="checkbox" checked={escolhidos.includes(a.id)} onChange={(e) => setEscolhidos((x) => (e.currentTarget.checked ? [...x, a.id] : x.filter((y) => y !== a.id)))} />}
+              <span>{l.funcionario ?? l.item} · {dataCurta(a.competencia)} <span class="fraco">{SIT[a.situacao]}</span></span>
+            </label>
+            <span class="num">{moeda(a.valor)}</span>
+          </li>
+        )))}
+      </ul>
+      {escolhidos.length > 0 && <Botao tamanho="p" carregando={ocupado} onClick={descontar}>Descontar na folha</Botao>}
+    </div>
+  );
+}
 
 const brl = (v: string) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -171,6 +213,7 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                   <dd>{dataCurta(d.competencia, { ano: true })}</dd>
                   <dt>Categoria</dt>
                   <dd>{nome(d.categoria_codigo)}</dd>
+                  {d.funcionario_nome && <><dt>Funcionário</dt><dd>{d.funcionario_nome}{rotuloFinalidade(d.finalidade_pessoal) ? <span class="fraco"> · {rotuloFinalidade(d.finalidade_pessoal)}</span> : null}</dd></>}
                   <dt>Fornecedor</dt>
                   <dd>{d.fornecedor ? `${d.fornecedor.nome}${d.fornecedor.documento ? ` · ${d.fornecedor.documento}` : ''}` : <span class="fraco">Não informado</span>}</dd>
                   <dt>Responsável</dt>
@@ -212,6 +255,7 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                         </Fragment>
                       ))}
                     </dl>
+                    {lancar && d.status !== 'cancelada' && d.categoria_codigo === 'folha' && d.itens!.some((i) => i.funcionario_id) && <Adiantamentos d={d} />}
                   </section>
                 )}
 

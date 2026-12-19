@@ -3,6 +3,7 @@
 import { pedir, novaChave, ErroApi } from './cliente';
 import type { Pagina } from '../tipos/comum';
 import type {
+  AdiantamentosDaPessoa, FinalidadePessoal,
   PropostasCompetencia, ParDuplicidade, PainelFinanceiro, Regime,
   RessarcimentosDespesa, RessarcimentoEntrada, FormaRessarcimento, DespesaParaRessarcir,
   Categoria, ContaBancaria, ConciliacaoMes, DespesaEntrada, DespesaSaida, DespesasPorCategoria, Fechamento, FilaRevisao,
@@ -89,6 +90,13 @@ export const financeiro = {
   criarDespesa: (d: DespesaEntrada, chave = novaChave()) => pedir<DespesaSaida>('financeiro/despesas', { metodo: 'POST', corpo: d, idempotencia: chave }),
   corrigirDespesa: (id: string, c: DespesaCorrecao) =>
     pedir<DespesaSaida>(`financeiro/despesas/${id}`, { metodo: 'PATCH', corpo: c }),
+  /** 0079: liga (ou desliga, com null) a despesa a um funcionário. Não muda valor nem pagamento. */
+  vincularFuncionario: (id: string, funcionario_id: string | null, finalidade_pessoal: FinalidadePessoal | null) =>
+    pedir<DespesaSaida>(`financeiro/despesas/${id}/funcionario`, { metodo: 'PUT', corpo: { funcionario_id, finalidade_pessoal } }),
+  /** 0079: adiantamentos da pessoa na competência da folha (a descontar, descontado, não pago). */
+  adiantamentosDaFolha: (id: string) => pedir<{ itens: AdiantamentosDaPessoa[] }>(`financeiro/despesas/${id}/adiantamentos`),
+  descontarAdiantamentos: (id: string, versao: number, adiantamentos: string[]) =>
+    pedir<DespesaSaida>(`financeiro/despesas/${id}/adiantamentos/descontar`, { metodo: 'POST', corpo: { versao, adiantamentos } }),
   /** Classifica/confirma a MESMA despesa (nada é lançado de novo). Insumos/embalagens abrem a conferência em Estoque → Compras. */
   confirmarDespesa: (id: string, categoria?: string, descricao?: string) =>
     pedir<DespesaSaida>(`financeiro/despesas/${id}/confirmar`, { metodo: 'POST', corpo: categoria || descricao ? { ...(categoria ? { categoria } : {}), ...(descricao ? { descricao } : {}) } : null }),

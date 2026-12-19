@@ -15,7 +15,8 @@ import { EntradaMoeda, EnvioArquivo } from '../../ui/entradas';
 import type { DespesaEntrada, DespesaSaida, DespesaCorrecao, FormaPagamento } from '../../lib/tipos/financeiro';
 import { Detalhamento, paraForm, paraApi, totalItens, deCentavos, erroDetalhamento, type ItemForm, type ModoTotal } from './Detalhamento';
 import { FORMAS, useCategorias, OpcoesCategoria, atualizarFinanceiro, avisar, AVISO_ARQUIVO_REPETIDO, useContasPagadoras, rotuloConta, useConfiguracaoFinanceira, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
-import type { ResponsavelNovo } from '../../lib/tipos/financeiro';
+import type { FinalidadePessoal, ResponsavelNovo } from '../../lib/tipos/financeiro';
+import { CampoFuncionario } from './Pessoa';
 import { EscolherFornecedor, type FornecedorEscolhido } from './Fornecedores';
 
 export type Situacao = 'paga' | 'a_pagar' | 'parcelada';
@@ -72,6 +73,9 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
   const [erros, setErros] = useState<Record<string, string>>({});
   // A6: 409 despesa_parecida (mesmo valor, até 1 dia — ex.: já registrada pela Júlia).
   const [ciente, setCiente] = useState(false);
+  // 0079: funcionário a quem a despesa se refere (opcional) e a finalidade.
+  const [funcionario, setFuncionario] = useState('');
+  const [finalidade, setFinalidade] = useState<FinalidadePessoal | ''>('');
   const parecida = erro?.codigo === 'despesa_parecida';
   const chave = useRef(novaChave());
 
@@ -98,6 +102,8 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
     setErro(null);
     setErros({});
     setCiente(false);
+    setFuncionario(ed?.funcionario_id ?? '');
+    setFinalidade(ed?.finalidade_pessoal ?? '');
     setMotivo('');
     setConfirmo(false);
     setProximas('esta');
@@ -190,6 +196,7 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
       pagamento: situacao === 'paga' ? { pago_em: pagoEm, forma, identificador_transacao: ident.trim() || null, arquivo_id: arquivo?.id ?? null, conta_pagadora_id: pagador || null } : null,
       parcelas: situacao === 'a_pagar' ? [{ vencimento, valor: v! }] : situacao === 'parcelada' ? parcelas : null,
       ciente_duplicidade: parecida && ciente,
+      ...(funcionario ? { funcionario_id: funcionario, finalidade_pessoal: finalidade || null } : {}),
     };
     setEnviando(true);
     setErro(null);
@@ -224,11 +231,14 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
     if (sensivel) { c.confirmar = true; c.motivo = motivo.trim(); }
     if (d.recorrencia_id && proximas === 'proximas') c.aplicar_proximas = true;
     if (confirmarValor) c.confirmar_valor = true;
-    if (Object.keys(c).length === 1) return aoFechar();
+    // 0079: o vínculo com o funcionário vai à parte (não é correção financeira).
+    const mudouPessoa = (funcionario || null) !== (d.funcionario_id ?? null) || (finalidade || null) !== (d.finalidade_pessoal ?? null);
+    if (Object.keys(c).length === 1 && !mudouPessoa) return aoFechar();
     setEnviando(true);
     setErro(null);
     try {
-      await financeiro.corrigirDespesa(d.id, c);
+      if (Object.keys(c).length > 1) await financeiro.corrigirDespesa(d.id, c);
+      if (mudouPessoa) await financeiro.vincularFuncionario(d.id, funcionario || null, funcionario ? (finalidade || null) : null);
       atualizarFinanceiro();
       avisar('Despesa atualizada.', 'ok');
       aoFechar();
@@ -286,6 +296,9 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
               </select>
             )}
           </Campo>
+          <div class="inteiro">
+            <CampoFuncionario categoria={categoria} funcionario={funcionario} finalidade={finalidade} aoMudar={(f, fin) => { setFuncionario(f); setFinalidade(fin); }} />
+          </div>
           <Campo rotulo="Observações" opcional class="inteiro" erro={erros.observacoes} ajuda="Informações adicionais. Não muda a descrição nem o valor.">
             {(id, d) => <textarea id={id} class="area" rows={3} maxLength={1000} placeholder="Ex.: Z-API R$ 100 + celular Atendimento R$ 30" aria-describedby={d} value={observacoes} onInput={(e) => setObservacoes(e.currentTarget.value)} />}
           </Campo>

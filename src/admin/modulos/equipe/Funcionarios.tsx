@@ -20,6 +20,7 @@ import { Escalas } from './Escalas';
 import { Correspondencia } from './Correspondencia';
 import { PassagemFuncionario, SalarioFuncionario } from './Remuneracao';
 import { DocumentosFuncionario, PixFuncionario } from './PixDocumentos';
+import { PagamentosFuncionario } from './Pagamentos';
 import { DiasHorarios, EditorSemana, explicarHorario, salvarHorario, textoHorario } from './DiasHorarios';
 import { nomeNoTablet, planoVazio, problemaDoPlano, resumoIntervalos, versaoAtual, type PlanoSemana } from './horario';
 
@@ -395,16 +396,6 @@ function Ficha({ id, perm, aoFechar }: { id: string | null; perm: PermissoesEqui
               <Botao icone={<History aria-hidden="true" />} onClick={() => setHistorico(true)}>Histórico</Botao>
             </div>
 
-            {/* Ponto dia a dia: entrada, saída, horas e saldo. Abrir o dia mostra as marcações e permite corrigir. */}
-            <h3 class="secao-titulo">Ponto</h3>
-            <PontoFuncionario funcionarioId={f.id} perm={perm} />
-            {perm.ajustar && (
-              <div class="linha">
-                {f.ativo && <Botao tamanho="p" icone={<ClipboardCheck aria-hidden="true" />} onClick={() => setAssistido(true)}>Registro assistido</Botao>}
-                <a class="btn btn--p" href={`/admin/equipe?aba=registros&funcionario=${f.id}`}>Revisões e correções</a>
-              </div>
-            )}
-
             <h3 class="secao-titulo">Dados</h3>
             <dl class="definicoes">
               <dt>Dias e horários</dt>
@@ -413,7 +404,8 @@ function Ficha({ id, perm, aoFechar }: { id: string | null; perm: PermissoesEqui
               <dt>Admissão</dt><dd>{dataCurta(f.data_admissao, { ano: true })}</dd>
               {f.data_desligamento && <><dt>Desligamento</dt><dd>{dataCurta(f.data_desligamento, { ano: true })}</dd></>}
               {f.matricula && <><dt>Matrícula</dt><dd>{f.matricula}</dd></>}
-              {f.telefone && <><dt>Telefone</dt><dd>{f.telefone}</dd></>}
+              <dt>Telefone / WhatsApp</dt><dd>{f.telefone || <span class="fraco">Não informado</span>}</dd>
+              <dt>Júlia</dt><dd>{[f.recebe_julia && 'recebe avisos', f.solicita_julia && 'pode fazer pedidos'].filter(Boolean).join(' · ') || <span class="fraco">Sem comunicação pela Júlia</span>}</dd>
               {f.email && <><dt>E-mail</dt><dd>{f.email}</dd></>}
               {f.carga_semanal_min ? <><dt>Carga semanal</dt><dd>{inteiro(f.carga_semanal_min / 60)} h</dd></> : null}
               {f.horario_contratual && <><dt>Horário contratual</dt><dd>{f.horario_contratual}</dd></>}
@@ -435,6 +427,8 @@ function Ficha({ id, perm, aoFechar }: { id: string | null; perm: PermissoesEqui
               <>
                 <h3 class="secao-titulo">Chave Pix</h3>
                 <PixFuncionario funcionarioId={f.id} nome={f.nome_completo ?? f.nome_exibicao} />
+                <h3 class="secao-titulo">Pagamentos</h3>
+                <PagamentosFuncionario funcionarioId={f.id} />
               </>
             )}
             {perm.documentos && (
@@ -442,6 +436,16 @@ function Ficha({ id, perm, aoFechar }: { id: string | null; perm: PermissoesEqui
                 <h3 class="secao-titulo">Atestados e documentos</h3>
                 <DocumentosFuncionario funcionarioId={f.id} />
               </>
+            )}
+
+            {/* Histórico do ponto (discreto, 19/12/2026): dia a dia; abrir o dia mostra as marcações e permite corrigir. */}
+            <h3 class="secao-titulo">Histórico do ponto</h3>
+            <PontoFuncionario funcionarioId={f.id} perm={perm} />
+            {perm.ajustar && (
+              <div class="linha">
+                {f.ativo && <Botao tamanho="p" icone={<ClipboardCheck aria-hidden="true" />} onClick={() => setAssistido(true)}>Registro assistido</Botao>}
+                <a class="btn btn--p" href={`/admin/equipe?aba=registros&funcionario=${f.id}`}>Revisões e correções</a>
+              </div>
             )}
 
             <h3 class="secao-titulo">Reconhecimento facial</h3>

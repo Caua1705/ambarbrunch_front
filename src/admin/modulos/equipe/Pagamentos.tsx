@@ -132,3 +132,34 @@ export function Pagamentos() {
     </div>
   );
 }
+
+/** 0079: na ficha (só Proprietário) — o que foi pago à pessoa nos últimos meses, lido do Financeiro. Sem ação aqui:
+ * qualquer mudança é feita na despesa, no Financeiro. */
+export function PagamentosFuncionario({ funcionarioId }: { funcionarioId: string }) {
+  const consulta = useConsulta(`equipe:funcionario/${funcionarioId}/pagamentos`, () => equipe.pagamentosDoFuncionario(funcionarioId));
+  return (
+    <Dados consulta={consulta} compacto>
+      {(r) => r.itens.length ? (
+        <div class="pilha pilha--p">
+          <ul class="lista" aria-label="Pagamentos ligados ao funcionário">
+            {r.itens.slice(0, 30).map((i) => (
+              <li key={`${i.despesa_id}-${i.descricao}`} class="lista__item">
+                <span class="pilha pilha--p">
+                  <span>{i.descricao}</span>
+                  <span class="fraco">{i.categoria}{i.finalidade ? ` · ${FINALIDADE[i.finalidade] ?? i.finalidade}` : ''} · {dataCurta(i.competencia, { ano: true })}</span>
+                </span>
+                <span class="linha">
+                  <span class="num">{moeda(i.valor)}</span>
+                  <Etiqueta tom={Number(i.pago) >= Number(i.valor) ? 'ok' : 'info'}>{Number(i.pago) >= Number(i.valor) ? 'Pago' : 'A pagar'}</Etiqueta>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p class="fraco">Últimos 6 meses · {moeda(r.total)} · pago {moeda(r.pago)}. Lançar ou corrigir: Financeiro.</p>
+        </div>
+      ) : <Vazio compacto titulo="Nenhum pagamento ligado nos últimos 6 meses" />}
+    </Dados>
+  );
+}
+
+const FINALIDADE: Record<string, string> = { salario: 'Salário', adiantamento: 'Adiantamento', passagem: 'Passagem', extra: 'Extra', comissao: 'Comissão', ajuste: 'Ajuste', alimentacao: 'Alimentação', outros: 'Outros' };

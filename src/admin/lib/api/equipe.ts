@@ -106,6 +106,12 @@ export interface RelacaoPagamentos {
   aviso: string;
 }
 
+export interface PagamentosDaPessoa {
+  itens: { despesa_id: string; descricao: string; competencia: string; categoria: string; finalidade: string | null; valor: string; pago: string; origem: 'despesa' | 'item' }[];
+  total: string;
+  pago: string;
+}
+
 export const equipe = {
   pix: (funcionarioId: string) => pedir<{ atual: ChavePix | null; itens: ChavePix[] }>(`${P}/funcionarios/${funcionarioId}/pix`),
   registrarPix: (funcionarioId: string, corpo: { tipo: ChavePix['tipo']; chave: string; beneficiario: string; vigente_de: string; observacao: string | null }) =>
@@ -113,6 +119,8 @@ export const equipe = {
   cancelarPix: (id: string, motivo: string) => pedir<void>(`${P}/pix/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
   revelarPix: (id: string) => pedir<{ chave: string }>(`${P}/pix/${id}/revelar`, { metodo: 'POST' }),
   pagamentos: (de: string, ate: string) => pedir<RelacaoPagamentos>(`${P}/pagamentos`, { query: { de, ate } }),
+  /** 0079: o que foi pago à pessoa (despesas ligadas e itens de folha/passagens), só leitura. Só Proprietário. */
+  pagamentosDoFuncionario: (funcionarioId: string, meses = 6) => pedir<PagamentosDaPessoa>(`${P}/funcionarios/${funcionarioId}/pagamentos`, { query: { meses } }),
   documentos: (funcionarioId: string) => pedir<{ itens: DocumentoRestrito[] }>(`${P}/funcionarios/${funcionarioId}/documentos`),
   registrarDocumento: (funcionarioId: string, corpo: { tipo: DocumentoRestrito['tipo']; arquivo_id: string | null; inicio: string | null; fim: string | null; observacao: string | null }) =>
     pedir<{ id: string }>(`${P}/funcionarios/${funcionarioId}/documentos`, { metodo: 'POST', corpo }),

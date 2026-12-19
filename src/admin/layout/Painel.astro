@@ -29,7 +29,7 @@ const MODULOS: { id: Exclude<Area, 'configuracoes' | 'clube'>; liberacao: Modulo
   { id: 'reservas', liberacao: 'reservas', rotulo: 'Reservas', href: '/admin/reservas', icone: CalendarCheck },
   { id: 'financeiro', liberacao: 'financeiro', rotulo: 'Financeiro', href: '/admin/financeiro', icone: Wallet },
   { id: 'estoque', liberacao: 'estoque', rotulo: 'Estoque', href: '/admin/estoque', icone: Package },
-  { id: 'equipe', liberacao: 'equipe', rotulo: 'Equipe', href: '/admin/equipe', icone: UsersRound },
+  { id: 'equipe', liberacao: 'equipe', rotulo: 'Funcionários', href: '/admin/equipe', icone: UsersRound },
   { id: 'marketing', liberacao: 'marketing', rotulo: 'Marketing', href: '/admin/marketing', icone: Megaphone },
 ];
 const liberado = (m: Modulo) => contexto.modulos.includes(m);

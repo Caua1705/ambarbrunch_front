@@ -1,8 +1,8 @@
-// Equipe em abas: Hoje, Funcionários (ponto dia a dia e dias e horários na ficha; escalas em ?vista=escalas) e Checklists
-// (abertura, reabertura e fechamento enviados pelo tablet, para a gerência; ?aba=abertura, o endereço de sempre).
-// Pagamentos (?aba=pagamentos, 0075, só o Proprietário): relação de pagamentos do mês, lida do Financeiro.
-// Fechamento semanal (?aba=fechamento, 0072): ponto + passagens por pessoa, decisões por dia, confirmar e lançar a diferença.
-// Revisão do ponto (?aba=registros: revisão e correções) voltou à navegação em 17/12/2026, com a contagem do que falta revisar. Tablets e Auditoria moram em Configurações →
+// Funcionários (menu lateral, 19/12/2026) em TRÊS abas: Hoje, Funcionários (ficha com ponto dia a dia, salário, passagem,
+// Pix, documentos e pagamentos; escalas em ?vista=escalas) e Checklists (?aba=abertura, o endereço de sempre).
+// Fora da navegação desde 19/12/2026 (ordem do dono), sem contador nem alerta: Revisão do ponto (?aba=registros, aberta pela
+// ficha em "Revisões e correções"), Fechamento semanal (?aba=fechamento) e Pagamentos (?aba=pagamentos). Telas e APIs
+// continuam e os endereços abrem; só não aparecem nas abas. Tablets e Auditoria moram em Configurações →
 // Ponto. Endereços antigos continuam valendo (abaDaUrl). O painel só esconde o que daria 403: quem decide é o backend. Com o
 // módulo desligado no backend, a área mostra isso de forma honesta, sem dados de exemplo.
 import '../../estilos/equipe.css';
@@ -23,7 +23,6 @@ import { Aberturas } from './Aberturas';
 import { Fechamento } from './Fechamento';
 import { Pagamentos } from './Pagamentos';
 import { pode } from '../../lib/permissoes';
-import { useFilasRevisao } from './Correcoes';
 import { useTecladoNaTela } from './tablet';
 
 type Aba = 'hoje' | 'funcionarios' | 'registros' | 'fechamento' | 'pagamentos' | 'abertura';
@@ -45,16 +44,14 @@ export default function Equipe({ contexto }: { contexto: ContextoPainel }) {
   const perm = permissoesEquipe(contexto.usuario.papel);
   const painel = useConsulta('equipe:painel', () => equipe.painel());
   const desligado = painel.erro?.codigo === 'ponto_desativado';
-  const filas = useFilasRevisao(!desligado);
   const veAbertura = pode(contexto.usuario.papel, 'abertura.consultar');
-  const abas: { id: Aba; rotulo: string; contagem?: number | null }[] = [
+  const abas: { id: Aba; rotulo: string }[] = [
     { id: 'hoje', rotulo: 'Hoje' },
     { id: 'funcionarios', rotulo: 'Funcionários' },
-    ...(perm.ajustar ? [{ id: 'registros' as const, rotulo: 'Revisão do ponto', contagem: filas.total }] : []),
-    ...(perm.gerenciar ? [{ id: 'fechamento' as const, rotulo: 'Fechamento semanal' }] : []),
-    ...(perm.pagamentos ? [{ id: 'pagamentos' as const, rotulo: 'Pagamentos' }] : []),
     ...(veAbertura ? [{ id: 'abertura' as const, rotulo: 'Checklists' }] : []),
   ];
+  /** Telas fora das abas (registros, fechamento, pagamentos) marcam "Funcionários" como a aba atual. */
+  const abaVisivel = (a: Aba): Aba => (abas.some((x) => x.id === a) ? a : 'funcionarios');
   const [aba, setAba] = useState<Aba | null>(null);
   // Tocar na aba (mesmo a atual) volta à vista principal dela: o painel remonta.
   const [volta, setVolta] = useState(0);
@@ -93,12 +90,12 @@ export default function Equipe({ contexto }: { contexto: ContextoPainel }) {
   return (
     <Raiz>
       <div class="pilha">
-        {aba ? <Abas abas={abas} atual={aba === 'registros' && !perm.ajustar ? 'funcionarios' : aba} aoMudar={(a) => mudarAba(a)} /> : <Esqueleto linhas={1} altura={36} />}
+        {aba ? <Abas abas={abas} atual={abaVisivel(aba)} aoMudar={(a) => mudarAba(a)} /> : <Esqueleto linhas={1} altura={36} />}
         {aba && (
           <div key={volta} role="tabpanel" id={`painel-${aba}`} aria-labelledby={`aba-${aba}`}>
-            {aba === 'hoje' && <Hoje consulta={painel} perm={perm} aoCadastrar={() => mudarAba('funcionarios')} aoRevisar={() => mudarAba('registros', 'revisar')} aRevisar={filas.total} />}
+            {aba === 'hoje' && <Hoje consulta={painel} perm={perm} aoCadastrar={() => mudarAba('funcionarios')} />}
             {aba === 'funcionarios' && <Funcionarios perm={perm} />}
-            {aba === 'registros' && <Registros perm={perm} />}
+            {aba === 'registros' && perm.ajustar && <Registros perm={perm} />}
             {aba === 'fechamento' && perm.gerenciar && <Fechamento perm={perm} />}
             {aba === 'pagamentos' && perm.pagamentos && <Pagamentos />}
             {aba === 'abertura' && veAbertura && <Aberturas podeReenviar={pode(contexto.usuario.papel, 'abertura.configurar')} />}

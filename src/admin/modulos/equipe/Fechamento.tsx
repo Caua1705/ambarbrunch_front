@@ -11,7 +11,7 @@ import { baixarFechamento, equipe } from '../../lib/api/equipe';
 import { ErroApi } from '../../lib/api/cliente';
 import { invalidar, useConsulta } from '../../lib/consulta';
 import { dataCurta, hojeISO, horaDe, moeda, num, paraDecimal, somarDias } from '../../lib/formato';
-import type { DecisaoDia, DiaFechamento, FechamentoSemana, MotivoDiaFechamento, PessoaFechamento } from '../../lib/tipos/equipe';
+import type { DecisaoDia, DiaFechamento, FechamentoSemana, PessoaFechamento } from '../../lib/tipos/equipe';
 import { Aviso, Botao, Campo, Cartao, Etiqueta, type Tom } from '../../ui/base';
 import { avisar, avisarErro, Gaveta, useConfirmacao } from '../../ui/camadas';
 import { Dados, Vazio } from '../../ui/estados';

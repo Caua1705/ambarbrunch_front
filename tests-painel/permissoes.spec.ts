@@ -86,7 +86,7 @@ test('gerência: vê os módulos (sem Clientes) e o financeiro na Visão Geral; 
   const nav = page.getByRole('navigation', { name: 'Módulos' });
   // 05/12/2026: entra a área Marketing (backend 0046) — requisito novo, a gerência vê (mascarado).
   // 13/12/2026: o Atendimento saiu do painel (a caixa comercial do WhatsApp é o Rapidex).
-  for (const m of ['Visão Geral', 'Reservas', 'Financeiro', 'Estoque', 'Equipe', 'Marketing']) await expect(nav.getByRole('link', { name: m })).toBeVisible();
+  for (const m of ['Visão Geral', 'Reservas', 'Financeiro', 'Estoque', 'Funcionários', 'Marketing']) await expect(nav.getByRole('link', { name: m })).toBeVisible();
   await expect(nav.getByRole('listitem')).toHaveCount(6);
   await expect(nav.getByRole('link', { name: 'Atendimento' })).toHaveCount(0);
   // a página Clientes saiu (os clientes ficam no Marketing, aba Clientes)
