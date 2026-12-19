@@ -7,6 +7,9 @@ import { useState } from 'preact/hooks';
 import { UserRound } from 'lucide-preact';
 import type { FinalidadePessoal } from '../../lib/tipos/financeiro';
 import { useFuncionariosAtivos } from '../equipe/comum';
+import { equipe } from '../../lib/api/equipe';
+import { useConsulta } from '../../lib/consulta';
+import type { ItemForm, PessoaItem } from './Detalhamento';
 import { Botao, Campo } from '../../ui/base';
 
 export const FINALIDADES: { v: FinalidadePessoal; r: string }[] = [
@@ -66,4 +69,14 @@ export function CampoFuncionario({ categoria, funcionario, finalidade, aoMudar }
       )}
     </div>
   );
+}
+
+/** 19/12: pessoas para o funcionário de CADA item (Ajustar itens, conta fixa, detalhamento novo). Aparece nas categorias de
+ *  pessoal ou quando algum item já tem pessoa; inclui inativos (o histórico continua ligado a quem saiu). Sem permissão
+ *  para ler a equipe: null (o campo some e o vínculo fica como está). */
+export function usePessoasDosItens(categoria: string, itens: ItemForm[]): PessoaItem[] | null {
+  const lista = useConsulta('equipe:funcionarios:todos', () => equipe.funcionarios({ limite: 200 }));
+  if (lista.erro || !lista.dados) return null;
+  if (!CATEGORIAS_PESSOAIS.has(categoria) && !itens.some((i) => i.pessoa)) return null;
+  return lista.dados.itens.map((p) => ({ id: p.id, nome: `${p.nome_exibicao}${p.cargo ? ` · ${p.cargo}` : ''}`, ativo: p.ativo }));
 }

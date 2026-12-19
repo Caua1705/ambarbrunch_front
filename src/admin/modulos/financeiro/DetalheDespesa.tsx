@@ -12,14 +12,15 @@ import { Gaveta, type PedidoConfirmacao } from '../../ui/camadas';
 import { Botao, Campo, Aviso, Etiqueta, Situacao, Segmentado } from '../../ui/base';
 import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, Esqueleto } from '../../ui/estados';
-import type { DespesaSaida, DespesaCorrecao, Responsavel, ItemDetalhe } from '../../lib/tipos/financeiro';
+import type { DespesaSaida, DespesaCorrecao, FinalidadePessoal, Responsavel, ItemDetalhe } from '../../lib/tipos/financeiro';
 import { ORIGEM, MOTIVO_REVISAO, FORMAS, useCategorias, useNomeCategoria, OpcoesCategoria, atualizarFinanceiro, avisar, avisarFalha, usePermissao, useUnidades, useContasPagadoras, rotuloConta, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 import { Anexos } from './Anexos';
 import { CorrigirPagador, rotuloPagador } from './CorrigirPagador';
 import { RessarcimentosDaDespesa } from './Ressarcimentos';
 import { Pagar, type ContaParaPagar } from './Pagar';
 import { EditorItens, paraForm, paraApi, totalItens, deCentavos, type ItemForm } from './Detalhamento';
-import { rotuloFinalidade } from './Pessoa';
+import { CampoFuncionario, rotuloFinalidade, usePessoasDosItens } from './Pessoa';
+import { ConferenciaPassagens, ConferenciaSalarios } from '../equipe/Correspondencia';
 
 /** 0079: adiantamentos já registrados de cada pessoa na competência desta folha. Descontar é escolha de quem confere:
  * o desconto entra no item da pessoa e aponta o adiantamento (o backend recusa descontar o mesmo duas vezes). */
@@ -81,6 +82,7 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
   const nome = useNomeCategoria();
   const { unidades } = useUnidades();
   const lancar = usePermissao('financeiro.lancar');
+  const configurar = usePermissao('financeiro.configurar');
   const [editando, setEditando] = useState<false | 'dados' | 'unidade' | 'parcelar' | 'itens'>(false);
   const [categoria, setCategoria] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -256,6 +258,13 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                       ))}
                     </dl>
                     {lancar && d.status !== 'cancelada' && d.categoria_codigo === 'folha' && d.itens!.some((i) => i.funcionario_id) && <Adiantamentos d={d} />}
+                    {/* 19/12: conferências com o cadastro de Funcionários (antes numa tela separada em Funcionários). Só apontam. */}
+                    {d.status !== 'cancelada' && d.categoria_codigo === 'folha' && configurar && d.competencia && (
+                      <details class="pilha pilha--p"><summary>Salário cadastrado × folha</summary><ConferenciaSalarios mesInicial={d.competencia} /></details>
+                    )}
+                    {d.status !== 'cancelada' && d.categoria_codigo === 'passagens' && lancar && d.competencia && (
+                      <details class="pilha pilha--p"><summary>Passagens da semana × ponto</summary><ConferenciaPassagens semanaInicial={d.competencia} /></details>
+                    )}
                   </section>
                 )}
 
@@ -468,6 +477,11 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
   const [confirmo, setConfirmo] = useState(false);
   const [erro, setErro] = useState<ErroApi | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // 0079/19/12: a pessoa (funcionário) também se corrige aqui, com a despesa já paga.
+  const [funcionario, setFuncionario] = useState(d.funcionario_id ?? '');
+  const [finalidade, setFinalidade] = useState<FinalidadePessoal | ''>(d.finalidade_pessoal ?? '');
+  // 19/12: total menor que o já pago — o que saiu da conta não muda; a diferença vira ressarcimento a receber de alguém.
+  const [quemDevolve, setQuemDevolve] = useState('');
   const detalhada = (d.itens?.length ?? 0) > 0;
   // 19/12/2026: com pagamento, mudar o valor é correção financeira — antes este formulário não mandava a confirmação e o
   // backend recusava ("confirme a correção financeira") sem dar como confirmar. Mostra o efeito e pede a confirmação.
@@ -476,28 +490,41 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
   const novo = emCentavos(paraDecimal(valor) ?? d.valor);
   const anterior = emCentavos(d.valor);
   const financeira = pago > 0 && novo !== anterior;
+  const excesso = financeira && novo < pago && !detalhada ? pago - novo : 0;
+  const mudouPessoa = (funcionario || null) !== (d.funcionario_id ?? null) || (finalidade || null) !== (d.finalidade_pessoal ?? null);
 
   async function salvar(e: Event) {
     e.preventDefault();
     const v = paraDecimal(valor);
     if (!v || Number(v) <= 0) return setErro(new ErroApi('validacao', 'Informe um valor válido.', 0, null, { valor: 'Valor inválido.' }));
-    if (financeira && novo < pago) return setErro(new ErroApi('validacao', `O valor que saiu da conta (${moeda(deCentavos(pago))}) não muda por aqui. Para um total menor que o pago, estorne o pagamento e registre o valor certo.`, 0, null, { valor: 'Menor que o já pago.' }));
-    if (motivo.trim().length < 5) return setErro(new ErroApi('validacao', 'Explique o motivo da correção.', 0, null, { motivo: 'Pelo menos 5 caracteres.' }));
-    if (financeira && !confirmo) return setErro(new ErroApi('validacao', 'Marque a confirmação da correção financeira.', 0, null, {}));
+    if (financeira && novo < pago && detalhada) return setErro(new ErroApi('validacao', 'Despesa detalhada: mude pelos itens (Ajustar itens).', 0, null, { valor: 'Menor que o já pago.' }));
+    if (excesso && quemDevolve.trim().length < 2) return setErro(new ErroApi('validacao', 'Diga quem devolve a diferença (ex.: Marcelo, compras pessoais).', 0, null, { quem: 'Informe quem devolve.' }));
     const c: { versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string; confirmar?: boolean } = { versao: d.versao, motivo: motivo.trim() };
     if (descricao.trim() !== d.descricao) c.descricao = descricao.trim();
     if (observacoes.trim() !== (d.observacoes ?? '')) c.observacoes = observacoes.trim();
-    if (Number(v) !== Number(d.valor)) c.valor = v;
+    // Excesso: a despesa fica no que saiu da conta (o pago); a diferença vai para o ressarcimento abaixo.
+    if (excesso) { if (pago !== anterior) c.valor = deCentavos(pago); } else if (Number(v) !== Number(d.valor)) c.valor = v;
     if (competencia && competencia !== d.competencia) c.competencia = competencia;
     if (categoria !== d.categoria_codigo) c.categoria = categoria;
-    if (Object.keys(c).length === 2) return aoTerminar();
-    if (financeira) c.confirmar = true;
+    const corrigir = Object.keys(c).length > 2;
+    if (!corrigir && !mudouPessoa && !excesso) return aoTerminar();
+    // Só trocar a pessoa não pede motivo (fica na auditoria do vínculo); o resto, sim.
+    if ((corrigir || excesso) && motivo.trim().length < 5) return setErro(new ErroApi('validacao', 'Explique o motivo da correção.', 0, null, { motivo: 'Pelo menos 5 caracteres.' }));
+    if (financeira && !confirmo) return setErro(new ErroApi('validacao', 'Marque a confirmação da correção financeira.', 0, null, {}));
+    if (financeira && c.valor !== undefined) c.confirmar = true;
     setEnviando(true);
     setErro(null);
     try {
-      await financeiro.corrigirDespesa(d.id, c);
+      if (corrigir) await financeiro.corrigirDespesa(d.id, c);
+      if (mudouPessoa) await financeiro.vincularFuncionario(d.id, funcionario || null, funcionario ? (finalidade || null) : null);
+      if (excesso) {
+        await financeiro.registrarRessarcimento(d.id, {
+          valor: deCentavos(excesso), origem: quemDevolve.trim(),
+          observacao: `Correção: o gasto da empresa é ${moeda(deCentavos(novo))}; saiu da conta ${moeda(deCentavos(pago))}. ${motivo.trim()}`.slice(0, 500),
+        });
+      }
       atualizarFinanceiro();
-      avisar('Despesa corrigida.', 'ok');
+      avisar(excesso ? `Despesa corrigida: ${moeda(deCentavos(excesso))} a receber de ${quemDevolve.trim()}.` : 'Despesa corrigida.', 'ok');
       aoTerminar();
     } catch (err) {
       const x = err instanceof ErroApi ? err : new ErroApi('servidor', 'Não foi possível corrigir.');
@@ -534,6 +561,9 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
             </select>
           )}
         </Campo>
+        <div class="inteiro">
+          <CampoFuncionario categoria={categoria} funcionario={funcionario} finalidade={finalidade} aoMudar={(f, fin) => { setFuncionario(f); setFinalidade(fin); }} />
+        </div>
         <Campo rotulo="Observações" opcional class="inteiro" ajuda="Informações adicionais. Não muda a descrição nem o valor.">
           {(id, dsc) => <textarea id={id} class="area" rows={3} maxLength={1000} aria-describedby={dsc} value={observacoes} onInput={(e) => setObservacoes(e.currentTarget.value)} />}
         </Campo>
@@ -551,16 +581,23 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
           </div>
           <Aviso tom="atencao" icone={<Info aria-hidden="true" />}>
             {novo < pago
-              ? `Menor que o já pago: o valor que saiu da conta não muda por aqui. Estorne o pagamento e registre o valor certo.`
+              ? (detalhada
+                ? 'Menor que o já pago: numa despesa detalhada, mude pelos itens.'
+                : `O que saiu da conta (${moeda(deCentavos(pago))}) continua registrado como pago. A diferença de ${moeda(deCentavos(pago - novo))} fica como ressarcimento a receber: o custo da empresa passa a ser ${moeda(deCentavos(novo))}, e o caixa só muda quando o dinheiro voltar (Ressarcimento → Recebido).`)
               : novo === pago
                 ? 'Os pagamentos e comprovantes não mudam; a despesa fica quitada com o que já foi pago.'
                 : `Os pagamentos e comprovantes não mudam; ${moeda(deCentavos(novo - pago))} ficam em aberto em Contas a pagar.`}
             {' '}Fica no histórico com o antes, o depois e o motivo.
           </Aviso>
           <label class="marcar">
-            <input type="checkbox" checked={confirmo} disabled={novo < pago} onChange={(e) => setConfirmo(e.currentTarget.checked)} />
+            <input type="checkbox" checked={confirmo} disabled={novo < pago && detalhada} onChange={(e) => setConfirmo(e.currentTarget.checked)} />
             <span>Confirmo a correção financeira</span>
           </label>
+          {excesso > 0 && (
+            <Campo rotulo="Quem devolve a diferença" erro={erro?.campos.quem} ajuda="Ex.: Marcelo (compras pessoais). Fica em Ressarcimento como a receber.">
+              {(id, dsc) => <input id={id} class="entrada" maxLength={120} aria-describedby={dsc} value={quemDevolve} onInput={(e) => setQuemDevolve(e.currentTarget.value)} />}
+            </Campo>
+          )}
         </div>
       )}
       <div class="linha" style={{ justifyContent: 'flex-end' }}>
@@ -581,6 +618,8 @@ function comValores(d: DespesaSaida): boolean {
  * valor real junto. Com pagamento, mudar o total é correção financeira (motivo + confirmação). */
 function AjustarItens({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }) {
   const [itens, setItens] = useState<ItemForm[]>(() => paraForm(d.itens));
+  // 19/12: funcionário de cada item (folha/passagens) escolhido aqui; não muda valor nem pagamento.
+  const pessoasItens = usePessoasDosItens(d.categoria_codigo, itens);
   const [confirmarValor, setConfirmarValor] = useState(!!d.valor_confirmado_em);
   const [proximas, setProximas] = useState<'esta' | 'proximas'>('esta');
   const [motivo, setMotivo] = useState('');
@@ -628,7 +667,7 @@ function AjustarItens({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => vo
       <h3 class="secao-titulo">Ajustar itens desta competência</h3>
       <p class="fraco">Mude valores, inclua ou remova itens e lance acréscimos e descontos com o motivo. O total e a conta a pagar acompanham a soma; o que já foi pago não muda.</p>
       {erro && <Aviso tom="perigo" icone={<Info aria-hidden="true" />}>{erro}</Aviso>}
-      <EditorItens itens={itens} aoMudar={setItens} />
+      <EditorItens itens={itens} aoMudar={setItens} pessoas={pessoasItens} />
       <div class="fin-valores">
         {previsto !== null && <div><span>Previsto</span><strong class="num">{moeda(deCentavos(previsto))}</strong></div>}
         <div><span>Novo total</span><strong class="num">{moeda(deCentavos(total))}</strong>{previsto !== null && total !== previsto && <small>{total > previsto ? '+' : '−'}{moeda(deCentavos(Math.abs(total - previsto)))}</small>}</div>

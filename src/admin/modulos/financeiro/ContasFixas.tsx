@@ -15,6 +15,7 @@ import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, EsqueletoTabela, Vazio } from '../../ui/estados';
 import type { MeioPdv, Recorrencia, TaxaPagamento, ResponsavelNovo, ContaDaExclusao } from '../../lib/tipos/financeiro';
 import { EditorItens, paraForm, paraApi, totalItens, deCentavos, type ItemForm } from './Detalhamento';
+import { usePessoasDosItens } from './Pessoa';
 import { useCategorias, useNomeCategoria, OpcoesCategoria, atualizarFinanceiro, avisar, MEIO, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 
 const brl = (v: string) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -111,6 +112,8 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
   // 0034: itens-base (copiados para cada competência) e vencimento por dia útil / no mês seguinte.
   const [detAtivo, setDetAtivo] = useState(false);
   const [itens, setItens] = useState<ItemForm[]>([]);
+  // 19/12: a pessoa de cada item-base (folha, passagens) — as competências geradas copiam o vínculo.
+  const pessoasItens = usePessoasDosItens(categoria || r?.categoria_codigo || '', itens);
   const [diaUtil, setDiaUtil] = useState(false);
   const [mesSeguinte, setMesSeguinte] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -267,7 +270,7 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
           <input type="checkbox" checked={detAtivo} onChange={(e) => { setDetAtivo(e.currentTarget.checked); if (e.currentTarget.checked && !itens.length) setItens([{ descricao: '', base: '', observacao: '', acrescimos: [], descontos: [] }]); }} />
           <span>Detalhamento-base <span class="fraco">{periodicidade === 'semanal' ? '(itens copiados para cada semana; faltas e folgas se ajustam na conta da semana, antes de pagar)' : '(itens copiados para cada mês; comissões e descontos se ajustam na conta do mês)'}</span></span>
         </label>
-        {detAtivo && <EditorItens itens={itens} aoMudar={setItens} semAjustes comFolga={periodicidade === 'semanal'} />}
+        {detAtivo && <EditorItens itens={itens} aoMudar={setItens} semAjustes comFolga={periodicidade === 'semanal'} pessoas={pessoasItens} />}
         <label class="marcar">
           <input type="checkbox" checked={variavel} onChange={(e) => setVariavel(e.currentTarget.checked)} />
           <span>{periodicidade === 'semanal' ? 'O valor muda toda semana' : 'O valor muda todo mês'} <span class="fraco">(energia, água, folha, vale-transporte): a conta do mês nasce “a confirmar” e o valor real é informado ao pagar.</span></span>

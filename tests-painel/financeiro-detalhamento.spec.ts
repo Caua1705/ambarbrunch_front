@@ -27,6 +27,8 @@ async function novaFolha(page: Page, nome: string) {
   }
   await expect(gaveta.getByLabel('Valor', { exact: true })).toHaveValue('7.721,00');
   await gaveta.getByRole('group', { name: 'Situação do pagamento' }).getByRole('button', { name: 'A pagar' }).click();
+  // A2 (17/12): conta a pagar exige a competência (o vencimento não serve).
+  await gaveta.getByLabel('Data da despesa', { exact: true }).fill('2026-12-01');
   await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
   await expect(gaveta).toHaveCount(0);
   return page.getByRole('dialog', { name: nome });
@@ -67,6 +69,25 @@ test('ajustar itens da competência: desconto com motivo, item novo, total e sal
   await expect(pagar).toHaveCount(0);
   await expect(valores.locator('div').filter({ hasText: /^Pago/ })).toContainText('4.000,00');
   await expect(valores.locator('div').filter({ hasText: /^Saldo/ })).toContainText('5.321,00');
+});
+
+test('funcionário de cada item (19/12): escolhido no próprio Ajustar itens, pelo cadastro', async ({ page }) => {
+  // Na demonstração o módulo de ponto fica desligado: a lista de funcionários vem daqui (como a API real devolve).
+  await page.route('**/ponto/funcionarios**', (rota) => rota.fulfill({ json: { itens: [
+    { id: '11111111-1111-4111-8111-111111111111', nome_completo: 'Ana Teste', nome_exibicao: 'Ana', cargo: 'Cozinha', ativo: true },
+    { id: '22222222-2222-4222-8222-222222222222', nome_completo: 'Bruno Antigo', nome_exibicao: 'Bruno', cargo: 'Atendente', ativo: false },
+  ], total: 2, limite: 200, deslocamento: 0 } }));
+  const nome = `Folha pessoas ${Date.now()}`;
+  const detalhe = await novaFolha(page, nome);
+  await detalhe.getByRole('button', { name: 'Ajustar itens' }).click();
+  const form = detalhe.getByRole('form', { name: 'Ajustar itens' });
+  const ana = form.getByLabel('Funcionário de Ana');
+  await expect(ana).toBeVisible();
+  await expect(ana).toHaveValue('');
+  // Ativos para escolher; quem saiu só aparece no item que já é dele.
+  await expect(ana.locator('option')).toHaveText(['Sem funcionário ligado', 'Ana · Cozinha']);
+  await ana.selectOption({ label: 'Ana · Cozinha' });
+  await expect(ana).toHaveValue('11111111-1111-4111-8111-111111111111');
 });
 
 test('conta recorrente a confirmar: confirmar o valor real antes de pagar', async ({ page }) => {

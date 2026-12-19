@@ -2,7 +2,7 @@
 // horários, Cadastro facial e Histórico, inativação. As escalas compartilhadas e a semana com folgas de um dia ficam numa
 // vista secundária (?vista=escalas), sem aba própria. Tudo na tabela de funcionários da 0026 e nas escalas que já existem.
 import { useEffect, useState } from 'preact/hooks';
-import { ArrowLeft, CalendarClock, CalendarDays, ClipboardCheck, History, Link2, Pencil, Plus, ScanFace, Search, ShieldOff, UserCheck, UserX } from 'lucide-preact';
+import { ArrowLeft, CalendarClock, CalendarDays, ClipboardCheck, History, Pencil, Plus, ScanFace, Search, ShieldOff, UserCheck, UserX } from 'lucide-preact';
 import type { BiometriaEstado, Funcionario, FuncionarioEntrada } from '../../lib/tipos/equipe';
 import { ErroApi } from '../../lib/api/cliente';
 import { equipe } from '../../lib/api/equipe';
@@ -17,7 +17,6 @@ import { ROTULO_BIOMETRIA, TOM_BIOMETRIA, useFuncionariosAtivos, type Permissoes
 import { RegistroAssistido } from './Assistido';
 import { PontoFuncionario } from './PontoFuncionario';
 import { Escalas } from './Escalas';
-import { Correspondencia } from './Correspondencia';
 import { PassagemFuncionario, SalarioFuncionario } from './Remuneracao';
 import { DocumentosFuncionario, PixFuncionario } from './PixDocumentos';
 import { PagamentosFuncionario } from './Pagamentos';
@@ -28,19 +27,10 @@ const SITUACOES = [{ v: 'ativos', r: 'Ativos' }, { v: 'inativos', r: 'Inativos' 
 const useEscalas = (ligado = true) => useConsulta(ligado ? 'equipe:escalas' : null, () => equipe.escalas());
 
 export function Funcionarios({ perm }: { perm: PermissoesEquipe }) {
-  const [vista, setVista] = useState<'lista' | 'escalas' | 'vinculos'>(() => {
-    const v = lerParam('vista');
-    return v === 'escalas' || v === 'vinculos' ? v : 'lista';
-  });
+  // 19/12: a vista "Folha, passagens e ponto" saiu — o vínculo de cada item é feito no Financeiro (Ajustar itens e
+  // Contas recorrentes) e as conferências aparecem na própria despesa. Link antigo (?vista=vinculos) cai na lista.
+  const [vista, setVista] = useState<'lista' | 'escalas'>(() => (lerParam('vista') === 'escalas' ? 'escalas' : 'lista'));
   useEffect(() => gravarParams({ vista: vista === 'lista' ? null : vista }), [vista]);
-  if (vista === 'vinculos') {
-    return (
-      <div class="pilha">
-        <Botao class="equipe-voltar" icone={<ArrowLeft aria-hidden="true" />} onClick={() => setVista('lista')}>Voltar aos funcionários</Botao>
-        <Correspondencia perm={perm} />
-      </div>
-    );
-  }
   if (vista === 'escalas') {
     return (
       <div class="pilha">
@@ -50,10 +40,10 @@ export function Funcionarios({ perm }: { perm: PermissoesEquipe }) {
       </div>
     );
   }
-  return <Lista perm={perm} aoVerEscalas={() => setVista('escalas')} aoVerVinculos={() => setVista('vinculos')} />;
+  return <Lista perm={perm} aoVerEscalas={() => setVista('escalas')} />;
 }
 
-function Lista({ perm, aoVerEscalas, aoVerVinculos }: { perm: PermissoesEquipe; aoVerEscalas: () => void; aoVerVinculos: () => void }) {
+function Lista({ perm, aoVerEscalas }: { perm: PermissoesEquipe; aoVerEscalas: () => void }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState<(typeof SITUACOES)[number]['v']>('ativos');
   const [novo, setNovo] = useState(false);
@@ -79,7 +69,6 @@ function Lista({ perm, aoVerEscalas, aoVerVinculos }: { perm: PermissoesEquipe; 
       acoes={
         <>
           <Botao icone={<CalendarDays aria-hidden="true" />} onClick={aoVerEscalas}>Semana e escalas</Botao>
-          <Botao icone={<Link2 aria-hidden="true" />} onClick={aoVerVinculos}>Folha, passagens e ponto</Botao>
           {perm.gerenciar && <Botao variante="primario" icone={<Plus aria-hidden="true" />} onClick={() => setNovo(true)}>Novo funcionário</Botao>}
         </>
       }

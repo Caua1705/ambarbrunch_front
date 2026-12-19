@@ -16,7 +16,7 @@ import type { DespesaEntrada, DespesaSaida, DespesaCorrecao, FormaPagamento } fr
 import { Detalhamento, paraForm, paraApi, totalItens, deCentavos, erroDetalhamento, type ItemForm, type ModoTotal } from './Detalhamento';
 import { FORMAS, useCategorias, OpcoesCategoria, atualizarFinanceiro, avisar, AVISO_ARQUIVO_REPETIDO, useContasPagadoras, rotuloConta, useConfiguracaoFinanceira, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 import type { FinalidadePessoal, ResponsavelNovo } from '../../lib/tipos/financeiro';
-import { CampoFuncionario } from './Pessoa';
+import { CampoFuncionario, usePessoasDosItens } from './Pessoa';
 import { EscolherFornecedor, type FornecedorEscolhido } from './Fornecedores';
 
 export type Situacao = 'paga' | 'a_pagar' | 'parcelada';
@@ -47,6 +47,8 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
   const [observacoes, setObservacoes] = useState('');
   const [valor, setValor] = useState('');
   const [categoria, setCategoria] = useState('');
+  // 19/12: funcionário de cada item do detalhamento (folha e passagens de várias pessoas).
+  const pessoasItens = usePessoasDosItens(categoria, itens);
   const [data, setData] = useState(''); // 0033: opcional, nunca preenchida com hoje
   const [situacao, setSituacao] = useState<Situacao>('paga');
   const [forma, setForma] = useState<FormaPagamento>('pix');
@@ -304,7 +306,7 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
           </Campo>
         </div>
 
-        <Detalhamento ativo={detAtivo} aoAtivar={(a) => { setDetAtivo(a); if (a && !itens.length) setItens([{ descricao: '', base: '', observacao: '', acrescimos: [], descontos: [] }]); }} itens={itens} aoMudar={setItens} modo={modo} aoMudarModo={setModo} valorInformado={valor} />
+        <Detalhamento ativo={detAtivo} aoAtivar={(a) => { setDetAtivo(a); if (a && !itens.length) setItens([{ descricao: '', base: '', observacao: '', acrescimos: [], descontos: [] }]); }} itens={itens} aoMudar={setItens} modo={modo} aoMudarModo={setModo} valorInformado={valor} pessoas={pessoasItens} />
         {erros.itens && <span class="campo__erro" role="alert">{erros.itens}</span>}
 
         <div class="campo">

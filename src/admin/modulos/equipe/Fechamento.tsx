@@ -123,7 +123,7 @@ function Resumo({ d, perm, aoAbrir }: { d: FechamentoSemana; perm: PermissoesEqu
         </dl>
       )}
       {d.regra_sem_item && d.regra_sem_item.length > 0 && (
-        <Aviso tom="atencao">Com regra de passagem mas sem item na conta das passagens: {d.regra_sem_item.join(', ')}. Ligue em “Folha, passagens e ponto”.</Aviso>
+        <Aviso tom="atencao">Com regra de passagem mas sem item na conta das passagens: {d.regra_sem_item.join(', ')}. Escolha a pessoa do item em Financeiro → Contas recorrentes → Passagens.</Aviso>
       )}
       {d.contas?.some((c) => !c.despesa_id) && <Aviso tom="info">A conta de passagens desta semana ainda não foi gerada: o “pago” fica vazio.</Aviso>}
       <ul class="lista" aria-label="Pessoas">

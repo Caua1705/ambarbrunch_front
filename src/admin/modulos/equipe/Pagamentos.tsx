@@ -114,14 +114,14 @@ export function Pagamentos() {
               <p class="fraco">{r.aviso}</p>
             </Cartao>
             {r.pessoas.length ? r.pessoas.map((p) => <Pessoa key={p.funcionario_id} p={p} />)
-              : <Vazio titulo="Nenhum pagamento ligado a funcionários neste mês">Ligue os itens da folha e das passagens às pessoas em Equipe → Funcionários → Folha, passagens e ponto.</Vazio>}
+              : <Vazio titulo="Nenhum pagamento ligado a funcionários neste mês">Escolha a pessoa de cada item da folha e das passagens no Financeiro (Ajustar itens ou Contas recorrentes).</Vazio>}
             {r.itens_sem_vinculo.length > 0 && (
               <Cartao>
                 <div class="pilha pilha--p">
                   <Aviso tom="atencao">{r.itens_sem_vinculo.length} item(ns) de pessoal sem funcionário ligado: não entram na relação acima.</Aviso>
                   <ul class="lista">{r.itens_sem_vinculo.map((i) => <Item key={`${i.despesa_id}-${i.item}`} i={i} />)}</ul>
                   <div class="linha">
-                    <a class="btn btn--p" href="/admin/equipe?aba=funcionarios&vista=vinculos"><Link2 aria-hidden="true" /> Ligar a funcionários</a>
+                    <a class="btn btn--p" href="/admin/financeiro?aba=recorrentes"><Link2 aria-hidden="true" /> Ligar a funcionários no Financeiro</a>
                   </div>
                 </div>
               </Cartao>

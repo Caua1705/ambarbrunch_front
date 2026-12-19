@@ -1323,6 +1323,15 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     d.historico.push({ em: agora(), acao: 'confirmar', ator: 'Usuário (demo)', ator_tipo: 'usuario', dados: { categoria: d.categoria_codigo } });
     return d;
   }],
+  // 19/12: correção abaixo do pago → diferença como ressarcimento a receber (demo: só guarda e devolve o resumo).
+  ['POST', R(`financeiro/despesas/${UUID}/ressarcimentos`), GERENCIA, async ({ params, corpo }) => {
+    const d = achaDespesa(params[0]);
+    const r = await corpo<{ valor: string; origem: string; observacao?: string | null }>();
+    if (!r.origem?.trim()) throw new ErroDemo(422, 'validacao', 'Diga quem devolve.');
+    const pago = d.parcelas.reduce((s, p) => s + p.pagamentos.filter((x) => !x.estornado_em).reduce((t, x) => t + Number(x.valor), 0), 0);
+    const item = { id: crypto.randomUUID(), despesa_id: d.id, valor: r.valor, origem: r.origem.trim(), recebido_em: null, situacao: 'a_receber', conta: null, forma: null, identificador_transacao: null, arquivo_id: null, comprovante_id: null, observacao: r.observacao ?? null, criado_em: agora() };
+    return { itens: [item], resumo: { valor_despesa: d.valor, pago: pago.toFixed(2), ressarcido: '0.00', a_receber: r.valor, custo_proprio: (Number(d.valor) - Number(r.valor)).toFixed(2), desembolso_liquido: pago.toFixed(2) } };
+  }],
   ['POST', R(`financeiro/despesas/${UUID}/cancelar`), GERENCIA, async ({ params, corpo }) => {
     const d = achaDespesa(params[0]);
     const { motivo } = await corpo<{ motivo: string }>();

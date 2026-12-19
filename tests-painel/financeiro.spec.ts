@@ -188,8 +188,11 @@ test('Corrigir o valor de despesa paga (19/12): mostra anterior, novo, diferenç
   await detalhe.getByRole('button', { name: 'Corrigir', exact: true }).click();
   await detalhe.getByLabel('Valor', { exact: true }).fill('30,00');
   const correcao = detalhe.getByLabel('Correção financeira', { exact: true });
-  await expect(correcao).toContainText('Menor que o já pago');
-  await expect(correcao.getByRole('checkbox')).toBeDisabled();
+  // Menor que o pago: o que saiu da conta fica; a diferença vira ressarcimento a receber (pede quem devolve).
+  await expect(correcao).toContainText('continua registrado como pago');
+  await expect(correcao).toContainText('A diferença de R$ 7,90 fica como ressarcimento a receber');
+  await expect(correcao.getByRole('checkbox')).toBeEnabled();
+  await expect(correcao.getByLabel('Quem devolve a diferença')).toBeVisible();
   await detalhe.getByLabel('Valor', { exact: true }).fill('40,00');
   await expect(correcao).toContainText('R$ 37,90');
   await expect(correcao).toContainText('R$ 40,00');
@@ -201,6 +204,30 @@ test('Corrigir o valor de despesa paga (19/12): mostra anterior, novo, diferenç
   await correcao.getByRole('checkbox', { name: 'Confirmo a correção financeira' }).check();
   await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
   await expect(page.getByText('Despesa corrigida.')).toBeVisible();
+});
+
+test('Corrigir para menos que o pago (19/12): a diferença vira ressarcimento a receber, sem mexer no que saiu da conta', async ({ page }) => {
+  const nome = `Correção excesso ${Date.now()}`;
+  await page.goto(`${DEMO}/admin/financeiro`);
+  await page.getByRole('button', { name: 'Nova despesa' }).click();
+  const nova = page.getByRole('dialog', { name: 'Nova despesa' });
+  await nova.getByLabel('Descrição').fill(nome);
+  await nova.getByLabel('Valor').fill('357,98');
+  await nova.getByLabel('Categoria').selectOption({ label: 'Operacional' });
+  await nova.getByRole('group', { name: 'Situação do pagamento' }).getByRole('button', { name: 'Já foi paga' }).click();
+  await nova.getByRole('button', { name: 'Lançar despesa' }).click();
+  const detalhe = page.getByRole('dialog', { name: nome });
+  await detalhe.getByRole('button', { name: 'Corrigir', exact: true }).click();
+  await detalhe.getByLabel('Valor', { exact: true }).fill('328,08');
+  const correcao = detalhe.getByLabel('Correção financeira', { exact: true });
+  await expect(correcao).toContainText('A diferença de R$ 29,90 fica como ressarcimento a receber');
+  await detalhe.getByLabel('Motivo da correção').fill('compras pessoais no mesmo Pix');
+  await correcao.getByRole('checkbox', { name: 'Confirmo a correção financeira' }).check();
+  await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
+  await expect(detalhe.getByText('Diga quem devolve a diferença (ex.: Marcelo, compras pessoais).')).toBeVisible();
+  await correcao.getByLabel('Quem devolve a diferença').fill('Sócio (compras pessoais)');
+  await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
+  await expect(page.getByText('Despesa corrigida: R$ 29,90 a receber de Sócio (compras pessoais).')).toBeVisible();
 });
 
 test('+ Conta a pagar (avulsa): aparece em Contas a pagar, é paga pela lista e a MESMA despesa fica Paga em Despesas', async ({ page }) => {
