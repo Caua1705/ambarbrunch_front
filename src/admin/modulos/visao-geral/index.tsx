@@ -259,7 +259,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
                       .slice()
                       .sort((a, b) => (num(b.quantidade) ?? 0) - (num(a.quantidade) ?? 0))
                       .slice(0, 5)
-                      .map((x) => ({ nome: x.produto, valor: num(x.quantidade) ?? 0, texto: `${decimal(x.quantidade, 0)} un.`, detalhe: x.fonte === 'rapidex' ? `${moeda(x.receita_liquida)} · Delivery` : x.fonte === 'consolidado' ? `${moeda(x.receita_liquida)} · Presencial + Delivery` : moeda(x.receita_liquida) }))}
+                      .map((x) => ({ nome: x.historico ? `${x.produto} (sabor anterior)` : x.produto, valor: num(x.quantidade) ?? 0, texto: `${decimal(x.quantidade, 0)} un.`, detalhe: x.fonte === 'rapidex' ? `${moeda(x.receita_liquida)} · Delivery` : x.fonte === 'consolidado' ? `${moeda(x.receita_liquida)} · Presencial + Delivery` : moeda(x.receita_liquida) }))}
                   />
                 ) : (
                   <Vazio compacto titulo="Sem vendas por produto no período">Os produtos aparecem quando houver vendas sincronizadas da Eyemobile ou do Rapidex.</Vazio>

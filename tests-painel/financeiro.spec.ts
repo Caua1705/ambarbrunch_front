@@ -174,6 +174,35 @@ test('Nova despesa já paga: ÂMBARXROLL por padrão, aparece uma vez em Despesa
   await expect(page.getByText('Nenhuma conta com essa busca')).toBeVisible();
 });
 
+test('Corrigir o valor de despesa paga (19/12): mostra anterior, novo, diferença e o efeito; só salva com a confirmação', async ({ page }) => {
+  const nome = `Correção paga ${Date.now()}`;
+  await page.goto(`${DEMO}/admin/financeiro`);
+  await page.getByRole('button', { name: 'Nova despesa' }).click();
+  const nova = page.getByRole('dialog', { name: 'Nova despesa' });
+  await nova.getByLabel('Descrição').fill(nome);
+  await nova.getByLabel('Valor').fill('37,90');
+  await nova.getByLabel('Categoria').selectOption({ label: 'Operacional' });
+  await nova.getByRole('group', { name: 'Situação do pagamento' }).getByRole('button', { name: 'Já foi paga' }).click();
+  await nova.getByRole('button', { name: 'Lançar despesa' }).click();
+  const detalhe = page.getByRole('dialog', { name: nome });
+  await detalhe.getByRole('button', { name: 'Corrigir', exact: true }).click();
+  await detalhe.getByLabel('Valor', { exact: true }).fill('30,00');
+  const correcao = detalhe.getByLabel('Correção financeira', { exact: true });
+  await expect(correcao).toContainText('Menor que o já pago');
+  await expect(correcao.getByRole('checkbox')).toBeDisabled();
+  await detalhe.getByLabel('Valor', { exact: true }).fill('40,00');
+  await expect(correcao).toContainText('R$ 37,90');
+  await expect(correcao).toContainText('R$ 40,00');
+  await expect(correcao).toContainText('+R$ 2,10');
+  await expect(correcao).toContainText('R$ 2,10 ficam em aberto em Contas a pagar');
+  await detalhe.getByLabel('Motivo da correção').fill('nota diz R$ 40,00');
+  await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
+  await expect(detalhe.getByText('Marque a confirmação da correção financeira.')).toBeVisible();
+  await correcao.getByRole('checkbox', { name: 'Confirmo a correção financeira' }).check();
+  await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
+  await expect(page.getByText('Despesa corrigida.')).toBeVisible();
+});
+
 test('+ Conta a pagar (avulsa): aparece em Contas a pagar, é paga pela lista e a MESMA despesa fica Paga em Despesas', async ({ page }) => {
   const nome = `Conta a pagar ${Date.now()}`;
   await page.goto(`${DEMO}/admin/financeiro?aba=contas`);
@@ -624,10 +653,11 @@ test('Relatórios: os três principais primeiro, fechamento e vendas num grupo d
   await expect(page.getByText(/Resultado gerencial ·/)).toBeVisible();
   await nav.getByRole('button', { name: 'Despesas por categoria' }).click();
   await expect(page.getByRole('heading', { name: /Despesas por categoria ·/ })).toBeVisible();
-  // 0078/19-12: grupos (Pessoal, Estoque, Fixo…) já abertos nas categorias com valores.
+  // 0078/19-12: grupos (Pessoal, Estoque, Fixo…) fechados; a seta abre as categorias com valores.
   const grupos = page.getByRole('list', { name: 'Despesas por grupo' });
   await expect(grupos.locator('.grupo-despesas')).not.toHaveCount(0);
   for (const n of await grupos.locator('.grupo-despesas__nome').allTextContents()) expect(['Pessoal', 'Estoque', 'Fixo', 'Operacional', 'Marketing', 'Investimentos', 'Financeiro', 'Fora do resultado', 'Sem categoria']).toContain(n);
+  await grupos.locator('button.grupo-despesas__botao').first().click();
   await expect(grupos.locator('.grupo-despesas__itens li').first()).toContainText('R$');
   await nav.getByRole('button', { name: 'Evolução financeira' }).click();
   await expect(page.getByRole('heading', { name: 'Evolução mensal' })).toBeVisible();

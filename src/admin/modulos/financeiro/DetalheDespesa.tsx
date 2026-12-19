@@ -465,22 +465,33 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
   const [competencia, setCompetencia] = useState(d.competencia ?? '');
   const [categoria, setCategoria] = useState(d.categoria_codigo);
   const [motivo, setMotivo] = useState('');
+  const [confirmo, setConfirmo] = useState(false);
   const [erro, setErro] = useState<ErroApi | null>(null);
   const [enviando, setEnviando] = useState(false);
   const detalhada = (d.itens?.length ?? 0) > 0;
+  // 19/12/2026: com pagamento, mudar o valor é correção financeira — antes este formulário não mandava a confirmação e o
+  // backend recusava ("confirme a correção financeira") sem dar como confirmar. Mostra o efeito e pede a confirmação.
+  const emCentavos = (x?: string | number | null) => Math.round(Number(x ?? 0) * 100);
+  const pago = d.valor_pago !== undefined ? emCentavos(d.valor_pago) : d.parcelas.reduce((s, p) => s + emCentavos(p.valor_pago), 0);
+  const novo = emCentavos(paraDecimal(valor) ?? d.valor);
+  const anterior = emCentavos(d.valor);
+  const financeira = pago > 0 && novo !== anterior;
 
   async function salvar(e: Event) {
     e.preventDefault();
     const v = paraDecimal(valor);
     if (!v || Number(v) <= 0) return setErro(new ErroApi('validacao', 'Informe um valor válido.', 0, null, { valor: 'Valor inválido.' }));
+    if (financeira && novo < pago) return setErro(new ErroApi('validacao', `O valor que saiu da conta (${moeda(deCentavos(pago))}) não muda por aqui. Para um total menor que o pago, estorne o pagamento e registre o valor certo.`, 0, null, { valor: 'Menor que o já pago.' }));
     if (motivo.trim().length < 5) return setErro(new ErroApi('validacao', 'Explique o motivo da correção.', 0, null, { motivo: 'Pelo menos 5 caracteres.' }));
-    const c: { versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string } = { versao: d.versao, motivo: motivo.trim() };
+    if (financeira && !confirmo) return setErro(new ErroApi('validacao', 'Marque a confirmação da correção financeira.', 0, null, {}));
+    const c: { versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string; confirmar?: boolean } = { versao: d.versao, motivo: motivo.trim() };
     if (descricao.trim() !== d.descricao) c.descricao = descricao.trim();
     if (observacoes.trim() !== (d.observacoes ?? '')) c.observacoes = observacoes.trim();
     if (Number(v) !== Number(d.valor)) c.valor = v;
     if (competencia && competencia !== d.competencia) c.competencia = competencia;
     if (categoria !== d.categoria_codigo) c.categoria = categoria;
     if (Object.keys(c).length === 2) return aoTerminar();
+    if (financeira) c.confirmar = true;
     setEnviando(true);
     setErro(null);
     try {
@@ -530,6 +541,28 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
           {(id) => <textarea id={id} class="area" maxLength={300} value={motivo} onInput={(e) => setMotivo(e.currentTarget.value)} placeholder="Ex.: valor digitado errado; a nota diz R$ 120,00" />}
         </Campo>
       </div>
+      {financeira && (
+        <div class="pilha pilha--p" aria-label="Correção financeira">
+          <div class="fin-valores">
+            <div><span>Valor anterior</span><strong class="num">{moeda(deCentavos(anterior))}</strong></div>
+            <div><span>Novo valor</span><strong class="num">{moeda(deCentavos(novo))}</strong></div>
+            <div><span>Diferença</span><strong class="num">{novo > anterior ? '+' : '−'}{moeda(deCentavos(Math.abs(novo - anterior)))}</strong></div>
+            <div><span>Já pago</span><strong class="num">{moeda(deCentavos(pago))}</strong></div>
+          </div>
+          <Aviso tom="atencao" icone={<Info aria-hidden="true" />}>
+            {novo < pago
+              ? `Menor que o já pago: o valor que saiu da conta não muda por aqui. Estorne o pagamento e registre o valor certo.`
+              : novo === pago
+                ? 'Os pagamentos e comprovantes não mudam; a despesa fica quitada com o que já foi pago.'
+                : `Os pagamentos e comprovantes não mudam; ${moeda(deCentavos(novo - pago))} ficam em aberto em Contas a pagar.`}
+            {' '}Fica no histórico com o antes, o depois e o motivo.
+          </Aviso>
+          <label class="marcar">
+            <input type="checkbox" checked={confirmo} disabled={novo < pago} onChange={(e) => setConfirmo(e.currentTarget.checked)} />
+            <span>Confirmo a correção financeira</span>
+          </label>
+        </div>
+      )}
       <div class="linha" style={{ justifyContent: 'flex-end' }}>
         <Botao onClick={aoTerminar} disabled={enviando}>Voltar</Botao>
         <Botao variante="primario" type="submit" carregando={enviando}>Salvar correção</Botao>

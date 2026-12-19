@@ -252,11 +252,11 @@ export interface ItemDespesaGrupo {
 }
 
 /**
- * Despesas por GRUPO (Pessoal, Estoque, Fixo, Operacional, Marketing, Investimentos, Financeiro). 19/12/2026: tudo
- * aberto, sem clique nem seta — cada grupo com barra, total e %, e logo abaixo as suas categorias (só nome e valor).
- * Grupo com uma categoria só: de mesmo nome, não repete; de nome diferente, o nome aparece discreto, sem repetir o
- * valor. Categoria sem movimento não aparece. Só reagrupa os itens recebidos: a soma dos grupos é o total.
- * `rotulos`/`ordem`: nomes e ordem de desempate dos grupos; `formatar`: o valor escrito (moeda).
+ * Despesas por GRUPO (Pessoal, Estoque, Fixo, Operacional, Marketing, Investimentos, Financeiro). 19/12/2026 (missão de
+ * consolidação): grupos FECHADOS de início, em ordem decrescente, cada um com nome, total, % e a barra sempre visível; a
+ * seta abre as categorias (só nome e valor, sem contagem). A categoria de mesmo nome do grupo (Fixo em Fixo) não se
+ * repete: sozinha, o grupo não tem seta; com outras, aparece como "Outros". Categoria sem movimento não aparece. Só
+ * reagrupa os itens recebidos: a soma dos grupos é o total. `rotulos`/`ordem`: nomes e ordem de desempate dos grupos.
  */
 export function GruposDespesas({ itens, rotulos, ordem, formatar, cor = 'var(--grafico-1)', rotulo = 'Despesas por grupo' }: {
   itens: ItemDespesaGrupo[];
@@ -266,6 +266,7 @@ export function GruposDespesas({ itens, rotulos, ordem, formatar, cor = 'var(--g
   cor?: string;
   rotulo?: string;
 }) {
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
   const chave = (i: ItemDespesaGrupo) => i.grupo_relatorio ?? i.grupo;
   const comValor = itens.filter((i) => Math.abs(Number(i.valor)) >= 0.005);
   const total = comValor.reduce((s, i) => s + Number(i.valor), 0);
@@ -275,32 +276,48 @@ export function GruposDespesas({ itens, rotulos, ordem, formatar, cor = 'var(--g
   const ordenados = [...grupos.entries()].sort(([a, x], [b, y]) => soma(y) - soma(x) || ordem.indexOf(a) - ordem.indexOf(b));
   const pct = (v: number) => (total > 0 ? `${((v / total) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '');
   const igual = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
+  const alternar = (g: string) => setAbertos((atual) => {
+    const novo = new Set(atual);
+    if (novo.has(g)) novo.delete(g); else novo.add(g);
+    return novo;
+  });
   return (
     <ul class="grupos-despesas" aria-label={rotulo}>
       {ordenados.map(([g, lista]) => {
         const valor = soma(lista);
         const nome = rotulos[g] ?? g;
-        const unica = lista.length === 1 ? lista[0] : null;
+        const detalhe = lista.length === 1 && igual(lista[0].nome, nome)
+          ? []
+          : lista
+            .map((i) => ({ ...i, nome: igual(i.nome, nome) ? 'Outros' : i.nome }))
+            .sort((a, b) => Number(b.valor) - Number(a.valor));
+        const aberto = detalhe.length > 0 && abertos.has(g);
+        const idLista = `grupo-despesas-${g}`;
+        const topo = (
+          <>
+            <span class="grupo-despesas__nome">{nome}</span>
+            <span class="num">{formatar(valor)} <span class="fraco">{pct(valor)}</span></span>
+          </>
+        );
         return (
           <li key={g} class="grupo-despesas">
-            <div class="grupo-despesas__topo">
-              <span class="grupo-despesas__nome">{nome}</span>
-              <span class="num">{formatar(valor)} <span class="fraco">{pct(valor)}</span></span>
-            </div>
-            <BarraParte valor={valor} total={total} cor={cor} />
-            {unica ? (
-              igual(unica.nome, nome) ? null : <p class="grupo-despesas__unica">{unica.nome}</p>
+            {detalhe.length ? (
+              <button type="button" class="grupo-despesas__topo grupo-despesas__botao" aria-expanded={aberto} aria-controls={idLista} onClick={() => alternar(g)}>
+                <span class={`grupo-despesas__seta${aberto ? ' grupo-despesas__seta--aberta' : ''}`} aria-hidden="true">▸</span>
+                {topo}
+              </button>
             ) : (
-              <ul class="grupo-despesas__itens">
-                {lista
-                  .slice()
-                  .sort((a, b) => Number(b.valor) - Number(a.valor))
-                  .map((i) => (
-                    <li key={i.categoria}>
-                      <span>{i.nome}</span>
-                      <span class="num">{formatar(Number(i.valor))}</span>
-                    </li>
-                  ))}
+              <div class="grupo-despesas__topo"><span class="grupo-despesas__seta grupo-despesas__seta--vazia" aria-hidden="true" />{topo}</div>
+            )}
+            <BarraParte valor={valor} total={total} cor={cor} />
+            {aberto && (
+              <ul class="grupo-despesas__itens" id={idLista}>
+                {detalhe.map((i) => (
+                  <li key={i.categoria}>
+                    <span>{i.nome}</span>
+                    <span class="num">{formatar(Number(i.valor))}</span>
+                  </li>
+                ))}
               </ul>
             )}
           </li>

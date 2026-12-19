@@ -1275,7 +1275,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
   }],
   ['PATCH', R(`financeiro/despesas/${UUID}`), GERENCIA, async ({ params, corpo }) => {
     const d = achaDespesa(params[0]);
-    const c = await corpo<{ versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string; itens?: ItemDetalhe[] | null; confirmar_valor?: boolean }>();
+    const c = await corpo<{ versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string; itens?: ItemDetalhe[] | null; confirmar_valor?: boolean; confirmar?: boolean }>();
     conferirVersao(d.versao, c.versao);
     // 0034/0049: com detalhamento o valor é a soma dos itens; confirmar o valor marca o real da competência.
     const novosItens = c.itens ? itensDemo(c.itens, d) : null;
@@ -1284,7 +1284,10 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     // Como o backend: motivo só na correção financeira (valor de despesa com pagamento); descrição, categoria e
     // observações mudam sem motivo.
     const comPagamento = d.parcelas.some((p) => p.pagamentos.some((x) => !x.estornado_em));
-    if (comPagamento && c.valor && Number(c.valor) !== Number(d.valor)) exigirMotivo(c.motivo);
+    if (comPagamento && c.valor && Number(c.valor) !== Number(d.valor)) {
+      if (!c.confirmar) throw new ErroDemo(409, 'confirmar_correcao', 'Despesa com pagamento: confirme a correção financeira.');
+      exigirMotivo(c.motivo);
+    }
     if (c.categoria && d.rateio.length) throw new ErroDemo(409, 'despesa_com_rateio', 'A categoria desta despesa vem dos itens da compra.');
     if (c.categoria && c.categoria !== d.categoria_codigo) exigirCategoria(c.categoria, codigoUnidade(d.unidade_negocio_id));
     const antes = { descricao: d.descricao, valor: d.valor, competencia: d.competencia, categoria: d.categoria_codigo };

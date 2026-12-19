@@ -309,11 +309,13 @@ export interface CompraDetalhe {
 
 export interface NotaGuardada {
   comprovante_id: Uuid;
-  valor: Dec;
+  valor: Dec | null;
   dia: Data | null;
   fornecedor: string | null;
   arquivo_id: Uuid;
   recebida_em: Instante;
+  /** 19/12/2026: nota antiga presa ao MESMO pagamento desta conferência (chegou antes de 18/12). */
+  do_pagamento?: boolean;
 }
 
 export type MotivoDiferenca = 'desconto' | 'pagamento_parcial' | 'frete' | 'itens_fora_do_estoque' | 'outro';
@@ -467,6 +469,9 @@ export interface ProdutoAnalise {
   /** Ausente em backend anterior à 0055 (só Eyemobile). */
   /** 0056: `consolidado` = produto interno com o produto do Rapidex vinculado (presencial + delivery numa linha). */
   fonte?: 'eyemobile' | 'rapidex' | 'consolidado';
+  /** 0080: sabor/produto ANTERIOR vendido num id reaproveitado da Eyemobile (linha própria, sem ficha). */
+  historico?: boolean;
+  produto_chave?: string;
   quantidade_rapidex?: string;
   chave?: string;
   produto: string;

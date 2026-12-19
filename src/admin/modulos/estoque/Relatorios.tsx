@@ -102,7 +102,7 @@ function Produtos() {
   const de = somarDias(ate, -29);
   const c = useConsulta(`estoque/analises/produtos:${de}:${ord}`, () => estoque.produtos(de, ate, ord));
   const colunas: Coluna<ProdutoAnalise>[] = [
-    { id: 'produto', titulo: 'Produto', celula: (p) => <><span class="principal-celula">{p.produto}</span>{!p.tem_ficha && <span class="sub">sem ficha: custo desconhecido</span>}</> },
+    { id: 'produto', titulo: 'Produto', celula: (p) => <><span class="principal-celula">{p.produto}</span>{p.historico ? <span class="sub">sabor anterior do mesmo código da Eyemobile</span> : !p.tem_ficha && <span class="sub">sem ficha: custo desconhecido</span>}</> },
     { id: 'qtd', titulo: 'Vendidos', numero: true, prioridade: 'media', celula: (p) => <span class="num">{decimal(p.quantidade, 0)}</span> },
     { id: 'receita', titulo: 'Receita', numero: true, celula: (p) => <span class="num">{moeda(p.receita_liquida, { compacta: true })}</span> },
     { id: 'contrib', titulo: 'Contribuição', numero: true, prioridade: 'baixa', celula: (p) => <span class="num">{moeda(p.contribuicao, { compacta: true })}</span> },
@@ -111,7 +111,7 @@ function Produtos() {
   return (
     <Cartao titulo={<span class="linha"><TrendingUp size={16} aria-hidden="true" /> Mais vendidos</span>} descricao="Últimos 30 dias · margem realizada (custo do dia de cada venda) e a preço de hoje. Contribuição = receita − ingredientes: não é lucro." justo acoes={<Segmentado rotulo="Ordenar por" valor={ord} aoMudar={setOrd} opcoes={[{ valor: 'receita', rotulo: 'Receita' }, { valor: 'quantidade', rotulo: 'Qtd.' }, { valor: 'contribuicao', rotulo: 'Contribuição' }, { valor: 'margem', rotulo: 'Margem' }]} />}>
       <Dados consulta={c} recurso="A análise de produtos" esqueleto={<EsqueletoTabela linhas={5} />}>
-        {(l) => <Tabela rotulo="Produtos mais vendidos" colunas={colunas} linhas={l.slice(0, 10)} chave={(p) => p.eye_product_id ?? p.chave ?? p.produto} vazio={<Vazio compacto titulo="Sem vendas no período">As vendas chegam do PDV (Eyemobile).</Vazio>} />}
+        {(l) => <Tabela rotulo="Produtos mais vendidos" colunas={colunas} linhas={l.slice(0, 10)} chave={(p) => p.produto_chave ?? p.eye_product_id ?? p.chave ?? p.produto} vazio={<Vazio compacto titulo="Sem vendas no período">As vendas chegam do PDV (Eyemobile).</Vazio>} />}
       </Dados>
     </Cartao>
   );

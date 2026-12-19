@@ -120,6 +120,23 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
       },
       sucesso: 'Compra cancelada.',
     });
+  const desfazer = () =>
+    confirmar({
+      titulo: 'Desfazer a conferência?',
+      texto: 'As entradas saem do estoque ao mesmo custo, o custo e as associações aprendidas nesta conferência voltam ao que eram e a conta da compra é cancelada. A compra volta para conferir de novo, com os itens lidos. O comprovante, a nota e o pagamento não mudam. Se a conta da compra já foi paga, estorne o pagamento no Financeiro antes.',
+      confirmar: 'Desfazer a conferência',
+      perigo: true,
+      motivo: { rotulo: 'Motivo' },
+      acao: async (m) => {
+        try {
+          await estoque.desfazerConferencia(c!.id, m);
+        } finally {
+          consulta.recarregar();
+          atualizarEstoque();
+        }
+      },
+      sucesso: 'Conferência desfeita. Confira os itens de novo.',
+    });
 
   // Conferir e confirmar: estoque.conferir. Cancelar (inclusive uma compra confirmada, que estorna): estoque.editar.
   let rodape = null;
@@ -148,7 +165,13 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
         {perm.conferir && c.arquivo_id && <Botao icone={<RotateCw aria-hidden="true" />} carregando={ocupado} onClick={reprocessar}>Ler o documento de novo</Botao>}
       </>
     );
-  else if (c?.etapa === 'confirmada' && perm.editar) rodape = <Botao variante="fantasma" onClick={cancelar}>Cancelar compra (estorna o estoque)</Botao>;
+  else if (c?.etapa === 'confirmada' && perm.editar)
+    rodape = (
+      <>
+        <Botao variante="fantasma" onClick={cancelar}>Cancelar compra (estorna o estoque)</Botao>
+        <Botao icone={<RotateCw aria-hidden="true" />} onClick={desfazer}>Desfazer a conferência</Botao>
+      </>
+    );
   else if (c?.etapa === 'falhou' && c.erro_codigo !== 'nota_ja_registrada' && (perm.conferir || perm.editar))
     rodape = (
       <>
@@ -544,13 +567,13 @@ function NotasGuardadas({ c, aoAbrir, aoErro }: { c: CompraDetalhe; aoAbrir: (id
   }
   return (
     <section class="pilha pilha--p" aria-label="Notas recebidas no grupo" data-teste="notas-guardadas">
-      <h3 class="secao-titulo">{c.notas_guardadas!.length === 1 ? 'Nota recebida no grupo com este valor' : 'Notas recebidas no grupo com este valor'}</h3>
+      <h3 class="secao-titulo">{c.notas_guardadas!.length === 1 ? 'Nota recebida no grupo para esta compra' : 'Notas recebidas no grupo para esta compra'}</h3>
       <ul class="lista" style={{ border: '1px solid var(--borda)', borderRadius: '12px' }}>
         {c.notas_guardadas!.map((n) => (
           <li key={n.comprovante_id} class="linha linha--entre" style={{ padding: '10px 14px', gap: '8px', flexWrap: 'wrap' }}>
             <span>
               <strong style={{ fontWeight: 500 }}>{n.fornecedor ?? 'Fornecedor não lido'}</strong>
-              <span class="fraco"> · {n.dia ? dataCurta(n.dia, { ano: true }) : 'sem data'} · {moeda(n.valor)}</span>
+              <span class="fraco"> · {n.dia ? dataCurta(n.dia, { ano: true }) : 'sem data'}{n.valor ? ` · ${moeda(n.valor)}` : ''}{n.do_pagamento ? ' · enviada junto com este pagamento' : ''}</span>
             </span>
             <span class="linha" style={{ gap: '6px' }}>
               <DocumentoLink c={{ ...c, arquivo_id: n.arquivo_id }} rotulo="Ver a nota" />

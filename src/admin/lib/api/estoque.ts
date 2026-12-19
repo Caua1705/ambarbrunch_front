@@ -104,6 +104,10 @@ export const estoque = {
   resolverItem: (compraId: string, itemId: string, r: ResolucaoItem) => pedir<CompraDetalhe>(`estoque/compras/${compraId}/itens/${itemId}`, { metodo: 'PATCH', corpo: r }),
   confirmarCompra: (id: string, c: { versao: number; despesa?: DespesaDaCompra; motivo_divergencia?: string; diferenca_financeira?: { motivo: MotivoDiferenca; observacao: string } }) => pedir<ConfirmacaoCompra>(`estoque/compras/${id}/confirmar`, { metodo: 'POST', corpo: c }),
   cancelarCompra: (id: string, motivo: string) => pedir<CompraDetalhe>(`estoque/compras/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
+  /** 19/12/2026: desfaz só a CONFERÊNCIA de uma compra confirmada (estorna as entradas, devolve custo e aprendizado da
+   *  confirmação, cancela a conta da compra) e a compra volta a "aguardando conferência" com os itens lidos. 409
+   *  tem_pagamento se a conta da compra já foi paga (estorne no Financeiro antes). */
+  desfazerConferencia: (id: string, motivo: string) => pedir<CompraDetalhe>(`estoque/compras/${id}/desfazer-conferencia`, { metodo: 'POST', corpo: { motivo } }),
   /** Liga à pendência uma das notas guardadas do grupo Financeiro (sem novo envio): nasce a compra da nota (`id`), que
    *  confere o MESMO pagamento. 409 nota_nao_confere se a nota não bate (dia e total). */
   ligarNotaGuardada: (id: string, comprovanteId: string) => pedir<{ id: string; etapa: EtapaCompra; substitui: string }>(`estoque/compras/${id}/nota-guardada`, { metodo: 'POST', corpo: { comprovante_id: comprovanteId } }),
