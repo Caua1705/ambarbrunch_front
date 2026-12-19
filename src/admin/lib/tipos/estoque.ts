@@ -194,6 +194,15 @@ export interface CompraLista {
   /** Comprovante sem itens recebido antes de 17/12/2026: histórico financeiro, fora das pendências (o backend decide). */
   historico_financeiro?: boolean;
   despesa_origem_id: Uuid | null;
+  /** 0083: parte de INSUMOS da compra (compra mista: 170 de um mercado de 250). Backend antigo: ausente. */
+  valor_insumos?: Dec | null;
+}
+
+/** 0083: a nota inteira por categoria (insumos = o que entra no estoque) e o total financeiro (uma despesa só). */
+export interface SubtotaisCompra {
+  insumos: Dec;
+  total_financeiro: Dec | null;
+  categorias: { categoria: string; nome: string; valor: Dec }[];
 }
 
 export type SituacaoItem = 'pendente' | 'sugerido' | 'confirmado' | 'nao_estoque' | 'ignorado';
@@ -279,6 +288,8 @@ export interface CompraDetalhe {
   serie: string | null;
   emitida_em: Instante | null;
   totais: { produtos: Dec | null; desconto: Dec | null; frete: Dec | null; outros: Dec | null; total: Dec | null };
+  /** 0083: subtotais por categoria (backend novo). */
+  subtotais?: SubtotaisCompra;
   /** `{ok, problemas}` da leitura; compra só do comprovante: `{ok: false, motivo: "sem_itens"}`. */
   conferencia: { ok: boolean; problemas?: ProblemaConferencia[]; motivo?: string } | null;
   duplicatas: { numero: string | null; vencimento: Data; valor: Dec }[] | null;

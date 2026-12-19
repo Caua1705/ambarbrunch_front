@@ -270,7 +270,7 @@ export function EditarRecorrencia({ alvo, aoFechar }: { alvo: Recorrencia | 'nov
           <input type="checkbox" checked={detAtivo} onChange={(e) => { setDetAtivo(e.currentTarget.checked); if (e.currentTarget.checked && !itens.length) setItens([{ descricao: '', base: '', observacao: '', acrescimos: [], descontos: [] }]); }} />
           <span>Detalhamento-base <span class="fraco">{periodicidade === 'semanal' ? '(itens copiados para cada semana; faltas e folgas se ajustam na conta da semana, antes de pagar)' : '(itens copiados para cada mês; comissões e descontos se ajustam na conta do mês)'}</span></span>
         </label>
-        {detAtivo && <EditorItens itens={itens} aoMudar={setItens} semAjustes comFolga={periodicidade === 'semanal'} pessoas={pessoasItens} />}
+        {detAtivo && <EditorItens itens={itens} aoMudar={setItens} semAjustes comFolga={periodicidade === 'semanal'} pessoas={pessoasItens} principal={categoria || r?.categoria_codigo || ''} />}
         <label class="marcar">
           <input type="checkbox" checked={variavel} onChange={(e) => setVariavel(e.currentTarget.checked)} />
           <span>{periodicidade === 'semanal' ? 'O valor muda toda semana' : 'O valor muda todo mês'} <span class="fraco">(energia, água, folha, vale-transporte): a conta do mês nasce “a confirmar” e o valor real é informado ao pagar.</span></span>

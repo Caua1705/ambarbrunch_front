@@ -17,6 +17,18 @@ import { SituacaoCompra, LENDO, type PermissoesEstoque } from './comum';
 import { Conferencia } from './Conferencia';
 
 type Lista = 'pendentes' | 'comprovantes' | 'historico';
+
+/** 0083: compra mista mostra a parte de INSUMOS (o que interessa ao estoque) e o total financeiro embaixo. */
+function ValorCompra({ c }: { c: CompraLista }) {
+  const insumos = c.valor_insumos;
+  const mista = insumos !== undefined && insumos !== null && c.valor_total !== null && Number(insumos) !== Number(c.valor_total);
+  if (!mista) return <span class="num" style={{ whiteSpace: 'nowrap' }}>{moeda(c.valor_total)}</span>;
+  return (
+    <span class="num" style={{ whiteSpace: 'nowrap' }} title={`Insumos ${moeda(insumos)} de ${moeda(c.valor_total)} da despesa`}>
+      {moeda(insumos)} <small class="fraco">de {moeda(c.valor_total)}</small>
+    </span>
+  );
+}
 const soComprovante = (c: CompraLista) => !!c.historico_financeiro;
 const pendente = (c: CompraLista) => !soComprovante(c) && (c.etapa === 'aguardando_conferencia' || c.etapa === 'falhou' || LENDO.includes(c.etapa));
 const listaDe = (c: CompraLista): Lista => (soComprovante(c) ? 'comprovantes' : pendente(c) ? 'pendentes' : 'historico');
@@ -61,7 +73,7 @@ export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; ab
       },
     },
     { id: 'data', titulo: 'Data', ordenar: (c) => c.emitida_em ?? c.criado_em, prioridade: 'media', celula: (c) => <span class="num" style={{ whiteSpace: 'nowrap' }}>{dataCurta((c.emitida_em ?? c.criado_em).slice(0, 10))}</span> },
-    { id: 'valor', titulo: 'Valor', numero: true, ordenar: (c) => Number(c.valor_total ?? 0), celula: (c) => <span class="num" style={{ whiteSpace: 'nowrap' }}>{moeda(c.valor_total)}</span> },
+    { id: 'valor', titulo: 'Valor', numero: true, ordenar: (c) => Number(c.valor_total ?? 0), celula: (c) => <ValorCompra c={c} /> },
     { id: 'itens', titulo: 'Itens', prioridade: 'baixa', celula: (c) => (c.etapa === 'falhou' ? <span class="fraco">—</span> : c.sem_itens ? <span class="fraco">Faltam os produtos</span> : LENDO.includes(c.etapa) ? <span class="fraco">Lendo…</span> : <span>{plural(c.itens, 'item', 'itens')}{c.pendentes ? <span class="sub" style={{ color: 'var(--atencao)' }}>{plural(c.pendentes, 'a identificar', 'a identificar')}</span> : null}</span>) },
     { id: 'situacao', titulo: 'Situação', celula: (c) => <SituacaoCompra c={c} /> },
     { id: 'acoes', titulo: '', celula: (c) => (c.etapa === 'aguardando_conferencia' ? <Botao tamanho="p" variante={c.etapa_painel === 'pronta' ? 'primario' : 'secundario'} onClick={() => aoAbrir(c.id)}>{c.sem_itens ? 'Informar itens' : 'Conferir'}</Botao> : null) },
@@ -126,7 +138,7 @@ function LinhaMovel({ c }: { c: CompraLista }) {
   return (
     <div class="estoque-movel">
       <span class="estoque-movel__nome">{c.fornecedor ?? 'Não identificado'}<span class="sub">{o.quem} · {o.doc} · {dataCurta((c.emitida_em ?? c.criado_em).slice(0, 10))}</span></span>
-      <span class="estoque-movel__qtd"><strong class="num">{moeda(c.valor_total)}</strong>{c.sem_itens && c.etapa === 'aguardando_conferencia' ? <span class="sub">faltam os produtos</span> : c.itens ? <span class="sub">{plural(c.itens, 'item', 'itens')}</span> : null}</span>
+      <span class="estoque-movel__qtd"><strong class="num"><ValorCompra c={c} /></strong>{c.sem_itens && c.etapa === 'aguardando_conferencia' ? <span class="sub">faltam os produtos</span> : c.itens ? <span class="sub">{plural(c.itens, 'item', 'itens')}</span> : null}</span>
       <span class="estoque-movel__sit"><SituacaoCompra c={c} /></span>
     </div>
   );

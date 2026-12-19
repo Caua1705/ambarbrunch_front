@@ -161,3 +161,28 @@ test('pagamento por pessoa na mesma folha: quem recebeu, saldo de cada um, sem t
   await linha.getByRole('button', { name: `Recolher ${nome}` }).click();
   await expect(tabela.getByRole('row').filter({ hasText: 'Bruno' })).toHaveCount(0);
 });
+
+test('compra mista (0083): categoria de cada item e a divisão — uma despesa só', async ({ page }) => {
+  await page.goto(`${DEMO}/admin/financeiro`);
+  await page.getByRole('button', { name: 'Nova despesa' }).click();
+  const gaveta = page.getByRole('dialog', { name: 'Nova despesa' });
+  await gaveta.getByLabel('Descrição', { exact: true }).fill('Mercado');
+  await gaveta.getByLabel('Categoria').selectOption('compras_insumos');
+  await gaveta.getByLabel('Adicionar detalhamento').check();
+  for (const [n, [descricao, valor]] of [['Frios', '170,00'], ['Pão da equipe', '45,00'], ['Sacolas', '35,00']].entries()) {
+    if (n > 0) await gaveta.getByRole('button', { name: 'Adicionar item' }).click();
+    await gaveta.getByLabel(`Descrição do item ${n + 1}`).fill(descricao);
+    await gaveta.getByLabel(`Valor base de ${descricao}`).fill(valor);
+  }
+  // Sem escolher nada: tudo na categoria da despesa, sem divisão.
+  await expect(gaveta.getByRole('status', { name: 'Divisão por categoria' })).toHaveCount(0);
+  // (Na demonstração só as categorias novas estão em uso: Operacional e Fixo fazem o papel das outras partes.)
+  await gaveta.getByLabel('Categoria de Pão da equipe').selectOption('operacional');
+  await gaveta.getByLabel('Categoria de Sacolas').selectOption('fixo');
+  const divisao = gaveta.getByRole('status', { name: 'Divisão por categoria' });
+  await expect(divisao.locator('li')).toHaveCount(3);
+  await expect(divisao.locator('li').first()).toContainText('170,00');
+  await expect(divisao).toContainText('45,00');
+  await expect(divisao).toContainText('35,00');
+  await expect(gaveta.getByLabel('Valor', { exact: true })).toHaveValue('250,00');
+});

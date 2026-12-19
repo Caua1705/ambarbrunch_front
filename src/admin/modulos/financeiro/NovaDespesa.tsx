@@ -306,7 +306,7 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
           </Campo>
         </div>
 
-        <Detalhamento ativo={detAtivo} aoAtivar={(a) => { setDetAtivo(a); if (a && !itens.length) setItens([{ descricao: '', base: '', observacao: '', acrescimos: [], descontos: [] }]); }} itens={itens} aoMudar={setItens} modo={modo} aoMudarModo={setModo} valorInformado={valor} pessoas={pessoasItens} />
+        <Detalhamento ativo={detAtivo} aoAtivar={(a) => { setDetAtivo(a); if (a && !itens.length) setItens([{ descricao: '', base: '', observacao: '', acrescimos: [], descontos: [] }]); }} itens={itens} aoMudar={setItens} modo={modo} aoMudarModo={setModo} valorInformado={valor} pessoas={pessoasItens} principal={categoria} />
         {erros.itens && <span class="campo__erro" role="alert">{erros.itens}</span>}
 
         <div class="campo">

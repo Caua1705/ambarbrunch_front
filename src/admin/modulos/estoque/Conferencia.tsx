@@ -261,6 +261,7 @@ function EtapaSelo({ c }: { c: CompraDetalhe }) {
 /** Fornecedor, data e total; o documento e a nota numa linha pequena embaixo. */
 function Cabeca({ c }: { c: CompraDetalhe }) {
   const t = c.totais;
+  const s = c.subtotais;
   return (
     <dl class="nota-cabeca">
       <div>
@@ -277,6 +278,13 @@ function Cabeca({ c }: { c: CompraDetalhe }) {
         <dd class="num nota-cabeca__total">{moeda(t.total)}</dd>
         {(num(t.desconto) || num(t.frete)) ? <dd class="nota-cabeca__sub num">{num(t.desconto) ? `desconto ${moeda(t.desconto)}` : ''}{num(t.desconto) && num(t.frete) ? ' · ' : ''}{num(t.frete) ? `frete ${moeda(t.frete)}` : ''}</dd> : null}
       </div>
+      {s && s.categorias.length > 1 && (
+        <div data-teste="subtotais-compra">
+          <dt>Por categoria</dt>
+          {s.categorias.map((x) => <dd key={x.categoria} class="nota-cabeca__sub"><span>{x.nome}</span> <span class="num">{moeda(x.valor)}</span></dd>)}
+          <dd class="nota-cabeca__sub">Entra no estoque só a parte de insumos ({moeda(s.insumos)}); a despesa continua uma só{s.total_financeiro ? ` (${moeda(s.total_financeiro)})` : ''}.</dd>
+        </div>
+      )}
     </dl>
   );
 }

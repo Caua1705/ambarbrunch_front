@@ -5,6 +5,7 @@ import { Plus, Trash2, Minus } from 'lucide-preact';
 import { paraDecimal, moeda } from '../../lib/formato';
 import { Botao } from '../../ui/base';
 import type { ItemDetalhe } from '../../lib/tipos/financeiro';
+import { useCategorias, OpcoesCategoria, nomeCategoria } from './comum';
 
 export interface AjusteForm { descricao: string; valor: string }
 /** `id`: item que já existe (0050: volta ao backend para ser atualizado no lugar); `pago`: centavos já pagos a esta
@@ -13,7 +14,10 @@ export interface ItemForm { id?: string; pago?: number; descricao: string; base:
   /** 0066/19/12: funcionário do item (id do cadastro). undefined = o formulário não mexe (o backend mantém); '' = nenhum. */
   pessoa?: string;
   /** 0056 (só conta semanal): desconto fixo na semana do último domingo do mês (folga). undefined = não mexe. */
-  folga?: string }
+  folga?: string;
+  /** 0083 (19/12): categoria financeira DESTE item (código do cadastro, nunca texto livre). '' = a mesma da despesa;
+   *  undefined = o formulário não mexe (backend antigo). Ex.: mercado R$ 250 = Insumos 170 + Alimentação 45 + Embalagens 35. */
+  categoria?: string }
 export type ModoTotal = 'automatico' | 'informado';
 
 const brl = (v: string | number) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -40,6 +44,7 @@ export function paraForm(itens: ItemDetalhe[] | undefined | null): ItemForm[] {
     ...(i.desconto_ultimo_domingo !== undefined ? { folga: i.desconto_ultimo_domingo ? brl(i.desconto_ultimo_domingo) : '' } : {}),
     // Backend antigo (sem o campo): undefined — o painel não manda e o vínculo fica como está.
     ...(i.funcionario_id !== undefined ? { pessoa: i.funcionario_id ?? '' } : {}),
+    ...(i.categoria_codigo !== undefined ? { categoria: i.categoria_codigo ?? '' } : {}),
   }));
 }
 
@@ -65,9 +70,21 @@ export function paraApi(itens: ItemForm[]): { itens: ItemDetalhe[]; erro: string
       folga = { desconto_ultimo_domingo: f ? deCentavos(f) : null };
     }
     const pessoa = i.pessoa !== undefined ? { funcionario_id: i.pessoa || null } : {};
-    saida.push({ ...(i.id ? { id: i.id } : {}), descricao: i.descricao.trim(), valor_base: deCentavos(base), observacao: i.observacao.trim() || null, acrescimos, descontos, ...folga, ...pessoa });
+    const categoria = i.categoria !== undefined ? { categoria_codigo: i.categoria || null } : {};
+    saida.push({ ...(i.id ? { id: i.id } : {}), descricao: i.descricao.trim(), valor_base: deCentavos(base), observacao: i.observacao.trim() || null, acrescimos, descontos, ...folga, ...pessoa, ...categoria });
   }
   return { itens: saida, erro: null };
+}
+
+/** 0083: total por categoria (item sem categoria = a da despesa), em centavos, maior primeiro. Soma exata = total. */
+export function divisaoPorCategoria(itens: ItemForm[], principal: string): [string, number][] {
+  const m = new Map<string, number>();
+  for (const i of itens) {
+    const c = i.categoria || principal;
+    if (!c) continue;
+    m.set(c, (m.get(c) ?? 0) + totalItem(i));
+  }
+  return [...m].filter(([, v]) => v !== 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
 /** Pessoa que pode ser escolhida num item (cadastro de Funcionários). */
@@ -77,8 +94,14 @@ export interface PessoaItem { id: string; nome: string; ativo: boolean }
  *  desconto fixo da semana com o último domingo do mês (ex.: folga da Sônia, − R$ 9,60). `pessoas` (19/12): folha,
  *  passagens e outras despesas de pessoal escolhem o funcionário de CADA item aqui mesmo (id do cadastro, nunca o nome
  *  escrito); sem a lista (sem permissão ou outra categoria), o campo não aparece e o vínculo fica como está. */
-export function EditorItens({ itens, aoMudar, semAjustes = false, comFolga = false, pessoas }: { itens: ItemForm[]; aoMudar: (i: ItemForm[]) => void; semAjustes?: boolean; comFolga?: boolean; pessoas?: PessoaItem[] | null }) {
+export function EditorItens({ itens, aoMudar, semAjustes = false, comFolga = false, pessoas, principal }: { itens: ItemForm[]; aoMudar: (i: ItemForm[]) => void; semAjustes?: boolean; comFolga?: boolean; pessoas?: PessoaItem[] | null;
+  /** 0083: categoria da despesa — com ela, cada item escolhe a sua (ou fica na da despesa) e aparece a divisão. */
+  principal?: string }) {
   const mudar = (n: number, parte: Partial<ItemForm>) => aoMudar(itens.map((i, k) => (k === n ? { ...i, ...parte } : i)));
+  const cats = useCategorias();
+  const comCategoria = principal !== undefined && !!cats.dados;
+  const nome = (c: string) => nomeCategoria(cats.dados, c);
+  const divisao = comCategoria ? divisaoPorCategoria(itens, principal) : [];
   const ajuste = (n: number, tipo: 'acrescimos' | 'descontos', k: number, parte: Partial<AjusteForm> | null) => {
     const lista = itens[n][tipo];
     mudar(n, { [tipo]: parte === null ? lista.filter((_, j) => j !== k) : lista.map((a, j) => (j === k ? { ...a, ...parte } : a)) });
@@ -99,6 +122,14 @@ export function EditorItens({ itens, aoMudar, semAjustes = false, comFolga = fal
                 <option value="">Sem funcionário ligado</option>
                 {pessoas.filter((p) => p.ativo || p.id === i.pessoa).map((p) => <option key={p.id} value={p.id}>{p.nome}{p.ativo ? '' : ' (inativo)'}</option>)}
                 {i.pessoa && !pessoas.some((p) => p.id === i.pessoa) && <option value={i.pessoa}>Funcionário fora da lista</option>}
+              </select>
+            </div>
+          )}
+          {comCategoria && (
+            <div class="fin-item__linha">
+              <select class="selecao" aria-label={`Categoria de ${i.descricao || `item ${n + 1}`}`} value={i.categoria ?? ''} onChange={(e) => mudar(n, { categoria: e.currentTarget.value })}>
+                <option value="">{principal ? `Mesma da despesa (${nome(principal)})` : 'Mesma da despesa'}</option>
+                <OpcoesCategoria cats={cats.dados!} atual={i.categoria ? { codigo: i.categoria, nome: nome(i.categoria) } : null} />
               </select>
             </div>
           )}
@@ -129,15 +160,24 @@ export function EditorItens({ itens, aoMudar, semAjustes = false, comFolga = fal
           </div>
         </div>
       ))}
-      <Botao tamanho="p" icone={<Plus aria-hidden="true" />} onClick={() => aoMudar([...itens, { descricao: '', base: '', observacao: '', acrescimos: [], descontos: [], ...(pessoas ? { pessoa: '' } : {}) }])}>Adicionar item</Botao>
+      <Botao tamanho="p" icone={<Plus aria-hidden="true" />} onClick={() => aoMudar([...itens, { descricao: '', base: '', observacao: '', acrescimos: [], descontos: [], ...(pessoas ? { pessoa: '' } : {}), ...(comCategoria ? { categoria: '' } : {}) }])}>Adicionar item</Botao>
+      {divisao.length > 1 && (
+        <div class="fin-divisao" role="status" aria-label="Divisão por categoria">
+          <strong>Divisão por categoria</strong>
+          <ul class="pilha pilha--p" style={{ margin: 0, paddingLeft: '1.1em' }}>
+            {divisao.map(([c, v]) => <li key={c}><span>{nome(c)}</span> <span class="num">{moeda(deCentavos(v))}</span></li>)}
+          </ul>
+          <small class="fraco">Uma despesa só, um pagamento: os relatórios somam cada parte na sua categoria.</small>
+        </div>
+      )}
     </div>
   );
 }
 
 /** Caixa "Adicionar detalhamento" (recolhida por padrão) com o modo do total e a diferença. */
-export function Detalhamento({ ativo, aoAtivar, itens, aoMudar, modo, aoMudarModo, valorInformado, pessoas }: {
+export function Detalhamento({ ativo, aoAtivar, itens, aoMudar, modo, aoMudarModo, valorInformado, pessoas, principal }: {
   ativo: boolean; aoAtivar: (v: boolean) => void; itens: ItemForm[]; aoMudar: (i: ItemForm[]) => void;
-  modo: ModoTotal; aoMudarModo: (m: ModoTotal) => void; valorInformado: string; pessoas?: PessoaItem[] | null;
+  modo: ModoTotal; aoMudarModo: (m: ModoTotal) => void; valorInformado: string; pessoas?: PessoaItem[] | null; principal?: string;
 }) {
   const total = totalItens(itens);
   const informado = centavos(valorInformado);
@@ -149,7 +189,7 @@ export function Detalhamento({ ativo, aoAtivar, itens, aoMudar, modo, aoMudarMod
       </label>
       {ativo && (
         <>
-          <EditorItens itens={itens} aoMudar={aoMudar} pessoas={pessoas} />
+          <EditorItens itens={itens} aoMudar={aoMudar} pessoas={pessoas} principal={principal} />
           <div class="linha linha--entre" style={{ flexWrap: 'wrap', gap: '8px' }}>
             <label class="linha" style={{ gap: '6px' }}>
               <select class="selecao selecao--auto" aria-label="Como fica o total" value={modo} onChange={(e) => aoMudarModo(e.currentTarget.value as ModoTotal)}>
@@ -157,7 +197,7 @@ export function Detalhamento({ ativo, aoAtivar, itens, aoMudar, modo, aoMudarMod
                 <option value="informado">Total informado (conferir)</option>
               </select>
             </label>
-            <span>Soma dos itens: <strong class="num">{moeda(deCentavos(total))}</strong></span>
+            <span>Soma dos itens (distribuído): <strong class="num">{moeda(deCentavos(total))}</strong>{modo === 'informado' && informado !== null && <> · Não distribuído: <strong class="num">{moeda(deCentavos(informado - total))}</strong></>}</span>
           </div>
           {diferenca !== 0 && <span class="campo__erro" role="alert">O valor informado difere da soma dos itens em {moeda(deCentavos(diferenca))}. Corrija antes de salvar.</span>}
         </>

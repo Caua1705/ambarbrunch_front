@@ -267,6 +267,12 @@ export interface ItemDetalhe {
   desconto_ultimo_domingo?: Dec | null;
   /** 0066: funcionário do item (folha/passagens). */
   funcionario_id?: Uuid | null;
+  /** 0083: categoria do item (rateio da despesa). null = a da despesa. Backend antigo: ausente. */
+  categoria_codigo?: string | null;
+  /** 0083 (só leitura): finalidade de pessoal e vínculos com a nota e o insumo. */
+  finalidade_pessoal?: string | null;
+  compra_item_id?: Uuid | null;
+  insumo_id?: Uuid | null;
   /** Só na leitura. */
   total?: Dec;
   /** 0050 (só leitura): pago para esta pessoa, o que falta e os pagamentos dela. Backend antigo: ausentes. */

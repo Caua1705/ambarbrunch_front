@@ -271,7 +271,9 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                 {d.rateio.length > 0 && (
                   <section class="pilha pilha--p">
                     <h3 class="secao-titulo">Dividida por categoria</h3>
-                    <p class="fraco">Compra com insumos e outros itens: a mesma despesa é dividida. Para mudar, corrija os itens da compra no Estoque.</p>
+                    <p class="fraco">{d.compra_id
+                      ? 'Compra com insumos e outros itens: a mesma despesa é dividida. A parte de insumos segue a conferência da compra no Estoque; as outras categorias mudam em Ajustar itens.'
+                      : 'Uma despesa e um pagamento, divididos pelos itens. Para mudar, use Ajustar itens.'}</p>
                     <dl class="definicoes">
                       {d.rateio.map((x) => (
                         <Fragment key={x.categoria}>
@@ -713,7 +715,7 @@ function AjustarItens({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => vo
       <h3 class="secao-titulo">Ajustar itens desta competência</h3>
       <p class="fraco">Mude valores, inclua ou remova itens e lance acréscimos e descontos com o motivo. O total e a conta a pagar acompanham a soma; o que já foi pago não muda.</p>
       {erro && <Aviso tom="perigo" icone={<Info aria-hidden="true" />}>{erro}</Aviso>}
-      <EditorItens itens={itens} aoMudar={setItens} pessoas={pessoasItens} />
+      <EditorItens itens={itens} aoMudar={setItens} pessoas={pessoasItens} principal={d.categoria_codigo} />
       <div class="fin-valores">
         {previsto !== null && <div><span>Previsto</span><strong class="num">{moeda(deCentavos(previsto))}</strong></div>}
         <div><span>Novo total</span><strong class="num">{moeda(deCentavos(total))}</strong>{previsto !== null && total !== previsto && <small>{total > previsto ? '+' : '−'}{moeda(deCentavos(Math.abs(total - previsto)))}</small>}</div>
