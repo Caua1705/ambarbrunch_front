@@ -252,8 +252,10 @@ export interface ItemDespesaGrupo {
 }
 
 /**
- * Despesas por GRUPO (Pessoal, Estoque, Fixo, Operacional, Marketing, Investimentos, Financeiro), cada grupo
- * expansível com as suas categorias e valores. Só reagrupa os itens recebidos: a soma dos grupos é o total.
+ * Despesas por GRUPO (Pessoal, Estoque, Fixo, Operacional, Marketing, Investimentos, Financeiro). 19/12/2026: tudo
+ * aberto, sem clique nem seta — cada grupo com barra, total e %, e logo abaixo as suas categorias (só nome e valor).
+ * Grupo com uma categoria só: de mesmo nome, não repete; de nome diferente, o nome aparece discreto, sem repetir o
+ * valor. Categoria sem movimento não aparece. Só reagrupa os itens recebidos: a soma dos grupos é o total.
  * `rotulos`/`ordem`: nomes e ordem de desempate dos grupos; `formatar`: o valor escrito (moeda).
  */
 export function GruposDespesas({ itens, rotulos, ordem, formatar, cor = 'var(--grafico-1)', rotulo = 'Despesas por grupo' }: {
@@ -265,36 +267,42 @@ export function GruposDespesas({ itens, rotulos, ordem, formatar, cor = 'var(--g
   rotulo?: string;
 }) {
   const chave = (i: ItemDespesaGrupo) => i.grupo_relatorio ?? i.grupo;
-  const total = itens.reduce((s, i) => s + Number(i.valor), 0);
+  const comValor = itens.filter((i) => Math.abs(Number(i.valor)) >= 0.005);
+  const total = comValor.reduce((s, i) => s + Number(i.valor), 0);
   const grupos = new Map<string, ItemDespesaGrupo[]>();
-  for (const i of itens) grupos.set(chave(i), [...(grupos.get(chave(i)) ?? []), i]);
+  for (const i of comValor) grupos.set(chave(i), [...(grupos.get(chave(i)) ?? []), i]);
   const soma = (lista: ItemDespesaGrupo[]) => lista.reduce((s, i) => s + Number(i.valor), 0);
   const ordenados = [...grupos.entries()].sort(([a, x], [b, y]) => soma(y) - soma(x) || ordem.indexOf(a) - ordem.indexOf(b));
   const pct = (v: number) => (total > 0 ? `${((v / total) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '');
+  const igual = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
   return (
     <ul class="grupos-despesas" aria-label={rotulo}>
       {ordenados.map(([g, lista]) => {
         const valor = soma(lista);
+        const nome = rotulos[g] ?? g;
+        const unica = lista.length === 1 ? lista[0] : null;
         return (
-          <li key={g}>
-            <details class="grupo-despesas">
-              <summary>
-                <span class="grupo-despesas__nome">{rotulos[g] ?? g}</span>
-                <span class="num">{formatar(valor)} <span class="fraco">{pct(valor)}</span></span>
-              </summary>
-              <BarraParte valor={valor} total={total} cor={cor} />
+          <li key={g} class="grupo-despesas">
+            <div class="grupo-despesas__topo">
+              <span class="grupo-despesas__nome">{nome}</span>
+              <span class="num">{formatar(valor)} <span class="fraco">{pct(valor)}</span></span>
+            </div>
+            <BarraParte valor={valor} total={total} cor={cor} />
+            {unica ? (
+              igual(unica.nome, nome) ? null : <p class="grupo-despesas__unica">{unica.nome}</p>
+            ) : (
               <ul class="grupo-despesas__itens">
                 {lista
                   .slice()
                   .sort((a, b) => Number(b.valor) - Number(a.valor))
                   .map((i) => (
                     <li key={i.categoria}>
-                      <span>{i.nome}{i.despesas ? <span class="fraco"> · {i.despesas} {i.despesas === 1 ? 'lançamento' : 'lançamentos'}</span> : null}</span>
+                      <span>{i.nome}</span>
                       <span class="num">{formatar(Number(i.valor))}</span>
                     </li>
                   ))}
               </ul>
-            </details>
+            )}
           </li>
         );
       })}

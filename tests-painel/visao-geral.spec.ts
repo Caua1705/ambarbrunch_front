@@ -53,15 +53,15 @@ test('receitas, despesas e resultado vêm do painel do backend (pago por compet�
   for (const t of ['até hoje (', 'Despesas do mês completo', 'fora da conta', 'Compras de estoque não entram']) await expect(page.locator('body')).not.toContainText(t);
   await expect(page.getByText('Em conferência')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Produtos mais vendidos' })).toBeVisible();
-  // Despesas por GRUPO (fechados), cada um abre nas categorias; a soma dos grupos é o total.
+  // Despesas por GRUPO (19/12): tudo aberto, sem clique nem seta; categorias só com nome e valor; a soma dos grupos é o total.
   const grupos = page.locator('.cartao', { has: page.getByRole('heading', { name: 'Despesas por grupo' }) });
   await expect(grupos.locator('.grupo-despesas')).not.toHaveCount(0);
   const nomes = await grupos.locator('.grupo-despesas__nome').allTextContents();
   for (const n of nomes) expect(['Pessoal', 'Estoque', 'Fixo', 'Operacional', 'Marketing', 'Investimentos', 'Financeiro', 'Fora do resultado', 'Sem categoria']).toContain(n);
-  const primeiro = grupos.locator('.grupo-despesas').first();
-  await expect(primeiro.locator('.grupo-despesas__itens')).toBeHidden();
-  await primeiro.locator('summary').click();
-  await expect(primeiro.locator('.grupo-despesas__itens li').first()).toBeVisible();
+  await expect(grupos.locator('summary, details')).toHaveCount(0);
+  await expect(grupos.locator('.barra-progresso')).toHaveCount(await grupos.locator('.grupo-despesas').count());
+  await expect(grupos.locator('.grupo-despesas__itens li').first()).toBeVisible();
+  await expect(grupos).not.toContainText('lançamento');
   const somaGrupos = painel.despesas.itens.reduce((t: number, i: { valor: string }) => t + Number(i.valor), 0);
   expect(somaGrupos).toBeCloseTo(Number(painel.despesas.total), 2);
   await expect(page.getByRole('heading', { name: 'Receitas × despesas' })).toBeVisible();

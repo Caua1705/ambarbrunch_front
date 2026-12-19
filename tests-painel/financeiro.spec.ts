@@ -12,7 +12,7 @@ const aba = (page: Page, nome: RegExp) => page.getByRole('tablist', { name: 'Se�
 const visao = (page: Page) => page.getByRole('group', { name: 'Visão de Movimentações' });
 const despesas = (page: Page) => page.getByRole('table', { name: 'Despesas do período' });
 const receitas = (page: Page) => page.getByRole('table', { name: 'Receitas do período' });
-const listaPendencias = (page: Page) => page.getByRole('table', { name: 'Pendências: sem categoria ou sem pagador' });
+const listaPendencias = (page: Page) => page.getByRole('table', { name: 'Pendências: sem categoria, sem pagador ou sem competência' });
 async function fecharDetalhe(page: Page, nome: string) {
   const detalhe = page.getByRole('dialog', { name: nome });
   await detalhe.getByRole('button', { name: 'Fechar' }).click();
@@ -184,6 +184,7 @@ test('+ Conta a pagar (avulsa): aparece em Contas a pagar, é paga pela lista e 
   await gaveta.getByLabel('Descrição').fill(nome);
   await gaveta.getByLabel('Valor').fill('120,00');
   await gaveta.getByLabel('Categoria').selectOption({ label: 'Operacional' });
+  await gaveta.getByLabel('Data da despesa', { exact: true }).fill(new Date().toISOString().slice(0, 10)); // e2ebcb4: competência obrigatória na conta a pagar
   await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
   await expect(gaveta).toHaveCount(0);
   await fecharDetalhe(page, nome);
@@ -219,6 +220,7 @@ test('Pagamento com juros (0042): R$ 574,96 numa conta de R$ 500 só passa separ
   await gaveta.getByLabel('Descrição').fill(nome);
   await gaveta.getByLabel('Valor').fill('500,00');
   await gaveta.getByLabel('Categoria').selectOption({ label: 'Operacional' });
+  await gaveta.getByLabel('Data da despesa', { exact: true }).fill(new Date().toISOString().slice(0, 10)); // e2ebcb4: competência obrigatória na conta a pagar
   await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
   await expect(gaveta).toHaveCount(0);
   await fecharDetalhe(page, nome);
@@ -264,6 +266,7 @@ test('Pagamento parcial continua igual: sem encargos, fica o saldo em aberto', a
   await gaveta.getByLabel('Descrição').fill(nome);
   await gaveta.getByLabel('Valor').fill('500,00');
   await gaveta.getByLabel('Categoria').selectOption({ label: 'Operacional' });
+  await gaveta.getByLabel('Data da despesa', { exact: true }).fill(new Date().toISOString().slice(0, 10)); // e2ebcb4: competência obrigatória na conta a pagar
   await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
   await expect(gaveta).toHaveCount(0);
   await fecharDetalhe(page, nome);
@@ -289,6 +292,7 @@ test('Contas a pagar: parcelada e recorrente pela mesma aba, sem o botão Contas
   await gaveta.getByLabel('Descrição').fill(nome);
   await gaveta.getByLabel('Valor').fill('900,00');
   await gaveta.getByLabel('Categoria').selectOption({ label: 'Operacional' });
+  await gaveta.getByLabel('Data da despesa', { exact: true }).fill(new Date().toISOString().slice(0, 10)); // e2ebcb4: competência obrigatória na conta a pagar
   await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
   await expect(gaveta).toHaveCount(0);
   await fecharDetalhe(page, nome);
@@ -620,11 +624,10 @@ test('Relatórios: os três principais primeiro, fechamento e vendas num grupo d
   await expect(page.getByText(/Resultado gerencial ·/)).toBeVisible();
   await nav.getByRole('button', { name: 'Despesas por categoria' }).click();
   await expect(page.getByRole('heading', { name: /Despesas por categoria ·/ })).toBeVisible();
-  // 0078: grupos fechados (Pessoal, Estoque, Fixo…), cada um abre nas categorias com valores.
+  // 0078/19-12: grupos (Pessoal, Estoque, Fixo…) já abertos nas categorias com valores.
   const grupos = page.getByRole('list', { name: 'Despesas por grupo' });
   await expect(grupos.locator('.grupo-despesas')).not.toHaveCount(0);
   for (const n of await grupos.locator('.grupo-despesas__nome').allTextContents()) expect(['Pessoal', 'Estoque', 'Fixo', 'Operacional', 'Marketing', 'Investimentos', 'Financeiro', 'Fora do resultado', 'Sem categoria']).toContain(n);
-  await grupos.locator('summary').first().click();
   await expect(grupos.locator('.grupo-despesas__itens li').first()).toContainText('R$');
   await nav.getByRole('button', { name: 'Evolução financeira' }).click();
   await expect(page.getByRole('heading', { name: 'Evolução mensal' })).toBeVisible();

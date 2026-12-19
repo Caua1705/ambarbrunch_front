@@ -19,7 +19,7 @@
 //    a DRE por competência (reconhece o não pago) e o fluxo de caixa ficam no Financeiro, e contas a pagar também.
 //    Resultado = Receitas − Despesas, exatamente os dois números da tela (backend `resultado_simples`; nenhuma outra
 //    base). Despesas aparecem por grupo (Pessoal, Estoque, Fixo, Operacional, Marketing, Investimentos, Financeiro),
-//    cada um expansível nas categorias. Sem parágrafos explicativos: a regra fica numa dica discreta. Nada aqui soma ou
+//    com as categorias sempre à mostra (sem clique). Sem parágrafos explicativos: a regra fica numa dica discreta. Nada aqui soma ou
 //    recalcula: baldes, grupos e comparação vêm prontos.
 //  - Produtos mais vendidos: GET /estoque/analises/produtos?consolidado=true — Eyemobile (presencial) + itens do Rapidex
 //    (delivery e retirada), só vendas que faturam. 0056: o produto do Rapidex vinculado ao produto interno (Financeiro →
