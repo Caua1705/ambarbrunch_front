@@ -411,6 +411,9 @@ export interface FichaLista {
   preco_pdv: Dec | null;
   receita_periodo: Dec;
   quantidade_periodo: Dec;
+  /** 19/12: divisão balcão (PDV) × delivery do Rapidex vinculado. Backend antigo: ausentes. */
+  quantidade_pdv?: Dec;
+  quantidade_rapidex?: Dec;
   ficha: null | { versao: number; custo_porcao_hoje: Dec | null; margem_hoje_pct: Dec | null; custo_incompleto: boolean };
   /** Produto do catálogo oficial (id estável, ex.: "sucos.antioxidant") ligado a este produto da Eyemobile (0028).
    *  Sem a chave (backend anterior), o vínculo não é mostrado nem editável. */

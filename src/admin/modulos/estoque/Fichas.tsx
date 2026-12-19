@@ -112,7 +112,7 @@ function CartaoProduto({ f, aoAbrir }: { f: FichaLista; aoAbrir: () => void }) {
         {f.vendido_no_periodo === false || num(f.quantidade_periodo) === 0 ? (
           <span class="produto-cartao__vendidos fraco">Sem venda em 30 dias{f.no_cardapio_pdv ? ' · no cardápio da loja' : ''}</span>
         ) : (
-          <span class="produto-cartao__vendidos"><strong class="num">{decimal(f.quantidade_periodo, 0)}</strong> vendidos em 30 dias</span>
+          <span class="produto-cartao__vendidos"><strong class="num">{decimal(f.quantidade_periodo, 0)}</strong> vendidos em 30 dias{num(f.quantidade_rapidex) ? <span class="fraco"> ({decimal(f.quantidade_rapidex, 0)} no delivery)</span> : null}</span>
         )}
         <span class="produto-cartao__numeros">
           <span><span class="produto-cartao__rotulo">Preço de venda</span><strong class="num">{moeda(f.preco_pdv)}</strong></span>

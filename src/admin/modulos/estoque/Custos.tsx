@@ -124,7 +124,7 @@ function CmvDoMes() {
 
 function PrecoCusto({ linhas, aoAbrir }: { linhas: FichaLista[]; aoAbrir: (f: FichaLista) => void }) {
   const colunas: Coluna<FichaLista>[] = [
-    { id: 'produto', titulo: 'Produto', ordenar: (f) => f.produto, celula: (f) => <><span class="principal-celula">{f.produto}</span><span class="sub">{decimal(f.quantidade_periodo, 0)} vendidos em 30 dias</span></> },
+    { id: 'produto', titulo: 'Produto', ordenar: (f) => f.produto, celula: (f) => <><span class="principal-celula">{f.produto}</span><span class="sub">{decimal(f.quantidade_periodo, 0)} vendidos em 30 dias{num(f.quantidade_rapidex) ? ` (${decimal(f.quantidade_rapidex, 0)} no delivery)` : ''}</span></> },
     { id: 'preco', titulo: 'Preço', numero: true, ordenar: (f) => num(f.preco_pdv) ?? -1, celula: (f) => <span class="num">{moeda(f.preco_pdv)}</span> },
     { id: 'custo', titulo: 'Ingredientes', numero: true, ordenar: (f) => num(f.ficha?.custo_porcao_hoje) ?? -1, celula: (f) => <span class="num">{moeda(f.ficha!.custo_porcao_hoje)}</span> },
     { id: 'margem', titulo: 'Margem parcial', numero: true, prioridade: 'media', ordenar: (f) => num(f.ficha?.margem_hoje_pct) ?? -999, celula: (f) => (f.ficha!.margem_hoje_pct !== null ? <span class="num">{pct(f.ficha!.margem_hoje_pct)}</span> : <span class="fraco">—</span>) },
