@@ -465,6 +465,16 @@ function Parcelar({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
 }
 
 /** Correção auditada: só os campos mudados vão ao backend, com a versão lida e o motivo. */
+/** 19/12 (revisão): o que explica um total menor que o já pago. Só os que devolvem dinheiro viram ressarcimento. */
+type TipoDiferenca = 'digitacao' | 'pagamento_errado' | 'pagou_a_mais' | 'pessoal' | 'desconto';
+const DIFERENCA: Record<TipoDiferenca, { rotulo: string; efeito: string; ressarce: boolean; quem?: 'fornecedor' | 'pessoa' }> = {
+  digitacao: { rotulo: 'Erro de digitação: o pagamento também foi lançado com o valor errado', efeito: 'Erro de digitação não é ressarcimento: corrija o pagamento (estorne o lançamento errado e registre o valor do comprovante).', ressarce: false },
+  pagamento_errado: { rotulo: 'O pagamento foi registrado com valor diferente do comprovante/extrato', efeito: 'Pagamento lançado errado não é ressarcimento: estorne o lançamento e registre o valor que saiu de verdade.', ressarce: false },
+  pagou_a_mais: { rotulo: 'Pagamos a mais de verdade: o fornecedor deve devolver ou deixar crédito', efeito: 'Pagamento a mais ao fornecedor.', ressarce: true, quem: 'fornecedor' },
+  pessoal: { rotulo: 'Parte foi compra pessoal: a pessoa vai ressarcir a empresa', efeito: 'Compra pessoal no mesmo pagamento.', ressarce: true, quem: 'pessoa' },
+  desconto: { rotulo: 'Desconto, devolução ou estorno do fornecedor depois do pagamento', efeito: 'Desconto/devolução/estorno do fornecedor.', ressarce: true, quem: 'fornecedor' },
+};
+
 function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }) {
   const cats = useCategorias();
   const nome = useNomeCategoria();
@@ -480,8 +490,12 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
   // 0079/19/12: a pessoa (funcionário) também se corrige aqui, com a despesa já paga.
   const [funcionario, setFuncionario] = useState(d.funcionario_id ?? '');
   const [finalidade, setFinalidade] = useState<FinalidadePessoal | ''>(d.finalidade_pessoal ?? '');
-  // 19/12: total menor que o já pago — o que saiu da conta não muda; a diferença vira ressarcimento a receber de alguém.
+  // 19/12 (revisado): total menor que o já pago NÃO vira ressarcimento sozinho. A pessoa diz o que aconteceu; só
+  // pagamento a mais, compra pessoal ou desconto/devolução viram "a receber" — com quem devolve, justificativa e um
+  // segundo aceite. Erro de digitação ou pagamento lançado errado se corrigem pelo pagamento (estorno + valor certo).
+  const [tipoDiferenca, setTipoDiferenca] = useState<TipoDiferenca | ''>('');
   const [quemDevolve, setQuemDevolve] = useState('');
+  const [aceitoReceber, setAceitoReceber] = useState(false);
   const detalhada = (d.itens?.length ?? 0) > 0;
   // 19/12/2026: com pagamento, mudar o valor é correção financeira — antes este formulário não mandava a confirmação e o
   // backend recusava ("confirme a correção financeira") sem dar como confirmar. Mostra o efeito e pede a confirmação.
@@ -490,7 +504,10 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
   const novo = emCentavos(paraDecimal(valor) ?? d.valor);
   const anterior = emCentavos(d.valor);
   const financeira = pago > 0 && novo !== anterior;
-  const excesso = financeira && novo < pago && !detalhada ? pago - novo : 0;
+  const menorQuePago = financeira && novo < pago && !detalhada ? pago - novo : 0;
+  const tipo = tipoDiferenca ? DIFERENCA[tipoDiferenca] : null;
+  // Só vira ressarcimento quando a pessoa escolheu um tipo que devolve dinheiro.
+  const excesso = menorQuePago && tipo?.ressarce ? menorQuePago : 0;
   const mudouPessoa = (funcionario || null) !== (d.funcionario_id ?? null) || (finalidade || null) !== (d.finalidade_pessoal ?? null);
 
   async function salvar(e: Event) {
@@ -498,7 +515,11 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
     const v = paraDecimal(valor);
     if (!v || Number(v) <= 0) return setErro(new ErroApi('validacao', 'Informe um valor válido.', 0, null, { valor: 'Valor inválido.' }));
     if (financeira && novo < pago && detalhada) return setErro(new ErroApi('validacao', 'Despesa detalhada: mude pelos itens (Ajustar itens).', 0, null, { valor: 'Menor que o já pago.' }));
-    if (excesso && quemDevolve.trim().length < 2) return setErro(new ErroApi('validacao', 'Diga quem devolve a diferença (ex.: Marcelo, compras pessoais).', 0, null, { quem: 'Informe quem devolve.' }));
+    if (menorQuePago && !tipo) return setErro(new ErroApi('validacao', 'Diga o que aconteceu com a diferença.', 0, null, { tipo: 'Escolha uma opção.' }));
+    if (menorQuePago && tipo && !tipo.ressarce) return setErro(new ErroApi('validacao', 'Corrija primeiro o pagamento: em Pagamentos, estorne o lançamento errado e registre o valor do comprovante. Depois ajuste o valor aqui.', 0, null, {}));
+    if (excesso && quemDevolve.trim().length < 2) return setErro(new ErroApi('validacao', 'Diga quem devolve a diferença.', 0, null, { quem: 'Informe quem devolve.' }));
+    if (excesso && motivo.trim().length < 10) return setErro(new ErroApi('validacao', 'Justifique o ressarcimento (pelo menos 10 caracteres).', 0, null, { motivo: 'Justifique: o que foi devolvido ou é pessoal.' }));
+    if (excesso && !aceitoReceber) return setErro(new ErroApi('validacao', `Confirme que ${moeda(deCentavos(excesso))} serão devolvidos por ${quemDevolve.trim()}.`, 0, null, {}));
     const c: { versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string; confirmar?: boolean } = { versao: d.versao, motivo: motivo.trim() };
     if (descricao.trim() !== d.descricao) c.descricao = descricao.trim();
     if (observacoes.trim() !== (d.observacoes ?? '')) c.observacoes = observacoes.trim();
@@ -520,7 +541,7 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
       if (excesso) {
         await financeiro.registrarRessarcimento(d.id, {
           valor: deCentavos(excesso), origem: quemDevolve.trim(),
-          observacao: `Correção: o gasto da empresa é ${moeda(deCentavos(novo))}; saiu da conta ${moeda(deCentavos(pago))}. ${motivo.trim()}`.slice(0, 500),
+          observacao: `${tipo!.rotulo}. Gasto da empresa ${moeda(deCentavos(novo))}; saiu da conta ${moeda(deCentavos(pago))}. Justificativa: ${motivo.trim()}`.slice(0, 500),
         });
       }
       atualizarFinanceiro();
@@ -583,7 +604,11 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
             {novo < pago
               ? (detalhada
                 ? 'Menor que o já pago: numa despesa detalhada, mude pelos itens.'
-                : `O que saiu da conta (${moeda(deCentavos(pago))}) continua registrado como pago. A diferença de ${moeda(deCentavos(pago - novo))} fica como ressarcimento a receber: o custo da empresa passa a ser ${moeda(deCentavos(novo))}, e o caixa só muda quando o dinheiro voltar (Ressarcimento → Recebido).`)
+                : !tipo
+                  ? `Menor que o já pago (${moeda(deCentavos(pago))}): diga abaixo o que aconteceu com os ${moeda(deCentavos(pago - novo))}. Nada vira ressarcimento sem a sua escolha.`
+                  : !tipo.ressarce
+                    ? `${tipo.efeito} O pagamento de ${moeda(deCentavos(pago))}, o comprovante e o extrato continuam como estão até você corrigir o pagamento.`
+                    : `O que saiu da conta (${moeda(deCentavos(pago))}) continua registrado como pago. ${tipo.efeito} A diferença de ${moeda(deCentavos(pago - novo))} fica como ressarcimento a receber: o custo da empresa passa a ser ${moeda(deCentavos(novo))}, e o caixa só muda quando o dinheiro voltar (Ressarcimento → Recebido).`)
               : novo === pago
                 ? 'Os pagamentos e comprovantes não mudam; a despesa fica quitada com o que já foi pago.'
                 : `Os pagamentos e comprovantes não mudam; ${moeda(deCentavos(novo - pago))} ficam em aberto em Contas a pagar.`}
@@ -593,10 +618,31 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
             <input type="checkbox" checked={confirmo} disabled={novo < pago && detalhada} onChange={(e) => setConfirmo(e.currentTarget.checked)} />
             <span>Confirmo a correção financeira</span>
           </label>
+          {menorQuePago > 0 && (
+            <fieldset class="pilha pilha--p" aria-label="O que aconteceu com a diferença">
+              <legend class="forte">O que aconteceu com os {moeda(deCentavos(menorQuePago))}?</legend>
+              {erro?.campos.tipo && <span class="campo__erro">{erro.campos.tipo}</span>}
+              {(Object.keys(DIFERENCA) as TipoDiferenca[]).map((k) => (
+                <label class="marcar" key={k}>
+                  <input type="radio" name="tipo-diferenca" value={k} checked={tipoDiferenca === k} onChange={() => {
+                    setTipoDiferenca(k); setAceitoReceber(false);
+                    if (DIFERENCA[k].quem === 'fornecedor' && !quemDevolve && d.fornecedor?.nome) setQuemDevolve(d.fornecedor.nome);
+                  }} />
+                  <span>{DIFERENCA[k].rotulo}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           {excesso > 0 && (
-            <Campo rotulo="Quem devolve a diferença" erro={erro?.campos.quem} ajuda="Ex.: Marcelo (compras pessoais). Fica em Ressarcimento como a receber.">
-              {(id, dsc) => <input id={id} class="entrada" maxLength={120} aria-describedby={dsc} value={quemDevolve} onInput={(e) => setQuemDevolve(e.currentTarget.value)} />}
-            </Campo>
+            <>
+              <Campo rotulo="Quem devolve a diferença" erro={erro?.campos.quem} ajuda={tipo?.quem === 'fornecedor' ? 'O fornecedor (crédito, devolução ou estorno). Fica em Ressarcimento como a receber.' : 'Quem fez a compra pessoal. Fica em Ressarcimento como a receber.'}>
+                {(id, dsc) => <input id={id} class="entrada" maxLength={120} aria-describedby={dsc} value={quemDevolve} onInput={(e) => setQuemDevolve(e.currentTarget.value)} />}
+              </Campo>
+              <label class="marcar">
+                <input type="checkbox" checked={aceitoReceber} onChange={(e) => setAceitoReceber(e.currentTarget.checked)} />
+                <span>Confirmo o ressarcimento a receber de {moeda(deCentavos(excesso))}{quemDevolve.trim() ? ` de ${quemDevolve.trim()}` : ''}</span>
+              </label>
+            </>
           )}
         </div>
       )}

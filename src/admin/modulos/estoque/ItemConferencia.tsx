@@ -44,8 +44,10 @@ export function ItemConferencia({ compraId, it, editavel, aoMudar }: { compraId:
   async function resolver(r: Omit<ResolucaoItem, 'versao'>, ok?: string) {
     setOcupado(true);
     try {
-      await estoque.resolverItem(compraId, it.id, { versao: it.versao, ...r });
-      if (ok) avisar(ok, 'ok');
+      const feita = await estoque.resolverItem(compraId, it.id, { versao: it.versao, ...r });
+      // 19/12: a mesma decisão vale para as linhas IGUAIS ainda abertas desta nota (backend).
+      const iguais = feita?.iguais_resolvidos ?? 0;
+      if (ok) avisar(iguais > 0 ? `${ok} Também aplicado a ${iguais} linha${iguais > 1 ? 's' : ''} igual${iguais > 1 ? 'is' : ''} desta nota.` : ok, 'ok');
       setModo('ver');
       setPendente(null);
       setFator('');

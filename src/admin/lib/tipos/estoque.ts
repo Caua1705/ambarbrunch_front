@@ -260,6 +260,8 @@ export interface ProblemaConferencia {
 
 /** GET /admin/estoque/compras/{id} (api_compras.detalhe) — também a resposta de PATCH item, PUT manual, cancelar e POST manual. */
 export interface CompraDetalhe {
+  /** 19/12: linhas iguais da nota resolvidas junto com a escolhida (só na resposta do PATCH do item). */
+  iguais_resolvidos?: number;
   id: Uuid;
   etapa: EtapaCompra;
   etapa_painel: EtapaCompra | 'pronta';

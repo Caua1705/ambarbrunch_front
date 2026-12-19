@@ -188,11 +188,20 @@ test('Corrigir o valor de despesa paga (19/12): mostra anterior, novo, diferenç
   await detalhe.getByRole('button', { name: 'Corrigir', exact: true }).click();
   await detalhe.getByLabel('Valor', { exact: true }).fill('30,00');
   const correcao = detalhe.getByLabel('Correção financeira', { exact: true });
-  // Menor que o pago: o que saiu da conta fica; a diferença vira ressarcimento a receber (pede quem devolve).
-  await expect(correcao).toContainText('continua registrado como pago');
-  await expect(correcao).toContainText('A diferença de R$ 7,90 fica como ressarcimento a receber');
-  await expect(correcao.getByRole('checkbox')).toBeEnabled();
-  await expect(correcao.getByLabel('Quem devolve a diferença')).toBeVisible();
+  // Menor que o pago: nada vira ressarcimento sozinho — pede o que aconteceu com a diferença.
+  await expect(correcao).toContainText('Nada vira ressarcimento sem a sua escolha');
+  await expect(correcao.getByRole('checkbox', { name: 'Confirmo a correção financeira' })).toBeEnabled();
+  await expect(correcao.getByLabel('Quem devolve a diferença')).toHaveCount(0);
+  // Erro de digitação: não é ressarcimento; manda corrigir o pagamento.
+  await correcao.getByRole('radio', { name: /Erro de digitação/ }).check();
+  await expect(correcao).toContainText('Erro de digitação não é ressarcimento');
+  await expect(correcao.getByLabel('Quem devolve a diferença')).toHaveCount(0);
+  await detalhe.getByLabel('Motivo da correção').fill('digitei 37,90 em vez de 30,00');
+  await correcao.getByRole('checkbox', { name: 'Confirmo a correção financeira' }).check();
+  await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
+  await expect(detalhe.getByText(/Corrija primeiro o pagamento/)).toBeVisible();
+  await correcao.getByRole('checkbox', { name: 'Confirmo a correção financeira' }).uncheck();
+  await detalhe.getByLabel('Motivo da correção').fill('');
   await detalhe.getByLabel('Valor', { exact: true }).fill('40,00');
   await expect(correcao).toContainText('R$ 37,90');
   await expect(correcao).toContainText('R$ 40,00');
@@ -206,7 +215,7 @@ test('Corrigir o valor de despesa paga (19/12): mostra anterior, novo, diferenç
   await expect(page.getByText('Despesa corrigida.')).toBeVisible();
 });
 
-test('Corrigir para menos que o pago (19/12): a diferença vira ressarcimento a receber, sem mexer no que saiu da conta', async ({ page }) => {
+test('Corrigir para menos que o pago (19/12, revisado): ressarcimento só com tipo, quem devolve, justificativa e aceite', async ({ page }) => {
   const nome = `Correção excesso ${Date.now()}`;
   await page.goto(`${DEMO}/admin/financeiro`);
   await page.getByRole('button', { name: 'Nova despesa' }).click();
@@ -220,12 +229,19 @@ test('Corrigir para menos que o pago (19/12): a diferença vira ressarcimento a 
   await detalhe.getByRole('button', { name: 'Corrigir', exact: true }).click();
   await detalhe.getByLabel('Valor', { exact: true }).fill('328,08');
   const correcao = detalhe.getByLabel('Correção financeira', { exact: true });
-  await expect(correcao).toContainText('A diferença de R$ 29,90 fica como ressarcimento a receber');
   await detalhe.getByLabel('Motivo da correção').fill('compras pessoais no mesmo Pix');
   await correcao.getByRole('checkbox', { name: 'Confirmo a correção financeira' }).check();
+  // Sem escolher o tipo: recusa (nada vira ressarcimento sozinho).
   await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
-  await expect(detalhe.getByText('Diga quem devolve a diferença (ex.: Marcelo, compras pessoais).')).toBeVisible();
+  await expect(detalhe.getByText('Diga o que aconteceu com a diferença.')).toBeVisible();
+  await correcao.getByRole('radio', { name: /compra pessoal/ }).check();
+  await expect(correcao).toContainText('A diferença de R$ 29,90 fica como ressarcimento a receber');
+  await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
+  await expect(detalhe.getByText('Diga quem devolve a diferença.')).toBeVisible();
   await correcao.getByLabel('Quem devolve a diferença').fill('Sócio (compras pessoais)');
+  await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
+  await expect(detalhe.getByText('Confirme que R$ 29,90 serão devolvidos por Sócio (compras pessoais).')).toBeVisible();
+  await correcao.getByRole('checkbox', { name: /Confirmo o ressarcimento a receber de R\$ 29,90/ }).check();
   await detalhe.getByRole('button', { name: 'Salvar correção' }).click();
   await expect(page.getByText('Despesa corrigida: R$ 29,90 a receber de Sócio (compras pessoais).')).toBeVisible();
 });
