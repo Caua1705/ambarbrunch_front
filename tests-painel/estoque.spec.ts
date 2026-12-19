@@ -381,7 +381,7 @@ test('compras: comprovante da Júlia aparece pendente com "faltam os produtos"; 
   await expect(pix).toContainText('Júlia');
   await expect(pix).toContainText('comprovante de pagamento');
   await expect(pix).toContainText('Faltam os produtos');
-  await expect(pix.getByRole('button', { name: 'Conferir' })).toBeVisible();
+  await expect(pix.getByRole('button', { name: 'Informar itens' })).toBeVisible();
   await expect(page.getByText(/O mais antigo chegou/)).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Quais compras' }).getByRole('button')).toHaveText([/Pendentes/, 'Histórico']);
 });

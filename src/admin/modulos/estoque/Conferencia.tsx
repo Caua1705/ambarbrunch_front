@@ -44,7 +44,8 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
   const aguardando = c?.etapa === 'aguardando_conferencia';
   const semItens = aguardando && (!c!.itens.length || corrigindo);
   // Rascunho digitado de um pagamento (ainda sem estoque): pode ser refeito ou trocado pela nota.
-  const rascunho = !!c && aguardando && c.fonte_leitura === 'manual' && !!c.despesa_origem_id && c.itens.length > 0;
+  // 19/12/2026: leitura parcial da IA (foto/PDF) também se corrige aqui, com as linhas lidas já preenchidas.
+  const rascunho = !!c && aguardando && c.itens.length > 0 && ((c.fonte_leitura === 'manual' && !!c.despesa_origem_id) || c.fonte_leitura === 'foto_ia' || c.fonte_leitura === 'pdf_texto');
   // Sugestão da leitura (situação "sugerido") entraria no estoque ao confirmar sem ninguém olhar: o painel só segue
   // depois que uma pessoa confirma cada uma.
   const sugeridas = c?.itens.filter((i) => i.situacao === 'sugerido').length ?? 0;
@@ -198,7 +199,7 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
                               Confirmar {c.sugestoes_confiaveis} sugestões
                             </Botao>
                           )}
-                          {rascunho && perm.conferir && <Botao tamanho="p" variante="fantasma" onClick={() => setCorrigindo(true)}>Corrigir itens ou enviar a nota</Botao>}
+                          {rascunho && perm.conferir && <Botao tamanho="p" variante="fantasma" onClick={() => setCorrigindo(true)}>{c.fonte_leitura === 'manual' ? 'Corrigir itens ou enviar a nota' : 'Corrigir quantidades e itens'}</Botao>}
                         </span>
                       </div>
                       <ul class="itens-tabela" aria-label="Itens lidos">
