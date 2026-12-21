@@ -152,6 +152,15 @@ export interface DetalheCaso {
 export type FuncaoResponsavel = 'responsavel' | 'socio' | 'apoio';
 export interface Responsavel { id: number; setor: Setor; funcao: FuncaoResponsavel; tipo: 'funcionario' | 'usuario'; pessoa: string; nome: string; inativo: boolean; observacao: string }
 
+export type EmpresaContato = 'ambar' | 'roll' | 'ambarxroll' | 'outra';
+export type PapelContato = 'socio' | 'responsavel' | 'prestador';
+export type GrupoWhatsapp = 'financeiro' | 'operacoes' | 'adm';
+export interface ContatoEntrada {
+  nome: string; telefone: string | null; empresa: EmpresaContato; papel: PapelContato; areas: Setor[]; responsabilidade: string;
+  grupos: GrupoWhatsapp[]; recebe_julia: boolean; usuario_id: string | null;
+}
+export interface Contato extends ContatoEntrada { id: string; usuario: string | null; versao: number }
+
 export interface CasoEntrada {
   titulo: string; problema: string; tipo: TipoCaso; prazo?: string; setor?: Setor; prioridade?: Prioridade;
   evidencia_exigida?: string; indicador?: string; linha_base?: string; meta?: string; responsavel?: string;
@@ -172,4 +181,9 @@ export const acompanhamento = {
   definirResponsavel: (corpo: { setor: Setor; funcao: FuncaoResponsavel; pessoa: string; observacao?: string }) =>
     pedir<{ id: number }>('muse/responsaveis', { metodo: 'POST', corpo }),
   cancelarResponsavel: (id: number) => pedir<{ id: number }>(`muse/responsaveis/${id}`, { metodo: 'DELETE' }),
+  // Sócios e responsáveis fora da equipe (0085): cadastro próprio, sem login nem permissão.
+  contatos: () => pedir<{ contatos: Contato[] }>('muse/contatos'),
+  criarContato: (corpo: ContatoEntrada) => pedir<{ id: string }>('muse/contatos', { metodo: 'POST', corpo }),
+  alterarContato: (id: string, corpo: ContatoEntrada & { versao: number }) => pedir<{ id: string }>(`muse/contatos/${id}`, { metodo: 'PUT', corpo }),
+  cancelarContato: (id: string) => pedir<{ id: string }>(`muse/contatos/${id}`, { metodo: 'DELETE' }),
 };

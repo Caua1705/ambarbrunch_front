@@ -10,6 +10,7 @@ import { Plus, Users } from 'lucide-preact';
 import { pedir } from '../../lib/api/cliente';
 import { equipe } from '../../lib/api/equipe';
 import AprovarOperacao from './Operacao';
+import Contatos from './Contatos';
 import {
   acompanhamento, operacoesMuse, type Andamento, type Caso, type CasoEntrada, type EtapaMensagem, type FuncaoResponsavel, type Prioridade,
   type Setor, type StatusCaso, type TipoCaso, type TipoImpacto,
@@ -411,7 +412,7 @@ function Responsaveis({ aoFechar }: { aoFechar: () => void }) {
     }
   }
   return (
-    <Gaveta aberta aoFechar={aoFechar} titulo="Responsáveis por setor" largura="media">
+    <Gaveta aberta aoFechar={aoFechar} titulo="Responsáveis e sócios" largura="media">
       <div class="pilha">
         <p class="fraco pequeno">Quem responde por cada setor e quem é sócio. O Muse usa para saber a quem atribuir um item. Estar aqui não envia nem libera mensagem.</p>
         <Dados consulta={lista}>
@@ -440,6 +441,8 @@ function Responsaveis({ aoFechar }: { aoFechar: () => void }) {
           <Botao variante="primario" disabled={!setor || !pessoa || salvando}
             onClick={() => setor && agir(() => acompanhamento.definirResponsavel({ setor, funcao, pessoa }), 'Cadastrado.')}>Adicionar</Botao>
         </div>
+        <hr />
+        <Contatos setores={SETORES} />
       </div>
     </Gaveta>
   );
