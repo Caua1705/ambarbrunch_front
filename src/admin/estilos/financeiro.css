@@ -332,6 +332,23 @@
   font-size: var(--t-s);
   white-space: nowrap;
 }
+/* 21/12 — situação do extrato no próprio pagamento: discreta quando está tudo certo. */
+.fin-extrato {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--t-xs);
+  color: var(--texto-3);
+  white-space: nowrap;
+}
+.fin-extrato svg {
+  width: 12px;
+  height: 12px;
+}
+.fin-extrato--atencao,
+.lista__texto span.fin-extrato--atencao {
+  color: var(--atencao);
+}
 .fin-secundarias {
   display: flex;
   flex-wrap: wrap;

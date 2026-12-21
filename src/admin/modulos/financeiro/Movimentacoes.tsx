@@ -21,6 +21,8 @@
 //    com dois ou mais na lista viram uma linha (descrição e total) que expande nos pagamentos, cada um com quem
 //    recebeu (pessoa do detalhamento, recebedor do comprovante ou legenda), valor, data e comprovante; abrir e editar
 //    continuam os de sempre. Os pagamentos e os totais do topo não mudam (soma do backend, cada um uma vez).
+//  - Extrato (21/12): cada pagamento mostra, discretamente, se já foi conferido com a saída do banco; o que pede decisão
+//    fica em Pendências. Receitas: além do a receber do período, o topo mostra o total em aberto de todas as datas.
 //  - Período (0056): o filtro de Periodo.tsx, o mesmo de Contas a pagar. Receitas: a situação é uma lista discreta ao
 //    lado do período; a receber com vencimento entra no período do vencimento.
 // Rotas: GET /admin/financeiro/lancamentos?grupo=receitas|despesas e /relatorios/vendas (detalhe do dia).
@@ -38,7 +40,7 @@ import { FiltroPeriodo, intervaloPeriodo, filtroPeriodo, type Periodo } from './
 import { Dados, Esqueleto, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import type { Agrupamento, Aporte, Lancamento, ListaAportes, ListaLancamentos, OutraReceitaSaida } from '../../lib/tipos/financeiro';
-import { SituacaoLancamento, useCadastroCategorias, nomeCategoria, temPermissao, atualizarFinanceiro, avisar, RESPONSAVEL, MEIO, PARTE, LADOS, EMPRESA } from './comum';
+import { SituacaoLancamento, useCadastroCategorias, nomeCategoria, temPermissao, atualizarFinanceiro, avisar, RESPONSAVEL, MEIO, PARTE, LADOS, EMPRESA, ExtratoDoPagamento } from './comum';
 import { NovaDespesa, EditarDespesa } from './NovaDespesa';
 import { NovaReceita } from './NovaReceita';
 import { DetalheDespesa } from './DetalheDespesa';
@@ -167,6 +169,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
         proprietario={temPermissao(contexto.usuario, 'financeiro.configurar')} confirmar={confirmar}
         abrirDespesa={setDespesa} abrirReceita={abrirReceita} abrirDia={setDia} editarDespesa={setEditar}
         abrirRapidex={(d) => setProdutos([d, d])}
+        verAReceber={() => { setPeriodo('todo'); setSituacao('a_receber'); setBusca(''); }}
         irPara={(d, a) => { setDe(d); setAte(a); setPeriodo('personalizado'); }}
         agrupamentos={agrupamentos} abertos={abertos} alternarGrupo={(id) => setAbertos((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
         gerenciarGrupo={setGerenciar}
@@ -253,7 +256,7 @@ function Lista(p: {
   proprietario: boolean;
   confirmar: (p: PedidoConfirmacao) => void; abrirDespesa: (id: string) => void; abrirReceita: (id: string) => void;
   abrirDia: (l: Lancamento) => void; irPara: (de: string, ate: string) => void; editarDespesa: (id: string) => void;
-  abrirRapidex: (dia: string) => void;
+  abrirRapidex: (dia: string) => void; verAReceber: () => void;
   agrupamentos: Consulta<Agrupamento[]>; abertos: Set<string>; alternarGrupo: (id: string) => void; gerenciarGrupo: (id: string) => void;
 }) {
   const { vista, lancar, confirmar, abrirDespesa, abrirReceita, abrirDia, editarDespesa, abertos, alternarGrupo, gerenciarGrupo } = p;
@@ -288,6 +291,10 @@ function Lista(p: {
     const ja = new Set(lista.dados.itens.map((l) => `${l.tipo}:${l.id}`));
     return doPeriodo.dados.itens.filter((l) => l.tipo === 'pagamento' && !ja.has(`${l.tipo}:${l.id}`) && achados.includes(grupoDa.get(l.despesa_id ?? '')?.id ?? ''));
   }, [achados, doPeriodo.dados, lista.dados, grupoDa]);
+
+  // Contas a receber: o que está em aberto em QUALQUER data (o topo da lista é só do período).
+  const todasAReceber = useConsulta(vista === 'receitas' ? 'financeiro/lancamentos:a-receber' : null, () => financeiro.lancamentos({ grupo: 'receitas', situacao_receita: 'a_receber', limite: 1 }));
+  const emAberto = todasAReceber.dados?.totais.receitas_a_receber ?? '0';
 
   const linhasDespesas = (r: ListaLancamentos): LinhaDespesa[] => {
     const porDespesa = new Map<string, Lancamento[]>();
@@ -428,7 +435,7 @@ function Lista(p: {
           const r = x.tipo === 'pag' ? String(x.l.detalhes.responsavel ?? '') : unico(x.itens.map((l) => String(l.detalhes.responsavel ?? '')));
           return r === null ? varios : RESPONSAVEL[r] ?? '—';
         } },
-      { id: 'situacao', titulo: 'Situação', prioridade: 'media', celula: (x) => (x.tipo === 'pag' ? <SituacaoDespesa l={x.l} /> : x.tipo === 'grupo' ? <SituacaoGrupo g={x.g} itens={x.itens} /> : <SituacaoDespesa l={x.itens[0]} />) },
+      { id: 'situacao', titulo: 'Situação', prioridade: 'media', celula: (x) => (x.tipo === 'pag' ? <span class="linha" style={{ gap: '6px', flexWrap: 'wrap' }}><SituacaoDespesa l={x.l} /><ExtratoDoPagamento x={x.l.detalhes.extrato} /></span> : x.tipo === 'grupo' ? <SituacaoGrupo g={x.g} itens={x.itens} /> : <SituacaoDespesa l={x.itens[0]} />) },
       {
         id: 'acoes', titulo: '', prioridade: 'media',
         celula: (x) => {
@@ -472,7 +479,9 @@ function Lista(p: {
           <div><span>{vista === 'despesas' ? 'Pagamentos realizados' : 'Recebimentos'}</span><strong class="num">{(lista.dados.totais.quantidade ?? lista.dados.total) + extras.length}</strong></div>
           <div><span>{vista === 'despesas' ? 'Total pago' : 'Total recebido'}</span><strong class="num">{moeda(mais(lista.dados.totais.valor, extraValor))}</strong></div>
           {vista === 'receitas' && (
-            <div><span>Total a receber</span><strong class="num">{moeda(lista.dados.totais.receitas_a_receber ?? '0')}</strong></div>
+            <div><span>Total a receber</span><strong class="num">{moeda(lista.dados.totais.receitas_a_receber ?? '0')}</strong>
+              {centavos(emAberto) !== centavos(lista.dados.totais.receitas_a_receber ?? '0') && <button type="button" class="link pequeno" onClick={p.verAReceber}>{moeda(emAberto)} somando todas as datas</button>}
+            </div>
           )}
         </div>
       )}

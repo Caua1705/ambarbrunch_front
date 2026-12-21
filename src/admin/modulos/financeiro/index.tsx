@@ -1,7 +1,7 @@
 // Financeiro: Movimentações | Contas a pagar | Contas recorrentes | Pendências | Repasses (Conjunto → Âmbar e Roll, só
 // com financeiro.ver_societario; Repasses fica por último; substitui os antigos Acertos). Movimentações (despesas, outras receitas e pagamentos: consultar e registrar), Contas a
-// pagar (o que falta pagar, vencidas, parciais, pagas e as contas fixas) e Pendências (só despesa sem categoria e/ou
-// sem pagador; Banco, Stone, Acertos e os documentos da Júlia ficam como conferências secundárias dentro dela).
+// pagar (o que falta pagar, vencidas, parciais, pagas e as contas fixas) e Pendências (despesa incompleta, o que o extrato
+// pede de alguém e possíveis duplicidades). Contas bancárias, extratos e recebíveis ficam em Configurações.
 // Relatórios saiu da navegação: os endereços antigos (?aba=relatorios, sino, Visão Geral) ainda abrem a mesma tela,
 // sem aba — nada do backend foi apagado. Cadastros (categorias, fornecedores) ficam em Configurações → Financeiro. O painel executivo é a
 // Visão Geral: aqui não há um segundo dashboard. Gerente e Proprietário; o que é só do Proprietário (participação,
@@ -10,7 +10,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { ContextoPainel } from '../../lib/sessao';
 import { useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
-import { lerParam, gravarParams } from '../../lib/rotas';
+import { lerParam, gravarParams, hrefContasBancarias } from '../../lib/rotas';
 import { Raiz } from '../../ui/camadas';
 import { Abas } from '../../ui/base';
 import { Esqueleto } from '../../ui/estados';
@@ -19,6 +19,7 @@ import { ContasAPagar } from './Contas';
 import { DetalheDespesa } from './DetalheDespesa';
 import { useConfirmacao } from '../../ui/camadas';
 import { Pendencias } from './Pendencias';
+import { usePendenciasBanco } from './PendenciasBanco';
 import { Relatorios } from './Relatorios';
 import { Repasses } from './Repasses';
 import { ContasRecorrentes } from './ContasRecorrentes';
@@ -36,6 +37,16 @@ function cadastroAntigo(): string | null {
   const a = lerParam('aba');
   const relatorio = lerParam('relatorio');
   return a === 'categorias' ? 'categorias' : a === 'relatorios' && relatorio && CADASTROS.includes(relatorio) ? relatorio : null;
+}
+
+/** 21/12: banco, extrato e recebíveis saíram do Financeiro (não há aba de conciliação): endereço novo, ou null. */
+function bancoAntigo(): string | null {
+  const a = lerParam('aba');
+  const vista = lerParam('vista');
+  const mes = lerParam('mes');
+  if (a === 'taxas' || ((a === 'conciliacao' || a === 'pendencias') && vista === 'stone')) return hrefContasBancarias('recebiveis', mes);
+  if ((a === 'conciliacao' && vista !== 'despesas') || (a === 'pendencias' && (vista === 'banco' || vista === 'divergencias')) || (a === 'lancamentos' && vista === 'banco' && lerParam('revisar') !== '1')) return hrefContasBancarias('extrato');
+  return null;
 }
 
 /**
@@ -61,12 +72,11 @@ function abaDaUrl(): Aba {
     return 'repasses';
   }
   if (a === 'lancamentos') {
-    // ?aba=lancamentos&revisar=1 era a Revisão; &vista=banco, o extrato.
+    // ?aba=lancamentos&revisar=1 era a Revisão.
     if (lerParam('revisar') === '1') {
       mudar({ revisar: null, vista: null });
       return 'pendencias';
     }
-    if (vista === 'banco') return 'pendencias';
     mudar({ vista: null });
     return 'movimentacoes';
   }
@@ -86,13 +96,8 @@ function abaDaUrl(): Aba {
     mudar({ vista: 'revisao' });
     return 'pendencias';
   }
-  if (a === 'conciliacao') {
-    // Sem parte escolhida, a antiga aba Conciliação abria no Banco.
-    mudar({ vista: vista === 'stone' || vista === 'divergencias' ? vista : 'banco' });
-    return 'pendencias';
-  }
-  if (a === 'taxas') {
-    mudar({ vista: 'stone' });
+  if (a === 'conciliacao' || a === 'taxas') {
+    mudar({ vista: null });
     return 'pendencias';
   }
   if (a === 'vendas') {
@@ -112,10 +117,12 @@ export default function Financeiro({ contexto }: { contexto: ContextoPainel }) {
   // hidratação (senão o HTML do servidor divergiria do da página aberta em ?aba=pendencias).
   const [pronto, setPronto] = useState(false);
   useEffect(() => {
-    // Endereço antigo de cadastro: vai direto para Configurações, sem montar uma aba cujas consultas a troca de página
-    // cancelaria (o WebKit registra esse cancelamento como erro no console).
+    // Endereço antigo de cadastro ou do banco: vai direto para Configurações, sem montar uma aba cujas consultas a troca
+    // de página cancelaria (o WebKit registra esse cancelamento como erro no console).
     const cadastro = cadastroAntigo();
+    const banco = temPermissao(contexto.usuario, 'financeiro.conciliar') ? bancoAntigo() : null;
     if (cadastro) location.replace(hrefCadastro(cadastro));
+    else if (banco) location.replace(banco);
     else setPronto(true);
   }, []);
   return pronto ? <Conteudo contexto={contexto} /> : <Raiz><Esqueleto linhas={6} altura={32} /></Raiz>;
@@ -130,9 +137,11 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
   useEffect(() => gravarParams({ aba: aba === 'movimentacoes' ? null : aba }), [aba]);
 
   // Contagens nas abas, só do que está em aberto: contas vencidas em Contas a pagar; em Pendências, as despesas sem
-  // categoria e/ou sem pagador (backend antigo, sem a contagem: despesas em revisão + documentos, como antes).
+  // categoria e/ou sem pagador (backend antigo, sem a contagem: despesas em revisão + documentos, como antes) mais o que o
+  // extrato e as possíveis duplicidades pedem.
   const resumo = useConsulta('financeiro/resumo', () => financeiro.resumo());
-  const revisar = resumo.dados ? resumo.dados.pendencias?.total ?? resumo.dados.revisao.despesas + resumo.dados.revisao.documentos : null;
+  const banco = usePendenciasBanco(temPermissao(contexto.usuario, 'financeiro.conciliar'));
+  const revisar = resumo.dados ? (resumo.dados.pendencias?.total ?? resumo.dados.revisao.despesas + resumo.dados.revisao.documentos) + (banco.dados?.total ?? 0) : null;
   const vencidas = resumo.dados ? resumo.dados.contas.vencidas.qtd : null;
 
   const ir = (a: Aba) => {

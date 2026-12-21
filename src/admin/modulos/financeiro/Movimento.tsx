@@ -1,5 +1,7 @@
 // Gaveta de uma movimentação do extrato: a proposta do sistema (candidatos, evidências, alertas) e a decisão humana
 // (vincular, registrar despesa ou receita, liquidar vendas, classificar). Rotas /conciliacao/movimentos/{id}*.
+// Saída (21/12): "Já lançada" procura entre os pagamentos registrados quando nenhuma sugestão serve; registrar despesa nova
+// avisa quando há uma parecida; aporte de sócio só para quem vê os aportes, com o aporte cadastrado ou uma explicação.
 // Saída MAIOR que a conta a pagar (0042): a pessoa diz se a diferença é juros/multa/encargos — então a saída inteira
 // paga a conta (valor original quitado + encargos no pagamento). Sem isso, só o valor da conta é usado e o resto da
 // saída continua a conciliar. Nada é presumido.
@@ -8,13 +10,13 @@ import { ChevronRight, CircleCheck, AlertTriangle, Undo2, Check, Copy, Split, In
 import { useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
 import { ErroApi } from '../../lib/api/cliente';
-import { moeda, dataCurta, dataHora, paraDecimal } from '../../lib/formato';
+import { moeda, dataCurta, dataHora, paraDecimal, somarDias } from '../../lib/formato';
 import { Gaveta, type PedidoConfirmacao } from '../../ui/camadas';
 import { Botao, Campo, Aviso, Situacao, Etiqueta, Segmentado } from '../../ui/base';
 import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, Esqueleto } from '../../ui/estados';
 import type { MovimentoDetalhe, CandidatoConciliacao } from '../../lib/tipos/financeiro';
-import { NIVEL, CLASSIFICACOES, useCategorias, OpcoesCategoria, categoriaValida, atualizarFinanceiro, avisar, avisarFalha } from './comum';
+import { NIVEL, CLASSIFICACOES, ORIGEM, useCategorias, OpcoesCategoria, categoriaValida, atualizarFinanceiro, avisar, avisarFalha, usePermissao } from './comum';
 
 /** Tipo do vínculo (tabela conciliacoes do backend). */
 const TIPO_VINCULO: Record<string, string> = {
@@ -36,6 +38,7 @@ export const TIPO_CANDIDATO: Record<CandidatoConciliacao['tipo'], string> = {
   outra_receita: 'Receita já registrada',
   vendas: 'Vendas do PDV (Pix, cartão, dinheiro)',
   par: 'Movimento em outra conta (transferência ou estorno)',
+  aporte: 'Aporte de sócio já cadastrado',
 };
 const ACAO: Record<string, string> = {
   vincular_pagamento: 'Vincular a este pagamento',
@@ -55,7 +58,10 @@ const ALERTA: Record<string, string> = {
   maior_que_o_pix_vendido: 'Maior que o Pix vendido no período',
 };
 
-type Decisao = 'candidato' | 'despesa' | 'receita' | 'vendas' | 'classificar';
+/** Item de `dados.parecidas` no 409 despesa_parecida. */
+interface Parecida { despesa_id: string; descricao: string; origem: string }
+
+type Decisao = 'candidato' | 'buscar' | 'despesa' | 'receita' | 'vendas' | 'classificar';
 
 export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFechar: () => void; confirmar: (p: PedidoConfirmacao) => void }) {
   const consulta = useConsulta(id ? `financeiro/movimento:${id}` : null, () => financeiro.movimento(id!));
@@ -73,6 +79,11 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
   const [erro, setErro] = useState<string | null>(null);
   const [comEncargos, setComEncargos] = useState(false);
   const [encargos, setEncargos] = useState('');
+  /** 409 despesa_parecida: a pessoa viu a parecida e confirma que é outro gasto. */
+  const [parecidas, setParecidas] = useState<Parecida[] | null>(null);
+  const [ciente, setCiente] = useState(false);
+  const [pagamento, setPagamento] = useState<string | null>(null);
+  const societario = usePermissao('financeiro.ver_societario');
   const m = consulta.dados;
   const br = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   /** Conta a pagar escolhida e quanto a saída passa dela (0 = cabe). Conta de valor variável fixa o valor: sem excedente. */
@@ -100,6 +111,9 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
     setVAte(m.data);
     setObservacao('');
     setErro(null);
+    setParecidas(null);
+    setCiente(false);
+    setPagamento(null);
   }, [m?.id, m?.versao]);
 
   async function agir(corpo: Record<string, unknown>, ok: string) {
@@ -112,7 +126,8 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
       avisar(ok, 'ok');
       aoFechar();
     } catch (e) {
-      avisarFalha(e);
+      if (e instanceof ErroApi && e.codigo === 'despesa_parecida') setParecidas((e.dados?.parecidas ?? []) as Parecida[]);
+      else avisarFalha(e);
       setErro(e instanceof ErroApi ? e.message : 'Não foi possível concluir.');
     } finally {
       setOcupado(false);
@@ -148,9 +163,13 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
       }
       return agir({ acao: c.acao, ...c.parametros }, 'Movimentação conciliada.');
     }
+    if (decisao === 'buscar') {
+      if (!pagamento) return setErro('Escolha o pagamento.');
+      return agir({ acao: 'vincular_pagamento', pagamento_id: pagamento }, 'Saída vinculada ao pagamento.');
+    }
     if (decisao === 'despesa') {
       if (!descricao.trim() || !categoria) return setErro('Informe descrição e categoria.');
-      return agir({ acao: 'registrar_despesa', descricao: descricao.trim(), categoria, competencia: m.data }, 'Despesa registrada e conciliada.');
+      return agir({ acao: 'registrar_despesa', descricao: descricao.trim(), categoria, competencia: m.data, ...(ciente ? { ciente_duplicidade: true } : {}) }, 'Despesa registrada e conciliada.');
     }
     if (decisao === 'receita') {
       if (!descricao.trim()) return setErro('Descreva de onde veio a receita.');
@@ -158,15 +177,18 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
     }
     if (decisao === 'vendas') return agir({ acao: 'liquidar_vendas', meio, de: vDe, ate: vAte }, 'Repasse de vendas vinculado (nenhuma receita nova).');
     if (!classificacao) return setErro('Escolha a classificação.');
-    if (classificacao === 'nao_operacional' && observacao.trim().length < 5) return setErro('Explique em observação.');
+    if (exigeMotivo && observacao.trim().length < 5) return setErro('Explique em observação.');
     const par = m.candidatos.find((c) => c.tipo === 'par')?.parametros.movimento_par_id;
     return agir({ acao: 'classificar', classificacao, observacao: observacao.trim() || null, movimento_par_id: classificacao === 'transferencia_propria' || classificacao === 'estorno' ? par ?? null : null }, 'Movimentação classificada.');
   };
 
+  /** Saída como aporte sem o aporte cadastrado (os cadastrados vêm em Sugestões) precisa de explicação. */
+  const exigeMotivo = classificacao === 'nao_operacional' || (classificacao === 'aporte_socio' && m?.direcao === 'debito');
   const pode = (a: string) => !m || m.acoes_possiveis.length === 0 || m.acoes_possiveis.some((x) => x === a || x.startsWith(`${a}:`));
   const opcoes: { valor: Decisao; rotulo: string }[] = [];
   if (m) {
     if (m.candidatos.length) opcoes.push({ valor: 'candidato', rotulo: 'Sugestões' });
+    if (m.direcao === 'debito' && pode('vincular_pagamento')) opcoes.push({ valor: 'buscar', rotulo: 'Já lançada' });
     if (m.direcao === 'debito' && pode('registrar_despesa')) opcoes.push({ valor: 'despesa', rotulo: 'Despesa nova' });
     if (m.direcao === 'credito' && pode('registrar_receita')) opcoes.push({ valor: 'receita', rotulo: 'Receita nova' });
     if (m.direcao === 'credito' && pode('liquidar_vendas')) opcoes.push({ valor: 'vendas', rotulo: 'Repasse de vendas' });
@@ -185,7 +207,7 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
       rodape={m && !bloqueada && !resolvida && (
         <>
           <Botao onClick={aoFechar}>Deixar pendente</Botao>
-          <Botao variante="primario" icone={<Check aria-hidden="true" />} carregando={ocupado} disabled={decisao === 'candidato' && cand === null} onClick={executar}>
+          <Botao variante="primario" icone={<Check aria-hidden="true" />} carregando={ocupado} disabled={(decisao === 'candidato' && cand === null) || (decisao === 'buscar' && !pagamento) || (decisao === 'despesa' && !!parecidas?.length && !ciente)} onClick={executar}>
             {decisao === 'candidato' && cand !== null ? ACAO[m.candidatos[cand].acao] ?? 'Confirmar' : 'Confirmar decisão'}
           </Botao>
         </>
@@ -260,8 +282,18 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
                     )}
                   </div>
                 )}
+                {decisao === 'buscar' && <BuscarPagamento m={m} escolhido={pagamento} aoEscolher={setPagamento} />}
                 {decisao === 'despesa' && (
                   <div class="pilha">
+                    {!!parecidas?.length && (
+                      <Aviso tom="atencao" icone={<Copy aria-hidden="true" />}>
+                        {parecidas.map((p) => `“${p.descricao}” (${ORIGEM[p.origem] ?? p.origem})`).join(', ')}: se for o mesmo gasto, use “Já lançada”.
+                        <label class="linha" style={{ gap: '8px', marginTop: '8px' }}>
+                          <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.currentTarget.checked)} />
+                          É outro gasto: registrar mesmo assim
+                        </label>
+                      </Aviso>
+                    )}
                     <p class="fraco">Cria uma despesa já paga, com a data do banco. Use só se ela ainda não foi lançada.</p>
                     {m.classificacao_sugerida?.acao === 'registrar_despesa' && <p class="fraco">Sugestão pela descrição do banco: <strong>{m.classificacao_sugerida.texto}</strong> Confira.</p>}
                     <Campo rotulo="Descrição">{(cid) => <input id={cid} class="entrada" value={descricao} onInput={(e) => setDescricao(e.currentTarget.value)} />}</Campo>
@@ -306,14 +338,14 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
                   <div class="pilha">
                     {m.classificacao_sugerida?.acao === 'classificar' && <p class="fraco">Sugestão pela descrição do banco: <strong>{CLASSIFICACOES.find((c) => c.valor === m.classificacao_sugerida?.classificacao)?.rotulo ?? m.classificacao_sugerida.classificacao}</strong> — {m.classificacao_sugerida.texto} Confira.</p>}
                     <div role="radiogroup" aria-label="Classificação" class="pilha pilha--p">
-                      {CLASSIFICACOES.filter((c) => !c.direcao || c.direcao === m.direcao).map((c) => (
+                      {CLASSIFICACOES.filter((c) => (!c.direcao || c.direcao === m.direcao) && (c.valor !== 'aporte_socio' || m.direcao === 'credito' || societario)).map((c) => (
                         <label key={c.valor} class={`fin-candidata${classificacao === c.valor ? ' fin-candidata--sel' : ''}`}>
                           <input type="radio" name={`cls-${m.id}`} checked={classificacao === c.valor} onChange={() => setClassificacao(c.valor)} />
                           <span class="pilha pilha--p"><strong>{c.rotulo}</strong><span class="fraco">{c.ajuda}</span></span>
                         </label>
                       ))}
                     </div>
-                    <Campo rotulo="Observação" opcional={classificacao !== 'nao_operacional'}>{(cid) => <textarea id={cid} class="area" maxLength={300} value={observacao} onInput={(e) => setObservacao(e.currentTarget.value)} />}</Campo>
+                    <Campo rotulo="Observação" opcional={!exigeMotivo}>{(cid) => <textarea id={cid} class="area" maxLength={300} value={observacao} onInput={(e) => setObservacao(e.currentTarget.value)} />}</Campo>
                   </div>
                 )}
               </>
@@ -345,5 +377,43 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
         )}
       </Dados>
     </Gaveta>
+  );
+}
+
+/** Pagamentos registrados até 30 dias da saída, ainda não conferidos no extrato, para vincular à mão. */
+function BuscarPagamento({ m, escolhido, aoEscolher }: { m: MovimentoDetalhe; escolhido: string | null; aoEscolher: (id: string) => void }) {
+  const [texto, setTexto] = useState('');
+  const [busca, setBusca] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setBusca(texto.trim()), 300);
+    return () => clearTimeout(t);
+  }, [texto]);
+  const q = { de: somarDias(m.data, -30), ate: somarDias(m.data, 30), grupo: 'despesas' as const, busca: busca || undefined, limite: 200 };
+  const consulta = useConsulta(`financeiro/lancamentos:vincular?${JSON.stringify(q)}`, () => financeiro.lancamentos(q));
+  const alvo = Number(m.saldo_a_conciliar);
+  return (
+    <div class="pilha">
+      <Campo rotulo="Buscar pagamento já lançado">{(cid) => <input id={cid} class="entrada" type="search" maxLength={80} placeholder="Descrição ou fornecedor" value={texto} onInput={(e) => setTexto(e.currentTarget.value)} />}</Campo>
+      <Dados consulta={consulta} recurso="Os pagamentos" compacto esqueleto={<Esqueleto linhas={3} />}>
+        {(r) => {
+          const itens = r.itens
+            .filter((l) => l.tipo === 'pagamento' && l.status === 'confirmado' && l.detalhes.extrato?.situacao !== 'conferido')
+            .sort((a, b) => Math.abs(Number(a.valor) - alvo) - Math.abs(Number(b.valor) - alvo)).slice(0, 8);
+          return itens.length ? (
+            <div role="radiogroup" aria-label="Pagamentos já lançados" class="pilha pilha--p">
+              {itens.map((l) => (
+                <label key={l.id} class={`fin-candidata${escolhido === l.id ? ' fin-candidata--sel' : ''}`}>
+                  <input type="radio" name={`pag-${m.id}`} checked={escolhido === l.id} onChange={() => aoEscolher(l.id)} />
+                  <span class="pilha pilha--p" style={{ flex: 1, minWidth: 0 }}>
+                    <span class="linha linha--entre"><strong>{l.descricao}</strong><span class="num forte">{moeda(l.valor)}</span></span>
+                    <span class="fraco">pago em {dataCurta(l.data)}{l.pagador ? ` · ${l.pagador}` : ''}{l.fornecedor ? ` · ${l.fornecedor}` : ''}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          ) : <p class="fraco">Nenhum pagamento por conferir perto desta data{busca ? ' com essa busca' : ''}.</p>;
+        }}
+      </Dados>
+    </div>
   );
 }

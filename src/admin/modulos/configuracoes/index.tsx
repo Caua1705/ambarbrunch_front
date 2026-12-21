@@ -3,11 +3,12 @@
 // Cardápio (0057: o catálogo comercial do site numa tabela, o vínculo com a Eyemobile e o PDF do cardápio:
 // CardapioComercial.tsx e CardapioPdf.tsx); Clientes (cadastros duplicados, numa gaveta: Duplicidades.tsx — desde
 // 13/12/2026, quando o Atendimento saiu do painel e levou a base de conhecimento da IA); Financeiro (os cadastros
-// Categorias e Fornecedores, mais atalhos para contas fixas, taxas e contas bancárias: CadastrosFinanceiro.tsx); Ponto (tablets
+// Categorias e Fornecedores: CadastrosFinanceiro.tsx); Contas bancárias (integração, extratos, dias cobertos e recebíveis:
+// financeiro/ContasBancarias.tsx, só com financeiro.conciliar); Ponto (tablets
 // autorizados e auditoria do ponto, só para quem tem ponto.dispositivos ou auditoria.visualizar: Ponto.tsx). Só o que tem
 // contrato no backend: contas novas e senhas só pela CLI, integrações sem rota de configuração — sem formulário de mentira.
 import { useEffect, useState } from 'preact/hooks';
-import { Sun, Moon, Monitor, LogOut, ShieldCheck, Pencil, CalendarCog, UserRound, Users, Wallet, ChevronRight, UsersRound, Tablet, UtensilsCrossed } from 'lucide-preact';
+import { Sun, Moon, Monitor, LogOut, ShieldCheck, Pencil, CalendarCog, UserRound, Users, Wallet, ChevronRight, UsersRound, Tablet, UtensilsCrossed, Landmark } from 'lucide-preact';
 import type { ContextoPainel, Papel } from '../../lib/sessao';
 import { NOME_PAPEL } from '../../lib/sessao';
 import { pode, podeVer } from '../../lib/permissoes';
@@ -21,6 +22,8 @@ import { Botao, Cartao, Segmentado, Campo, Aviso, Situacao } from '../../ui/base
 import { Dados, EsqueletoTabela } from '../../ui/estados';
 import { Equipe } from './Equipe';
 import { CadastrosFinanceiro } from './CadastrosFinanceiro';
+import { ContasBancarias } from '../financeiro/ContasBancarias';
+import { temPermissao } from '../financeiro/comum';
 import { ConfiguracoesPonto, vePonto } from './Ponto';
 import { Duplicidades } from './Duplicidades';
 import { Cardapio } from './CardapioPdf';
@@ -29,12 +32,13 @@ import { Tabela } from '../../ui/tabela';
 import type { AmbienteConfig, PoliticaReserva } from '../../lib/tipos/reservas';
 
 type Tema = 'claro' | 'escuro' | 'sistema';
-type Secao = 'conta' | 'agenda' | 'equipe' | 'cardapio' | 'clientes' | 'financeiro' | 'ponto';
+type Secao = 'conta' | 'agenda' | 'equipe' | 'cardapio' | 'clientes' | 'financeiro' | 'contas-bancarias' | 'ponto';
 
 export default function Configuracoes({ contexto }: { contexto: ContextoPainel }) {
   const { usuario, unidade, unidades } = contexto;
   const veAgenda = pode(usuario.papel, 'reservas.configurar') && contexto.modulos.includes('reservas') && !!unidade;
   const veFinanceiro = podeVer(usuario.papel, 'financeiro') && contexto.modulos.includes('financeiro');
+  const veBancos = veFinanceiro && temPermissao(usuario, 'financeiro.conciliar');
   // 13/12/2026: o Atendimento saiu do painel; os cadastros duplicados ficam em “Clientes” (seguem a liberação de Reservas)
   const veDuplicidades = pode(usuario.papel, 'clientes.visualizar') && contexto.modulos.includes('reservas');
   const veCardapio = pode(usuario.papel, 'estoque.catalogo');
@@ -48,6 +52,7 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
     ...(veCardapio ? [{ id: 'cardapio' as const, rotulo: 'Cardápio', icone: UtensilsCrossed }] : []),
     ...(veDuplicidades ? [{ id: 'clientes' as const, rotulo: 'Clientes', icone: UsersRound }] : []),
     ...(veFinanceiro ? [{ id: 'financeiro' as const, rotulo: 'Financeiro', icone: Wallet }] : []),
+    ...(veBancos ? [{ id: 'contas-bancarias' as const, rotulo: 'Contas bancárias', icone: Landmark }] : []),
     ...(vePontoAqui ? [{ id: 'ponto' as const, rotulo: 'Ponto: checklist e auditoria', icone: Tablet }] : []),
   ];
   const [secao, setSecao] = useState<Secao>(() => {
@@ -170,6 +175,8 @@ export default function Configuracoes({ contexto }: { contexto: ContextoPainel }
       )}
 
       {secao === 'financeiro' && veFinanceiro && <CadastrosFinanceiro contexto={contexto} />}
+
+      {secao === 'contas-bancarias' && veBancos && <ContasBancarias contexto={contexto} />}
 
       {secao === 'ponto' && vePontoAqui && <ConfiguracoesPonto papel={usuario.papel} />}
       </section>

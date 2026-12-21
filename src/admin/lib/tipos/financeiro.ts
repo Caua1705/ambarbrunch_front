@@ -89,6 +89,8 @@ export interface Lancamento {
     parcela_id?: Uuid;
     parcela?: number;
     conciliacao?: string;
+    /** Pagamento confirmado: o que o extrato diz dele (21/12). */
+    extrato?: ExtratoPagamento;
     recebido_em?: Data | null;
     forma_recebimento?: string | null;
     origem?: string | null;
@@ -1137,7 +1139,8 @@ export interface Importacao {
 export type NivelConciliacao = 'vinculo_confirmado' | 'forte' | 'possivel' | 'ambigua' | 'sem_correspondencia' | 'classificacao_pendente' | 'conflito' | 'duplicado';
 
 export interface CandidatoConciliacao {
-  tipo: 'pagamento' | 'parcela' | 'outra_receita' | 'vendas' | 'par';
+  /** `aporte` (0086): aporte de sócio já cadastrado; só vem para quem vê os aportes. */
+  tipo: 'pagamento' | 'parcela' | 'outra_receita' | 'vendas' | 'par' | 'aporte';
   acao: string;
   /** Nulos nos candidatos de vendas (conciliacao.py `Candidato`). */
   referencia: string | null;
@@ -1882,4 +1885,49 @@ export interface ParDuplicidade {
   manual_versao: number;
   valor: string;
   manual_lancada_em: string;
+  /** 21/12: por que o par foi apontado (duplicidades.py). Forte = mesmo identificador da transação ou mesmo comprovante. */
+  motivo?: string;
+  nivel?: 'forte' | 'possivel';
+}
+
+/** 21/12: o que o extrato diz de um pagamento (situacao_bancaria.py). `sem_saida` só quando o extrato daquela conta cobre
+ *  aquele dia por inteiro; senão é `sem_extrato`. */
+export type SituacaoExtrato = 'conferido' | 'parcial' | 'dinheiro' | 'sem_conta' | 'sem_extrato' | 'a_confirmar' | 'sem_saida';
+export interface ExtratoPagamento {
+  situacao: SituacaoExtrato;
+  saida_em: Data | null;
+  saida_descricao: string | null;
+  conta: string | null;
+  valor_conferido: Dec | null;
+}
+
+export type TipoPendenciaBanco = 'saida_sem_lancamento' | 'saida_a_decidir' | 'saida_a_confirmar' | 'saida_em_parte' | 'pagamento_sem_saida';
+/** GET /pendencias/banco: uma linha por problema (`chave` estável), e os pares possivelmente duplicados. */
+export interface PendenciasBanco {
+  de: Data;
+  ate: Data;
+  tem_extrato: boolean;
+  itens: {
+    chave: string; tipo: TipoPendenciaBanco; data: Data; valor: Dec; falta: Dec; descricao: string | null; conta: string | null;
+    movimento_id: Uuid | null; despesa_id: Uuid | null; sugestao: string | null;
+  }[];
+  /** Quantidades sem o limite da lista. */
+  contagem: Partial<Record<TipoPendenciaBanco, number>>;
+  total: number;
+  duplicidades: ParDuplicidade[];
+}
+
+/** GET /contas-bancarias/estado: cada conta com a integração, a última sincronização e os dias cobertos. */
+export interface EstadoContasBancarias {
+  contas: (ContaBancaria & {
+    integracao: { tipo: 'arquivo' | 'stone'; estado: 'manual' | 'desligada' | 'aguardando' | 'ativa' | 'falhando'; ultima_leitura_ok?: Instante | null; lido_ate?: Data | null; falhas_seguidas?: number; ultimo_erro?: string | null };
+    ultima_sincronizacao: Instante | null;
+    ultimo_formato: string | null;
+    cobertura: { de: Data; ate: Data }[];
+    saidas_pendentes: number;
+  })[];
+  historico: {
+    via: 'arquivo' | 'api'; id: string; em: Instante; conta: string; formato: string; status: string; novos: number | null; ja_existentes: number | null;
+    conflitos: number | null; cobertura_de: Data | null; cobertura_ate: Data | null; erro: string | null;
+  }[];
 }

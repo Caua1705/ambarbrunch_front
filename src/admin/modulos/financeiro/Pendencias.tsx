@@ -1,11 +1,10 @@
-// Pendências (0029; competência em 17/12/2026): despesa sem categoria, sem pagador identificado e/ou sem competência. Uma lista compacta, uma
-// linha por despesa (Descrição, Data, Valor, Categoria, Pagador), só o que falta destacado. Clicar abre um modal simples
-// que corrige a MESMA despesa (POST /admin/financeiro/pendencias/{id}); com os dois campos certos, ela sai da lista.
-//
-// O que não é pendência operacional continua bloqueado no fluxo próprio, FORA desta lista (fase final): documentos da
-// Júlia que não viraram lançamento, Banco, Stone e recebíveis continuam no backend e abrem por endereço
-// (?vista=revisao|banco|stone; Acertos virou aba própria) e pelos atalhos administrativos de Configurações → Financeiro. O responsável
-// aparece no modal para ajuste, mas nunca é motivo de pendência.
+// Pendências (0029; competência em 17/12/2026; banco e duplicidades em 21/12): o que precisa de uma pessoa, numa tela só.
+//  - Despesa sem categoria, sem pagador identificado e/ou sem competência: uma linha por despesa, só o que falta
+//    destacado. Clicar abre um modal simples que corrige a MESMA despesa (POST /admin/financeiro/pendencias/{id}); com os
+//    campos certos, ela sai da lista. O responsável aparece no modal para ajuste, mas nunca é motivo de pendência.
+//  - Extrato × lançamentos e possíveis duplicidades (PendenciasBanco.tsx): só aparecem quando há o que resolver.
+// Contas, extratos e recebíveis ficam em Configurações → Contas bancárias. Os documentos da Júlia que não viraram
+// lançamento e as competências em lote abrem por ?vista=revisao|competencias.
 import { useEffect, useState } from 'preact/hooks';
 import { ArrowLeft, CircleCheck, Check } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
@@ -20,22 +19,19 @@ import { Dados, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import type { Pendencia, ResponsavelNovo } from '../../lib/tipos/financeiro';
 import { Revisao } from './Revisao';
-import { Duplicidades, RevisaoCompetencias } from './RevisaoLote';
-import { Conciliacao, type VistaConciliacao } from './Conciliacao';
+import { RevisaoCompetencias } from './RevisaoLote';
+import { PendenciasBanco } from './PendenciasBanco';
 import { temPermissao, useCategorias, OpcoesCategoria, useContasPagadoras, rotuloConta, atualizarFinanceiro, avisar, PARTE, LADOS, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
 
-export type VistaPendencias = 'lista' | 'revisao' | 'competencias' | 'duplicidades' | VistaConciliacao;
-const VISTAS: VistaPendencias[] = ['lista', 'revisao', 'competencias', 'duplicidades', 'banco', 'stone', 'divergencias', 'despesas'];
-const NOME_VISTA: Record<Exclude<VistaPendencias, 'lista'>, string> = {
-  revisao: 'Documentos para conferir', competencias: 'Competências em lote', duplicidades: 'Possíveis duplicidades', banco: 'Banco', stone: 'Stone e recebíveis', divergencias: 'Divergências do extrato', despesas: 'Conciliação de despesas',
-};
+type VistaPendencias = 'lista' | 'revisao' | 'competencias';
+const NOME_VISTA: Record<Exclude<VistaPendencias, 'lista'>, string> = { revisao: 'Documentos para conferir', competencias: 'Competências em lote' };
 
 export function Pendencias({ contexto }: { contexto: ContextoPainel; revisar?: number | null }) {
   const conciliar = temPermissao(contexto.usuario, 'financeiro.conciliar');
-  const permitida = (v: VistaPendencias) => v === 'lista' || v === 'revisao' || v === 'competencias' || v === 'duplicidades' || conciliar;
+  // Outra vista (a antiga tela de duplicidades, a conciliação de despesas) cai na lista, que mostra as duas.
   const [vista, setVista] = useState<VistaPendencias>(() => {
-    const v = lerParam('vista') as VistaPendencias | null;
-    return v && VISTAS.includes(v) && permitida(v) ? v : 'lista';
+    const v = lerParam('vista');
+    return v === 'revisao' || v === 'competencias' ? v : 'lista';
   });
   useEffect(() => gravarParams({ vista: vista === 'lista' ? null : vista }), [vista]);
   const ir = (v: VistaPendencias) => {
@@ -53,15 +49,18 @@ export function Pendencias({ contexto }: { contexto: ContextoPainel; revisar?: n
         </div>
         {vista === 'revisao' && <Revisao contexto={contexto} />}
         {vista === 'competencias' && <RevisaoCompetencias contexto={contexto} />}
-        {vista === 'duplicidades' && <Duplicidades contexto={contexto} />}
-        {(vista === 'banco' || vista === 'stone' || vista === 'divergencias' || vista === 'despesas') && <Conciliacao contexto={contexto} vista={vista} aoMudarVista={ir} />}
       </>
     );
   }
-  return <ListaPendencias aoIr={ir} conciliar={conciliar} />;
+  return (
+    <>
+      <ListaPendencias aoIr={ir} />
+      {conciliar && <PendenciasBanco contexto={contexto} />}
+    </>
+  );
 }
 
-function ListaPendencias({ aoIr, conciliar }: { aoIr: (v: VistaPendencias) => void; conciliar: boolean }) {
+function ListaPendencias({ aoIr }: { aoIr: (v: VistaPendencias) => void }) {
   const lista = useConsulta('financeiro/pendencias', () => financeiro.pendencias());
   const [aberta, setAberta] = useState<Pendencia | null>(null);
 
@@ -92,11 +91,9 @@ function ListaPendencias({ aoIr, conciliar }: { aoIr: (v: VistaPendencias) => vo
       <Dados consulta={lista} recurso="As pendências" esqueleto={<Cartao justo><EsqueletoTabela linhas={4} /></Cartao>}>
         {(r) => (
           <>
-            <div class="linha">
-              {r.itens.some((p) => p.falta.includes('competencia')) && <Botao tamanho="p" onClick={() => aoIr('competencias')}>Revisar competências em lote</Botao>}
-              <Botao tamanho="p" onClick={() => aoIr('duplicidades')}>Possíveis duplicidades</Botao>
-              {conciliar && <Botao tamanho="p" onClick={() => aoIr('despesas')}>Conciliação de despesas (extrato)</Botao>}
-            </div>
+            {r.itens.some((p) => p.falta.includes('competencia')) && (
+              <div class="linha"><Botao tamanho="p" onClick={() => aoIr('competencias')}>Revisar competências em lote</Botao></div>
+            )}
             <Cartao justo>
               <Tabela
                 rotulo="Pendências: sem categoria, sem pagador ou sem competência"
@@ -105,7 +102,7 @@ function ListaPendencias({ aoIr, conciliar }: { aoIr: (v: VistaPendencias) => vo
                 chave={(p) => p.despesa_id}
                 aoAbrir={setAberta}
                 ordemInicial={{ coluna: 'data', desc: true }}
-                vazio={<Vazio compacto icone={<CircleCheck aria-hidden="true" />} titulo="Nenhuma pendência">Toda despesa tem categoria, pagador e competência.</Vazio>}
+                vazio={<Vazio compacto icone={<CircleCheck aria-hidden="true" />} titulo="Nenhuma despesa incompleta">Toda despesa tem categoria, pagador e competência.</Vazio>}
               />
             </Cartao>
           </>

@@ -13,7 +13,7 @@ import { Botao, Campo, Aviso, Etiqueta, Situacao, Segmentado } from '../../ui/ba
 import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, Esqueleto } from '../../ui/estados';
 import type { DespesaSaida, DespesaCorrecao, FinalidadePessoal, Responsavel, ItemDetalhe } from '../../lib/tipos/financeiro';
-import { ORIGEM, MOTIVO_REVISAO, FORMAS, useCategorias, useNomeCategoria, OpcoesCategoria, atualizarFinanceiro, avisar, avisarFalha, usePermissao, useUnidades, useContasPagadoras, rotuloConta, RESPONSAVEL, RESPONSAVEIS_NOVOS } from './comum';
+import { ORIGEM, MOTIVO_REVISAO, FORMAS, useCategorias, useNomeCategoria, OpcoesCategoria, atualizarFinanceiro, avisar, avisarFalha, usePermissao, useUnidades, useContasPagadoras, rotuloConta, RESPONSAVEL, RESPONSAVEIS_NOVOS, textoExtrato } from './comum';
 import { Anexos } from './Anexos';
 import { CorrigirPagador, rotuloPagador } from './CorrigirPagador';
 import { RessarcimentosDaDespesa } from './Ressarcimentos';
@@ -91,6 +91,9 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
     setEditando(false);
     setCategoria('');
   }, [id]);
+
+  // 21/12: o que o extrato diz de cada pagamento (falha aqui não atrapalha o detalhe).
+  const extrato = useConsulta(id ? `financeiro/despesa:${id}:extrato` : null, () => financeiro.extratoDaDespesa(id!));
 
   const d = consulta.dados;
   const semCategoria = d && (d.categoria_codigo === 'a_classificar' || d.motivos_revisao.includes('categoria_a_classificar'));
@@ -316,6 +319,7 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                             {Number(pg.encargos ?? 0) > 0 && <span class="fraco"> · {moeda(Number(pg.valor) - Number(pg.encargos))} da conta + <span class="num">{moeda(pg.encargos!)}</span> de juros/encargos</span>}
                             <span class="fraco"> · {ORIGEM[pg.origem] ?? pg.origem}{pg.conciliacao === 'automatica' ? ' (conciliado automaticamente)' : ''}</span>
                             {pg.estornado_em && <span class="fraco"> · estornado: {pg.estorno_motivo}</span>}
+                            {!pg.estornado_em && extrato.dados?.[pg.id] && <span class="fraco"> · {textoExtrato(extrato.dados[pg.id])}</span>}
                             {!pg.estornado_em && <PagadorDoPagamento pagamentoId={pg.id} titulo={`${moeda(pg.valor)} em ${dataCurta(pg.pago_em)}`} />}
                           </span>
                           {lancar && !pg.estornado_em && (

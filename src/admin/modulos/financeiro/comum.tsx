@@ -1,10 +1,12 @@
 // Rótulos e utilidades do Financeiro, comuns às abas.
 import { createContext } from 'preact';
+import { Landmark } from 'lucide-preact';
 import { useContext } from 'preact/hooks';
 import { useConsulta, invalidar } from '../../lib/consulta';
+import { dataCurta } from '../../lib/formato';
 import { financeiro } from '../../lib/api/financeiro';
 import { Situacao, Etiqueta, type Tom } from '../../ui/base';
-import type { Categoria, NivelQualidade, Qualidade, SituacaoConta, EstadoConciliacao, FormaPagamento, NivelConciliacao, TipoDocumento } from '../../lib/tipos/financeiro';
+import type { Categoria, NivelQualidade, Qualidade, SituacaoConta, EstadoConciliacao, FormaPagamento, NivelConciliacao, TipoDocumento, SituacaoExtrato, ExtratoPagamento } from '../../lib/tipos/financeiro';
 import { ErroApi } from '../../lib/api/cliente';
 import { avisar, avisarErro } from '../../ui/camadas';
 import type { Papel, Usuario, Unidade } from '../../lib/sessao';
@@ -116,6 +118,28 @@ export const FORMAS: { valor: FormaPagamento; rotulo: string }[] = [
   { valor: 'outro', rotulo: 'Outro' },
 ];
 
+/** 21/12: a situação do banco no próprio pagamento (não há tela só de conciliação). Na lista, só o conferido
+ *  (discreto) e o que pede atenção; a explicação completa de cada pagamento fica no detalhe da despesa. */
+const EXTRATO: Record<SituacaoExtrato, { texto: string; atencao?: boolean }> = {
+  conferido: { texto: 'Conferido no extrato' },
+  parcial: { texto: 'Conferido em parte', atencao: true },
+  a_confirmar: { texto: 'Extrato a confirmar', atencao: true },
+  sem_saida: { texto: 'Sem saída no banco', atencao: true },
+  sem_extrato: { texto: 'Extrato deste dia não importado' },
+  sem_conta: { texto: 'Conta pagadora não informada' },
+  dinheiro: { texto: 'Pago em dinheiro: não passa pelo banco' },
+};
+export function textoExtrato(x: ExtratoPagamento): string {
+  const base = EXTRATO[x.situacao]?.texto ?? x.situacao;
+  return x.situacao === 'conferido' && x.saida_em ? `${base}: saída de ${dataCurta(x.saida_em)}${x.conta ? `, ${x.conta}` : ''}` : base;
+}
+export function ExtratoDoPagamento({ x }: { x: ExtratoPagamento | null | undefined }) {
+  if (!x || !EXTRATO[x.situacao]) return null;
+  if (EXTRATO[x.situacao].atencao) return <span class="fin-extrato fin-extrato--atencao">{EXTRATO[x.situacao].texto}</span>;
+  if (x.situacao !== 'conferido') return null;
+  return <span class="fin-extrato" title={textoExtrato(x)}><Landmark aria-hidden="true" /> no extrato</span>;
+}
+
 export const NIVEL: Record<NivelConciliacao, { rotulo: string; tom: Tom; ordem: number }> = {
   conflito: { rotulo: 'Possível duplicidade', tom: 'perigo', ordem: 0 },
   forte: { rotulo: 'Sugestão forte', tom: 'ok', ordem: 1 },
@@ -204,7 +228,7 @@ export const PAPEL_ANEXO: Record<string, string> = {
 
 export const CLASSIFICACOES: { valor: string; rotulo: string; ajuda: string; direcao?: 'credito' | 'debito' }[] = [
   { valor: 'transferencia_propria', rotulo: 'Transferência entre contas próprias', ajuda: 'Dinheiro que só mudou de conta. Não é receita nem despesa.' },
-  { valor: 'aporte_socio', rotulo: 'Aporte de sócio', ajuda: 'Dinheiro colocado pelos sócios. Não é receita.', direcao: 'credito' },
+  { valor: 'aporte_socio', rotulo: 'Aporte de sócio', ajuda: 'Dinheiro dos sócios para a empresa. Não é receita nem despesa.' },
   { valor: 'emprestimo', rotulo: 'Empréstimo', ajuda: 'Entrada ou pagamento de empréstimo.' },
   { valor: 'reembolso', rotulo: 'Reembolso', ajuda: 'Devolução de valor pago antes.' },
   { valor: 'estorno', rotulo: 'Estorno', ajuda: 'Valor devolvido pelo banco ou pela maquininha.' },

@@ -1,8 +1,8 @@
 // Configurações → Financeiro: os cadastros administrativos do Financeiro, os MESMOS componentes de antes (Categorias e
 // Fornecedores, com as rotas e permissões de sempre), escolhidos por ?cadastro=. O que é usado no dia a dia fica onde é
 // usado, com atalho daqui: contas recorrentes (aba própria). As ferramentas administrativas que saíram de Pendências
-// (fase final) — documentos da Júlia que não viraram lançamento, Banco/extratos, Stone e recebíveis (taxas) e Acertos —
-// continuam no backend e abrem por estes atalhos, só para quem tem a permissão.
+// (fase final) — documentos da Júlia que não viraram lançamento e Repasses — abrem por estes atalhos, só para quem tem a
+// permissão. Extratos e recebíveis têm grupo próprio: Contas bancárias.
 import { useEffect, useState } from 'preact/hooks';
 import { ChevronRight } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
@@ -20,8 +20,7 @@ type Atalho = { href: string; titulo: string; detalhe: string; permissao?: 'fina
 const ATALHOS: Atalho[] = [
   { href: '/admin/financeiro?aba=recorrentes', titulo: 'Contas recorrentes', detalhe: 'Aluguel, internet, sistemas: aba Contas recorrentes do Financeiro' },
   { href: '/admin/financeiro?aba=pendencias&vista=revisao', titulo: 'Documentos da Júlia para conferir', detalhe: 'Comprovantes que não viraram lançamento (ilegível, sem data, possível duplicado)' },
-  { href: '/admin/financeiro?aba=pendencias&vista=stone', titulo: 'Stone e recebíveis', detalhe: 'Vendido, líquido estimado e taxas contratadas da adquirente', permissao: 'financeiro.conciliar' },
-  { href: '/admin/financeiro?aba=pendencias&vista=banco', titulo: 'Banco e extratos (opcional)', detalhe: 'Importar OFX ou CSV para conferir', permissao: 'financeiro.conciliar' },
+  { href: '/admin/configuracoes?secao=contas-bancarias', titulo: 'Contas bancárias', detalhe: 'Extratos (OFX ou CSV), dias cobertos, cartão e Pix e taxas contratadas', permissao: 'financeiro.conciliar' },
   { href: '/admin/financeiro?aba=repasses', titulo: 'Repasses ÂMBAR × ROLL', detalhe: 'Quem pagou × quem é responsável: quanto ÂMBAR e ROLL ressarcem um ao outro', permissao: 'financeiro.ver_societario' },
 ];
 

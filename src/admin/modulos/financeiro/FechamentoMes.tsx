@@ -14,11 +14,10 @@ import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import type { Fechamento } from '../../lib/tipos/financeiro';
 import { SeloQualidade, ESTADO_CONCILIACAO, atualizarFinanceiro, avisar, avisarFalha, temPermissao } from './comum';
 
-/** Pendência do fechamento → a tela que resolve (dentro do Financeiro, abre direto a fila ou o Banco). */
+/** Pendência do fechamento → a tela que resolve (as do extrato abrem Configurações → Contas bancárias). */
 function destinoPendencia(rota: string | null) {
   if (!rota) return null;
   if (rota.startsWith('/admin/financeiro/revisao')) return '/admin/financeiro?aba=pendencias';
-  if (rota.startsWith('/admin/financeiro/conciliacao') || rota.startsWith('/admin/financeiro/extratos') || rota.startsWith('/admin/financeiro/contas-bancarias')) return '/admin/financeiro?aba=pendencias&vista=banco';
   return rotaPainel(rota);
 }
 
@@ -122,7 +121,7 @@ export function FechamentoMes({ mes, contexto }: { mes: string; contexto: Contex
                     ))}
                   </ul>
                 ) : (
-                  <Vazio compacto titulo="Nenhuma conta bancária">Cadastre a conta ao importar o primeiro extrato (Pendências → Banco → Importar extrato).</Vazio>
+                  <Vazio compacto titulo="Nenhuma conta bancária">Cadastre a conta ao importar o primeiro extrato (Configurações → Contas bancárias → Importar extrato).</Vazio>
                 )}
               </Cartao>
 

@@ -63,10 +63,14 @@ test('endereços antigos caem na aba e na parte novas', async ({ page }) => {
     ['aba=contas-fixas', /^Contas recorrentes/, async (p) => expect(p.getByText('Aluguel da loja')).toBeVisible()],
     ['aba=revisao', /^Pendências/, async (p) => expect(p.getByRole('heading', { name: /Documentos do grupo/ })).toBeVisible()],
     ['aba=lancamentos&revisar=1', /^Pendências/, async (p) => expect(listaPendencias(p)).toBeVisible()],
-    ['aba=conciliacao', /^Pendências/, async (p) => expect(p.getByRole('button', { name: 'Importar extrato' })).toBeVisible()],
-    ['aba=conciliacao&vista=stone', /^Pendências/, async (p) => expect(p.getByText('Vendido (Eyemobile)')).toBeVisible()],
-    ['aba=conciliacao&vista=divergencias', /^Pendências/, async (p) => expect(p.getByRole('heading', { name: 'Movimentações que precisam de decisão' })).toBeVisible()],
-    ['aba=taxas', /^Pendências/, async (p) => expect(p.getByText('Vendido (Eyemobile)')).toBeVisible()],
+    // 21/12: sem tela só de duplicidades nem de conciliação de despesas: as duas estão na lista de Pendências.
+    ['aba=pendencias&vista=duplicidades', /^Pendências/, async (p) => expect(p.getByRole('list', { name: 'Pendências do extrato' })).toBeVisible()],
+    ['aba=conciliacao&vista=despesas', /^Pendências/, async (p) => expect(p.getByRole('list', { name: 'Pendências do extrato' })).toBeVisible()],
+    // Banco, extrato e recebíveis: Configurações → Contas bancárias.
+    ['aba=conciliacao', null, async (p) => { await expect(p).toHaveURL(/configuracoes\?secao=contas-bancarias&parte=extrato/); await expect(p.getByRole('heading', { name: 'Extrato do mês' })).toBeVisible(); }],
+    ['aba=conciliacao&vista=stone', null, async (p) => { await expect(p).toHaveURL(/parte=recebiveis/); await expect(p.getByText('Vendido (Eyemobile)')).toBeVisible(); }],
+    ['aba=pendencias&vista=divergencias', null, async (p) => expect(p.getByRole('heading', { name: 'Extrato do mês' })).toBeVisible()],
+    ['aba=taxas', null, async (p) => expect(p.getByText('Vendido (Eyemobile)')).toBeVisible()],
     // Relatórios saiu da navegação, mas o endereço antigo (sino, Visão Geral, link salvo) ainda abre a mesma tela.
     ['aba=relatorios', null, async (p) => relatorio(p, 'Resultado do mês')],
     ['aba=resultado', null, async (p) => relatorio(p, 'Resultado do mês')],
@@ -79,8 +83,8 @@ test('endereços antigos caem na aba e na parte novas', async ({ page }) => {
     await conferir(page);
   }
   // A aba nova fica na URL (recarregar abre o mesmo lugar).
-  await page.goto(`${DEMO}/admin/financeiro?aba=conciliacao`);
-  await expect(page).toHaveURL(/aba=pendencias&vista=banco|vista=banco&aba=pendencias/);
+  await page.goto(`${DEMO}/admin/financeiro?aba=revisao`);
+  await expect(page).toHaveURL(/aba=pendencias&vista=revisao|vista=revisao&aba=pendencias/);
 
   // Cadastros saíram do Financeiro: os endereços antigos levam a Configurações → Financeiro.
   await page.goto(`${DEMO}/admin/financeiro?aba=categorias`);
@@ -469,7 +473,9 @@ test('Pendências: uma lista só (sem categoria e/ou sem pagador), corrigida na 
   const total = resumo.pendencias.total as number;
   expect(total).toBeGreaterThan(0);
   await page.goto(`${DEMO}/admin/financeiro?aba=pendencias`);
-  await expect(aba(page, /^Pendências/)).toHaveText(`Pendências${total}`);
+  // A aba soma as despesas a completar e o que o extrato pede (21/12); a lista de baixo é só das despesas.
+  const banco = (await (await page.request.get(`${API}/pendencias/banco`)).json()).total as number;
+  await expect(aba(page, /^Pendências/)).toHaveText(`Pendências${total + banco}`);
   const lista = listaPendencias(page);
   for (const coluna of ['Descrição', 'Data', 'Valor', 'Categoria', 'Pagador']) await expect(lista.getByRole('columnheader', { name: coluna })).toBeVisible();
   // Sem os filtros antigos, sem "+1", sem botão Classificar.
@@ -752,6 +758,53 @@ test('Recorrentes em aba própria (link antigo também); taxas contratadas em St
   await gaveta.getByRole('button', { name: 'Registrar' }).click();
   await expect(gaveta).toHaveCount(0);
   await expect(taxas.getByText('0,79%')).toBeVisible();
+});
+
+test('Contas bancárias (Configurações): integração, dias cobertos e histórico; sem conciliação em aba própria', async ({ page }) => {
+  await page.goto(`${DEMO}/admin/configuracoes?secao=contas-bancarias`);
+  const contas = page.getByRole('list', { name: 'Contas bancárias' });
+  await expect(contas).toContainText('Extrato por arquivo');
+  await expect(contas).toContainText('Dias cobertos');
+  await expect(contas).toContainText('Nenhum dia coberto');                    // a conta reserva, sem extrato
+  await expect(page.getByRole('list', { name: 'Histórico de sincronizações' })).toContainText('arquivo OFX');
+  await page.getByRole('button', { name: 'Extrato', exact: true }).click();
+  await expect(page).toHaveURL(/parte=extrato/);
+  await expect(page.getByRole('table', { name: 'Movimentações bancárias' })).toBeVisible();
+  await page.goto(`${DEMO}/admin/financeiro`);
+  await expect(page.getByRole('tab', { name: /Concilia|Banco/ })).toHaveCount(0);
+});
+
+test('Pendências: saída sem lançamento vincula ao pagamento já lançado e some da lista; duplicidades na mesma tela', async ({ page }) => {
+  // A demonstração não tem par duplicado: a resposta real do backend da demonstração ganha um, só neste teste.
+  const par = { automatica_id: '00000000-0000-4000-8000-000000000001', automatica: 'Frete da compra', automatica_origem: 'julia', automatica_pago_em: '2026-12-13', automatica_comprovante: true, manual_id: '00000000-0000-4000-8000-000000000002', manual: 'Frete', manual_pago_em: '2026-12-13', manual_comprovante: false, manual_versao: 1, valor: '95.09', manual_lancada_em: '2026-12-13T23:57:00Z', motivo: 'mesmo_comprovante', nivel: 'forte' };
+  await page.route('**/financeiro/pendencias/banco*', async (rota) => {
+    const r = await rota.fetch();
+    const j = await r.json();
+    await rota.fulfill({ response: r, json: { ...j, duplicidades: [par], total: j.total + 1 } });
+  });
+  let descarte: unknown = null;
+  await page.route('**/financeiro/duplicidades/descartar*', (rota) => { descarte = rota.request().postDataJSON(); return rota.fulfill({ status: 204 }); });
+  await page.goto(`${DEMO}/admin/financeiro?aba=pendencias`);
+  const pares = page.getByRole('list', { name: 'Pares possivelmente duplicados' });
+  await expect(pares).toContainText('Forte: mesmo comprovante');
+  await expect(page.getByRole('button', { name: 'Cancelar a lançada à mão' })).toHaveCount(0);   // só o Proprietário
+  await pares.getByRole('button', { name: 'Não é duplicidade' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('São dois fretes');
+  await page.getByRole('dialog').getByRole('button', { name: 'Manter as duas' }).click();
+  await expect.poll(() => descarte).toEqual({ despesa_id: par.manual_id, par_id: par.automatica_id, motivo: 'São dois fretes' });
+
+  const lista = page.getByRole('list', { name: 'Pendências do extrato' });
+  const papelaria = lista.getByRole('listitem').filter({ hasText: 'PAPELARIA CENTRAL' });
+  await expect(papelaria).toContainText('Saída sem lançamento');
+  await papelaria.getByRole('button', { name: 'Resolver' }).click();
+  const gaveta = page.getByRole('dialog', { name: /Saída de R\$\s?127,50/ });
+  await gaveta.getByRole('button', { name: 'Classificar' }).click();
+  await expect(gaveta.getByText('Aporte de sócio')).toHaveCount(0);                              // saída como aporte: só o Proprietário
+  await gaveta.getByRole('button', { name: 'Já lançada' }).click();
+  await gaveta.getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Confirmar decisão' }).click();
+  await expect(page.getByText('Saída vinculada ao pagamento.')).toBeVisible();
+  await expect(papelaria).toHaveCount(0);
 });
 
 test('B2: o mesmo arquivo não prova duas despesas; a Nova despesa avisa ao anexar um arquivo já enviado', async ({ page }) => {

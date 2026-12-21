@@ -1,17 +1,13 @@
-// Revisão em lote (Missão 2 — 17/12/2026), em Pendências:
-// - Competências: as despesas antigas sem competência com a sugestão do sistema, a regra, a confiança e as evidências
+// Competências em lote (Missão 2 — 17/12/2026), em Pendências: as despesas antigas sem competência com a sugestão do sistema, a regra, a confiança e as evidências
 //   (pagamento, forma, comprovante, fornecedor, data do lançamento). Nada é aplicado sozinho: só o que o Proprietário marcar
 //   (pode trocar a data). Cada aplicação vira um lote na auditoria e pode ser desfeita inteira.
-// - Possíveis duplicidades: registro automático (Júlia, extrato, compra) × lançamento à mão com o mesmo valor e pagamentos a
-//   até 1 dia. "Não é duplicidade" tira o par da lista (com motivo); "Cancelar a lançada à mão" (Proprietário) estorna o
-//   pagamento dela e a cancela, com motivo. O registro automático nunca é cancelado por aqui.
 import { useMemo, useState } from 'preact/hooks';
 import { Undo2 } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
 import { invalidar, useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
 import { dataCurta, dataHora, moeda } from '../../lib/formato';
-import type { ParDuplicidade, PropostaCompetencia } from '../../lib/tipos/financeiro';
+import type { PropostaCompetencia } from '../../lib/tipos/financeiro';
 import { Aviso, Botao, Cartao, Etiqueta } from '../../ui/base';
 import { avisar, useConfirmacao } from '../../ui/camadas';
 import { Dados, Vazio } from '../../ui/estados';
@@ -149,56 +145,5 @@ export function RevisaoCompetencias({ contexto }: { contexto: ContextoPainel }) 
       )}
       {elemento}
     </div>
-  );
-}
-
-export function Duplicidades({ contexto }: { contexto: ContextoPainel }) {
-  const dono = temPermissao(contexto.usuario, 'financeiro.configurar');
-  const consulta = useConsulta('financeiro/duplicidades', () => financeiro.duplicidades());
-  const { confirmar, elemento } = useConfirmacao();
-  const recarregar = () => {
-    invalidar('financeiro/duplicidades');
-    atualizarFinanceiro();
-  };
-  const descartar = (p: ParDuplicidade) => confirmar({
-    titulo: 'Não é duplicidade?',
-    texto: `${p.manual} e ${p.automatica} (${moeda(p.valor)}) ficam as duas. O par sai desta lista.`,
-    confirmar: 'Manter as duas',
-    motivo: { rotulo: 'Por quê?', minimo: 3, maximo: 200 },
-    sucesso: 'Par marcado como não duplicado.',
-    acao: async (motivo) => { await financeiro.descartarDuplicidade({ despesa_id: p.manual_id, par_id: p.automatica_id, motivo }); recarregar(); },
-  });
-  const cancelar = (p: ParDuplicidade) => confirmar({
-    titulo: 'Cancelar o lançamento à mão?',
-    texto: `“${p.manual}” (${moeda(p.valor)}, pago em ${dataCurta(p.manual_pago_em)}) tem o pagamento estornado e é cancelada. Fica “${p.automatica}” (${ORIGEM[p.automatica_origem] ?? p.automatica_origem}). Tudo vai para o histórico.`,
-    confirmar: 'Cancelar a lançada à mão',
-    perigo: true,
-    motivo: { rotulo: 'Motivo', minimo: 3, maximo: 200 },
-    sucesso: 'Lançamento repetido cancelado.',
-    acao: async (motivo) => { await financeiro.cancelarDuplicada({ despesa_id: p.manual_id, par_id: p.automatica_id, versao: p.manual_versao, motivo }); recarregar(); },
-  });
-  return (
-    <Cartao titulo="Possíveis duplicidades" descricao="Mesmo valor, pagamentos a até 1 dia: um registro automático e um lançamento à mão. Confira o comprovante antes de decidir." justo>
-      <Dados consulta={consulta}>
-        {(d) => d.itens.length ? (
-          <ul class="lista" aria-label="Pares possivelmente duplicados">
-            {d.itens.map((p) => (
-              <li key={`${p.automatica_id}-${p.manual_id}`} class="lista__item">
-                <span class="pilha pilha--p">
-                  <span class="num forte">{moeda(p.valor)}</span>
-                  <span><Etiqueta tom="info">{ORIGEM[p.automatica_origem] ?? p.automatica_origem}</Etiqueta> {p.automatica} <span class="fraco">· pago {dataCurta(p.automatica_pago_em)}{p.automatica_comprovante ? ' · com comprovante' : ''}</span></span>
-                  <span><Etiqueta>À mão</Etiqueta> {p.manual} <span class="fraco">· pago {dataCurta(p.manual_pago_em)}{p.manual_comprovante ? ' · com comprovante' : ''} · lançada {dataHora(p.manual_lancada_em)}</span></span>
-                </span>
-                <span class="linha">
-                  <Botao tamanho="p" onClick={() => descartar(p)}>Não é duplicidade</Botao>
-                  {dono && <Botao tamanho="p" variante="perigo" onClick={() => cancelar(p)}>Cancelar a lançada à mão</Botao>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : <Vazio compacto titulo="Nenhuma possível duplicidade" />}
-      </Dados>
-      {elemento}
-    </Cartao>
   );
 }

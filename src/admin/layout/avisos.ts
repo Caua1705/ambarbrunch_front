@@ -3,6 +3,8 @@
 // Uma rodada de consultas leves por página — sem polling —, guardada 45 s na sessão do navegador para não repetir a cada
 // clique na lateral. Cada item leva direto à tela que resolve aquilo.
 
+import { hrefContasBancarias } from '../lib/rotas';
+
 type Prioridade = 0 | 1 | 2 | 3; // 0 = urgente … 3 = informativo
 interface Aviso {
   id: string;
@@ -70,7 +72,7 @@ async function consultar(fontes: string[]): Promise<Resultado> {
         if (v && v.qtd > 0) avisos.push({ id: 'vencidas', modulo: 'Financeiro', titulo: plural(v.qtd, 'conta vencida', 'contas vencidas'), detalhe: `${moeda(v.valor)} em aberto`, href: '/admin/financeiro?aba=contas&situacao=vencidas', prioridade: 0, quantidade: v.qtd });
         const h = r.contas?.hoje;
         if (h && h.qtd > 0) avisos.push({ id: 'vence-hoje', modulo: 'Financeiro', titulo: plural(h.qtd, 'conta vence hoje', 'contas vencem hoje'), detalhe: moeda(h.valor), href: '/admin/financeiro?aba=contas&situacao=hoje', prioridade: 1, quantidade: h.qtd });
-        if (r.conciliacao_mes_anterior) avisos.push({ id: 'conciliacao', modulo: 'Financeiro', titulo: 'Conciliação bancária do mês anterior incompleta', detalhe: r.conciliacao_mes_anterior.texto, href: '/admin/financeiro?aba=pendencias&vista=banco', prioridade: 3, quantidade: 1 });
+        if (r.conciliacao_mes_anterior) avisos.push({ id: 'conciliacao', modulo: 'Financeiro', titulo: 'Conciliação bancária do mês anterior incompleta', detalhe: r.conciliacao_mes_anterior.texto, href: hrefContasBancarias('extrato'), prioridade: 3, quantidade: 1 });
       }),
     );
   }

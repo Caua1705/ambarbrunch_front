@@ -4,7 +4,7 @@ import { pedir, novaChave, ErroApi } from './cliente';
 import type { Pagina } from '../tipos/comum';
 import type {
   AdiantamentosDaPessoa, FinalidadePessoal,
-  PropostasCompetencia, ParDuplicidade, PainelFinanceiro, Regime,
+  PropostasCompetencia, PendenciasBanco, EstadoContasBancarias, ExtratoPagamento, PainelFinanceiro, Regime,
   RessarcimentosDespesa, RessarcimentoEntrada, FormaRessarcimento, DespesaParaRessarcir,
   Categoria, ContaBancaria, ConciliacaoMes, DespesaEntrada, DespesaSaida, DespesasPorCategoria, Fechamento, FilaRevisao,
   Importacao, ListaContas, ListaLancamentos, MapeamentoCsv, MesEvolucao, MovimentoBancario, PagamentoEntrada, ParcelaSaida,
@@ -106,7 +106,6 @@ export const financeiro = {
     pedir<{ aplicadas: { despesa_id: string }[]; ja_aplicadas: unknown[]; conflitos: unknown[] }>('financeiro/competencias/aplicar', { metodo: 'POST', corpo: { itens } }),
   lotesCompetencia: () => pedir<{ itens: { lote: string; em: string; quantidade: number; desfeitas: number }[] }>('financeiro/competencias/lotes'),
   desfazerLoteCompetencia: (lote: string) => pedir<{ revertidas: unknown[] }>(`financeiro/competencias/lotes/${encodeURIComponent(lote)}/desfazer`, { metodo: 'POST' }),
-  duplicidades: () => pedir<{ itens: ParDuplicidade[]; aviso: string }>('financeiro/duplicidades'),
   descartarDuplicidade: (corpo: { despesa_id: string; par_id: string; motivo: string }) => pedir<void>('financeiro/duplicidades/descartar', { metodo: 'POST', corpo }),
   cancelarDuplicada: (corpo: { despesa_id: string; par_id: string; versao: number; motivo: string }) =>
     pedir<{ cancelada: string; pagamentos_estornados: number }>('financeiro/duplicidades/cancelar', { metodo: 'POST', corpo }),
@@ -211,8 +210,11 @@ export const financeiro = {
   reabrirMes: (mes: string, contaId: string, motivo: string) => pedir<EstadoContaMes & { estado_calculado?: string; marcado?: unknown }>(`financeiro/conciliacao/meses/${mes}/contas/${contaId}/reabrir`, { metodo: 'POST', corpo: { motivo } }),
   desfazerVinculo: (conciliacaoId: string, motivo: string) => pedir<MovimentoDetalhe>(`financeiro/conciliacao/vinculos/${conciliacaoId}/desfazer`, { metodo: 'POST', corpo: { motivo } }),
   repasses: (de: string, ate: string) => pedir<Repasses>('financeiro/conciliacao/repasses', { query: { de, ate } }),
-  /** Missão 3: só as saídas do extrato, em grupos, e os pagamentos sem saída (só leitura). */
-  conciliacaoDespesas: (de: string, ate: string) => pedir<ConciliacaoDespesas>('financeiro/conciliacao/despesas', { query: { de, ate } }),
+  /** 21/12: o que o banco pede de uma pessoa (saídas e pagamentos) e as possíveis duplicidades, num pedido só. */
+  pendenciasBanco: () => pedir<PendenciasBanco>('financeiro/pendencias/banco'),
+  estadoContasBancarias: () => pedir<EstadoContasBancarias>('financeiro/contas-bancarias/estado'),
+  /** O que o extrato diz de cada pagamento da despesa, por id do pagamento. */
+  extratoDaDespesa: (id: string) => pedir<Record<string, ExtratoPagamento>>(`financeiro/despesas/${id}/extrato`),
   // Apuração mensal (ver e conferir: financeiro.visualizar; fechar e reabrir: financeiro.configurar = Proprietário)
   apuracao: (mes: string) => pedir<Apuracao>(`financeiro/apuracoes/${mes}`),
   conferirApuracao: (mes: string) => pedir<Apuracao>(`financeiro/apuracoes/${mes}/conferir`, { metodo: 'POST' }),
@@ -341,38 +343,3 @@ export const financeiro = {
     pedir<ConfiguracaoFinanceira>('financeiro/configuracao', { metodo: 'PUT', corpo: { versao, ...r } }),
   cancelarAcerto: (id: string, motivo: string) => pedir<MovimentoAcerto>(`financeiro/acertos/movimentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
 };
-
-export type GrupoSaida = 'conciliado' | 'transferencia' | 'estorno' | 'parcial' | 'sugerida' | 'revisao' | 'sem_lancamento' | 'duplicado';
-export interface SaidaExtrato {
-  movimento_id: string;
-  data: string;
-  valor: string;
-  descricao: string | null;
-  conta: string | null;
-  situacao: string;
-  nivel: string;
-  valor_conciliado: string;
-  sugestao: { tipo: string; descricao: string | null; valor: string; data: string | null; alertas: string[] } | null;
-}
-export interface PagamentoSemSaida {
-  pagamento_id: string;
-  despesa_id: string;
-  valor: string;
-  pago_em: string;
-  forma: string;
-  descricao: string;
-  fornecedor: string | null;
-  conta: string | null;
-}
-export interface ConciliacaoDespesas {
-  de: string;
-  ate: string;
-  analisadas: { quantidade: number; valor: string };
-  totais: Record<GrupoSaida, { rotulo: string; quantidade: number; valor: string }>;
-  itens: Record<GrupoSaida, SaidaExtrato[]>;
-  pagamentos_sem_movimento: PagamentoSemSaida[];
-  resumo_pagamentos_sem_movimento: { quantidade: number; valor: string };
-  pagamentos_sem_extrato: { quantidade: number; valor: string };
-  extratos: { conta: string; de: string; ate: string; arquivos: number }[];
-  aviso: string;
-}

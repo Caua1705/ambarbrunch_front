@@ -15,6 +15,7 @@ import type {
   NivelQualidade, ItemFechamento, EstadoConciliacao, EstadoContaMes, FormaPagamento, TaxaPagamento, MeioPdv,
   AgrupamentoVendas, PeriodoVendas, SimulacaoParticipacao, MovimentoBancario as Mov, TipoDocumento,
   ContaPagadoraCadastro, Pendencia, Responsavel, Tratamento, MovimentoAcerto, ItemDetalhe, Regime,
+  ExtratoPagamento, PendenciasBanco, TipoPendenciaBanco, EstadoContasBancarias,
 } from '../../lib/tipos/financeiro';
 import type { RadarInsight, VisaoGeral } from '../../lib/tipos/visao-geral';
 
@@ -72,7 +73,7 @@ function exigirCategoria(codigo: string | undefined | null, unidade: string) {
 interface Fornecedor { id: string; nome: string; documento: string | null; ativo?: boolean; origem?: string }
 interface Despesa extends DespesaSaida { historico: NonNullable<DespesaSaida['historico']> }
 interface Venda { dia: string; total: number; vendas: number }
-interface Vinculo { id: string; movimento_id: string; acao: string; tipo: string; valor: string; descricao: string; situacao: 'ativa' | 'desfeita'; criado_em: string; desfeito_em: string | null; motivo: string | null; pagamento_criado?: string; despesa_criada?: string }
+interface Vinculo { id: string; movimento_id: string; acao: string; tipo: string; valor: string; descricao: string; situacao: 'ativa' | 'desfeita'; criado_em: string; desfeito_em: string | null; motivo: string | null; pagamento_id?: string; pagamento_criado?: string; despesa_criada?: string }
 interface Arquivo { id: string; mime: string; titulo: string; linhas: string[] }
 
 const E: {
@@ -349,7 +350,7 @@ function montar() {
     m.situacao = 'conciliado';
     m.valor_conciliado = m.valor;
     m.saldo_a_conciliar = '0.00';
-    E.vinculos.push({ id: id(), movimento_id: m.id, acao: 'vincular_pagamento', tipo: 'pagamento', valor: m.valor, descricao: d.descricao, situacao: 'ativa', criado_em: instante(pg.pago_em, '18:00'), desfeito_em: null, motivo: null });
+    E.vinculos.push({ id: id(), movimento_id: m.id, acao: 'vincular_pagamento', tipo: 'pagamento', valor: m.valor, descricao: d.descricao, situacao: 'ativa', criado_em: instante(pg.pago_em, '18:00'), desfeito_em: null, motivo: null, pagamento_id: pg.id });
   }
   mov(conta, imp.id, diaNoMes(mesAnterior, 14), 'debito', 45.9, 'TAR PACOTE SERVICOS', 'classificacao_pendente').classificacao_sugerida = null;
   const rep = mov(conta, imp.id, diaNoMes(mesAnterior, 16), 'credito', 18342.55, 'GETNET CREDITO VENDAS', 'possivel');
@@ -867,12 +868,50 @@ function tipoVinculo(acao: string, classificacao?: string) {
   return 'pagamento';
 }
 
+/** O que o extrato diz do pagamento (situacao_bancaria.py). A demonstração importa só uma parte das saídas, por isso o
+ *  que não foi achado fica "sem extrato"; nunca acusa falta de saída. */
+function extratoDemo(d: Despesa, pg: PagamentoSaida): ExtratoPagamento {
+  const v = E.vinculos.find((x) => x.situacao === 'ativa' && (x.pagamento_id === pg.id || x.pagamento_criado === pg.id || x.despesa_criada === d.id));
+  const m = v && E.movimentos.find((x) => x.id === v.movimento_id);
+  if (m) return { situacao: 'conferido', saida_em: m.data, saida_descricao: m.descricao, conta: m.conta.apelido, valor_conferido: pg.valor };
+  const nada = { saida_em: null, saida_descricao: null, conta: null, valor_conferido: '0.00' };
+  if (pg.forma === 'dinheiro') return { ...nada, situacao: 'dinheiro' };
+  if (E.movimentos.some((x) => x.situacao === 'pendente' && x.candidatos.some((c) => c.parametros.pagamento_id === pg.id))) return { ...nada, situacao: 'a_confirmar' };
+  return { ...nada, situacao: 'sem_extrato' };
+}
+
+/** GET pendencias/banco: as saídas do extrato que pedem uma pessoa (sem duplicidades na demonstração). */
+function pendenciasBanco(): PendenciasBanco {
+  const tipo = (m: Mov): TipoPendenciaBanco => (m.situacao === 'parcial' ? 'saida_em_parte' : m.nivel === 'forte' ? 'saida_a_confirmar' : m.nivel === 'sem_correspondencia' || (m.nivel === 'classificacao_pendente' && !m.classificacao_sugerida) ? 'saida_sem_lancamento' : 'saida_a_decidir');
+  const ordem: TipoPendenciaBanco[] = ['saida_sem_lancamento', 'saida_a_decidir', 'saida_a_confirmar', 'saida_em_parte'];
+  const itens = E.movimentos.filter((m) => m.direcao === 'debito' && (m.situacao === 'pendente' || m.situacao === 'parcial'))
+    .map((m) => ({ chave: `saida:${m.id}`, tipo: tipo(m), data: m.data, valor: m.valor, falta: m.saldo_a_conciliar, descricao: m.descricao, conta: m.conta.apelido, movimento_id: m.id, despesa_id: null, sugestao: m.candidatos[0]?.descricao ?? null }))
+    .sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo) || b.data.localeCompare(a.data));
+  const contagem: PendenciasBanco['contagem'] = {};
+  for (const i of itens) contagem[i.tipo] = (contagem[i.tipo] ?? 0) + 1;
+  const hoje = hojeFortaleza();
+  return { de: dia(-90, hoje), ate: hoje, tem_extrato: true, itens, contagem, total: itens.length, duplicidades: [] };
+}
+
+function estadoContasBancarias(): EstadoContasBancarias {
+  return {
+    contas: E.contas.map((c) => {
+      const imps = E.importacoes.filter((i) => i.conta.id === c.id && i.status === 'processada');
+      const cobertura = imps.filter((i) => i.cobertura.de && i.cobertura.ate).map((i) => ({ de: i.cobertura.de!, ate: i.cobertura.ate! })).sort((a, b) => a.de.localeCompare(b.de))
+        .reduce<{ de: string; ate: string }[]>((t, p) => { const u = t.at(-1); if (u && p.de <= dia(1, u.ate)) u.ate = p.ate > u.ate ? p.ate : u.ate; else t.push(p); return t; }, []);
+      return { ...c, integracao: { tipo: 'arquivo' as const, estado: 'manual' as const }, ultima_sincronizacao: imps[0]?.criado_em ?? null, ultimo_formato: imps[0]?.formato ?? null, cobertura,
+        saidas_pendentes: E.movimentos.filter((m) => m.conta.id === c.id && m.direcao === 'debito' && (m.situacao === 'pendente' || m.situacao === 'parcial')).length };
+    }),
+    historico: E.importacoes.map((i) => ({ via: 'arquivo' as const, id: i.id, em: i.criado_em, conta: i.conta.apelido, formato: i.formato, status: i.status, novos: i.contagem.novos, ja_existentes: i.contagem.ja_existentes, conflitos: i.contagem.conflitos, cobertura_de: i.cobertura.de, cobertura_ate: i.cobertura.ate, erro: null })),
+  };
+}
+
 /** GET movimento: `saida_movimento` + vínculos (`saida_vinculo`), arquivos e histórico, como api_conciliacao.py. */
 function detalheMovimento(m: Mov) {
   return {
     ...m,
     vinculos: E.vinculos.filter((v) => v.movimento_id === m.id).map((v) => ({
-      id: v.id, tipo: v.tipo, valor: v.valor, pagamento_id: v.pagamento_criado ?? null, outra_receita_id: null, movimento_par_id: null,
+      id: v.id, tipo: v.tipo, valor: v.valor, pagamento_id: v.pagamento_criado ?? v.pagamento_id ?? null, outra_receita_id: null, movimento_par_id: null,
       vendas: null, criados: v.despesa_criada ? { despesa_id: v.despesa_criada } : {}, origem: 'painel', evidencias: [], observacao: v.descricao || null,
       status: v.situacao, criado_por: 'Usuário (demo)', criado_em: v.criado_em, desfeita_por: v.situacao === 'desfeita' ? 'Usuário (demo)' : null, desfeita_em: v.desfeito_em, desfeita_motivo: v.motivo,
     })),
@@ -1219,7 +1258,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     for (const v of E.vendas.filter((x) => x.dia >= de && x.dia <= ate)) itens.push({ tipo: 'venda_dia', id: `1:${v.dia}`, data: v.dia, descricao: 'Vendas PDV', valor: d2(v.total), sinal: 1, categoria: null, origem: 'eyemobile', fornecedor_id: null, fornecedor: null, status: 'confirmada', tem_comprovante: false, compra_id: null, despesa_id: null, detalhes: { vendas: v.vendas, taxa_servico: d2(v.total * 0.08), total_vendido: d2(v.total * 1.035), descontos: d2(v.total * 0.03), recebido_pdv: d2(v.total * 1.08), receita_liquida: d2(v.total * 0.92) } });
     const un = idUnidade(query);
     for (const d of E.despesas.filter((x) => x.competencia >= de && x.competencia <= ate && x.unidade_negocio_id === un)) itens.push({ tipo: 'despesa', id: d.id, data: d.competencia, descricao: d.descricao, valor: d.valor, sinal: -1, categoria: d.categoria_codigo, origem: d.origem, fornecedor_id: d.fornecedor?.id ?? null, fornecedor: d.fornecedor?.nome ?? null, status: d.status, tem_comprovante: !!d.arquivo_id, compra_id: d.compra_id, despesa_id: d.id, detalhes: { motivos_revisao: d.motivos_revisao, valor_a_confirmar: d.valor_a_confirmar, versao: d.versao, tem_pagamento: pagamentosVivos(d).length > 0, responsavel: responsavelDe(d.id), parcelas: d.parcelas.filter((x) => x.situacao !== 'cancelada').length, pago: d2(d.parcelas.reduce((t, x) => t + Number(x.valor_pago), 0)), proximo_vencimento: d.parcelas.filter((x) => x.situacao === 'aberta').map((x) => x.vencimento).sort()[0] ?? null }, pagador_conta_id: (() => { const c = PAG.pagadores.get(pagamentosVivos(d)[0]?.id ?? '')?.conta_id ?? null; return c; })(), pagador: contaPorId(PAG.pagadores.get(pagamentosVivos(d)[0]?.id ?? '')?.conta_id)?.apelido ?? null, pagador_lado: contaPorId(PAG.pagadores.get(pagamentosVivos(d)[0]?.id ?? '')?.conta_id)?.parte ?? null });
-    for (const d of E.despesas.filter((x) => x.unidade_negocio_id === un)) for (const p of d.parcelas) for (const pg of p.pagamentos.filter((x) => x.pago_em >= de && x.pago_em <= ate)) itens.push({ tipo: 'pagamento', id: pg.id, data: pg.pago_em, descricao: d.descricao, valor: pg.valor, sinal: -1, categoria: d.categoria_codigo, origem: pg.origem, fornecedor_id: d.fornecedor?.id ?? null, fornecedor: d.fornecedor?.nome ?? null, status: pg.estornado_em ? 'estornado' : 'confirmado', tem_comprovante: !!pg.arquivo_id, compra_id: d.compra_id, despesa_id: d.id, detalhes: { forma: pg.forma, encargos: Number(pg.encargos ?? 0), parcela_id: p.id, parcela: p.numero, conciliacao: pg.conciliacao, status_despesa: d.status, responsavel: responsavelDe(d.id), pagador_natureza: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.natureza ?? null,
+    for (const d of E.despesas.filter((x) => x.unidade_negocio_id === un)) for (const p of d.parcelas) for (const pg of p.pagamentos.filter((x) => x.pago_em >= de && x.pago_em <= ate)) itens.push({ tipo: 'pagamento', id: pg.id, data: pg.pago_em, descricao: d.descricao, valor: pg.valor, sinal: -1, categoria: d.categoria_codigo, origem: pg.origem, fornecedor_id: d.fornecedor?.id ?? null, fornecedor: d.fornecedor?.nome ?? null, status: pg.estornado_em ? 'estornado' : 'confirmado', tem_comprovante: !!pg.arquivo_id, compra_id: d.compra_id, despesa_id: d.id, detalhes: { forma: pg.forma, encargos: Number(pg.encargos ?? 0), parcela_id: p.id, parcela: p.numero, conciliacao: pg.conciliacao, ...(pg.estornado_em ? {} : { extrato: extratoDemo(d, pg) }), status_despesa: d.status, responsavel: responsavelDe(d.id), pagador_natureza: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.natureza ?? null,
           // 0056: quem recebeu (a pessoa do detalhamento) e o comprovante, para Movimentações juntar os pagamentos da despesa.
           item_id: pg.item_id ?? null, recebedor: (pg.item_id && d.itens?.find((i) => i.id === pg.item_id)?.descricao) || null, arquivo_id: pg.arquivo_id ?? null }, pagador_conta_id: PAG.pagadores.get(pg.id)?.conta_id ?? null, pagador: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.apelido ?? null, pagador_lado: contaPorId(PAG.pagadores.get(pg.id)?.conta_id)?.parte ?? null });
     for (const r of E.receitas.filter((x) => x.competencia >= de && x.competencia <= ate)) itens.push({ tipo: 'outra_receita', id: r.id, data: r.competencia, descricao: r.descricao, valor: r.valor, sinal: 1, categoria: r.categoria, origem: 'painel', fornecedor_id: null, fornecedor: null, status: r.status, tem_comprovante: false, compra_id: null, despesa_id: null, detalhes: { recebido_em: r.recebido_em, forma_recebimento: r.forma_recebimento, origem: r.origem, observacao: r.observacao, versao: r.versao, operacional: receitaOperacional(r.categoria) } });
@@ -1803,6 +1842,9 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     return { mes: `${params[0]}-01`, status: 'rascunho' };
   }],
   // Banco
+  ['GET', R('financeiro/contas-bancarias/estado'), GERENCIA, () => { montar(); return estadoContasBancarias(); }],
+  ['GET', R('financeiro/pendencias/banco'), GERENCIA, () => { montar(); return pendenciasBanco(); }],
+  ['GET', R(`financeiro/despesas/${UUID}/extrato`), GERENCIA, ({ params }) => { const d = achaDespesa(params[0]); return Object.fromEntries(pagamentosVivos(d).map((pg) => [pg.id, extratoDemo(d, pg)])); }],
   ['GET', R('financeiro/contas-bancarias'), GERENCIA, () => { montar(); return E.contas; }],
   ['POST', R('financeiro/contas-bancarias'), GERENCIA, async ({ corpo }) => {
     montar();
@@ -1885,11 +1927,11 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     if (!m) throw new ErroDemo(404, 'nao_encontrado', 'Movimentação não encontrada.');
     return detalheMovimento(m);
   }],
-  ['POST', R(`financeiro/conciliacao/movimentos/${UUID}/acoes`), GERENCIA, async ({ params, corpo }) => {
+  ['POST', R(`financeiro/conciliacao/movimentos/${UUID}/acoes`), GERENCIA, async ({ params, corpo, papel }) => {
     montar();
     const m = E.movimentos.find((x) => x.id === params[0]);
     if (!m) throw new ErroDemo(404, 'nao_encontrado', 'Movimentação não encontrada.');
-    const a = await corpo<Record<string, string> & { versao: number }>();
+    const a = await corpo<Record<string, string> & { versao: number; ciente_duplicidade?: boolean }>();
     conferirVersao(m.versao, a.versao);
     if (m.nivel === 'conflito') throw new ErroDemo(409, 'conflito_identidade_pendente', 'Decida antes se é duplicidade.');
     if (m.situacao === 'conciliado') throw new ErroDemo(409, 'ja_conciliado', 'Já conciliada.');
@@ -1900,6 +1942,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
       if (!pg) throw new ErroDemo(404, 'nao_encontrado', 'Pagamento não encontrado.');
       if (E.vinculos.some((w) => w.situacao === 'ativa' && w.acao === 'vincular_pagamento' && w.descricao === pg.d.descricao && w.valor === pg.x.valor)) throw new ErroDemo(409, 'pagamento_ja_conciliado', 'Este pagamento já foi conciliado com outra movimentação.');
       v.descricao = pg.d.descricao;
+      v.pagamento_id = pg.x.id;
     } else if (a.acao === 'pagar_parcela') {
       // Como conciliacao.pagar_parcela: `valor` = parte da saída (padrão: o saldo a conciliar); `encargos` (0042) = juros.
       const usado = a.valor ? Number(a.valor) : Number(m.saldo_a_conciliar);
@@ -1920,6 +1963,9 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     } else if (a.acao === 'registrar_despesa') {
       if (!a.descricao || !a.categoria) throw new ErroDemo(422, 'regra_violada', 'Informe descrição e categoria.');
       exigirCategoria(a.categoria, 'ambar_cafe');
+      // Só o critério mais simples (mesma categoria, valor e dia): o do backend é duplicidades.py.
+      const iguais = vivas().filter((x) => x.categoria_codigo === a.categoria && Number(x.valor) === Number(m.valor) && pagamentosVivos(x).some((pg) => Math.abs(Date.parse(pg.pago_em) - Date.parse(m.data)) <= 86400_000));
+      if (iguais.length && !a.ciente_duplicidade) throw new ErroDemo(409, 'despesa_parecida', 'Já existe uma despesa paga com este valor perto desta data. Se for o mesmo gasto, vincule a saída a ela; registre só se for outro.', { parecidas: iguais.map((x) => ({ despesa_id: x.id, descricao: x.descricao, origem: x.origem, competencia: x.competencia, motivo: 'mesma_categoria', nivel: 'possivel' })) });
       const d = novaDespesa({ descricao: a.descricao, valor: Number(m.valor), competencia: a.competencia ?? m.data, categoria: a.categoria, origem: 'extrato', parcelas: [{ vencimento: m.data, valor: Number(m.valor), paga_em: m.data }] });
       v.despesa_criada = d.id;
       v.descricao = `Despesa nova: ${a.descricao}`;
@@ -1933,7 +1979,10 @@ export const ROTAS_FINANCEIRO: Rota[] = [
       v.descricao = `Repasse de vendas (${a.meio}) de ${a.de} a ${a.ate}`;
     } else if (a.acao === 'classificar') {
       if (a.classificacao === 'nao_operacional' && (!a.observacao || a.observacao.length < 5)) throw new ErroDemo(422, 'motivo_obrigatorio', 'Explique na observação.');
-      if (a.classificacao === 'aporte_socio' && m.direcao !== 'credito') throw new ErroDemo(422, 'direcao_incompativel', 'Aporte é entrada.');
+      if (a.classificacao === 'aporte_socio' && m.direcao === 'debito') {
+        if (!veSocietario(papel)) throw new ErroDemo(403, 'acesso_negado', 'Só o Proprietário classifica uma saída como aporte.');
+        if (!a.aporte_id && (!a.observacao || a.observacao.length < 5)) throw new ErroDemo(422, 'motivo_obrigatorio', 'Explique na observação ou escolha o aporte cadastrado.');
+      }
       v.descricao = `Classificada: ${a.classificacao.replace(/_/g, ' ')}`;
     } else throw new ErroDemo(422, 'regra_violada', 'Ação desconhecida.');
     E.vinculos.push(v);
