@@ -1,5 +1,5 @@
 // Compras: a conferência do que foi comprado. A compra nasce no Financeiro (comprovante enviado à Júlia, lançamento do
-// painel) — o Estoque não cria compra nem despesa. Três listas: Pendentes (para conferir, sendo lidas, com problema —
+// painel) — o Estoque não cria compra nem despesa. "Reposição" (0087) diz o que comprar e o que já foi pedido. Três listas: Pendentes (para conferir, sendo lidas, com problema —
 // inclusive comprovante NOVO sem itens), Comprovantes antigos (recebidos antes de 17/12/2026 sem a lista de produtos: histórico
 // financeiro, nunca cancelado — dono, 17/12/2026; dá para informar os itens a qualquer momento) e Histórico. O estoque só muda em "Confirmar recebimento", com os itens que chegaram; pagamento
 // e nota sozinhos não mexem no saldo, e a compra confere o MESMO registro do Financeiro (nenhuma despesa nova). Lista e
@@ -15,8 +15,10 @@ import { Tabela, type Coluna } from '../../ui/tabela';
 import type { CompraLista } from '../../lib/tipos/estoque';
 import { SituacaoCompra, LENDO, type PermissoesEstoque } from './comum';
 import { Conferencia } from './Conferencia';
+import { Reposicao } from './Reposicao';
 
 type Lista = 'pendentes' | 'comprovantes' | 'historico';
+export type VistaCompras = Lista | 'reposicao';
 
 /** 0083: compra mista mostra a parte de INSUMOS (o que interessa ao estoque) e o total financeiro embaixo. */
 function ValorCompra({ c }: { c: CompraLista }) {
@@ -43,8 +45,9 @@ export function origemCompra(c: Pick<CompraLista, 'origem' | 'fonte_leitura' | '
   return { quem, doc: 'nota fiscal' };
 }
 
-export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; aberta: string | null; aoAbrir: (id: string | null) => void }) {
-  const [lista, setLista] = useState<Lista>('pendentes');
+export function Compras({ perm, aberta, aoAbrir, inicial = 'pendentes', aoAbrirInsumo }: { perm: PermissoesEstoque; aberta: string | null; aoAbrir: (id: string | null) => void; inicial?: VistaCompras; aoAbrirInsumo: (id: string) => void }) {
+  const [vista, setVista] = useState<VistaCompras>(inicial);
+  const lista: Lista = vista === 'reposicao' ? 'pendentes' : vista;
   const todas = useConsulta(perm.conferir ? 'estoque/compras?todas' : null, () => estoque.compras({ limite: 200 }));
   const itens = todas.dados?.itens ?? [];
   // Enquanto alguma nota está sendo lida, a lista se atualiza sozinha (só nesse caso).
@@ -86,15 +89,17 @@ export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; ab
       <div class="barra-ferramentas">
         <Segmentado
           rotulo="Quais compras"
-          valor={lista}
-          aoMudar={setLista}
+          valor={vista}
+          aoMudar={setVista}
           opcoes={[
+            { valor: 'reposicao', rotulo: 'Reposição' },
             { valor: 'pendentes', rotulo: <>Pendentes{paraConferir ? <span class="contador">{paraConferir}</span> : null}</> },
             { valor: 'comprovantes', rotulo: <>Comprovantes antigos{comprovantes ? <span class="sub"> {comprovantes}</span> : null}</> },
             { valor: 'historico', rotulo: 'Histórico' },
           ]}
         />
       </div>
+      {vista === 'reposicao' ? <Reposicao aoAbrirInsumo={aoAbrirInsumo} aoPendentes={() => setVista('pendentes')} /> : (<>
       {lista === 'comprovantes' && (
         <p class="fraco">Pagamentos de insumos recebidos antes de 17/12 sem a lista de produtos. Ficam guardados como histórico financeiro e não contam como pendência do estoque. Os que chegarem a partir de 17/12 aparecem em Pendentes. Para dar entrada, abra o comprovante e informe os itens ou anexe a nota.</p>
       )}
@@ -128,6 +133,7 @@ export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; ab
           )}
         </Dados>
       </Cartao>
+      </>)}
       <Conferencia id={aberta} perm={perm} aoFechar={() => aoAbrir(null)} aoAbrir={aoAbrir} />
     </>
   );

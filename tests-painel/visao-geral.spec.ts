@@ -205,3 +205,16 @@ test('período sem nenhum dado: estados vazios, não números inventados', async
   await expect(page.getByText('Sem vendas por produto no período')).toBeVisible();
   await expect(kpi(page, 'Ticket médio')).toContainText('Nenhuma venda no período');
 });
+
+test('comandas abertas: linha discreta fora do faturamento, com o detalhe num diálogo; fora do ar, some sem virar zero', async ({ page }) => {
+  await page.goto(`${DEMO}/admin`);
+  await expect(page.getByText(/2 comandas abertas agora, .* ainda fora do faturamento/)).toBeVisible();
+  await page.getByRole('button', { name: 'Ver comandas' }).click();
+  const lista = page.getByRole('list', { name: 'Comandas abertas' });
+  await expect(lista.getByRole('listitem').first()).toContainText('Comanda 4');
+  await expect(lista).toContainText('1 h 15');
+  await page.route('**/admin/api/financeiro/relatorios/comandas-abertas*', (r) => r.fulfill({ json: { disponivel: false, motivo: 'A Eyemobile não respondeu.' } }));
+  await page.reload();
+  await expect(kpi(page, 'Receitas').locator('.indicador__valor')).not.toHaveText('');
+  await expect(page.getByText(/comandas? abertas?/)).toHaveCount(0);
+});

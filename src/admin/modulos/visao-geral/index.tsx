@@ -177,6 +177,7 @@ function Executiva({ produtos }: { produtos: boolean }) {
           <button type="button" class="link" onClick={() => setVerConferencia(true)}>Ver detalhe</button>
         </p>
       )}
+      {p.ate === hoje && <ComandasAbertas />}
       <Dialogo
         aberto={verConferencia}
         aoFechar={() => setVerConferencia(false)}
@@ -287,6 +288,33 @@ function Executiva({ produtos }: { produtos: boolean }) {
           </Dados>
         </Cartao>
       </div>
+    </>
+  );
+}
+
+/** Comandas ainda na mesa: uma linha discreta, só quando há alguma; o detalhe abre num diálogo. Fora do faturamento. */
+function ComandasAbertas() {
+  const c = useConsulta('financeiro/relatorios/comandas-abertas', () => financeiro.comandasAbertas(), { intervalo: 60_000 });
+  const [aberto, setAberto] = useState(false);
+  const d = c.dados;
+  if (!d?.disponivel || !d.quantidade) return null;
+  return (
+    <>
+      <p class="suave pequeno" style={{ margin: 0 }}>
+        {plural(d.quantidade, 'comanda aberta', 'comandas abertas')} agora, {moeda(d.valor)} ainda fora do faturamento.{' '}
+        <button type="button" class="link" onClick={() => setAberto(true)}>Ver comandas</button>
+      </p>
+      <Dialogo aberto={aberto} aoFechar={() => setAberto(false)} titulo="Comandas abertas" acoes={<Botao onClick={() => setAberto(false)}>Fechar</Botao>}>
+        <ul class="pilha pilha--p" style={{ listStyle: 'none', padding: 0, margin: 0 }} aria-label="Comandas abertas">
+          {d.comandas.map((x) => (
+            <li key={x.comanda}>
+              <strong>Comanda {x.comanda}</strong>: {moeda(x.valor)} · desde {x.aberta_desde} ({x.minutos < 60 ? `${x.minutos} min` : `${Math.floor(x.minutos / 60)} h ${String(x.minutos % 60).padStart(2, '0')}`})
+              <div class="suave pequeno">{x.itens.map((i) => `${decimal(i.quantidade, 2)} ${i.produto}`).join(', ')}{x.atendente ? ` · ${x.atendente}` : ''}</div>
+            </li>
+          ))}
+        </ul>
+        <p class="suave pequeno">{d.aviso} Lido às {d.lido_as}.</p>
+      </Dialogo>
     </>
   );
 }

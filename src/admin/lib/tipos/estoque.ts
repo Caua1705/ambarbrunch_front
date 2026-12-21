@@ -52,6 +52,17 @@ export interface InsumoCadastro {
   /** Quantidade ideal (até onde repor), na unidade-base. Backend 0028 (c17ea15): a chave vem sempre (null = não
    *  informado); sem a chave (backend anterior), o painel deixa o campo desligado. */
   estoque_ideal?: Dec | null;
+  /** Reposição (0087): as chaves vêm sempre; ausentes = backend anterior (o painel esconde os campos). */
+  estoque_seguranca?: Dec | null;
+  perfil_reposicao?: PerfilReposicao | null;
+  validade_dias?: number | null;
+  /** 1 = segunda … 7 = domingo. */
+  dias_entrega?: number[] | null;
+  frequencia_entrega_dias?: number | null;
+  fornecedor_id?: Uuid | null;
+  unidade_compra?: string | null;
+  fator_compra?: Dec | null;
+  compra_minima?: Dec | null;
 }
 
 /** Resposta de POST /admin/estoque/insumos (0028): o cadastro, a abertura gravada na MESMA transação (quando houve
@@ -140,6 +151,9 @@ export interface Insumo extends Omit<InsumoCadastro, 'prazo_reposicao_dias'> {
 
 /** GET /admin/estoque/insumos/{id}. */
 export interface InsumoDetalhe extends InsumoCadastro {
+  /** Nome do fornecedor cadastrado e o perfil deduzido pela categoria (0087). */
+  fornecedor?: string | null;
+  perfil_sugerido?: PerfilReposicao;
   saldo: Dec;
   custo_medio: Dec | null;
   saldo_confiavel: boolean;
@@ -530,23 +544,85 @@ export interface Ruptura {
   itens: ItemRuptura[];
 }
 
-export interface ItemReposicao extends ItemRuptura {
-  quantidade_sugerida: Dec;
-  prazo_conhecido: boolean;
-  ultimo_fornecedor: string | null;
-  ultimo_preco_base: Dec | null;
+/** Reposição (0087, app/modulos/estoque/reposicao.py): recomendação com o motivo; nunca compra nem envia nada. */
+export type PerfilReposicao = 'fresco' | 'frequente' | 'refrigerado' | 'antecipado' | 'minimo' | 'periodico';
+export type TipoAlertaEstoque = 'falta' | 'repor' | 'vencimento' | 'excesso' | 'preco' | 'consumo_incompativel' | 'divergencia';
+export interface ItemReposicao {
+  insumo_id: Uuid;
+  insumo: string;
+  unidade_base: UnidadeBase;
+  perfil: PerfilReposicao;
+  perfil_rotulo: string;
+  perfil_sugerido: boolean;
+  /** null = não dá para sustentar um saldo (nunca contado ou contagem velha para o perfil). */
+  saldo: Dec | null;
+  saldo_fonte: 'sistema' | 'contagem' | 'estimado' | 'ausente';
+  contado_em: Instante | null;
+  ultima_entrada: Data | null;
+  a_caminho: Dec;
+  previsto_para: Data | null;
+  consumo_diario: Dec | null;
+  consumo_fonte: 'baixa' | 'contagens' | 'fichas' | null;
+  dura_dias: number | null;
+  acaba_em: Data | null;
+  estoque_minimo: Dec | null;
+  estoque_ideal: Dec | null;
+  proxima_entrega: Data | null;
+  entrega_seguinte: Data | null;
+  quantidade: Dec | null;
+  /** "3 × caixa (12 L)" quando a embalagem está no cadastro. */
+  embalagens: string | null;
   custo_estimado: Dec | null;
+  fornecedor_id: Uuid | null;
+  fornecedor: string | null;
+  ultimo_preco: Dec | null;
+  nota_aguardando_conferencia: number;
+  ja_solicitado: boolean;
+  alertas: { tipo: TipoAlertaEstoque; rotulo: string; tom: 'perigo' | 'atencao' | 'info'; motivo: string }[];
+  faltam: string[];
+  observacoes: string[];
 }
-
-/** GET /admin/estoque/analises/reposicao: indisponível devolve a previsão (com motivos) + dias_cobertura. */
+export type FaseDoPedido = 'solicitado' | 'aguardando_recebimento' | 'aguardando_conferencia' | 'concluido' | 'cancelado';
+export interface PedidoCompra {
+  id: Uuid;
+  status: 'solicitado' | 'recebido_parcial' | 'recebido' | 'cancelado';
+  fase: FaseDoPedido;
+  fornecedor_id: Uuid | null;
+  fornecedor: string | null;
+  previsto_para: Data | null;
+  observacao: string;
+  origem: 'painel' | 'muse';
+  criado_em: Instante;
+  recebido_em: Instante | null;
+  cancelado_motivo: string | null;
+  versao: number;
+  itens: { insumo_id: Uuid; insumo: string; unidade_base: UnidadeBase; quantidade_base: Dec; descricao_compra: string | null; quantidade_recebida: Dec; conferida: Dec }[];
+}
+export interface PedidoCompraEntrada {
+  itens: { insumo_id: Uuid; quantidade_base: Dec; descricao_compra?: string }[];
+  fornecedor_id: Uuid | null;
+  fornecedor_nome: string | null;
+  previsto_para: Data | null;
+  observacao: string;
+}
+/** GET /admin/estoque/reposicao?semana=. */
 export interface Reposicao {
-  disponivel: boolean;
   dia: Data;
-  dias_cobertura: number;
-  dias_seguranca?: number;
-  motivos?: { codigo: string; texto: string }[];
-  itens: ItemReposicao[];
-  aviso?: string;
+  cobrir_dias: number;
+  /** false = nenhum insumo tem saldo que se possa usar (falta contagem). */
+  disponivel: boolean;
+  alertas: ItemReposicao[];
+  comprar: ItemReposicao[];
+  por_fornecedor: { fornecedor_id: Uuid | null; fornecedor: string | null; itens: number; insumos: Uuid[]; custo_estimado: Dec | null; sem_preco: number; texto: string }[];
+  ja_solicitado: ItemReposicao[];
+  /** Falta escrita pela equipe no checklist (3 dias): relato, não saldo. */
+  avisos_da_equipe: { dia: Data; checklist: 'abertura' | 'reabertura' | 'fechamento'; tarefa: string; aviso: string }[];
+  pendencias: { codigo: string; texto: string; total: number; insumos: string[] }[];
+  resumo: { insumos: number; avaliados: number; comprar: number; risco_de_falta: number; custo_estimado: Dec };
+  cobertura_fichas: Dec | null;
+  premissas: string[];
+  aviso: string;
+  pedidos: PedidoCompra[];
 }
 
 export type ClasseCardapio = 'alta_venda_alta_margem' | 'alta_venda_margem_baixa' | 'baixa_venda_margem_alta' | 'baixa_venda_margem_baixa';

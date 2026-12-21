@@ -10,6 +10,7 @@ import { TODOS, GERENCIA, ErroDemo, dia, instante, agoraMenos, uuid, resposta, e
 import type {
   Insumo, InsumoCadastro, CompraDetalhe, ItemCompra, MovimentoEstoque, FichaLista, FichaDetalhe, FichaSalva, UnidadeBase, Inventario, InventarioResumo,
   CancelamentoEstoque, EtapaCompra, TipoMovimento, DecisaoCancelamento, FechamentoInventario, SugestaoInsumo, CandidataDespesa,
+  FaseDoPedido, ItemReposicao, PedidoCompra, PedidoCompraEntrada, Reposicao,
 } from '../../lib/tipos/estoque';
 
 const d2 = (v: number) => v.toFixed(2);
@@ -94,8 +95,70 @@ const linhaInsumo = ({ movimentos: _m, precos: _p, prazo_reposicao_dias: _r, ...
     falta_para_ideal: ideal !== null && i.saldo_confiavel && Number(i.saldo) < ideal ? d4(ideal - Number(i.saldo)) : null,
   };
 };
+/** Campos da reposição (0087): null = não informado; mandar null limpa. */
+const CAMPOS_REPOSICAO = ['estoque_seguranca', 'perfil_reposicao', 'validade_dias', 'dias_entrega', 'frequencia_entrega_dias', 'fornecedor_id', 'unidade_compra', 'fator_compra', 'compra_minima'] as const;
 /** Cadastro (_insumo_saida): o que POST e PATCH devolvem. */
-const cadastroInsumo = (i: InsumoDemo): InsumoCadastro => ({ id: i.id, codigo: i.codigo, nome: i.nome, categoria: i.categoria, unidade_base: i.unidade_base, tipo: i.tipo, controle_preparo: i.controle_preparo, estoque_minimo: i.estoque_minimo, estoque_ideal: i.estoque_ideal ?? null, prazo_reposicao_dias: i.prazo_reposicao_dias, ativo: i.ativo, versao: i.versao });
+const cadastroInsumo = (i: InsumoDemo): InsumoCadastro => ({ id: i.id, codigo: i.codigo, nome: i.nome, categoria: i.categoria, unidade_base: i.unidade_base, tipo: i.tipo, controle_preparo: i.controle_preparo, estoque_minimo: i.estoque_minimo, estoque_ideal: i.estoque_ideal ?? null, prazo_reposicao_dias: i.prazo_reposicao_dias, ativo: i.ativo, versao: i.versao, ...Object.fromEntries(CAMPOS_REPOSICAO.map((c) => [c, i[c] ?? null])) });
+// Reposição e pedidos (0087) ---------------------------------------------------------------------------------------------
+type PedidoDemo = Omit<PedidoCompra, 'fase'>;
+const LATICINIOS = 'f9000000-0000-4000-8000-000000000001';
+const FORNECEDOR_DEMO: Record<string, string> = { [LATICINIOS]: 'Laticínios Serra Azul' };
+const pedidosDemo: PedidoDemo[] = [{
+  id: 'ea000000-0000-4000-8000-000000000001', status: 'solicitado', fornecedor_id: null, fornecedor: 'Empório Grão Fino', previsto_para: dia(0), observacao: '', origem: 'muse',
+  criado_em: agoraMenos(60 * 24 * 3), recebido_em: null, cancelado_motivo: null, versao: 1,
+  itens: [{ insumo_id: insumos[0].id, insumo: 'Café em grãos', unidade_base: 'g', quantidade_base: '6000.0000', descricao_compra: '6 × pacote (1 kg)', quantidade_recebida: '0.0000', conferida: '0.0000' }],
+}];
+function pedidoSaida(p: PedidoDemo): PedidoCompra {
+  const fase: FaseDoPedido = p.status === 'cancelado' ? 'cancelado' : p.status === 'recebido' ? 'aguardando_conferencia' : p.status === 'recebido_parcial' || (p.previsto_para !== null && p.previsto_para <= hojeFortaleza()) ? 'aguardando_recebimento' : 'solicitado';
+  return { ...p, fase };
+}
+function acharPedido(id: string, versao: number): PedidoDemo {
+  const p = pedidosDemo.find((x) => x.id === id);
+  if (!p) throw new ErroDemo(404, 'pedido_inexistente', 'Pedido não encontrado.');
+  if (p.versao !== versao) throw new ErroDemo(409, 'conflito_versao', 'O pedido mudou desde que você abriu. Recarregue.');
+  if (p.status !== 'solicitado' && p.status !== 'recebido_parcial') throw new ErroDemo(409, 'pedido_encerrado', `Este pedido já está ${p.status}.`);
+  return p;
+}
+function reposicaoDemo(semana: boolean): Reposicao {
+  const item = (nome: string, x: Partial<ItemReposicao>): ItemReposicao => {
+    const i = insumoPorNome(nome);
+    return {
+      insumo_id: i.id, insumo: nome, unidade_base: i.unidade_base, perfil: 'minimo', perfil_rotulo: 'Estoque mínimo', perfil_sugerido: true, saldo: i.saldo, saldo_fonte: 'estimado',
+      contado_em: i.ultima_contagem_em, ultima_entrada: dia(-4), a_caminho: '0.0000', previsto_para: null, consumo_diario: null, consumo_fonte: null, dura_dias: null, acaba_em: null,
+      estoque_minimo: i.estoque_minimo, estoque_ideal: i.estoque_ideal ?? null, proxima_entrega: null, entrega_seguinte: null, quantidade: null, embalagens: null, custo_estimado: null,
+      fornecedor_id: null, fornecedor: null, ultimo_preco: null, nota_aguardando_conferencia: 0, ja_solicitado: false, alertas: [], faltam: [], observacoes: [], ...x,
+    };
+  };
+  const pedido = new Set(pedidosDemo.filter((p) => p.status !== 'cancelado').flatMap((p) => p.itens.map((i) => i.insumo_id)));
+  const comprar = [
+    item('Leite integral', { perfil: 'frequente', saldo: '9000.0000', consumo_diario: '6000.0000', consumo_fonte: 'contagens', dura_dias: 1, acaba_em: dia(1), proxima_entrega: dia(2), entrega_seguinte: dia(6), quantidade: semana ? '60000.0000' : '36000.0000', embalagens: semana ? '5 × caixa (12 L)' : '3 × caixa (12 L)', custo_estimado: semana ? '354.00' : '212.40', fornecedor_id: LATICINIOS, fornecedor: 'Laticínios Serra Azul',
+      alertas: [{ tipo: 'falta', rotulo: 'Risco de falta', tom: 'perigo', motivo: 'Estoque de 9 L cobre cerca de 1 dia (6 L por dia). Pedindo hoje, chega em 2 dias.' }] }),
+    item('Cream cheese', { perfil: 'refrigerado', saldo: '1500.0000', saldo_fonte: 'contagem', quantidade: '2500.0000', custo_estimado: '96.25', fornecedor_id: LATICINIOS, fornecedor: 'Laticínios Serra Azul',
+      alertas: [{ tipo: 'repor', rotulo: 'Repor', tom: 'atencao', motivo: '1,5 kg em estoque, abaixo do mínimo de 2 kg. Ainda não há consumo medido.' }] }),
+    item('Morango', { perfil: 'frequente', saldo: '1200.0000', saldo_fonte: 'contagem', quantidade: '2000.0000',
+      alertas: [{ tipo: 'repor', rotulo: 'Repor', tom: 'atencao', motivo: '1,2 kg em estoque, abaixo do mínimo de 1,5 kg. Ainda não há consumo medido.' }] }),
+  ].filter((i) => !pedido.has(i.insumo_id));
+  const outros = [item('Manteiga sem sal', { alertas: [{ tipo: 'preco', rotulo: 'Preço subiu', tom: 'atencao', motivo: 'A última compra (Laticínios Serra Azul) saiu 18% acima da mediana das 3 anteriores.' }] })];
+  const grupos = new Map<string, ItemReposicao[]>();
+  for (const i of comprar) grupos.set(i.fornecedor ?? '', [...(grupos.get(i.fornecedor ?? '') ?? []), i]);
+  return {
+    dia: hojeFortaleza(), cobrir_dias: semana ? 7 : 0, disponivel: true, alertas: [...comprar, ...outros], comprar,
+    por_fornecedor: [...grupos].map(([nome, l]) => {
+      const custos = l.filter((i) => i.custo_estimado !== null);
+      return { fornecedor_id: l[0].fornecedor_id, fornecedor: nome || null, itens: l.length, insumos: l.map((i) => i.insumo_id), custo_estimado: custos.length ? d2(custos.reduce((s, i) => s + Number(i.custo_estimado), 0)) : null, sem_preco: l.length - custos.length, texto: l.map((i) => `• ${i.insumo}: ${i.embalagens ?? `${Number(i.quantidade)} ${i.unidade_base}`}`).join('\n') };
+    }),
+    ja_solicitado: [],
+    avisos_da_equipe: [{ dia: dia(-1), checklist: 'reabertura', tarefa: 'Conferir produtos em falta', aviso: 'Papel toalha e água com gás' }],
+    pendencias: [
+      { codigo: 'contagem', texto: 'Contar o estoque (nunca contado ou contagem antiga)', total: 2, insumos: ['Canela em pó', 'Pistache sem casca'] },
+      { codigo: 'prazo', texto: 'Informar o prazo ou os dias de entrega do fornecedor', total: 2, insumos: ['Cream cheese', 'Morango'] },
+    ],
+    resumo: { insumos: insumos.length - 1, avaliados: 1, comprar: comprar.length, risco_de_falta: comprar.filter((i) => i.alertas[0].tipo === 'falta').length, custo_estimado: d2(comprar.reduce((s, i) => s + Number(i.custo_estimado ?? 0), 0)) },
+    cobertura_fichas: '0.16', premissas: ['Saldo estimado = última contagem + entradas conferidas − consumo médio dos dias desde então.', 'Dia da semana pesa pelo movimento das vendas das últimas 8 semanas.'],
+    aviso: 'Recomendação para revisão: nenhum pedido é feito, nada é enviado a fornecedor e nada é pago.', pedidos: pedidosDemo.map(pedidoSaida),
+  };
+}
+
 /** Sem acento e sem caixa (textos.normalizar). */
 const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 /** Textos de nota já confirmados (aliases) → insumo: o combobox acha "LEITE UHT" em Leite integral. */
@@ -692,6 +755,7 @@ export const ROTAS_ESTOQUE: Rota[] = [
     else conferirIdeal(minimo, i.estoque_ideal);
     for (const k of ['nome', 'categoria', 'estoque_minimo', 'prazo_reposicao_dias', 'ativo', 'controle_preparo'] as const) if (e[k] !== undefined && e[k] !== null) (i as unknown as Record<string, unknown>)[k] = k === 'estoque_minimo' ? d4(Number(e[k])) : e[k];
     if ('estoque_ideal' in e) i.estoque_ideal = e.estoque_ideal == null ? null : d4(Number(e.estoque_ideal));
+    for (const k of CAMPOS_REPOSICAO) if (k in e) (i as unknown as Record<string, unknown>)[k] = e[k];
     i.versao++;
     return cadastroInsumo(i);
   }],
@@ -1235,10 +1299,38 @@ export const ROTAS_ESTOQUE: Rota[] = [
       { codigo: 'historico_curto', texto: 'Menos de 14 dias de consumo controlado.' },
     ],
   })],
-  ['GET', /^estoque\/analises\/reposicao$/, GERENCIA, ({ query }) => ({
-    disponivel: false, tipo: 'previsao', dia: hojeFortaleza(), itens: [], dias_cobertura: Number(query.get('dias_cobertura') ?? 7),
-    motivos: [{ codigo: 'baixa_real_desligada', texto: 'A baixa automática pelas vendas está desligada: o saldo não desconta o que foi vendido.' }],
-  })],
+  // Reposição e pedidos (0087): recomendação montada com insumos da demonstração; pedido registrado sai de "Comprar".
+  ['GET', /^estoque\/reposicao$/, GERENCIA, ({ query }) => reposicaoDemo(query.get('semana') === 'true')],
+  ['GET', /^estoque\/pedidos$/, GERENCIA, () => pedidosDemo.map(pedidoSaida)],
+  ['POST', /^estoque\/pedidos$/, GERENCIA, async ({ corpo }) => {
+    const e = await corpo<PedidoCompraEntrada>();
+    if (!e.itens?.length) throw new ErroDemo(422, 'sem_itens', 'Escolha ao menos um insumo.');
+    const p: PedidoDemo = {
+      id: uuid(), status: 'solicitado', fornecedor_id: e.fornecedor_id, fornecedor: e.fornecedor_id ? FORNECEDOR_DEMO[e.fornecedor_id] ?? 'Fornecedor' : e.fornecedor_nome,
+      previsto_para: e.previsto_para, observacao: e.observacao ?? '', origem: 'painel', criado_em: agoraMenos(0), recebido_em: null, cancelado_motivo: null, versao: 1,
+      itens: e.itens.map((i) => ({ insumo_id: i.insumo_id, insumo: acharInsumo(i.insumo_id).nome, unidade_base: acharInsumo(i.insumo_id).unidade_base, quantidade_base: d4(Number(i.quantidade_base)), descricao_compra: i.descricao_compra ?? null, quantidade_recebida: '0.0000', conferida: '0.0000' })),
+    };
+    pedidosDemo.unshift(p);
+    return resposta(201, pedidoSaida(p));
+  }],
+  ['POST', new RegExp(`^estoque/pedidos/${U}/receber$`), GERENCIA, async ({ params, corpo }) => {
+    const e = await corpo<{ versao: number; itens?: { insumo_id: string; quantidade_recebida: string }[] }>();
+    const p = acharPedido(params[0], e.versao);
+    for (const i of p.itens) i.quantidade_recebida = d4(e.itens ? Number(e.itens.find((x) => x.insumo_id === i.insumo_id)?.quantidade_recebida ?? i.quantidade_recebida) : Number(i.quantidade_base));
+    if (!p.itens.some((i) => Number(i.quantidade_recebida) > 0)) throw new ErroDemo(422, 'nada_recebido', 'Informe o que chegou.');
+    p.status = p.itens.every((i) => Number(i.quantidade_recebida) >= Number(i.quantidade_base)) ? 'recebido' : 'recebido_parcial';
+    p.recebido_em = agoraMenos(0);
+    p.versao++;
+    return pedidoSaida(p);
+  }],
+  ['POST', new RegExp(`^estoque/pedidos/${U}/cancelar$`), GERENCIA, async ({ params, corpo }) => {
+    const e = await corpo<{ versao: number; motivo: string }>();
+    const p = acharPedido(params[0], e.versao);
+    p.status = 'cancelado';
+    p.cancelado_motivo = e.motivo;
+    p.versao++;
+    return pedidoSaida(p);
+  }],
 ];
 
 /** Desenho simples de um cupom/comprovante para a área "documento original" da conferência (só na demonstração). */

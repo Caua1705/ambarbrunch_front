@@ -2,7 +2,7 @@
 // calcula, com o nome certo. CMV teórico (fichas × vendas) separado do físico (contagem
 // e diferenças); compras do mês aparecem como indicador próprio, nunca como CMV. Nenhum preço é alterado.
 import { useState } from 'preact/hooks';
-import { Lock, AlertTriangle, TrendingUp, Gauge, LayoutGrid, Scale, Truck, Hourglass, ShoppingCart, Coffee } from 'lucide-preact';
+import { Lock, AlertTriangle, TrendingUp, Gauge, LayoutGrid, Scale, Truck, Hourglass, Coffee } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { estoque } from '../../lib/api/estoque';
 import { moeda, pct, decimal, custoBase, hojeISO, somarDias, mesAno, inicioMes, somarMeses, num, dataCurta, quantidade } from '../../lib/formato';
@@ -10,11 +10,11 @@ import { Cartao, Segmentado, Aviso, Situacao, Etiqueta } from '../../ui/base';
 import { Dados, Esqueleto, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import { BarraParte } from '../../ui/graficos';
-import type { CmvAnalise, EstadoRuptura, ItemCardapio, ItemReposicao, ProdutoAnalise } from '../../lib/tipos/estoque';
+import type { CmvAnalise, EstadoRuptura, ItemCardapio, ProdutoAnalise } from '../../lib/tipos/estoque';
 import { textoMotivo, type PermissoesEstoque } from './comum';
 
-// Todas as análises exigem estoque.visualizar no backend (api_analises.py). Previsão de falta e sugestão de reposição
-// dependem da baixa pelas vendas: com ela desligada não há consumo para prever, então não aparecem.
+// Todas as análises exigem estoque.visualizar no backend (api_analises.py). A previsão de falta depende
+// da baixa pelas vendas: com ela desligada não aparece. O que comprar fica em Compras → Reposição (0087).
 export function Relatorios({ perm, baixa }: { perm: PermissoesEstoque; baixa: boolean }) {
   if (!perm.visualizar) return <Aviso icone={<Lock aria-hidden="true" />}>Custos e CMV ficam com a gerência.</Aviso>;
   return (
@@ -26,12 +26,7 @@ export function Relatorios({ perm, baixa }: { perm: PermissoesEstoque; baixa: bo
       </div>
       <Cardapio />
       <ConsumoInternoCartao />
-      {baixa && (
-        <div class="colunas-iguais">
-          <Ruptura />
-          <Reposicao />
-        </div>
-      )}
+      {baixa && <Ruptura />}
     </>
   );
 }
@@ -236,42 +231,6 @@ function Ruptura() {
             </>
           ) : (
             <Vazio compacto titulo="Nenhum insumo com previsão" />
-          )
-        }
-      </Dados>
-    </Cartao>
-  );
-}
-
-/** Lista SUGERIDA de reposição (prazo + segurança + dias de cobertura + mínimo), calculada no backend. Nenhum pedido é
- *  feito e nenhuma mensagem é enviada. */
-function Reposicao() {
-  const [dias, setDias] = useState(7);
-  const c = useConsulta(`estoque/analises/reposicao:${dias}`, () => estoque.reposicao(dias));
-  const colunas: Coluna<ItemReposicao>[] = [
-    { id: 'insumo', titulo: 'Insumo', celula: (i) => <><span class="principal-celula">{i.insumo}</span><span class="sub">{i.ultimo_fornecedor ?? 'sem compra conferida'}{i.prazo_conhecido ? '' : ' · prazo não informado'}</span></> },
-    { id: 'qtd', titulo: 'Comprar', numero: true, celula: (i) => <span class="num">{quantidade(i.quantidade_sugerida, i.unidade_base)}</span> },
-    { id: 'custo', titulo: 'Custo estimado', numero: true, prioridade: 'media', celula: (i) => <span class="num">{moeda(i.custo_estimado)}</span> },
-    { id: 'estado', titulo: 'Situação', prioridade: 'baixa', celula: (i) => <Situacao tom={ESTADO_RUPTURA[i.estado][1]}>{ESTADO_RUPTURA[i.estado][0]}</Situacao> },
-  ];
-  return (
-    <Cartao
-      titulo={<span class="linha"><ShoppingCart size={16} aria-hidden="true" /> Reposição sugerida</span>}
-      descricao="SUGESTÃO para revisar: nenhum pedido é feito e nada é enviado a fornecedores"
-      acoes={<select class="selecao" aria-label="Dias de cobertura" style={{ width: 'auto', minHeight: '32px' }} value={dias} onChange={(e) => setDias(Number(e.currentTarget.value))}>{[3, 7, 14, 30].map((n) => <option key={n} value={n}>Cobrir {n} dias</option>)}</select>}
-      justo
-    >
-      <Dados consulta={c} recurso="A reposição sugerida" compacto esqueleto={<div class="cartao__corpo"><Esqueleto linhas={3} /></div>}>
-        {(d) =>
-          !d.disponivel ? (
-            <Vazio compacto icone={<Scale aria-hidden="true" />} titulo="Reposição ainda indisponível">
-              {(d.motivos ?? []).map((m) => m.texto).join(' ') || 'Faltam dados de consumo.'}
-            </Vazio>
-          ) : (
-            <>
-              <Tabela rotulo="Reposição sugerida" colunas={colunas} linhas={d.itens} chave={(i) => i.insumo_id} vazio={<Vazio compacto titulo="Nada para repor agora">Os saldos cobrem o prazo, a segurança e os dias escolhidos.</Vazio>} />
-              <div class="cartao__rodape">{d.aviso}{d.dias_seguranca !== undefined ? ` Inclui ${d.dias_seguranca} dia(s) de segurança.` : ''}</div>
-            </>
           )
         }
       </Dados>

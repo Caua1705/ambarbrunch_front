@@ -24,7 +24,7 @@ import { permissoesEstoque, useResponsavel } from './comum';
 import { Insumos } from './Insumos';
 import { DetalheInsumo, NovoInsumo, type PedidoCadastroRapido } from './DetalheInsumo';
 import { AjusteEstoque } from './Movimento';
-import { Compras } from './Compras';
+import { Compras, type VistaCompras } from './Compras';
 import { CadastroRapido, type CadastrarInsumo } from './SeletorInsumo';
 import { Contagem } from './Contagem';
 import { Fichas, GavetaFicha, type AlvoFicha } from './Fichas';
@@ -35,10 +35,11 @@ export type AreaEstoque = 'insumos' | 'compras' | 'fichas';
 const AREAS: AreaEstoque[] = ['insumos', 'compras', 'fichas'];
 type SecaoFichas = 'produtos' | 'custos';
 // Nomes antigos (links já compartilhados, rotaPainel, sino, Financeiro) caem na área certa.
-const APELIDOS: Record<string, { area: AreaEstoque; secao?: SecaoFichas; contagem?: boolean; cancelamentos?: boolean }> = {
+const APELIDOS: Record<string, { area: AreaEstoque; secao?: SecaoFichas; contagem?: boolean; cancelamentos?: boolean; vista?: VistaCompras }> = {
   estoque: { area: 'insumos' },
   resumo: { area: 'insumos' },
   recebimentos: { area: 'compras' },
+  reposicao: { area: 'compras', vista: 'reposicao' },
   contagem: { area: 'insumos', contagem: true },
   inventario: { area: 'insumos', contagem: true },
   inventarios: { area: 'insumos', contagem: true },
@@ -58,6 +59,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
   const [secao, setSecao] = useState<SecaoFichas>('produtos');
   const [contando, setContando] = useState(false);
   const [compra, setCompra] = useState<string | null>(null);
+  const [vistaCompras, setVistaCompras] = useState<VistaCompras>('pendentes');
   const [insumo, setInsumo] = useState<string | null>(null);
   const [novoInsumo, setNovoInsumo] = useState(false);
   const [ficha, setFicha] = useState<AlvoFicha | null>(null);
@@ -74,6 +76,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
     const s = apelido?.secao ?? lerParam('secao');
     if (s === 'custos' || s === 'cmv') setSecao('custos');
     if (apelido?.contagem || lerParam('vista') === 'contagem') setContando(true);
+    if (apelido?.vista) setVistaCompras(apelido.vista);
     setCompra(lerParam('compra'));
     setInsumo(lerParam('insumo'));
     if (apelido?.cancelamentos || lerParam('cancelamentos')) setCancelamentos(true);
@@ -129,7 +132,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
             <Contagem perm={perm} inicioControle={inicio} responsavel={responsavel} aoConcluir={() => setContando(false)} />
           </>
         )}
-        {area === 'compras' && <Compras perm={perm} aberta={compra} aoAbrir={setCompra} />}
+        {area === 'compras' && <Compras perm={perm} aberta={compra} aoAbrir={setCompra} inicial={vistaCompras} aoAbrirInsumo={setInsumo} />}
         {area === 'fichas' && (
           <>
             {perm.editar && <Segmentado<SecaoFichas> rotulo="Fichas técnicas" valor={secao} aoMudar={setSecao} opcoes={[{ valor: 'produtos', rotulo: 'Produtos' }, { valor: 'custos', rotulo: 'Custos e CMV' }]} />}

@@ -1798,6 +1798,13 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     if (!['todos', 'presencial', 'delivery'].includes(canal)) throw new ErroDemo(422, 'regra_violada', 'Canal deve ser todos, presencial ou delivery.');
     return vendasPorPeriodo(de, ate, agrupar, canal);
   }],
+  ['GET', R('financeiro/relatorios/comandas-abertas'), GERENCIA, () => ({
+    disponivel: true, lido_as: '15:20', quantidade: 2, valor: '118.00', aviso: 'Deduzido dos pedidos da Eyemobile que ainda não viraram venda hoje. Não entra no faturamento; valor sem a taxa de serviço.',
+    comandas: [
+      { comanda: '4', aberta_desde: '14:05', minutos: 75, pedidos: 2, valor: '84.00', atendente: 'Atendente (demo)', itens: [{ produto: 'American Brunch', quantidade: '1' }, { produto: 'Biscoff Latte', quantidade: '2' }] },
+      { comanda: '6', aberta_desde: '15:01', minutos: 19, pedidos: 1, valor: '34.00', atendente: null, itens: [{ produto: 'Cappuccino', quantidade: '2' }] },
+    ],
+  })],
   ['GET', R('financeiro/relatorios/painel'), GERENCIA, ({ query, papel }) => { montar(); return painelDemo(query, papel); }],
   ['GET', R('financeiro/relatorios/despesas-por-categoria'), GERENCIA, ({ query, papel }) => {
     montar();

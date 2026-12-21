@@ -5,7 +5,7 @@ import { pedir, novaChave } from './cliente';
 import type { Pagina, Cursor } from '../tipos/comum';
 import type {
   CompraDetalhe, CompraLista, CompraManualEntrada, ConfirmacaoCompra, DespesaDaCompra, FichaDetalhe, FichaLista, FichaSalva, Insumo, InsumoCadastro,
-  InsumoDetalhe, MovimentoEstoque, ResolucaoItem, ResumoEstoque, SugestaoInsumo, ProdutoAnalise, Ruptura, Reposicao, Cardapio,
+  InsumoDetalhe, MovimentoEstoque, ResolucaoItem, ResumoEstoque, SugestaoInsumo, ProdutoAnalise, Ruptura, Reposicao, PedidoCompra, PedidoCompraEntrada, Cardapio,
   FornecedoresAnalise, CmvAnalise, SugestaoInventario, Inventario, InventarioResumo, ContagemItem, FechamentoInventario, UnidadeBase, EtapaCompra,
   CancelamentoEstoque, SituacaoCancelamento, DecisaoCancelamento, EscopoInventario, StatusInventario, AjusteSaldo, MotivoAjuste, MotivoDiferenca,
   InsumoCriado, OpcaoInsumo, InsumoSemelhante, Correspondencia, VinculosCardapio, CardapioComercial, EdicaoCardapio, SincronizacaoCardapio, ConsumoInterno } from '../tipos/estoque';
@@ -29,8 +29,8 @@ export const estoque = {
   insumosLote: (itens: { nome: string; unidade_base: UnidadeBase; categoria?: string | null; estoque_minimo?: string | null; ciente_semelhante?: boolean }[], confirmar = false) =>
     pedir<{ criados: number; linhas: { linha: number; nome: string; unidade_base: UnidadeBase; situacao: 'novo' | 'semelhante' | 'ja_existe' | 'repetido_na_lista' | 'invalido' | 'criado'; mensagem?: string; semelhantes?: { nome: string }[] }[] }>(
       'estoque/insumos/lote', { metodo: 'POST', corpo: { itens, confirmar } }),
-  /** Campos omitidos não mudam; `estoque_ideal: null` LIMPA o ideal (0028). */
-  alterarInsumo: (id: string, i: { versao: number; nome?: string; categoria?: string; estoque_minimo?: string; estoque_ideal?: string | null; controle_preparo?: 'explodir' | 'lote'; prazo_reposicao_dias?: number; ativo?: boolean }) =>
+  /** Campos omitidos não mudam; `estoque_ideal: null` LIMPA o ideal (0028); os campos de reposição também aceitam null (0087). */
+  alterarInsumo: (id: string, i: { versao: number; nome?: string; categoria?: string; estoque_minimo?: string; estoque_ideal?: string | null; controle_preparo?: 'explodir' | 'lote'; prazo_reposicao_dias?: number; ativo?: boolean } & Partial<Pick<InsumoCadastro, 'estoque_seguranca' | 'perfil_reposicao' | 'validade_dias' | 'dias_entrega' | 'frequencia_entrega_dias' | 'fornecedor_id' | 'unidade_compra' | 'fator_compra' | 'compra_minima'>>) =>
     pedir<InsumoCadastro>(`estoque/insumos/${id}`, { metodo: 'PATCH', corpo: i }),
   /** Combobox (0028): acha pelo nome e pelos textos de nota já confirmados. Backend anterior: 404 de rota. */
   opcoesInsumo: (busca: string, limite = 50) => pedir<OpcaoInsumo[]>('estoque/insumos/opcoes', { query: { busca: busca || undefined, limite } }),
@@ -140,7 +140,12 @@ export const estoque = {
   ruptura: () => pedir<Ruptura>('estoque/analises/ruptura'),
   /** E4: alimentação da equipe, uso interno, perdas por motivo e consumo de funcionário (backend 17/12; antes: 404). */
   consumoInterno: (de: string, ate: string) => pedir<ConsumoInterno>('estoque/analises/consumo-interno', { query: { de, ate } }),
-  reposicao: (dias_cobertura = 7) => pedir<Reposicao>('estoque/analises/reposicao', { query: { dias_cobertura } }),
+  // Reposição e pedidos (0087): recomendação e registro do que foi pedido. Nada compra, paga ou envia mensagem.
+  reposicaoDoDia: (semana = false) => pedir<Reposicao>('estoque/reposicao', { query: { semana: semana || undefined } }),
+  criarPedido: (p: PedidoCompraEntrada, chave = novaChave()) => pedir<PedidoCompra>('estoque/pedidos', { metodo: 'POST', corpo: p, idempotencia: chave }),
+  receberPedido: (id: string, versao: number, itens: { insumo_id: string; quantidade_recebida: string }[]) =>
+    pedir<PedidoCompra>(`estoque/pedidos/${id}/receber`, { metodo: 'POST', corpo: { versao, itens } }),
+  cancelarPedido: (id: string, versao: number, motivo: string) => pedir<PedidoCompra>(`estoque/pedidos/${id}/cancelar`, { metodo: 'POST', corpo: { versao, motivo } }),
 };
 
 export const visaoGeral = {

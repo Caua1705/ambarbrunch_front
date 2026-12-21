@@ -17,6 +17,7 @@ import {
   UNIDADES_CADASTRO, unidadeCadastro, unidadesDaBase, aceitaEstoqueIdeal, useEstoque0028, type UnidadeCadastro, type PermissoesEstoque,
 } from './comum';
 import { escolhidoDe, type InsumoEscolhido } from './SeletorInsumo';
+import { CamposReposicao, PERFIL, reposicaoInicial, reposicaoParaApi, temReposicao } from './CamposReposicao';
 
 const CONTROLE = { explodir: 'Sai a cada venda', lote: 'Produção em lote' } as const;
 
@@ -134,6 +135,14 @@ function Resumo({ i, linha, inicioControle, movs, responsavel, aoMais }: {
         <dd>{ultimaEntrada ? relativo(ultimaEntrada) : <span class="fraco">Nenhuma</span>}</dd>
         <dt>Última conferência</dt>
         <dd>{linha?.ultima_contagem_em ? relativo(linha.ultima_contagem_em) : <span class="fraco">Nunca</span>}</dd>
+        {temReposicao(i) && i.tipo !== 'preparo' && (
+          <>
+            <dt>Fornecedor</dt>
+            <dd>{i.fornecedor ?? <span class="fraco">Não definido</span>}</dd>
+            <dt>Reposição</dt>
+            <dd>{i.perfil_reposicao ? PERFIL[i.perfil_reposicao] : i.perfil_sugerido ? `${PERFIL[i.perfil_sugerido]}, pela categoria` : '—'}</dd>
+          </>
+        )}
         {i.tipo === 'preparo' && <><dt>Preparo</dt><dd>{CONTROLE[i.controle_preparo ?? 'explodir']}</dd></>}
         {i.usado_em.length > 0 && <><dt>Usado em</dt><dd>{plural(i.usado_em.length, 'ficha técnica', 'fichas técnicas')}</dd></>}
       </dl>
@@ -208,8 +217,10 @@ function EditarInsumo({ i, aoTerminar }: { i: InsumoDetalhe; aoTerminar: () => v
   const inicial = unidadeExibicao(i.unidade_base, i.estoque_minimo, i.estoque_ideal).fator;
   const [fator, setFator] = useState<1 | 1000>(inicial);
   const [f, setF] = useState({ nome: i.nome, minimo: emTexto(i.estoque_minimo, inicial), ideal: emTexto(i.estoque_ideal, inicial), prazo: i.prazo_reposicao_dias === null ? '' : String(i.prazo_reposicao_dias), ativo: i.ativo, controle: i.controle_preparo ?? 'explodir' });
+  const [rep, setRep] = useState(() => reposicaoInicial(i, inicial));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<ErroApi | null>(null);
+  const comReposicao = temReposicao(i) && i.tipo !== 'preparo';
   const comIdeal = aceitaEstoqueIdeal(i);
   const rotuloU = unidadesDaBase(i.unidade_base).find((u) => u.fator === fator)?.valor ?? i.unidade_base;
   async function salvar(e: Event) {
@@ -234,6 +245,7 @@ function EditarInsumo({ i, aoTerminar }: { i: InsumoDetalhe; aoTerminar: () => v
         ...(ideal !== undefined ? { estoque_ideal: ideal } : comIdeal && i.estoque_ideal != null ? { estoque_ideal: null } : {}),
         ...(prazo !== undefined ? { prazo_reposicao_dias: prazo } : {}),
         ...(i.tipo === 'preparo' ? { controle_preparo: f.controle } : {}),
+        ...(comReposicao ? await reposicaoParaApi(rep, fator) : {}),
         ativo: f.ativo,
       });
       atualizarEstoque();
@@ -267,6 +279,7 @@ function EditarInsumo({ i, aoTerminar }: { i: InsumoDetalhe; aoTerminar: () => v
             )}
           </Campo>
         )}
+        {comReposicao && <CamposReposicao i={i} f={rep} setF={setRep} rotuloU={rotuloU} />}
         <label class="marcar inteiro"><input type="checkbox" checked={f.ativo} onChange={(e) => setF({ ...f, ativo: e.currentTarget.checked })} /> Insumo ativo</label>
       </div>
       <p class="fraco">Unidade cadastrada: {UNIDADE[i.unidade_base]}.</p>

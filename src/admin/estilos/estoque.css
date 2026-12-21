@@ -1336,3 +1336,62 @@
   flex-wrap: wrap;
   font-size: var(--t-s);
 }
+
+/* Reposição (Compras) */
+.reposicao-item {
+  align-items: flex-start;
+}
+.reposicao-item .lista__texto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  white-space: normal;
+}
+.reposicao-item__motivo {
+  color: var(--texto-2);
+}
+.reposicao-item__qtd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+.reposicao-item__qtd strong {
+  font-size: var(--t-l);
+}
+.reposicao-item__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--e-2);
+}
+.reposicao-faltam {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.reposicao-faltam summary {
+  cursor: pointer;
+}
+.reposicao-pedido {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: var(--e-3);
+  align-items: center;
+}
+.reposicao-dias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2) var(--e-4);
+}
+.reposicao-entrega {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.reposicao-entrega legend {
+  font-size: var(--t-s);
+  color: var(--texto-2);
+  margin-bottom: 6px;
+}

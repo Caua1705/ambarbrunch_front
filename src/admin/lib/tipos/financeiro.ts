@@ -1931,3 +1931,15 @@ export interface EstadoContasBancarias {
     conflitos: number | null; cobertura_de: Data | null; cobertura_ate: Data | null; erro: string | null;
   }[];
 }
+
+/** GET /relatorios/comandas-abertas (vendas/comandas.py): pedidos do dia sem venda depois deles. */
+export type ComandasAbertas =
+  | { disponivel: false; motivo: string }
+  | {
+      disponivel: true;
+      lido_as: string;
+      quantidade: number;
+      valor: Dec;
+      comandas: { comanda: string; aberta_desde: string; minutos: number; pedidos: number; valor: Dec; atendente: string | null; itens: { produto: string; quantidade: Dec }[] }[];
+      aviso: string;
+    };
