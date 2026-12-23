@@ -60,7 +60,7 @@ test('insumos: três abas, situações reais, item nunca contado sem zero e avis
   const leite = page.getByRole('dialog', { name: 'Leite integral' });
   await expect(leite.locator('.definicoes')).toContainText('Estoque ideal60 L');
   await expect(leite.locator('.definicoes')).not.toContainText('Falta para o ideal');
-  await expect(leite.locator('.definicoes')).toContainText('Última conferência');
+  await expect(leite.locator('.definicoes')).toContainText('Última contagem');
   await expect(leite.getByRole('button', { name: 'Ajustar estoque' })).toBeVisible();
   await expect(leite.getByRole('button', { name: 'Editar cadastro' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -383,7 +383,7 @@ test('compras: comprovante da Júlia aparece pendente com "faltam os produtos"; 
   await expect(pix).toContainText('Faltam os produtos');
   await expect(pix.getByRole('button', { name: 'Informar itens' })).toBeVisible();
   await expect(page.getByText(/O mais antigo chegou/)).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Quais compras' }).getByRole('button')).toHaveText(['Reposição', /Pendentes/, 'Comprovantes antigos', 'Histórico']);
+  await expect(page.getByRole('group', { name: 'Quais compras' }).getByRole('button')).toHaveText([/Pendentes/, 'Histórico']);
 });
 
 test('fichas técnicas: catálogo dos mais vendidos só com a busca, situação de cada ficha e a margem parcial que não é lucro', async ({ page }) => {

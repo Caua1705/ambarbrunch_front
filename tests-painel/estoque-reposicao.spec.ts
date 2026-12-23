@@ -1,4 +1,4 @@
-// Reposição (0087) dentro de Compras: o que comprar por fornecedor com o motivo, o pedido registrado que deixa de ser
+// Reposição (0087), aberta por "O que comprar" em Insumos: o que comprar por fornecedor com o motivo, o pedido registrado que deixa de ser
 // recomendado, a chegada parcial e total, o cancelamento com motivo e os campos de reposição no cadastro do insumo.
 // O estado da demonstração é compartilhado: a ordem dos testes importa (1 worker).
 import { test, expect } from '@playwright/test';
@@ -14,7 +14,7 @@ test.afterEach(() => expect(erros).toEqual([]));
 
 test('reposição: por fornecedor, com quanto há, quanto dura e o motivo; a semana aumenta o não perecível', async ({ page }) => {
   await page.goto(`${DEMO}/admin/estoque?aba=reposicao`);
-  await expect(page.getByRole('tab', { name: /Compras/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Insumos' })).toHaveAttribute('aria-selected', 'true');
   const lat = page.getByRole('list', { name: 'Comprar de Laticínios Serra Azul' });
   const leite = lat.getByRole('listitem').filter({ hasText: 'Leite integral' });
   await expect(leite).toContainText('9 L (estimado desde a contagem)');

@@ -32,9 +32,9 @@ test('gerência: sem Atendimento no menu, no sino e em Configurações; /admin/a
   await expect(secoes.getByText('Atendimento', { exact: true })).toHaveCount(0);
 });
 
-test('a ponte recusa conversas, campanhas, eventos e base de conhecimento, mesmo para o Proprietário', async ({ page }) => {
+test('a ponte recusa conversas, campanhas e base de conhecimento, mesmo para o Proprietário', async ({ page }) => {
   await entrarDemo(page, 'admin');
-  for (const r of ['atendimento/conversas', 'atendimento/resumo', 'atendimento/campanhas', 'atendimento/eventos', 'atendimento/conhecimento', 'atendimento/templates']) {
+  for (const r of ['atendimento/conversas', 'atendimento/resumo', 'atendimento/campanhas', 'atendimento/conhecimento', 'atendimento/templates']) {
     const res = await page.request.get(`${DEMO}/admin/api/${r}`);
     expect(res.status(), r).toBe(403);
     expect((await res.json()).codigo, r).toBe('modulo_nao_liberado');
@@ -45,11 +45,11 @@ test('a ponte recusa conversas, campanhas, eventos e base de conhecimento, mesmo
   }
 });
 
-test('Atendente: Modo Operação só com Reservas e Ponto; sem contador de conversas; link antigo de conversa cai na operação', async ({ page }) => {
+test('Atendente: Modo Operação só com Reservas, Ponto e Estoque; sem contador de conversas; link antigo de conversa cai na operação', async ({ page }) => {
   await entrarDemo(page, 'operador');
   await page.goto(`${DEMO}/admin/operacao`);
   const secoes = page.getByRole('navigation', { name: /Seções/ });
-  await expect(secoes.getByRole('button')).toHaveCount(2);
+  await expect(secoes.getByRole('button')).toHaveCount(3);
   await expect(secoes.getByRole('button', { name: /Conversas/ })).toHaveCount(0);
   await expect(page.locator('.op-secoes__contador')).toHaveCount(0);
   const r = await page.request.get(`${DEMO}/admin/atendimento?conversa=abc`, { maxRedirects: 0 });

@@ -683,6 +683,101 @@ button.op-secoes__item {
   padding-top: var(--e-2);
 }
 
+/* Estoque (produção, perda e contagem): um formulário por vez, campos altos para o toque. ------------------------------ */
+.op-estoque .op-ponto__abas {
+  grid-template-columns: repeat(3, 1fr);
+}
+.op-estoque__corpo,
+.op-estoque__form,
+.op-estoque__usos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+}
+.op-estoque__corpo {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.op-estoque__usos {
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.op-estoque__usos legend {
+  margin-bottom: var(--e-2);
+  font-weight: 600;
+}
+.op-estoque .entrada,
+.op-estoque .selecao,
+.op-estoque .btn {
+  min-height: 48px;
+}
+.op-estoque__par,
+.op-estoque__filtro {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--e-3);
+  align-items: end;
+}
+.op-estoque__uso {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 220px) auto;
+  gap: var(--e-2);
+}
+.op-qtd {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-width: 0;
+}
+.op-qtd .entrada {
+  flex: 1;
+  min-width: 0;
+}
+.op-qtd .selecao,
+.op-qtd__un {
+  flex: 0 0 76px;
+  width: 76px;
+}
+.op-contagem,
+.op-estoque__hoje ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-contagem li,
+.op-estoque__hoje li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3);
+  padding: var(--e-2) 0;
+  border-bottom: 1px solid var(--borda);
+}
+.op-contagem .op-qtd {
+  flex: 0 0 220px;
+}
+.op-estoque__hoje h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+@media (max-width: 640px) {
+  .op-estoque__par,
+  .op-estoque__filtro {
+    grid-template-columns: 1fr;
+  }
+  .op-estoque__uso {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .op-estoque__uso .selecao:first-child {
+    grid-column: 1 / -1;
+  }
+  .op-contagem .op-qtd {
+    flex-basis: 170px;
+  }
+}
+
 /* Lembrete de saída: discreto, só a quantidade (sem nomes). */
 .op-ponto__lembrete {
   margin: 0 0 var(--e-2);

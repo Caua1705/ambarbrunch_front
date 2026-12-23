@@ -9,7 +9,9 @@ const NOMES: Record<Papel, string> = {
 };
 
 export function usuarioDemo(papel: Papel): Usuario {
-  return { id: `00000000-0000-4000-8000-00000000000${papel === 'admin' ? 1 : papel === 'gerente' ? 2 : 3}`, nome: NOMES[papel], email: `${papel}@demo.invalid`, papel, unidades: [1, 11] };
+  return { id: `00000000-0000-4000-8000-00000000000${papel === 'admin' ? 1 : papel === 'gerente' ? 2 : 3}`, nome: NOMES[papel], email: `${papel}@demo.invalid`, papel, unidades: [1, 11],
+    // Só a conta do tablet manda a lista; os outros perfis usam o espelho do painel.
+    ...(papel === 'operador' ? { permissoes: ['ponto.terminal', 'estoque.operar'] } : {}) };
 }
 
 // Como a produção: a operação real e a unidade de ensaio (Financeiro separa lançamentos, documentos e categorias por

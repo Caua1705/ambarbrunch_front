@@ -31,7 +31,7 @@ export function permissoesEstoque(u: Usuario): PermissoesEstoque {
 
 /** Catálogo de insumos ativos: nome e unidade para quem só recebe o id (ex.: itens de um cancelamento). */
 export function useCatalogo() {
-  const c = useConsulta('estoque/insumos?catalogo', () => estoque.insumos({ limite: 200 }));
+  const c = useConsulta('estoque/insumos?catalogo', () => estoque.insumos({ limite: 500 }));
   const mapa = new Map((c.dados?.itens ?? []).map((i) => [i.id, i]));
   return { consulta: c, nome: (id: string) => mapa.get(id)?.nome ?? 'Insumo', unidade: (id: string) => mapa.get(id)?.unidade_base ?? null };
 }
@@ -39,10 +39,13 @@ export function useCatalogo() {
 export const UNIDADE: Record<UnidadeBase, string> = { g: 'gramas (g)', ml: 'mililitros (ml)', un: 'unidades (un)' };
 export const UNIDADE_CURTA: Record<UnidadeBase, string> = { g: 'g', ml: 'ml', un: 'un' };
 
+export const ORIGEM_CONTAGEM = { painel: 'pelo painel', tablet: 'pelo tablet', planilha: 'planilha importada' } as const;
+
 export const CONFIABILIDADE: Record<MotivoNaoConfiavel, { rotulo: string; explica: string }> = {
   baixa_desligada: { rotulo: 'Sem baixa pelas vendas', explica: 'O saldo não desconta o que foi vendido: use como referência e confira pela contagem.' },
   nunca_contado: { rotulo: 'Nunca contado', explica: 'Ninguém contou este insumo ainda. Faça uma contagem para ter um saldo de partida.' },
   ficou_negativo: { rotulo: 'Ficou negativo', explica: 'O saldo calculado ficou abaixo de zero: alguma entrada não foi registrada. Conte de novo.' },
+  contagem_parcial: { rotulo: 'Contagem incompleta', explica: 'Parte deste insumo não foi contada (sem quantidade ou unidade). Conte de novo para o saldo valer.' },
   sem_movimento: { rotulo: 'Sem movimento', explica: 'Ainda não houve compra nem contagem deste insumo.' },
 };
 
@@ -65,7 +68,8 @@ export const ETAPA: Record<EtapaCompra | 'pronta', { rotulo: string; tom: Tom; d
 };
 export const LENDO: EtapaCompra[] = ['recebida', 'processando', 'itens_extraidos', 'associacoes_sugeridas'];
 
-export function SituacaoCompra({ c }: { c: Pick<CompraLista, 'etapa' | 'etapa_painel' | 'sem_itens' | 'pendentes'> }) {
+export function SituacaoCompra({ c }: { c: Pick<CompraLista, 'etapa' | 'etapa_painel' | 'sem_itens' | 'pendentes' | 'arquivada_em'> }) {
+  if (c.arquivada_em && c.etapa !== 'cancelada') return <Situacao tom="apagado">Arquivada</Situacao>;
   if (c.etapa === 'aguardando_conferencia' && c.sem_itens) return <Situacao tom="atencao" destaque>Faltam os produtos</Situacao>;
   const e = ETAPA[c.etapa_painel] ?? ETAPA[c.etapa];
   return <Situacao tom={e.tom} destaque={e.destaque}>{e.rotulo}</Situacao>;
@@ -228,7 +232,7 @@ export const aceitaEstoqueIdeal = (i: object | null | undefined) => !!i && 'esto
  *  abertura)? Com insumos cadastrados, a chave `estoque_ideal` da listagem responde; com a base vazia, uma sonda leve em
  *  GET /insumos/opcoes (404 de rota = backend anterior). null = ainda não se sabe (campos desligados até saber). */
 export function useEstoque0028(ativo = true): boolean | null {
-  const lista = useConsulta(ativo ? 'estoque/insumos?catalogo' : null, () => estoque.insumos({ limite: 200 }));
+  const lista = useConsulta(ativo ? 'estoque/insumos?catalogo' : null, () => estoque.insumos({ limite: 500 }));
   const primeiro = lista.dados?.itens[0];
   const sonda = useConsulta(ativo && lista.dados && !primeiro ? 'estoque/insumos/opcoes?sonda' : null, () => estoque.opcoesInsumo('', 1));
   if (primeiro) return aceitaEstoqueIdeal(primeiro);

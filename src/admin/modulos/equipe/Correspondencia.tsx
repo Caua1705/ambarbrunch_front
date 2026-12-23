@@ -48,7 +48,7 @@ export function ConferenciaPassagens({ semanaInicial }: { semanaInicial: string 
                     {p.divergencias.length ? (
                       p.divergencias.map((x) => (
                         <span key={`${x.dia}-${x.tipo}`} class="linha">
-                          <Etiqueta tom="atencao">{dataCurta(x.dia, { semana: true })}</Etiqueta> {x.texto}
+                          <Etiqueta tom={x.tipo === 'sem_como_verificar' ? 'neutro' : 'atencao'}>{dataCurta(x.dia, { semana: true })}</Etiqueta> {x.texto}
                         </span>
                       ))
                     ) : (
@@ -57,6 +57,7 @@ export function ConferenciaPassagens({ semanaInicial }: { semanaInicial: string 
                   </div>
                 </li>
               ))}
+              {!!c.sem_regra?.length && <li class="lista__item fraco" data-teste="sem-regra">Sem regra de passagem: {c.sem_regra.join(', ')}.</li>}
             </ul>
           ) : (
             <Vazio titulo="Nenhuma regra de passagem cadastrada">Cadastre a regra de cada pessoa (tarifa, dias, folga) para conferir com o ponto.</Vazio>

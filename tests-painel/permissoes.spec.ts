@@ -2,17 +2,17 @@
 import { test, expect } from '@playwright/test';
 import { DEMO, entrarDemo } from './apoio';
 
-test('Atendente: abre no Modo Operação com Reservas e Ponto, tudo na mesma tela e sem código de tablet', async ({ page }) => {
+test('Atendente: abre no Modo Operação com Reservas, Ponto e Estoque, tudo na mesma tela e sem código de tablet', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await entrarDemo(page, 'operador');
   await page.goto(`${DEMO}/admin`);
   await page.waitForURL(`${DEMO}/admin/operacao`);
   const secoes = page.getByRole('navigation', { name: /Seções/ });
   await expect(secoes.getByRole('link')).toHaveCount(0);   // nenhuma seção leva para fora
-  // Reservas continua sendo a tela inicial; as duas abas cabem no toque (>= 48 px de altura). Conversas saiu em 13/12/2026.
-  await expect(secoes.getByRole('button')).toHaveCount(2);
+  // Reservas continua sendo a tela inicial; as três abas cabem no toque (>= 48 px de altura). Conversas saiu em 13/12/2026.
+  await expect(secoes.getByRole('button')).toHaveCount(3);
   await expect(secoes.getByRole('button', { name: /Reservas/ })).toHaveAttribute('aria-current', 'page');
-  for (const nome of [/Reservas/, /Ponto/]) {
+  for (const nome of [/Reservas/, /Ponto/, /Estoque/]) {
     const caixa = await secoes.getByRole('button', { name: nome }).boundingBox();
     expect(caixa!.height, String(nome)).toBeGreaterThanOrEqual(48);
   }

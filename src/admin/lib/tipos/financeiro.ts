@@ -1940,6 +1940,10 @@ export type ComandasAbertas =
       lido_as: string;
       quantidade: number;
       valor: Dec;
-      comandas: { comanda: string; aberta_desde: string; minutos: number; pedidos: number; valor: Dec; atendente: string | null; itens: { produto: string; quantidade: Dec }[] }[];
+      /** 22/12/2026: sem as que o histórico do número mostra serem da equipe ou dos sócios. */
+      de_clientes?: number;
+      possiveis_internas?: number;
+      valor_clientes?: Dec;
+      comandas: { possivel_interna?: boolean; comanda: string; aberta_desde: string; minutos: number; pedidos: number; valor: Dec; atendente: string | null; itens: { produto: string; quantidade: Dec }[] }[];
       aviso: string;
     };

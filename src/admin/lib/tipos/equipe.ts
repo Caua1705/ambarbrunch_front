@@ -361,6 +361,8 @@ export interface ConferenciaPassagens {
     valor_dias_divergentes?: string;
     divergencias: { dia: string; tipo: string; texto: string }[];
   }[];
+  /** 22/12/2026: ativos ainda sem regra de passagem (aparecem pelo nome, em vez de sumir). */
+  sem_regra?: string[];
 }
 
 // --- Missão 2 (17/12/2026): salário, regra de passagem, fechamento semanal e salário × folha ---------------------------

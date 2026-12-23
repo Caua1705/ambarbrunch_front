@@ -1,0 +1,74 @@
+// Estoque no Modo Operação (0088): o Atendente registra produção, perda e contagem no tablet, sem ver custo nem saldo; e
+// Compras só com Pendentes e Histórico, com arquivar e reabrir.
+import { test, expect } from '@playwright/test';
+import { DEMO, entrarDemo } from './apoio';
+
+let erros: string[] = [];
+test.beforeEach(({ page }) => {
+  erros = [];
+  page.on('pageerror', (e) => erros.push(e.message));
+});
+test.afterEach(() => expect(erros).toEqual([]));
+
+test('tablet: produção com a receita na proporção, perda e contagem; nada de custo ou saldo', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await entrarDemo(page, 'operador');
+  await page.goto(`${DEMO}/admin/operacao?secao=estoque`);
+  await expect(page.getByRole('tab', { name: 'Produção' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByLabel('Quem está registrando').selectOption('Alice (demo)');
+  await page.getByLabel('O que foi produzido').last().selectOption({ label: 'Creme de cream cheese (preparo)' });
+  await page.getByLabel('Unidade de Quanto rendeu').selectOption('1000');
+  await page.getByLabel('Quanto rendeu', { exact: true }).last().fill('2');
+  await expect(page.getByLabel('Quantidade de Cream cheese', { exact: true })).toHaveValue('1600');
+  await page.getByLabel('Quantidade de Cream cheese', { exact: true }).fill('1500');
+  await page.screenshot({ path: info.outputPath('producao.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Registrar produção' }).click();
+  const hoje = page.getByRole('region', { name: 'Registrado hoje' });
+  await expect(hoje).toContainText('Creme de cream cheese (preparo) · 2 kg');
+
+  await page.getByRole('tab', { name: 'Perda' }).click();
+  await page.getByRole('button', { name: 'Registrar perda' }).click();
+  await expect(page.getByText('Escolha o item.')).toBeVisible();
+  await page.getByLabel('O que se perdeu').last().selectOption({ label: 'Ovos' });
+  await page.getByLabel('Quanto se perdeu').fill('3');
+  await page.getByLabel('Motivo').selectOption('quebra');
+  await page.getByRole('button', { name: 'Registrar perda' }).click();
+  await expect(hoje).toContainText('Ovos · 3 un');
+
+  await page.getByRole('tab', { name: 'Contagem' }).click();
+  await page.getByRole('button', { name: 'Bar', exact: true }).click();
+  await page.getByLabel('Leite integral', { exact: true }).fill('41000');
+  // Recarregar não perde o que já foi contado.
+  await page.reload();
+  await page.getByRole('tab', { name: 'Contagem' }).click();
+  await expect(page.getByLabel('Leite integral', { exact: true })).toHaveValue('41000');
+  await page.getByLabel('Quem está registrando').selectOption('Bento (demo)');
+  await page.screenshot({ path: info.outputPath('contagem.png') });
+  await page.getByRole('button', { name: 'Registrar contagem (1)' }).click();
+  await expect(hoje).toContainText('Contagem · 1 item');
+  await expect(page.locator('.op-estoque')).not.toContainText('R$');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('compras: arquivar tira de Pendentes, fica no Histórico e volta ao reabrir', async ({ page }, info) => {
+  await entrarDemo(page, 'gerente');
+  await page.goto(`${DEMO}/admin/estoque?aba=compras`);
+  const linha = page.getByRole('table', { name: 'Compras pendentes' }).getByRole('row', { name: /Latic[ií]nios Serra Azul/i }).filter({ hasText: '3 itens' });
+  await linha.click();
+  await page.getByRole('button', { name: 'Arquivar', exact: true }).click();
+  const c = page.getByRole('alertdialog').or(page.getByRole('dialog', { name: 'Arquivar esta compra?' })).last();
+  await c.getByLabel(/Motivo/).fill('Já estava na contagem de 21/12');
+  await c.getByRole('button', { name: 'Arquivar' }).click();
+  await expect(page.getByText('Compra arquivada', { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('arquivada.png') });
+  await page.keyboard.press('Escape');
+  await expect(linha).toHaveCount(0);
+  await page.getByRole('button', { name: 'Histórico' }).click();
+  const antiga = page.getByRole('table', { name: 'Histórico de compras' }).getByRole('row', { name: /Latic[ií]nios Serra Azul/i }).filter({ hasText: 'Arquivada' });
+  await expect(antiga).toBeVisible();
+  await antiga.click();
+  await page.getByRole('button', { name: 'Voltar para Pendentes' }).click();
+  await expect(page.getByText('A compra voltou para Pendentes.')).toBeVisible();
+});

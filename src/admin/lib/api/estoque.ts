@@ -3,7 +3,7 @@
 // `?unidade=` em toda consulta; no envio de arquivo (multipart) o backend lê a unidade do FORMULÁRIO, então ela vai lá.
 import { pedir, novaChave } from './cliente';
 import type { Pagina, Cursor } from '../tipos/comum';
-import type {
+import type { EstoqueOperacao,
   CompraDetalhe, CompraLista, CompraManualEntrada, ConfirmacaoCompra, DespesaDaCompra, FichaDetalhe, FichaLista, FichaSalva, Insumo, InsumoCadastro,
   InsumoDetalhe, MovimentoEstoque, ResolucaoItem, ResumoEstoque, SugestaoInsumo, ProdutoAnalise, Ruptura, Reposicao, PedidoCompra, PedidoCompraEntrada, Cardapio,
   FornecedoresAnalise, CmvAnalise, SugestaoInventario, Inventario, InventarioResumo, ContagemItem, FechamentoInventario, UnidadeBase, EtapaCompra,
@@ -81,7 +81,7 @@ export const estoque = {
   fecharInventario: (id: string) => pedir<FechamentoInventario>(`estoque/inventarios/${id}/fechar`, { metodo: 'POST' }),
   cancelarInventario: (id: string) => pedir<{ id: string; status: StatusInventario }>(`estoque/inventarios/${id}/cancelar`, { metodo: 'POST' }),
   // Compras (conferir: estoque.conferir; cancelar: estoque.editar)
-  compras: (q: { etapa?: EtapaCompra; historico?: boolean; fornecedor_id?: string; de?: string; ate?: string; limite?: number; deslocamento?: number }) => pedir<Pagina<CompraLista>>('estoque/compras', { query: { limite: 100, ...q } }),
+  compras: (q: { etapa?: EtapaCompra; fila?: 'pendentes' | 'historico'; historico?: boolean; fornecedor_id?: string; de?: string; ate?: string; limite?: number; deslocamento?: number }) => pedir<Pagina<CompraLista>>('estoque/compras', { query: { limite: 100, ...q } }),
   compra: (id: string) => pedir<CompraDetalhe>(`estoque/compras/${id}`),
   enviarNota: (arquivo: File, unidade?: string | null) => {
     const f = new FormData();
@@ -102,7 +102,10 @@ export const estoque = {
     return pedir<{ id: string; etapa: EtapaCompra; substitui: string; ja_existia: boolean }>(`estoque/compras/${id}/nota`, { metodo: 'POST', formulario: f });
   },
   resolverItem: (compraId: string, itemId: string, r: ResolucaoItem) => pedir<CompraDetalhe>(`estoque/compras/${compraId}/itens/${itemId}`, { metodo: 'PATCH', corpo: r }),
-  confirmarCompra: (id: string, c: { versao: number; despesa?: DespesaDaCompra; motivo_divergencia?: string; diferenca_financeira?: { motivo: MotivoDiferenca; observacao: string } }) => pedir<ConfirmacaoCompra>(`estoque/compras/${id}/confirmar`, { metodo: 'POST', corpo: c }),
+  confirmarCompra: (id: string, c: { versao: number; recebida_em?: string; despesa?: DespesaDaCompra; motivo_divergencia?: string; diferenca_financeira?: { motivo: MotivoDiferenca; observacao: string } }) => pedir<ConfirmacaoCompra>(`estoque/compras/${id}/confirmar`, { metodo: 'POST', corpo: c }),
+  /** 0088: tira da fila sem cancelar nem mexer no Financeiro; reabrir devolve. */
+  arquivarCompra: (id: string, motivo: string) => pedir<CompraDetalhe>(`estoque/compras/${id}/arquivar`, { metodo: 'POST', corpo: { motivo } }),
+  reabrirCompra: (id: string) => pedir<CompraDetalhe>(`estoque/compras/${id}/reabrir`, { metodo: 'POST' }),
   cancelarCompra: (id: string, motivo: string) => pedir<CompraDetalhe>(`estoque/compras/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
   /** 19/12/2026: desfaz só a CONFERÊNCIA de uma compra confirmada (estorna as entradas, devolve custo e aprendizado da
    *  confirmação, cancela a conta da compra) e a compra volta a "aguardando conferência" com os itens lidos. 409
@@ -146,6 +149,17 @@ export const estoque = {
   receberPedido: (id: string, versao: number, itens: { insumo_id: string; quantidade_recebida: string }[]) =>
     pedir<PedidoCompra>(`estoque/pedidos/${id}/receber`, { metodo: 'POST', corpo: { versao, itens } }),
   cancelarPedido: (id: string, versao: number, motivo: string) => pedir<PedidoCompra>(`estoque/pedidos/${id}/cancelar`, { metodo: 'POST', corpo: { versao, motivo } }),
+};
+
+/** Estoque no tablet (0088): registrar produção, perda e contagem com `estoque.operar`. Repetir com a MESMA chave não grava duas vezes. */
+export const estoqueTablet = {
+  tela: () => pedir<EstoqueOperacao>('estoque/operacao'),
+  produzir: (p: { preparo_id: string; rendeu: string; ingredientes: { insumo_id: string; quantidade: string }[]; responsavel: string; observacao?: string; ciente_repetida?: boolean }, chave: string) =>
+    pedir<{ id: string }>('estoque/operacao/producoes', { metodo: 'POST', corpo: p, idempotencia: chave }),
+  perder: (p: { insumo_id: string; quantidade: string; motivo: string; responsavel: string; observacao?: string }, chave: string) =>
+    pedir<{ id: number }>('estoque/operacao/perdas', { metodo: 'POST', corpo: p, idempotencia: chave }),
+  contar: (p: { itens: { insumo_id: string; quantidade: string }[]; responsavel: string; area?: 'bar' | 'cozinha' }, chave: string) =>
+    pedir<{ id: string; itens: number }>('estoque/operacao/contagens', { metodo: 'POST', corpo: p, idempotencia: chave }),
 };
 
 export const visaoGeral = {

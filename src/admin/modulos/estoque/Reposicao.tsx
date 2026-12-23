@@ -1,4 +1,4 @@
-// Reposição (0087), dentro de Compras: o que comprar hoje (ou para a semana), por fornecedor e com o motivo; o que já foi
+// Reposição (0087), aberta por "O que comprar" em Insumos: o que comprar hoje (ou para a semana), por fornecedor e com o motivo; o que já foi
 // pedido e o que está para chegar; os outros alertas; e o que falta cadastrar ou contar para a conta sair. Tudo vem
 // calculado do backend (app/modulos/estoque/reposicao.py). Registrar um pedido NÃO compra, não paga, não envia mensagem e
 // não mexe no saldo: serve para não pedir de novo e acompanhar a chegada. A entrada no estoque continua na conferência.

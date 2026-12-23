@@ -14,7 +14,7 @@ import { Botao, Aviso, Etiqueta, Cartao, Situacao, type Tom } from '../../ui/bas
 import { Dados, Esqueleto, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import type { FechamentoInventario, Insumo, Inventario, InventarioResumo, StatusInventario, UnidadeBase } from '../../lib/tipos/estoque';
-import { atualizarEstoque, conferido, numeroEm, paraBase, situacaoEstoque, unidadeExibicao, type PermissoesEstoque } from './comum';
+import { ORIGEM_CONTAGEM, atualizarEstoque, conferido, numeroEm, paraBase, situacaoEstoque, unidadeExibicao, type PermissoesEstoque } from './comum';
 
 const STATUS: Record<StatusInventario, { rotulo: string; tom: Tom }> = { aberto: { rotulo: 'Em andamento', tom: 'atencao' }, fechado: { rotulo: 'Confirmada', tom: 'ok' }, cancelado: { rotulo: 'Cancelada', tom: 'apagado' } };
 const atualizarContagem = () => invalidar('estoque/inventarios');
@@ -22,7 +22,7 @@ type Escopo = 'baixos' | 'todos' | 'escolher';
 
 export function Contagem({ perm, inicioControle, responsavel, aoConcluir }: { perm: PermissoesEstoque; inicioControle: string | null; responsavel: (r: string | null | undefined, nome?: string | null) => string | null; aoConcluir?: () => void }) {
   const aberta = useConsulta('estoque/inventarios?aberto', () => estoque.inventarios({ status: 'aberto', limite: 1 }));
-  const catalogo = useConsulta('estoque/insumos?catalogo', () => estoque.insumos({ limite: 200 }));
+  const catalogo = useConsulta('estoque/insumos?catalogo', () => estoque.insumos({ limite: 500 }));
   const [revisar, setRevisar] = useState(false);
   const [resultado, setResultado] = useState<{ r: FechamentoInventario; aberturas: Set<string> } | null>(null);
   const [ver, setVer] = useState<string | null>(null);
@@ -423,9 +423,10 @@ function Resultado({ r, aberturas, aoConcluir }: { r: FechamentoInventario; aber
 function Historico({ responsavel, aoVer }: { responsavel: (r: string | null | undefined, nome?: string | null) => string | null; aoVer: (id: string) => void }) {
   const lista = useConsulta('estoque/inventarios?historico', () => estoque.inventarios({ limite: 20 }));
   const colunas: Coluna<InventarioResumo>[] = [
-    { id: 'data', titulo: 'Data', ordenar: (i) => i.fechado_em ?? i.aberto_em, celula: (i) => <span class="principal-celula">{dataHora(i.fechado_em ?? i.aberto_em)}</span> },
-    { id: 'quem', titulo: 'Responsável', prioridade: 'media', celula: (i) => <span>{responsavel(i.aberto_por, i.aberto_por_nome) ?? '—'}</span> },
-    { id: 'itens', titulo: 'Itens', numero: true, celula: (i) => <span class="num">{i.itens}</span> },
+    { id: 'data', titulo: 'Data', ordenar: (i) => i.contado_em ?? i.fechado_em ?? i.aberto_em, celula: (i) => <><span class="principal-celula">{dataHora(i.contado_em ?? i.fechado_em ?? i.aberto_em)}</span>{i.origem && i.origem !== 'painel' && <span class="sub">{ORIGEM_CONTAGEM[i.origem]}</span>}</> },
+    { id: 'quem', titulo: 'Responsável', prioridade: 'media', celula: (i) => <span>{i.responsavel ?? responsavel(i.aberto_por, i.aberto_por_nome) ?? '—'}</span> },
+    { id: 'itens', titulo: 'Itens', numero: true, celula: (i) => <span class="num">{i.contados ?? i.itens}</span> },
+    { id: 'diferencas', titulo: 'Diferenças', numero: true, prioridade: 'media', celula: (i) => <span class="num">{i.status === 'fechado' ? i.divergencias ?? '—' : '—'}</span> },
     { id: 'status', titulo: 'Situação', celula: (i) => <Situacao tom={STATUS[i.status].tom}>{STATUS[i.status].rotulo}</Situacao> },
   ];
   return (

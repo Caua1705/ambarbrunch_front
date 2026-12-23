@@ -4,7 +4,7 @@
 // aparece "Não conferido", nunca com um zero que ninguém contou. Baixa pelas vendas desligada = os saldos não descontam o
 // que foi vendido: uma nota discreta no rodapé enquanto for verdade.
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { Search, Plus, ClipboardList, Info, Undo2, ChevronRight, ListPlus } from 'lucide-preact';
+import { Search, Plus, ClipboardList, ShoppingCart, Info, Undo2, ChevronRight, ListPlus } from 'lucide-preact';
 import { CadastroEmLote } from './CadastroEmLote';
 import { useConsulta } from '../../lib/consulta';
 import { estoque } from '../../lib/api/estoque';
@@ -17,11 +17,12 @@ import { SITUACAO_ESTOQUE, SituacaoEstoque, situacaoEstoque, unidadeExibicao, nu
 
 const ESPERA_BUSCA_MS = 250;
 
-export function Insumos({ perm, aoAbrir, aoNovo, aoContar, aoCancelamentos }: {
+export function Insumos({ perm, aoAbrir, aoNovo, aoContar, aoComprar, aoCancelamentos }: {
   perm: PermissoesEstoque;
   aoAbrir: (id: string) => void;
   aoNovo: () => void;
   aoContar: () => void;
+  aoComprar: () => void;
   aoCancelamentos: () => void;
 }) {
   const [digitado, setDigitado] = useState('');
@@ -33,8 +34,8 @@ export function Insumos({ perm, aoAbrir, aoNovo, aoContar, aoCancelamentos }: {
   }, [digitado]);
 
   const resumo = useConsulta('estoque/resumo', () => estoque.resumo());
-  // A lista inteira (até 200) vem de uma vez e a busca filtra aqui; com mais insumos do que cabem, a busca vai ao backend.
-  const todos = useConsulta('estoque/insumos?catalogo', () => estoque.insumos({ limite: 200 }));
+  // A lista inteira (até 500) vem de uma vez e a busca filtra aqui; com mais insumos do que cabem, a busca vai ao backend.
+  const todos = useConsulta('estoque/insumos?catalogo', () => estoque.insumos({ limite: 500 }));
   const muitos = (todos.dados?.total ?? 0) > (todos.dados?.itens.length ?? 0);
   const buscados = useConsulta(muitos && busca ? `estoque/insumos?busca:${busca}` : null, () => estoque.insumos({ busca, limite: 200 }));
   const fonte = muitos && busca ? buscados : todos;
@@ -63,6 +64,7 @@ export function Insumos({ perm, aoAbrir, aoNovo, aoContar, aoCancelamentos }: {
   ];
 
   const baixaDesligada = resumo.dados ? !resumo.dados.baixa_automatica : false;
+  const semFicha = resumo.dados?.vendas_sem_ficha?.produtos ?? 0;
   const cancelamentos = resumo.dados?.cancelamentos_pendentes ?? 0;
 
   return (
@@ -81,6 +83,7 @@ export function Insumos({ perm, aoAbrir, aoNovo, aoContar, aoCancelamentos }: {
           </div>
           <div class="estoque-filtros__acao">
             {perm.visualizar && itens.length > 0 && <Botao icone={<ClipboardList aria-hidden="true" />} onClick={aoContar}>Contar estoque</Botao>}
+            {perm.visualizar && itens.length > 0 && <Botao icone={<ShoppingCart aria-hidden="true" />} onClick={aoComprar}>O que comprar</Botao>}
             {/* Lista vazia: o cadastro fica só no convite do meio da tela (um botão por vez). */}
             {perm.editar && <Botao icone={<ListPlus aria-hidden="true" />} onClick={() => setLote(true)}>Cadastrar vários</Botao>}
             {perm.editar && itens.length > 0 && <Botao variante="primario" icone={<Plus aria-hidden="true" />} onClick={aoNovo}>Novo insumo</Botao>}
@@ -111,9 +114,10 @@ export function Insumos({ perm, aoAbrir, aoNovo, aoContar, aoCancelamentos }: {
                   )
                 }
               />
-              {(d.total > d.itens.length || (baixaDesligada && itens.length > 0)) && (
+              {(d.total > d.itens.length || ((baixaDesligada || semFicha > 0) && itens.length > 0)) && (
                 <div class="cartao__rodape estoque-rodape">
                   {baixaDesligada && itens.length > 0 && <span class="estoque-rodape__nota" data-teste="baixa-desligada"><Info size={14} aria-hidden="true" /> As vendas ainda não descontam do estoque.</span>}
+                  {semFicha > 0 && <span class="estoque-rodape__nota" data-teste="sem-ficha"><Info size={14} aria-hidden="true" /> {plural(semFicha, 'produto vendido ainda sem ficha', 'produtos vendidos ainda sem ficha')}: a quantidade dos ingredientes deles pode estar menor na prateleira.</span>}
                   {d.total > d.itens.length && <span>Mostrando {d.itens.length} de {plural(d.total, 'insumo', 'insumos')}: use a busca para achar os demais.</span>}
                 </div>
               )}

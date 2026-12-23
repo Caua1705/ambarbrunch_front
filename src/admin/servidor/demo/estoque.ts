@@ -10,7 +10,7 @@ import { TODOS, GERENCIA, ErroDemo, dia, instante, agoraMenos, uuid, resposta, e
 import type {
   Insumo, InsumoCadastro, CompraDetalhe, ItemCompra, MovimentoEstoque, FichaLista, FichaDetalhe, FichaSalva, UnidadeBase, Inventario, InventarioResumo,
   CancelamentoEstoque, EtapaCompra, TipoMovimento, DecisaoCancelamento, FechamentoInventario, SugestaoInsumo, CandidataDespesa,
-  FaseDoPedido, ItemReposicao, PedidoCompra, PedidoCompraEntrada, Reposicao,
+  EstoqueOperacao, FaseDoPedido, ItemReposicao, PedidoCompra, PedidoCompraEntrada, Reposicao,
 } from '../../lib/tipos/estoque';
 
 const d2 = (v: number) => v.toFixed(2);
@@ -436,13 +436,15 @@ const saidaCompra = ({ leitura: _l, arquivo_mime: _m, valor_pagamento: _v, ...c 
   return { ...c, despesa: { ...c.despesa, candidatas: c.etapa === 'aguardando_conferencia' ? candidatasDe(c as CompraDemo) : [] } };
 };
 // Espelha COMPROVANTES_HISTORICO_ATE do backend (17/12/2026 00h em Fortaleza).
+/** Como o backend (0088): Histórico = conferida, cancelada ou arquivada; o resto é Pendentes. */
+const noHistorico = (c: CompraDemo) => c.etapa === 'confirmada' || c.etapa === 'cancelada' || !!c.arquivada_em;
 const historicoFinanceiro = (c: CompraDemo) => c.etapa === 'aguardando_conferencia' && !c.itens.length && c.criado_em < '2026-12-17T03:00:00Z';
 
 function listaCompra(c: CompraDemo) {
   return {
     id: c.id, etapa: c.etapa, etapa_painel: c.etapa_painel, fornecedor: c.fornecedor_lido.nome ?? c.fornecedor?.nome ?? null, numero: c.numero, emitida_em: c.emitida_em,
     valor_total: c.totais.total, itens: c.itens.length, pendentes: c.itens.filter((i) => i.situacao === 'pendente').length, fonte_leitura: c.fonte_leitura, origem: c.origem,
-    criado_em: c.criado_em, sem_itens: !c.itens.length, historico_financeiro: historicoFinanceiro(c), despesa_origem_id: c.despesa_origem_id,
+    criado_em: c.criado_em, sem_itens: !c.itens.length, arquivada_em: c.arquivada_em ?? null, arquivada_motivo: c.arquivada_motivo ?? null, historico_financeiro: historicoFinanceiro(c), despesa_origem_id: c.despesa_origem_id,
   };
 }
 function novaLeitura(origem: 'painel' | 'julia', arquivo?: { id: string | null; mime: string | null }): CompraDemo {
@@ -668,7 +670,48 @@ const pagina = <T,>(l: T[], query: URLSearchParams, padrao = 50) => {
 };
 
 // Estoque inteiro: Gerente e Proprietário (estoque.visualizar/conferir/editar na matriz do backend).
+// Estoque no tablet (0088): sem custo nem saldo; a mesma chave não grava duas vezes. Na demonstração o ragù é o preparo.
+const CREME = insumos[insumos.length - 1];
+const operacaoHoje: EstoqueOperacao['hoje'] = [];
+const EQUIPE_TABLET = ['Alice (demo)', 'Bento (demo)'];
+let ultimaProducao: EstoqueOperacao['receitas'][string] = { origem: 'receita', rendimento: '1000.0000', itens: [{ insumo_id: insumos[7].id, quantidade: '800.0000' }, { insumo_id: insumos[4].id, quantidade: '200.0000' }] };
+const registrarHoje = (tipo: 'producao' | 'perda' | 'contagem', nome: string, i: InsumoDemo | null, quantidade: string | null, responsavel: string) =>
+  operacaoHoje.unshift({ tipo, nome, unidade_base: i?.unidade_base ?? null, quantidade, responsavel, em: new Date().toISOString() });
+
 export const ROTAS_ESTOQUE: Rota[] = [
+  ['GET', /^estoque\/operacao$/, TODOS, (): EstoqueOperacao => ({
+    insumos: insumos.filter((i) => i.ativo).map((i) => ({ id: i.id, nome: i.nome, unidade_base: i.unidade_base, tipo: i === CREME ? 'preparo' : i.tipo, controle_preparo: i === CREME ? 'lote' : i.controle_preparo, categoria: i.categoria, areas: i.categoria === 'Cafeteria' ? ['bar'] : i.categoria === 'Laticínios' ? ['bar', 'cozinha'] : ['cozinha'] })),
+    receitas: { [CREME.id]: ultimaProducao },
+    equipe: EQUIPE_TABLET,
+    hoje: operacaoHoje,
+  })],
+  ['POST', /^estoque\/operacao\/producoes$/, TODOS, async ({ corpo }) => {
+    const p = await corpo<{ preparo_id: string; rendeu: string; ingredientes: { insumo_id: string; quantidade: string }[]; responsavel: string; ciente_repetida?: boolean }>();
+    if (!p.ciente_repetida && operacaoHoje.some((h) => h.tipo === 'producao' && h.quantidade === p.rendeu)) throw new ErroDemo(409, 'producao_repetida', 'Uma produção igual acabou de ser registrada.');
+    for (const x of p.ingredientes) movimentar(acharInsumo(x.insumo_id), 'producao_saida', -Number(x.quantidade), null, null);
+    movimentar(CREME, 'producao_entrada', Number(p.rendeu), null, null);
+    ultimaProducao = { origem: 'ultima_producao', rendimento: p.rendeu, itens: p.ingredientes };
+    registrarHoje('producao', CREME.nome, CREME, p.rendeu, p.responsavel);
+    return resposta(201, { id: uuid() });
+  }],
+  ['POST', /^estoque\/operacao\/perdas$/, TODOS, async ({ corpo }) => {
+    const p = await corpo<{ insumo_id: string; quantidade: string; motivo: string; responsavel: string }>();
+    const i = acharInsumo(p.insumo_id);
+    const m = movimentar(i, 'perda', -Number(p.quantidade), null, p.motivo);
+    registrarHoje('perda', i.nome, i, p.quantidade, p.responsavel);
+    return resposta(201, { id: m.id });
+  }],
+  ['POST', /^estoque\/operacao\/contagens$/, TODOS, async ({ corpo }) => {
+    const p = await corpo<{ itens: { insumo_id: string; quantidade: string }[]; responsavel: string }>();
+    for (const x of p.itens) {
+      const i = acharInsumo(x.insumo_id);
+      const dif = Number(x.quantidade) - Number(i.saldo);
+      if (dif) movimentar(i, 'ajuste_inventario', dif, null, 'contagem');
+      i.ultima_contagem_em = new Date().toISOString();
+    }
+    registrarHoje('contagem', `${p.itens.length} ${p.itens.length === 1 ? 'item' : 'itens'}`, null, null, p.responsavel);
+    return resposta(201, { id: uuid(), itens: p.itens.length });
+  }],
   ['GET', /^estoque\/resumo$/, GERENCIA, () => {
     montarCompras();
     const conferir = compras.filter((c) => c.etapa === 'aguardando_conferencia');
@@ -877,7 +920,8 @@ export const ROTAS_ESTOQUE: Rota[] = [
     montarCompras();
     const etapa = query.get('etapa');
     const historico = query.get('historico');
-    const l = compras.filter((c) => (!etapa || c.etapa === etapa) && (historico === null || (historico === 'true') === historicoFinanceiro(c))).sort((a, b) => b.criado_em.localeCompare(a.criado_em)).map(listaCompra);
+    const fila = query.get('fila');
+    const l = compras.filter((c) => (!etapa || c.etapa === etapa) && (!fila || (fila === 'historico') === noHistorico(c)) && (historico === null || (historico === 'true') === historicoFinanceiro(c))).sort((a, b) => b.criado_em.localeCompare(a.criado_em)).map(listaCompra);
     return pagina(l, query);
   }],
   ['POST', /^estoque\/compras$/, GERENCIA, () => {
@@ -1042,6 +1086,23 @@ export const ROTAS_ESTOQUE: Rota[] = [
     c.versao++;
     recalcular(c);
     return resultado(false);
+  }],
+  ['POST', new RegExp(`^estoque/compras/${U}/arquivar$`), GERENCIA, async ({ params, corpo }) => {
+    const c = acharCompra(params[0]);
+    const { motivo } = await corpo<{ motivo: string }>();
+    exigirMotivo(motivo);
+    if (noHistorico(c)) throw new ErroDemo(409, 'compra_encerrada', 'Esta compra já saiu de Pendentes.');
+    c.arquivada_em = new Date().toISOString();
+    c.arquivada_motivo = motivo;
+    c.versao++;
+    return saidaCompra(c);
+  }],
+  ['POST', new RegExp(`^estoque/compras/${U}/reabrir$`), GERENCIA, ({ params }) => {
+    const c = acharCompra(params[0]);
+    c.arquivada_em = null;
+    c.arquivada_motivo = null;
+    c.versao++;
+    return saidaCompra(c);
   }],
   ['POST', new RegExp(`^estoque/compras/${U}/cancelar$`), GERENCIA, async ({ params, corpo }) => {
     const c = acharCompra(params[0]);

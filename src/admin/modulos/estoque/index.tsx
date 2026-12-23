@@ -24,7 +24,8 @@ import { permissoesEstoque, useResponsavel } from './comum';
 import { Insumos } from './Insumos';
 import { DetalheInsumo, NovoInsumo, type PedidoCadastroRapido } from './DetalheInsumo';
 import { AjusteEstoque } from './Movimento';
-import { Compras, type VistaCompras } from './Compras';
+import { Compras } from './Compras';
+import { Reposicao } from './Reposicao';
 import { CadastroRapido, type CadastrarInsumo } from './SeletorInsumo';
 import { Contagem } from './Contagem';
 import { Fichas, GavetaFicha, type AlvoFicha } from './Fichas';
@@ -35,11 +36,11 @@ export type AreaEstoque = 'insumos' | 'compras' | 'fichas';
 const AREAS: AreaEstoque[] = ['insumos', 'compras', 'fichas'];
 type SecaoFichas = 'produtos' | 'custos';
 // Nomes antigos (links já compartilhados, rotaPainel, sino, Financeiro) caem na área certa.
-const APELIDOS: Record<string, { area: AreaEstoque; secao?: SecaoFichas; contagem?: boolean; cancelamentos?: boolean; vista?: VistaCompras }> = {
+const APELIDOS: Record<string, { area: AreaEstoque; secao?: SecaoFichas; contagem?: boolean; cancelamentos?: boolean; reposicao?: boolean }> = {
   estoque: { area: 'insumos' },
   resumo: { area: 'insumos' },
   recebimentos: { area: 'compras' },
-  reposicao: { area: 'compras', vista: 'reposicao' },
+  reposicao: { area: 'insumos', reposicao: true },
   contagem: { area: 'insumos', contagem: true },
   inventario: { area: 'insumos', contagem: true },
   inventarios: { area: 'insumos', contagem: true },
@@ -59,7 +60,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
   const [secao, setSecao] = useState<SecaoFichas>('produtos');
   const [contando, setContando] = useState(false);
   const [compra, setCompra] = useState<string | null>(null);
-  const [vistaCompras, setVistaCompras] = useState<VistaCompras>('pendentes');
+  const [comprar, setComprar] = useState(false);
   const [insumo, setInsumo] = useState<string | null>(null);
   const [novoInsumo, setNovoInsumo] = useState(false);
   const [ficha, setFicha] = useState<AlvoFicha | null>(null);
@@ -76,7 +77,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
     const s = apelido?.secao ?? lerParam('secao');
     if (s === 'custos' || s === 'cmv') setSecao('custos');
     if (apelido?.contagem || lerParam('vista') === 'contagem') setContando(true);
-    if (apelido?.vista) setVistaCompras(apelido.vista);
+    if (apelido?.reposicao || lerParam('vista') === 'reposicao') setComprar(true);
     setCompra(lerParam('compra'));
     setInsumo(lerParam('insumo'));
     if (apelido?.cancelamentos || lerParam('cancelamentos')) setCancelamentos(true);
@@ -85,13 +86,13 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
     if (area)
       gravarParams({
         aba: area === 'insumos' ? null : area,
-        vista: area === 'insumos' && contando ? 'contagem' : null,
+        vista: area === 'insumos' ? (contando ? 'contagem' : comprar ? 'reposicao' : null) : null,
         compra: area === 'compras' ? compra : null,
         insumo: area === 'insumos' ? insumo : null,
         secao: area === 'fichas' && secao !== 'produtos' ? secao : null,
         cancelamentos: null,
       });
-  }, [area, compra, insumo, secao, contando]);
+  }, [area, compra, insumo, secao, contando, comprar]);
 
   const resumo = useConsulta('estoque/resumo', () => estoque.resumo());
   const pendentes = useConsulta(perm.conferir ? 'estoque/compras?conferir' : null, () => estoque.compras({ etapa: 'aguardando_conferencia', historico: false, limite: 20 }));
@@ -99,12 +100,14 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
 
   const irCompras = (id: string | null = null) => {
     setCompra(id);
+    setComprar(false);
     setArea('compras');
   };
   const contar = () => {
     setAjuste(null);
     setInsumo(null);
     setArea('insumos');
+    setComprar(false);
     setContando(true);
   };
 
@@ -113,7 +116,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
     <Raiz>
       <Abas
         atual={area ?? 'insumos'}
-        aoMudar={(a) => { setArea(a); if (a !== 'compras') setCompra(null); if (a !== 'insumos') setContando(false); }}
+        aoMudar={(a) => { setArea(a); if (a !== 'compras') setCompra(null); if (a !== 'insumos') { setContando(false); setComprar(false); } }}
         abas={[
           { id: 'insumos', rotulo: 'Insumos' },
           { id: 'compras', rotulo: 'Compras', contagem: pendentes.dados?.total ?? null },
@@ -122,7 +125,16 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
       />
       <div role="tabpanel" id={`painel-${area ?? 'insumos'}`} aria-labelledby={`aba-${area ?? 'insumos'}`} class="pilha" style={{ gap: '16px' }}>
         {!area && <Esqueleto linhas={6} altura={28} />}
-        {area === 'insumos' && !contando && <Insumos perm={perm} aoAbrir={setInsumo} aoNovo={() => setNovoInsumo(true)} aoContar={contar} aoCancelamentos={() => setCancelamentos(true)} />}
+        {area === 'insumos' && !contando && !comprar && <Insumos perm={perm} aoAbrir={setInsumo} aoNovo={() => setNovoInsumo(true)} aoContar={contar} aoComprar={() => setComprar(true)} aoCancelamentos={() => setCancelamentos(true)} />}
+        {area === 'insumos' && !contando && comprar && (
+          <>
+            <div class="estoque-voltar">
+              <Botao variante="fantasma" icone={<ArrowLeft aria-hidden="true" />} onClick={() => setComprar(false)}>Insumos</Botao>
+              <h2 class="estoque-voltar__titulo">O que comprar</h2>
+            </div>
+            <Reposicao aoAbrirInsumo={setInsumo} aoPendentes={() => irCompras()} />
+          </>
+        )}
         {area === 'insumos' && contando && (
           <>
             <div class="estoque-voltar">
@@ -132,7 +144,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
             <Contagem perm={perm} inicioControle={inicio} responsavel={responsavel} aoConcluir={() => setContando(false)} />
           </>
         )}
-        {area === 'compras' && <Compras perm={perm} aberta={compra} aoAbrir={setCompra} inicial={vistaCompras} aoAbrirInsumo={setInsumo} />}
+        {area === 'compras' && <Compras perm={perm} aberta={compra} aoAbrir={setCompra} />}
         {area === 'fichas' && (
           <>
             {perm.editar && <Segmentado<SecaoFichas> rotulo="Fichas técnicas" valor={secao} aoMudar={setSecao} opcoes={[{ valor: 'produtos', rotulo: 'Produtos' }, { valor: 'custos', rotulo: 'Custos e CMV' }]} />}

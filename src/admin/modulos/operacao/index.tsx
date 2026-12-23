@@ -3,7 +3,7 @@
 // checklists). Mesma sessão, mesmas permissões e mesmas rotas reais do painel.
 // 13/12/2026: a aba Conversas (o antigo Atendimento) e o contador de conversas saíram — a caixa comercial é o Rapidex.
 import { useEffect, useState } from 'preact/hooks';
-import { Sun, Moon, LogOut, LayoutDashboard, ChevronDown, CalendarCheck, ScanFace } from 'lucide-preact';
+import { Sun, Moon, LogOut, LayoutDashboard, ChevronDown, CalendarCheck, Package, ScanFace } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
 import { NOME_PAPEL } from '../../lib/sessao';
 import { painelCompletoDo, podeVer } from '../../lib/permissoes';
@@ -13,11 +13,12 @@ import { Vazio } from '../../ui/estados';
 import { secoesDe, type IdSecao } from './secoes';
 import { Agenda } from './Agenda';
 import { TerminalPonto } from './TerminalPonto';
+import { EstoqueTablet } from './EstoqueTablet';
 
 const FUSO = 'America/Fortaleza';
 const horaFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' });
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, weekday: 'long', day: 'numeric', month: 'long' });
-const ICONES: Record<IdSecao, typeof CalendarCheck> = { reservas: CalendarCheck, ponto: ScanFace };
+const ICONES: Record<IdSecao, typeof CalendarCheck> = { reservas: CalendarCheck, ponto: ScanFace, estoque: Package };
 
 /** Relógio da tela: acorda a cada virada de minuto (e ao voltar para a aba). */
 function useAgora() {
@@ -161,6 +162,8 @@ export default function Operacao({ contexto, apiUrl = null }: { contexto: Contex
           <Agenda contexto={contexto} agora={agora} />
         ) : secao === 'ponto' && secoes.some((s) => s.id === 'ponto') ? (
           <TerminalPonto apiUrl={apiUrl} />
+        ) : secao === 'estoque' && secoes.some((s) => s.id === 'estoque') ? (
+          <EstoqueTablet />
         ) : (
           <Vazio titulo="Nada para operar por aqui">Seu perfil não tem nenhuma área do Modo Operação liberada.</Vazio>
         )}

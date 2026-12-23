@@ -3,7 +3,7 @@
 import type { Data, Dec, Instante, Uuid } from './comum';
 
 export type UnidadeBase = 'g' | 'ml' | 'un';
-export type MotivoNaoConfiavel = 'sem_movimento' | 'baixa_desligada' | 'nunca_contado' | 'ficou_negativo';
+export type MotivoNaoConfiavel = 'sem_movimento' | 'baixa_desligada' | 'nunca_contado' | 'ficou_negativo' | 'contagem_parcial';
 
 /** GET /admin/estoque/analises/consumo-interno (E4, 17/12): saídas que não são venda comercial, sem misturar. */
 export interface SaidaInterna { motivo: string; registros: number; custo: Dec | null }
@@ -32,6 +32,8 @@ export interface ResumoEstoque {
   saldo_confiavel: { insumos: number; total: number };
   baixa_automatica: boolean;
   inicio_controle: Data | null;
+  /** 0088: vendido desde que a baixa vale e ainda sem ficha (o saldo pode estar acima do real). */
+  vendas_sem_ficha?: { desde: Data; produtos: number; quantidade: Dec } | null;
   /** Unidade de negócio da consulta (`teste`: unidade de ensaio). Opcional: respostas antigas não traziam. */
   unidade?: { codigo: string; nome: string; teste: boolean };
 }
@@ -160,6 +162,8 @@ export interface InsumoDetalhe extends InsumoCadastro {
   motivo_nao_confiavel: MotivoNaoConfiavel | null;
   precos: { ocorreu_em: Instante; custo_unitario: Dec | null; quantidade: Dec; compra_item_id: Uuid | null }[];
   usado_em: { alvo: 'produto' | 'preparo'; eye_product_id: string | null; preparo_id: Uuid | null; nome: string | null; quantidade: Dec }[];
+  /** 0088: a última contagem fechada que incluiu este insumo. */
+  ultima_contagem?: { contado_em: Instante | null; quantidade_contada: Dec; diferenca: Dec | null; origem: OrigemContagem; responsavel: string | null } | null;
 }
 
 export type TipoMovimento = 'saldo_inicial' | 'entrada_compra' | 'consumo_venda' | 'estorno_consumo' | 'producao_saida' | 'producao_entrada' | 'perda' | 'ajuste_inventario' | 'estorno';
@@ -208,6 +212,10 @@ export interface CompraLista {
   /** Comprovante sem itens recebido antes de 17/12/2026: histórico financeiro, fora das pendências (o backend decide). */
   historico_financeiro?: boolean;
   despesa_origem_id: Uuid | null;
+  /** 0088: fora da fila sem cancelar (já estava na contagem); continua no Histórico. */
+  arquivada_em?: Instante | null;
+  arquivada_motivo?: string | null;
+  recebida_em?: Instante | null;
   /** 0083: parte de INSUMOS da compra (compra mista: 170 de um mercado de 250). Backend antigo: ausente. */
   valor_insumos?: Dec | null;
 }
@@ -283,6 +291,9 @@ export interface ProblemaConferencia {
 
 /** GET /admin/estoque/compras/{id} (api_compras.detalhe) — também a resposta de PATCH item, PUT manual, cancelar e POST manual. */
 export interface CompraDetalhe {
+  recebida_em?: Instante | null;
+  arquivada_em?: Instante | null;
+  arquivada_motivo?: string | null;
   /** 19/12: linhas iguais da nota resolvidas junto com a escolhida (só na resposta do PATCH do item). */
   iguais_resolvidos?: number;
   id: Uuid;
@@ -730,7 +741,23 @@ export type EscopoInventario = 'sugerido' | 'lista' | 'total';
 export type StatusInventario = 'aberto' | 'fechado' | 'cancelado';
 
 /** Linha de GET /admin/estoque/inventarios (sem os itens: `itens` é a quantidade). */
+/** 0088: GET /admin/estoque/operacao — a tela do tablet inteira, sem custo nem saldo. */
+export interface EstoqueOperacao {
+  insumos: { id: Uuid; nome: string; unidade_base: UnidadeBase; tipo: 'comprado' | 'preparo'; controle_preparo: 'explodir' | 'lote' | null; categoria: string | null; areas: ('bar' | 'cozinha')[] | null }[];
+  /** Por preparo: os ingredientes da receita ou, sem ela, os da última produção registrada. */
+  receitas: Record<Uuid, { origem: 'receita' | 'ultima_producao'; rendimento: Dec; itens: { insumo_id: Uuid; quantidade: Dec | number }[] }>;
+  equipe: string[];
+  hoje: { tipo: 'producao' | 'perda' | 'contagem'; nome: string; unidade_base: UnidadeBase | null; quantidade: Dec | null; responsavel: string | null; em: Instante }[];
+}
+
+/** 0088: de onde veio a contagem. */
+export type OrigemContagem = 'painel' | 'tablet' | 'planilha';
 export interface InventarioResumo {
+  origem?: OrigemContagem;
+  contado_em?: Instante | null;
+  responsavel?: string | null;
+  contados?: number;
+  divergencias?: number;
   id: Uuid;
   escopo: EscopoInventario;
   status: StatusInventario;

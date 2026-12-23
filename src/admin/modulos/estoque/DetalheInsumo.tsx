@@ -13,7 +13,7 @@ import { Botao, Campo, Aviso } from '../../ui/base';
 import { Dados, Esqueleto } from '../../ui/estados';
 import type { Insumo, InsumoDetalhe, MovimentoEstoque, UnidadeBase } from '../../lib/tipos/estoque';
 import {
-  UNIDADE, rotuloMovimento, ehUsoInterno, atualizarEstoque, situacaoEstoque, SituacaoEstoque, unidadeExibicao, numeroEm, paraBase, textoMotivo,
+  UNIDADE, ORIGEM_CONTAGEM, rotuloMovimento, ehUsoInterno, atualizarEstoque, situacaoEstoque, SituacaoEstoque, unidadeExibicao, numeroEm, paraBase, textoMotivo,
   UNIDADES_CADASTRO, unidadeCadastro, unidadesDaBase, aceitaEstoqueIdeal, useEstoque0028, type UnidadeCadastro, type PermissoesEstoque,
 } from './comum';
 import { escolhidoDe, type InsumoEscolhido } from './SeletorInsumo';
@@ -32,7 +32,7 @@ export function DetalheInsumo({ id, perm, inicioControle, responsavel, aoFechar,
 }) {
   const consulta = useConsulta(id ? `estoque/insumos/${id}` : null, () => estoque.insumo(id!));
   // A linha da lista (mesmo cache da tela principal) traz a última compra e a última conferência.
-  const catalogo = useConsulta(id ? 'estoque/insumos?catalogo' : null, () => estoque.insumos({ limite: 200 }));
+  const catalogo = useConsulta(id ? 'estoque/insumos?catalogo' : null, () => estoque.insumos({ limite: 500 }));
   const linha = catalogo.dados?.itens.find((x) => x.id === id) ?? null;
   const [editando, setEditando] = useState(false);
   const [movs, setMovs] = useState<{ itens: MovimentoEstoque[]; proximo: number | null; carregando: boolean } | null>(null);
@@ -133,8 +133,11 @@ function Resumo({ i, linha, inicioControle, movs, responsavel, aoMais }: {
         <dd class="num">{i.custo_medio === null ? <span class="fraco">Sem compra com preço</span> : custoBase(i.custo_medio, i.unidade_base)}</dd>
         <dt>Última compra</dt>
         <dd>{ultimaEntrada ? relativo(ultimaEntrada) : <span class="fraco">Nenhuma</span>}</dd>
-        <dt>Última conferência</dt>
-        <dd>{linha?.ultima_contagem_em ? relativo(linha.ultima_contagem_em) : <span class="fraco">Nunca</span>}</dd>
+        <dt>Última contagem</dt>
+        <dd data-teste="ultima-contagem">
+          {linha?.ultima_contagem_em ? dataHora(linha.ultima_contagem_em) : <span class="fraco">Nunca</span>}
+          {i.ultima_contagem && <span class="sub">{[`${numeroEm(i.ultima_contagem.quantidade_contada, u.fator)} ${u.rotulo}`, i.ultima_contagem.responsavel, ORIGEM_CONTAGEM[i.ultima_contagem.origem]].filter(Boolean).join(' · ')}</span>}
+        </dd>
         {temReposicao(i) && i.tipo !== 'preparo' && (
           <>
             <dt>Fornecedor</dt>

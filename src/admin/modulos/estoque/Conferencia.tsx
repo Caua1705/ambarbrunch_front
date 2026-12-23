@@ -41,7 +41,8 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
 
   const titulo = c ? c.fornecedor?.nome ?? c.fornecedor_lido?.nome ?? (LENDO.includes(c.etapa) ? 'Lendo a nota…' : 'Fornecedor não identificado') : 'Compra';
   const sub = c ? [c.numero ? `Nota ${c.numero}` : null, c.emitida_em ? dataCurta(c.emitida_em.slice(0, 10), { ano: true }) : null, c.totais.total ? moeda(c.totais.total) : null].filter(Boolean).join(' · ') : undefined;
-  const aguardando = c?.etapa === 'aguardando_conferencia';
+  const arquivada = !!c?.arquivada_em;
+  const aguardando = c?.etapa === 'aguardando_conferencia' && !arquivada;
   const semItens = aguardando && (!c!.itens.length || corrigindo);
   // Rascunho digitado de um pagamento (ainda sem estoque): pode ser refeito ou trocado pela nota.
   // 19/12/2026: leitura parcial da IA (foto/PDF) também se corrige aqui, com as linhas lidas já preenchidas.
@@ -120,6 +121,36 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
       },
       sucesso: 'Compra cancelada.',
     });
+  // 0088: já estava na contagem — sai da fila; despesa, pagamento e comprovante ficam como estão.
+  const arquivar = () =>
+    confirmar({
+      titulo: 'Arquivar esta compra?',
+      texto: 'Use quando a mercadoria já estava no estoque contado. Ela sai de Pendentes e fica no Histórico; nada muda no estoque nem no Financeiro.',
+      confirmar: 'Arquivar',
+      motivo: { rotulo: 'Motivo' },
+      acao: async (m) => {
+        try {
+          await estoque.arquivarCompra(c!.id, m);
+        } finally {
+          consulta.recarregar();
+          atualizarEstoque();
+        }
+      },
+      sucesso: 'Compra arquivada.',
+    });
+  async function reabrir() {
+    setOcupado(true);
+    try {
+      await estoque.reabrirCompra(c!.id);
+      avisar('A compra voltou para Pendentes.', 'ok');
+    } catch (x) {
+      avisarErro(x);
+    } finally {
+      setOcupado(false);
+      consulta.recarregar();
+      atualizarEstoque();
+    }
+  }
   const desfazer = () =>
     confirmar({
       titulo: 'Desfazer a conferência?',
@@ -140,13 +171,15 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
 
   // Conferir e confirmar: estoque.conferir. Cancelar (inclusive uma compra confirmada, que estorna): estoque.editar.
   let rodape = null;
-  if (c && recibo) rodape = <Botao variante="primario" onClick={aoFechar}>Concluir</Botao>;
+  if (c && arquivada) rodape = perm.editar ? <Botao carregando={ocupado} onClick={reabrir}>Voltar para Pendentes</Botao> : null;
+  else if (c && recibo) rodape = <Botao variante="primario" onClick={aoFechar}>Concluir</Botao>;
   else if (c && aguardando && !semItens && passo === 'itens' && perm.conferir)
     rodape = (
       <>
         <span class="fraco" style={{ marginRight: 'auto', alignSelf: 'center' }} data-teste="pendencias-conferencia">
           {pendenciasTexto.length ? pendenciasTexto.slice(0, 2).join(' · ') : 'Tudo conferido'}
         </span>
+        {perm.editar && <Botao variante="fantasma" onClick={arquivar}>Arquivar</Botao>}
         {perm.editar && <Botao variante="fantasma" onClick={cancelar}>Cancelar compra</Botao>}
         <Botao key="continuar" variante="primario" icone={<Check aria-hidden="true" />} disabled={!podeSeguir} onClick={() => setPasso('confirmar')}>Continuar</Botao>
       </>
@@ -161,6 +194,7 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
   else if (c && semItens && (perm.editar || (perm.conferir && c.arquivo_id)))
     rodape = (
       <>
+        {perm.editar && <Botao variante="fantasma" onClick={arquivar}>Arquivar</Botao>}
         {perm.editar && <Botao variante="fantasma" onClick={cancelar}>Cancelar compra</Botao>}
         {perm.conferir && c.arquivo_id && <Botao icone={<RotateCw aria-hidden="true" />} carregando={ocupado} onClick={reprocessar}>Ler o documento de novo</Botao>}
       </>
@@ -192,6 +226,18 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
               <Aviso tom="atencao" icone={<PackageX aria-hidden="true" />}>
                 <strong>Compra cancelada</strong> {c.cancelada_em ? `em ${dataHora(c.cancelada_em)}` : ''}. {c.cancelada_motivo ? `Motivo: ${c.cancelada_motivo}` : ''}
               </Aviso>
+            );
+          if (arquivada)
+            return (
+              <div class="conferencia">
+                <Documento c={c} />
+                <div class="conferencia__dados">
+                  <Cabeca c={c} />
+                  <Aviso tom="info" icone={<Info aria-hidden="true" />}>
+                    <strong>Compra arquivada</strong> em {dataHora(c.arquivada_em!)}. Motivo: {c.arquivada_motivo?.replace(/[.\s]+$/, '')}. O pagamento segue no Financeiro.
+                  </Aviso>
+                </div>
+              </div>
             );
           return (
             <div class="conferencia">
@@ -252,6 +298,7 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
 }
 
 function EtapaSelo({ c }: { c: CompraDetalhe }) {
+  if (c.arquivada_em && c.etapa !== 'cancelada') return <Etiqueta tom="apagado">Arquivada</Etiqueta>;
   if (c.etapa === 'aguardando_conferencia' && !c.itens.length) return <Etiqueta tom="atencao">Faltam os produtos</Etiqueta>;
   const e = ETAPA[c.etapa_painel] ?? ETAPA[c.etapa];
   const tom = e.tom === 'apagado' ? 'neutro' : e.tom;

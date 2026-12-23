@@ -1,10 +1,9 @@
-// Compras: a conferência do que foi comprado. A compra nasce no Financeiro (comprovante enviado à Júlia, lançamento do
-// painel) — o Estoque não cria compra nem despesa. "Reposição" (0087) diz o que comprar e o que já foi pedido. Três listas: Pendentes (para conferir, sendo lidas, com problema —
-// inclusive comprovante NOVO sem itens), Comprovantes antigos (recebidos antes de 17/12/2026 sem a lista de produtos: histórico
-// financeiro, nunca cancelado — dono, 17/12/2026; dá para informar os itens a qualquer momento) e Histórico. O estoque só muda em "Confirmar recebimento", com os itens que chegaram; pagamento
-// e nota sozinhos não mexem no saldo, e a compra confere o MESMO registro do Financeiro (nenhuma despesa nova). Lista e
-// conferência: estoque.conferir.
-import { useMemo, useState } from 'preact/hooks';
+// Compras: a conferência do que foi comprado. A compra nasce no Financeiro (comprovante ou nota enviados à Júlia, lançamento
+// do painel) — o Estoque não cria compra nem despesa. Duas listas (22/12/2026, dono): Pendentes (para conferir, sendo lidas,
+// com problema, inclusive comprovante sem itens) e Histórico (conferidas, canceladas e arquivadas porque já estavam na
+// contagem). O estoque só muda em "Confirmar recebimento", com os itens que chegaram e o dia em que chegaram. Lista e
+// conferência: estoque.conferir. O que comprar (Reposição) abre a partir de Insumos.
+import { useState } from 'preact/hooks';
 import { PackageCheck } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { estoque } from '../../lib/api/estoque';
@@ -15,10 +14,8 @@ import { Tabela, type Coluna } from '../../ui/tabela';
 import type { CompraLista } from '../../lib/tipos/estoque';
 import { SituacaoCompra, LENDO, type PermissoesEstoque } from './comum';
 import { Conferencia } from './Conferencia';
-import { Reposicao } from './Reposicao';
 
-type Lista = 'pendentes' | 'comprovantes' | 'historico';
-export type VistaCompras = Lista | 'reposicao';
+type Lista = 'pendentes' | 'historico';
 
 /** 0083: compra mista mostra a parte de INSUMOS (o que interessa ao estoque) e o total financeiro embaixo. */
 function ValorCompra({ c }: { c: CompraLista }) {
@@ -31,10 +28,7 @@ function ValorCompra({ c }: { c: CompraLista }) {
     </span>
   );
 }
-const soComprovante = (c: CompraLista) => !!c.historico_financeiro;
-const pendente = (c: CompraLista) => !soComprovante(c) && (c.etapa === 'aguardando_conferencia' || c.etapa === 'falhou' || LENDO.includes(c.etapa));
-const listaDe = (c: CompraLista): Lista => (soComprovante(c) ? 'comprovantes' : pendente(c) ? 'pendentes' : 'historico');
-const ROTULO: Record<Lista, string> = { pendentes: 'Compras pendentes', comprovantes: 'Comprovantes antigos', historico: 'Histórico de compras' };
+const ROTULO: Record<Lista, string> = { pendentes: 'Compras pendentes', historico: 'Histórico de compras' };
 
 /** De onde veio, em uma linha: quem mandou e que documento. */
 export function origemCompra(c: Pick<CompraLista, 'origem' | 'fonte_leitura' | 'despesa_origem_id'>): { quem: string; doc: string } {
@@ -45,20 +39,16 @@ export function origemCompra(c: Pick<CompraLista, 'origem' | 'fonte_leitura' | '
   return { quem, doc: 'nota fiscal' };
 }
 
-export function Compras({ perm, aberta, aoAbrir, inicial = 'pendentes', aoAbrirInsumo }: { perm: PermissoesEstoque; aberta: string | null; aoAbrir: (id: string | null) => void; inicial?: VistaCompras; aoAbrirInsumo: (id: string) => void }) {
-  const [vista, setVista] = useState<VistaCompras>(inicial);
-  const lista: Lista = vista === 'reposicao' ? 'pendentes' : vista;
-  const todas = useConsulta(perm.conferir ? 'estoque/compras?todas' : null, () => estoque.compras({ limite: 200 }));
-  const itens = todas.dados?.itens ?? [];
+export function Compras({ perm, aberta, aoAbrir }: { perm: PermissoesEstoque; aberta: string | null; aoAbrir: (id: string | null) => void }) {
+  const [lista, setLista] = useState<Lista>('pendentes');
+  const pendentes = useConsulta(perm.conferir ? 'estoque/compras?fila=pendentes' : null, () => estoque.compras({ fila: 'pendentes', limite: 200 }));
+  const historico = useConsulta(perm.conferir && lista === 'historico' ? 'estoque/compras?fila=historico' : null, () => estoque.compras({ fila: 'historico', limite: 200 }));
+  const consulta = lista === 'pendentes' ? pendentes : historico;
+  const itens = pendentes.dados?.itens ?? [];
   // Enquanto alguma nota está sendo lida, a lista se atualiza sozinha (só nesse caso).
-  useConsulta(itens.some((c) => LENDO.includes(c.etapa)) ? 'estoque/compras?todas' : null, () => estoque.compras({ limite: 200 }), { intervalo: 3000 });
-  const linhas = useMemo(
-    () => itens.filter((c) => listaDe(c) === lista),
-    [itens, lista],
-  );
+  useConsulta(itens.some((c) => LENDO.includes(c.etapa)) ? 'estoque/compras?fila=pendentes' : null, () => estoque.compras({ fila: 'pendentes', limite: 200 }), { intervalo: 3000 });
   // O contador é o mesmo da aba e do sino: o que espera conferência (lendo e falhou ficam na lista, sem contar).
-  const paraConferir = itens.filter((c) => c.etapa === 'aguardando_conferencia' && !soComprovante(c)).length;
-  const comprovantes = itens.filter(soComprovante).length;
+  const paraConferir = itens.filter((c) => c.etapa === 'aguardando_conferencia').length;
 
   const colunas: Coluna<CompraLista>[] = [
     {
@@ -79,7 +69,7 @@ export function Compras({ perm, aberta, aoAbrir, inicial = 'pendentes', aoAbrirI
     { id: 'valor', titulo: 'Valor', numero: true, ordenar: (c) => Number(c.valor_total ?? 0), celula: (c) => <ValorCompra c={c} /> },
     { id: 'itens', titulo: 'Itens', prioridade: 'baixa', celula: (c) => (c.etapa === 'falhou' ? <span class="fraco">—</span> : c.sem_itens ? <span class="fraco">Faltam os produtos</span> : LENDO.includes(c.etapa) ? <span class="fraco">Lendo…</span> : <span>{plural(c.itens, 'item', 'itens')}{c.pendentes ? <span class="sub" style={{ color: 'var(--atencao)' }}>{plural(c.pendentes, 'a identificar', 'a identificar')}</span> : null}</span>) },
     { id: 'situacao', titulo: 'Situação', celula: (c) => <SituacaoCompra c={c} /> },
-    { id: 'acoes', titulo: '', celula: (c) => (c.etapa === 'aguardando_conferencia' ? <Botao tamanho="p" variante={c.etapa_painel === 'pronta' ? 'primario' : 'secundario'} onClick={() => aoAbrir(c.id)}>{c.sem_itens ? 'Informar itens' : 'Conferir'}</Botao> : null) },
+    { id: 'acoes', titulo: '', celula: (c) => (c.etapa === 'aguardando_conferencia' && !c.arquivada_em ? <Botao tamanho="p" variante={c.etapa_painel === 'pronta' ? 'primario' : 'secundario'} onClick={() => aoAbrir(c.id)}>{c.sem_itens ? 'Informar itens' : 'Conferir'}</Botao> : null) },
   ];
 
   if (!perm.conferir) return <Vazio titulo="Compras são de quem confere">Seu perfil não confere mercadorias recebidas.</Vazio>;
@@ -89,40 +79,32 @@ export function Compras({ perm, aberta, aoAbrir, inicial = 'pendentes', aoAbrirI
       <div class="barra-ferramentas">
         <Segmentado
           rotulo="Quais compras"
-          valor={vista}
-          aoMudar={setVista}
+          valor={lista}
+          aoMudar={setLista}
           opcoes={[
-            { valor: 'reposicao', rotulo: 'Reposição' },
             { valor: 'pendentes', rotulo: <>Pendentes{paraConferir ? <span class="contador">{paraConferir}</span> : null}</> },
-            { valor: 'comprovantes', rotulo: <>Comprovantes antigos{comprovantes ? <span class="sub"> {comprovantes}</span> : null}</> },
             { valor: 'historico', rotulo: 'Histórico' },
           ]}
         />
       </div>
-      {vista === 'reposicao' ? <Reposicao aoAbrirInsumo={aoAbrirInsumo} aoPendentes={() => setVista('pendentes')} /> : (<>
-      {lista === 'comprovantes' && (
-        <p class="fraco">Pagamentos de insumos recebidos antes de 17/12 sem a lista de produtos. Ficam guardados como histórico financeiro e não contam como pendência do estoque. Os que chegarem a partir de 17/12 aparecem em Pendentes. Para dar entrada, abra o comprovante e informe os itens ou anexe a nota.</p>
-      )}
       <Cartao justo>
-        <Dados consulta={todas} recurso="As compras" esqueleto={<EsqueletoTabela />}>
+        <Dados consulta={consulta} recurso="As compras" esqueleto={<EsqueletoTabela />}>
           {(d) => (
             <>
               <Tabela
                 rotulo={ROTULO[lista]}
                 colunas={colunas}
-                linhas={linhas}
+                linhas={d.itens}
                 chave={(c) => c.id}
                 aoAbrir={(c) => aoAbrir(c.id)}
-                destaque={(c) => c.etapa === 'aguardando_conferencia' && !soComprovante(c)}
-                apagada={(c) => c.etapa === 'cancelada'}
+                destaque={(c) => c.etapa === 'aguardando_conferencia' && !c.arquivada_em}
+                apagada={(c) => c.etapa === 'cancelada' || !!c.arquivada_em}
                 movel={(c) => <LinhaMovel c={c} />}
                 vazio={
                   lista === 'pendentes' ? (
                     <Vazio icone={<PackageCheck aria-hidden="true" />} titulo="Nenhuma compra para conferir">
                       As compras lançadas no Financeiro aparecem aqui para conferir o que chegou.
                     </Vazio>
-                  ) : lista === 'comprovantes' ? (
-                    <Vazio compacto titulo="Nenhum comprovante antigo sem itens" />
                   ) : (
                     <Vazio compacto titulo="Nenhuma compra conferida ainda" />
                   )
@@ -133,7 +115,6 @@ export function Compras({ perm, aberta, aoAbrir, inicial = 'pendentes', aoAbrirI
           )}
         </Dados>
       </Cartao>
-      </>)}
       <Conferencia id={aberta} perm={perm} aoFechar={() => aoAbrir(null)} aoAbrir={aoAbrir} />
     </>
   );

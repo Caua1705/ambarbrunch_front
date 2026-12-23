@@ -39,6 +39,8 @@ export function ConfirmarCompra({ c, perm, form, aoConfirmar, aoEnviando, aoAbri
   const esperando = c.despesa.candidatas.filter((x) => x.aguarda_conferencia);
   const fortes = vinculaveis.filter((x) => x.forca === 'forte');
   const inicial = c.despesa_origem_id ? 'origem' : fortes[0] ? `vincular:${fortes[0].despesa_id}` : esperando.length ? (vinculaveis[0] ? `vincular:${vinculaveis[0].despesa_id}` : 'bloqueada') : 'automatica';
+  // 0088: é o dia em que a mercadoria chegou, e não o do pagamento, que decide se ela soma ao saldo contado.
+  const [recebida, setRecebida] = useState((c.recebida_em ?? c.emitida_em)?.slice(0, 10) ?? hojeISO());
   const [escolha, setEscolha] = useState<string>(inicial);
   const [pagaEm, setPagaEm] = useState(hojeISO());
   const [forma, setForma] = useState<(typeof FORMAS)[number][0]>('pix');
@@ -86,12 +88,13 @@ export function ConfirmarCompra({ c, perm, form, aoConfirmar, aoEnviando, aoAbri
     if (difFin && !perm.editar) return setErro(new ErroApi('validacao', 'Os produtos não somam o pagamento: só a gerência confirma, justificando a diferença.'));
     if (difFin && !difMotivo) return setErro(new ErroApi('validacao', 'Escolha o motivo da diferença entre produtos e pagamento.'));
     if (difFin && difObs.trim().length < 5) return setErro(new ErroApi('validacao', 'Explique a diferença entre produtos e pagamento (pelo menos 5 caracteres).'));
+    if (!recebida || recebida > hojeISO()) return setErro(new ErroApi('validacao', 'Informe o dia em que a mercadoria chegou (até hoje).'));
     if (enviandoRef.current) return;
     enviandoRef.current = true;
     aoEnviando(true);
     setErro(null);
     try {
-      const r = await estoque.confirmarCompra(c.id, { versao: c.versao, despesa, ...(divergencia ? { motivo_divergencia: motivoDiv.trim() } : {}), ...(difFin && difMotivo ? { diferenca_financeira: { motivo: difMotivo, observacao: difObs.trim() } } : {}) });
+      const r = await estoque.confirmarCompra(c.id, { versao: c.versao, recebida_em: recebida, despesa, ...(divergencia ? { motivo_divergencia: motivoDiv.trim() } : {}), ...(difFin && difMotivo ? { diferenca_financeira: { motivo: difMotivo, observacao: difObs.trim() } } : {}) });
       atualizarEstoque();
       aoConfirmar({ despesa_id: r.despesa_id, movimentos: r.movimentos, ja_estava_confirmada: r.ja_estava_confirmada });
     } catch (x) {
@@ -125,6 +128,10 @@ export function ConfirmarCompra({ c, perm, form, aoConfirmar, aoEnviando, aoAbri
         Ao confirmar, <strong>{entram} {entram === 1 ? 'item entra' : 'itens entram'} no estoque</strong>
         {despesas ? <> e {despesas} {despesas === 1 ? 'vira despesa' : 'viram despesa'}</> : null}. Tudo numa vez só; dá para cancelar depois (gerência).
       </Aviso>
+
+      <Campo rotulo="Dia em que a mercadoria chegou" ajuda="Se chegou antes da última contagem do insumo, ela já está no saldo e não soma de novo.">
+        {(id, d) => <input id={id} type="date" class="entrada" style={{ maxWidth: '220px' }} aria-describedby={d} max={hojeISO()} value={recebida} onChange={(e) => setRecebida(e.currentTarget.value)} />}
+      </Campo>
 
       <fieldset class="pilha pilha--p" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend class="secao-titulo" style={{ marginBottom: '8px' }}>Como esta compra aparece no Financeiro</legend>

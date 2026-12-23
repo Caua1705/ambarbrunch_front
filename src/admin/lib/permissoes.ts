@@ -90,4 +90,6 @@ export const painelCompletoDo = (papel: Papel) => (podeVer(papel, 'visao-geral')
 /** Terminal de ponto do tablet: `ponto.terminal` do backend (sem a lista: Atendente, Gerente e Proprietário). */
 export const podeTerminalPonto = (usuario: { papel: Papel; permissoes?: string[] }) =>
   usuario.permissoes ? usuario.permissoes.includes('ponto.terminal') : true;
+/** Estoque no tablet: `estoque.operar` do backend (0088). Backend anterior não manda a permissão: a seção não aparece. */
+export const podeOperarEstoque = (usuario: { permissoes?: string[] }) => !!usuario.permissoes?.includes('estoque.operar');
 export const pode = (papel: Papel, acao: Acao) => (ACOES[acao] as Papel[]).includes(papel);
