@@ -139,6 +139,9 @@ export const financeiro = {
   buscarPagamentos: (parcelaId: string, busca?: string) => pedir<{ conta: ContaConciliar; itens: PagamentoRegistrado[]; total: number }>(`financeiro/parcelas/${parcelaId}/pagamentos-candidatos`, { query: busca ? { busca } : {} }),
   conciliarConta: (parcelaId: string, c: { pagamento_id: string; valor?: string | null; pago_em?: string | null; conta_pagadora_id?: string | null; motivo_diferenca?: MotivoDiferenca | null; observacao?: string | null; outra_semana?: boolean }) =>
     pedir<ConciliacaoFeita>(`financeiro/parcelas/${parcelaId}/conciliar`, { metodo: 'POST', corpo: c }),
+  /** Vários pagamentos da mesma conta numa confirmação (tudo ou nada); cada um continua separado, com o seu comprovante. */
+  conciliarVarios: (parcelaId: string, c: { pagamentos_ids: string[]; outra_semana?: boolean }) =>
+    pedir<{ itens: ConciliacaoFeita[]; conta: NonNullable<ConciliacaoFeita['conta']> }>(`financeiro/parcelas/${parcelaId}/conciliar-varios`, { metodo: 'POST', corpo: c }),
   recusarPagamento: (parcelaId: string, pagamentoId: string) => pedir<ConciliacaoFeita>(`financeiro/parcelas/${parcelaId}/recusar-pagamento`, { metodo: 'POST', corpo: { pagamento_id: pagamentoId } }),
   desfazerConciliacao: (id: string, motivo: string) => pedir<ConciliacaoFeita>(`financeiro/conciliacao-contas/${id}/desfazer`, { metodo: 'POST', corpo: { motivo } }),
   pagar: (parcelaId: string, p: PagamentoEntrada) => pedir<ParcelaSaida>(`financeiro/parcelas/${parcelaId}/pagamentos`, { metodo: 'POST', corpo: p }),

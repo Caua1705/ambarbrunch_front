@@ -4,6 +4,8 @@
 // valor: a pessoa escolhe o motivo (juros/multa, desconto, parcial, valor errado); nada é presumido. Tudo inline, sem
 // modal. Rotas: GET /conciliacao-contas/sugestoes, GET /parcelas/{id}/pagamentos-candidatos, POST /parcelas/{id}/conciliar,
 // POST /parcelas/{id}/recusar-pagamento, POST /conciliacao-contas/{id}/desfazer.
+// Vários pagamentos da mesma conta (23/12/2026, passagens: um Pix por pessoa): em "Buscar pagamento", marcar e confirmar
+// uma vez — POST /parcelas/{id}/conciliar-varios; cada pagamento e comprovante continua separado.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Check, Info, Link2, Search, Undo2, X } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
@@ -32,13 +34,15 @@ const variavel = (c: ContaConciliar) => c.valor_a_confirmar && c.parcelas_total 
 
 /** Bloco "Pagamentos encontrados" no topo de Contas a pagar. Sem sugestão: não aparece. */
 export function SugestoesConciliacao() {
+  const [varios, setVarios] = useState<string | null>(null);
   const q = useConsulta('financeiro/conciliacao-contas/sugestoes', () => financeiro.sugestoesConciliacao());
   const itens = q.dados ?? [];
+  if (varios) return <BuscarPagamento parcelaId={varios} aoFechar={() => setVarios(null)} />;
   if (!itens.length) return null;
   return (
     <Cartao titulo={`Pagamentos encontrados (${itens.length})`} descricao="Pagamentos já registrados que parecem ser destas contas. Nada é baixado sem a sua confirmação.">
       <div class="concilia-lista">
-        {itens.map((s) => <Sugestao key={s.conta.parcela_id} s={s} />)}
+        {itens.map((s) => <Sugestao key={s.conta.parcela_id} s={s} aoEscolherVarios={setVarios} />)}
       </div>
     </Cartao>
   );
@@ -77,7 +81,7 @@ function ResumoPagamento({ p }: { p: PagamentoRegistrado }) {
   );
 }
 
-function Sugestao({ s }: { s: SugestaoConciliacao }) {
+function Sugestao({ s, aoEscolherVarios }: { s: SugestaoConciliacao; aoEscolherVarios: (parcelaId: string) => void }) {
   const [escolhido, setEscolhido] = useState(s.candidatos[0].pagamento_id);
   const [aberto, setAberto] = useState(false);
   const [recusando, setRecusando] = useState(false);
@@ -119,6 +123,7 @@ function Sugestao({ s }: { s: SugestaoConciliacao }) {
       ) : (
         <div class="linha concilia-acoes">
           <Botao tamanho="p" variante="primario" icone={<Link2 aria-hidden="true" />} onClick={() => setAberto(true)}>Conciliar</Botao>
+          {s.candidatos.length > 1 && <Botao tamanho="p" onClick={() => aoEscolherVarios(s.conta.parcela_id)}>Conciliar vários de uma vez</Botao>}
           <Botao tamanho="p" variante="fantasma" icone={<X aria-hidden="true" />} carregando={recusando} onClick={recusar}>Não corresponde</Botao>
         </div>
       )}
@@ -223,16 +228,73 @@ function FormConciliar({ conta, pagamento, aoFechar }: { conta: ContaConciliar; 
   );
 }
 
+const cent = (v: string) => Math.round(Number(v) * 100);
+
+/** Confirmação única dos pagamentos marcados: soma × saldo na hora; passar do saldo não confirma. */
+function ConciliarVarios({ conta, marcados, aoLimpar, aoConcluir }: { conta: ContaConciliar; marcados: PagamentoRegistrado[]; aoLimpar: () => void; aoConcluir: (quitada: boolean) => void }) {
+  const [semanaOk, setSemanaOk] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const soma = marcados.reduce((s, p) => s + cent(p.valor), 0);
+  const falta = cent(conta.saldo) - soma;
+  const outraSemana = marcados.some((p) => p.outra_semana);
+  const reais = (c: number) => moeda((c / 100).toFixed(2));
+  const quantos = marcados.length === 1 ? '1 pagamento' : `${marcados.length} pagamentos`;
+
+  async function confirmar() {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const r = await financeiro.conciliarVarios(conta.parcela_id, { pagamentos_ids: marcados.map((p) => p.pagamento_id), ...(outraSemana ? { outra_semana: semanaOk } : {}) });
+      const quitada = r.conta.situacao === 'paga';
+      atualizarFinanceiro();
+      avisar(`${quantos} ${marcados.length === 1 ? 'conciliado' : 'conciliados'}: ${quitada ? 'a conta está paga' : `faltam ${moeda(r.conta.saldo)}`}.`, 'ok');
+      aoConcluir(quitada);
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Não foi possível conciliar.');
+      if (e instanceof ErroApi && e.tipo === 'conflito') atualizarFinanceiro();
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div class="concilia-item" role="group" aria-label="Pagamentos marcados">
+      {erro && <Aviso tom="perigo" icone={<Info aria-hidden="true" />}>{erro}</Aviso>}
+      <p aria-live="polite">
+        <strong>{quantos}: {reais(soma)}</strong> de {moeda(conta.saldo)} ·{' '}
+        {falta === 0 ? 'a conta fica paga' : falta > 0 ? `faltam ${reais(falta)} (fica parcialmente paga)` : `${reais(-falta)} a mais que a conta: tire um pagamento ou ajuste os itens da conta`}
+      </p>
+      {outraSemana && (
+        <label class="concilia-opcao">
+          <input type="checkbox" checked={semanaOk} onChange={(e) => setSemanaOk(e.currentTarget.checked)} />
+          <span>Há pagamento que parece ser de outra semana: confirmo que todos são da semana desta conta</span>
+        </label>
+      )}
+      <p class="fraco">Cada pagamento continua separado, com o seu comprovante, e pode ser desfeito sozinho.</p>
+      <div class="linha concilia-acoes">
+        <Botao tamanho="p" variante="primario" carregando={enviando} disabled={falta < 0 || (outraSemana && !semanaOk)} icone={<Check aria-hidden="true" />} onClick={confirmar}>Conciliar {quantos}</Botao>
+        <Botao tamanho="p" variante="fantasma" disabled={enviando} onClick={aoLimpar}>Desmarcar</Botao>
+      </div>
+    </div>
+  );
+}
+
 /** "Buscar pagamento" (conciliação manual): pagamentos registrados perto do vencimento ou pela busca. */
 export function BuscarPagamento({ parcelaId, aoFechar }: { parcelaId: string; aoFechar: () => void }) {
   const [texto, setTexto] = useState('');
   const [termo, setTermo] = useState('');
   const [aberto, setAberto] = useState<string | null>(null);
+  // Marcados guardam o pagamento inteiro: outra busca não perde os já escolhidos.
+  const [marcados, setMarcados] = useState<PagamentoRegistrado[]>([]);
   const ref = useRef<HTMLDivElement>(null);
   const q = useConsulta(`financeiro/conciliacao-contas/busca:${parcelaId}:${termo}`, () => financeiro.buscarPagamentos(parcelaId, termo || undefined));
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [parcelaId]);
-  useEffect(() => { setTexto(''); setTermo(''); setAberto(null); }, [parcelaId]);
+  useEffect(() => { setTexto(''); setTermo(''); setAberto(null); setMarcados([]); }, [parcelaId]);
   const r = q.dados;
+  const marcado = (p: PagamentoRegistrado) => marcados.some((m) => m.pagamento_id === p.pagamento_id);
+  const alternar = (p: PagamentoRegistrado) => { setAberto(null); setMarcados(marcado(p) ? marcados.filter((m) => m.pagamento_id !== p.pagamento_id) : [...marcados, p]); };
+  const varios = !!r && (r.itens.length > 1 || marcados.length > 0);
 
   return (
     <div ref={ref}>
@@ -252,8 +314,13 @@ export function BuscarPagamento({ parcelaId, aoFechar }: { parcelaId: string; ao
           )}
           {r?.itens.map((p) => (
             <div key={p.pagamento_id} class="concilia-item">
-              <ResumoPagamento p={p} />
-              {aberto === p.pagamento_id ? (
+              {varios ? (
+                <label class="concilia-opcao">
+                  <input type="checkbox" checked={marcado(p)} onChange={() => alternar(p)} aria-label={`Marcar ${p.descricao}, ${moeda(p.valor)}`} />
+                  <ResumoPagamento p={p} />
+                </label>
+              ) : <ResumoPagamento p={p} />}
+              {marcados.length > 0 ? null : aberto === p.pagamento_id ? (
                 <FormConciliar conta={r.conta} pagamento={p} aoFechar={() => setAberto(null)} />
               ) : (
                 <div class="linha concilia-acoes">
@@ -262,6 +329,8 @@ export function BuscarPagamento({ parcelaId, aoFechar }: { parcelaId: string; ao
               )}
             </div>
           ))}
+          {varios && marcados.length === 0 && <p class="fraco">Vários pagamentos desta conta? Marque todos e confirme uma vez só.</p>}
+          {r && marcados.length > 0 && <ConciliarVarios conta={r.conta} marcados={marcados} aoLimpar={() => setMarcados([])} aoConcluir={(quitada) => { setMarcados([]); if (quitada) aoFechar(); }} />}
         </div>
       </Cartao>
     </div>

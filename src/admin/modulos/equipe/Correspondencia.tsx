@@ -98,7 +98,7 @@ export function ConferenciaSalarios({ mesInicial }: { mesInicial: string }) {
   return (
     <Cartao
       titulo="Salário × folha"
-      descricao="Compara o salário cadastrado de cada pessoa com o item dela na conta fixa da folha. Só aponta: mudar a folha é um toque seu."
+      descricao="Compara o salário cadastrado de cada pessoa com o item dela na conta fixa da folha. O salário cadastrado vai sozinho para a folha em aberto; aqui aparecem as que alguém ajustou à mão."
       acoes={
         <span class="linha">
           <Botao tamanho="p" onClick={() => setMes(somarMeses(mes, -1))}>Mês anterior</Botao>

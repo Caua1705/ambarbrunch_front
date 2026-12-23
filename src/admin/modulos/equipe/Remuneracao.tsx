@@ -1,6 +1,6 @@
 // Salário e passagem na ficha do funcionário (Missão 2, 17/12/2026), sobre as rotas da 0066/0072:
 // - Salário (só o Proprietário): valor e tipo a partir de uma data. Mudança = nova vigência; nada é sobrescrito, cancelar só
-//   marca. Mudança futura não mexe em folha já gerada (a conferência com a folha fica na despesa da folha, no Financeiro).
+//   marca. O cadastro é a única fonte (23/12): folha e passagens em aberto acompanham; paga ou ajustada à mão não muda.
 // - Passagem (gerência): tarifa do dia, de domingo e, se quiser, um valor por dia da semana; dias previstos; folga fixa no
 //   último domingo do mês. Vale a partir de uma data. A conferência com o ponto e o fechamento ficam na aba Fechamento.
 import { useState } from 'preact/hooks';
@@ -52,7 +52,7 @@ export function SalarioFuncionario({ funcionarioId }: { funcionarioId: string })
     confirmar: 'Cancelar vigência',
     perigo: true,
     sucesso: 'Vigência cancelada.',
-    acao: async () => { await equipe.cancelarRemuneracao(r.id); invalidar(`equipe:remuneracoes/${funcionarioId}`); },
+    acao: async () => { await equipe.cancelarRemuneracao(r.id); invalidar(`equipe:remuneracoes/${funcionarioId}`); invalidar('financeiro'); },
   });
   return (
     <div class="pilha pilha--p">
@@ -80,7 +80,7 @@ export function SalarioFuncionario({ funcionarioId }: { funcionarioId: string })
       <div class="linha">
         <Botao tamanho="p" icone={<Plus aria-hidden="true" />} onClick={() => setNovo(true)}>Novo salário ou reajuste</Botao>
       </div>
-      <p class="fraco">Reajuste futuro não muda folha já gerada nem paga. Para levar o salário à conta da folha: Financeiro → despesa da folha → Salário × folha.</p>
+      <p class="fraco">O salário mensal vai sozinho para a conta da folha, a partir da vigência. Folha já paga ou ajustada à mão não muda.</p>
       {novo && <NovoSalario funcionarioId={funcionarioId} aoFechar={() => setNovo(false)} />}
       {elemento}
     </div>
@@ -102,6 +102,7 @@ function NovoSalario({ funcionarioId, aoFechar }: { funcionarioId: string; aoFec
     try {
       await equipe.registrarRemuneracao(funcionarioId, { vigente_de, tipo, valor: v, observacao: observacao.trim() || null });
       invalidar(`equipe:remuneracoes/${funcionarioId}`);
+      invalidar('financeiro');
       avisar('Salário registrado.', 'ok');
       aoFechar();
     } catch (e) {
@@ -154,7 +155,7 @@ export function PassagemFuncionario({ funcionarioId, podeEditar }: { funcionario
     confirmar: 'Cancelar regra',
     perigo: true,
     sucesso: 'Regra cancelada.',
-    acao: async () => { await equipe.cancelarRegraPassagem(r.id); invalidar(`equipe:passagens/${funcionarioId}`); invalidar('equipe:fechamento'); },
+    acao: async () => { await equipe.cancelarRegraPassagem(r.id); invalidar(`equipe:passagens/${funcionarioId}`); invalidar('equipe:fechamento'); invalidar('financeiro'); },
   });
   return (
     <div class="pilha pilha--p">
@@ -221,7 +222,7 @@ function NovaRegra({ funcionarioId, aoFechar }: { funcionarioId: string; aoFecha
         observacao: observacao.trim() || null,
       });
       invalidar(`equipe:passagens/${funcionarioId}`);
-      invalidar('equipe:fechamento');
+      invalidar('equipe:fechamento'); invalidar('financeiro');
       avisar('Regra de passagem salva.', 'ok');
       aoFechar();
     } catch (e) {
