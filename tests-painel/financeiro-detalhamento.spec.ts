@@ -186,3 +186,33 @@ test('compra mista (0083): categoria de cada item e a divisão — uma despesa s
   await expect(divisao).toContainText('35,00');
   await expect(gaveta.getByLabel('Valor', { exact: true })).toHaveValue('250,00');
 });
+
+test('compra paga em duas formas: uma despesa, dois itens e dois pagamentos que fecham', async ({ page }) => {
+  const nome = `Mercado teste ${Date.now()}`;
+  await page.goto(`${DEMO}/admin/financeiro`);
+  await page.getByRole('button', { name: 'Nova despesa' }).click();
+  const gaveta = page.getByRole('dialog', { name: 'Nova despesa' });
+  await gaveta.getByLabel('Descrição', { exact: true }).fill(nome);
+  await gaveta.getByLabel('Valor', { exact: true }).fill('51,15');
+  await gaveta.getByLabel('Categoria').selectOption({ index: 1 });
+  await gaveta.getByLabel('Forma de pagamento').selectOption('dinheiro');
+  await gaveta.getByRole('button', { name: 'Pagou de mais de uma forma' }).click();
+  await expect(gaveta.getByLabel('Forma do pagamento 2')).toHaveValue('pix');
+  // Sem valor, ou passando do total: não envia.
+  await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
+  await expect(gaveta.getByText('Informe o valor e a data de cada pagamento.')).toBeVisible();
+  await gaveta.getByLabel('Valor do pagamento 2').fill('60,00');
+  await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
+  await expect(gaveta.getByText(/já somam o valor da despesa/)).toBeVisible();
+  await gaveta.getByLabel('Valor do pagamento 2').fill('14,15');
+  await expect(gaveta.getByText(/Pagamento 1 \(acima\)/)).toContainText('37,00');
+  const envio = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('financeiro/despesas'));
+  await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
+  const corpo = (await envio).postDataJSON();
+  expect(corpo.pagamento).toBeNull();
+  expect(corpo.pagamentos.map((p: { valor: string; forma: string }) => [p.valor, p.forma])).toEqual([['37.00', 'dinheiro'], ['14.15', 'pix']]);
+  await expect(gaveta).toHaveCount(0);
+  const detalhe = page.getByRole('dialog', { name: nome });
+  await expect(detalhe).toContainText('37,00');
+  await expect(detalhe).toContainText('14,15');
+});

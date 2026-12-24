@@ -1,4 +1,4 @@
-// Checklists do tablet: ABERTURA, REABERTURA (13h) e FECHAMENTO — um de cada por dia, a mesma tela para os três (`tipo`).
+// Checklists do tablet: da MANHÃ, da TARDE (13h) e de FECHAMENTO — um de cada por dia, a mesma tela para os três (`tipo`).
 // O caminho inteiro, sem modal e sem aprovação:
 //   1. Os nomes das funcionárias ativas aparecem na hora; a pessoa toca no próprio nome e o checklist abre.
 //      (Identificação DECLARADA: o histórico guarda o nome escolhido, a conta do tablet e o horário. Não é biometria.)
@@ -7,13 +7,13 @@
 //   4. Concluir só liberado com tudo marcado e o vídeo salvo no servidor.
 // Já existe abertura hoje: volta direto para ela. Tocou no nome errado: "Voltar" mostra os nomes de novo e o toque em outro
 // nome troca a responsável (só em andamento; marcações e vídeo ficam; fica na auditoria). Sem vídeo, quem conclui é a
-// gerência pelo painel (Equipe → Abertura).
+// gerência pelo painel (Equipe → Checklists).
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ArrowLeft, Check, CheckCircle2, CloudOff, LoaderCircle, RotateCcw, X } from 'lucide-preact';
 import { ErroApi } from '../../lib/api/cliente';
 import { abertura } from '../../lib/api/operacao';
 import { invalidar, useConsulta } from '../../lib/consulta';
-import { NOME_CHECKLIST, type AberturaHoje, type ChecklistAbertura, type ItemChecklist, type SituacaoItem, type TipoChecklist } from '../../lib/tipos/abertura';
+import { NOME_CHECKLIST, nomeChecklist, type AberturaHoje, type ChecklistAbertura, type ItemChecklist, type SituacaoItem, type TipoChecklist } from '../../lib/tipos/abertura';
 import { Aviso, Botao } from '../../ui/base';
 import { avisarErro } from '../../ui/camadas';
 import { Dados } from '../../ui/estados';
@@ -23,9 +23,9 @@ const chaveDe = (tipo: TipoChecklist) => `abertura:hoje:${tipo}`;
 /** Dono, 10/12/2026: vídeo obrigatório na abertura e na reabertura; o fechamento não tem vídeo e exige todas as tarefas feitas. */
 const comVideo = (tipo: TipoChecklist) => tipo !== 'fechamento';
 const PERGUNTA: Record<TipoChecklist, string> = {
-  abertura: 'Quem está abrindo hoje?',
-  reabertura: 'Quem está fazendo a reabertura?',
-  fechamento: 'Quem está fechando hoje?',
+  abertura: 'Quem vai fazer o checklist da manhã?',
+  reabertura: 'Quem vai fazer o checklist da tarde?',
+  fechamento: 'Quem vai fazer o checklist da noite?',
 };
 const DICA_VIDEO: Record<TipoChecklist, string> = {
   abertura: 'Grave um vídeo mostrando o salão, vitrines, banheiros, entrada e jardim.',
@@ -46,7 +46,7 @@ export function Abertura({ apiUrl, tipo = 'abertura' }: { apiUrl: string | null;
   // nome tocado) até o servidor devolver o checklist já com essa responsável; nunca aparece o nome antigo.
   const [nomes, setNomes] = useState<string | null>(null);
   return (
-    <Dados consulta={consulta} recurso={`O checklist de ${NOME_CHECKLIST[tipo].toLowerCase()}`}>
+    <Dados consulta={consulta} recurso={`O ${nomeChecklist(tipo)}`}>
       {(hoje) => {
         const c = hoje.checklist;
         const mostrarNomes = !c || (c.estado === 'em_andamento' && nomes !== null
@@ -161,7 +161,7 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
 
   const marcar = (item: ItemChecklist, situacao: SituacaoItem) => {
     const nova = item.situacao === situacao ? null : situacao;   // tocar de novo desmarca
-    const novo = { ...item, situacao: nova, observacao: nova === 'nao_feito' ? item.observacao : null };
+    const novo = { ...item, situacao: nova, observacao: nova === 'nao_feito' || (nova && item.confere_produtos) ? item.observacao : null };
     setItens((lista) => lista.map((i) => (i.id === item.id ? novo : i)));
     if (nova === 'nao_feito' && !novo.observacao) setFoco(item.id);
     salvar([novo]);
@@ -185,7 +185,7 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
   const podeConcluir = editavel && !pendentes && !semMotivo && temVideo && salvo === 'salvo';
   const falta = pendentes ? `Falta${pendentes > 1 ? 'm' : ''} ${pendentes} tarefa${pendentes > 1 ? 's' : ''}.`
     : semMotivo ? 'Escreva o motivo de cada tarefa não feita.'
-      : !temVideo ? `Falta o vídeo da ${nome.toLowerCase()}.`
+      : !temVideo ? `Falta o vídeo do ${nomeChecklist(tipo)}.`
         : salvo !== 'salvo' ? 'Salvando…' : '';
 
   const concluir = async () => {
@@ -207,11 +207,12 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
       <div class="op-abertura">
         <div class="op-recibo" role="status">
           <CheckCircle2 aria-hidden="true" />
-          <p class="op-recibo__rotulo">{nome} {tipo === 'fechamento' ? 'concluído' : 'concluída'} · {dataCurta(c.data)}</p>
+          <p class="op-recibo__rotulo">{nome} concluído · {dataCurta(c.data)}</p>
           <h2>{c.responsavel.nome_exibicao}</h2>
           <p class="op-recibo__tipo">{c.resumo.feitos} de {c.resumo.total} tarefas feitas</p>
           {c.nao_feitos.length > 0 && <p>Não feita{c.nao_feitos.length > 1 ? 's' : ''}: {c.nao_feitos.map((n) => n.titulo).join(', ')}</p>}
-          <p class="op-recibo__data">{pedeVideo ? `${c.video ? 'Vídeo salvo' : 'Sem vídeo'} · ` : ''}{tipo === 'fechamento' ? 'concluído' : 'concluída'} às {hora(c.concluido_em)}</p>
+          {!!c.produtos_faltando?.length && <p>Produtos em falta: {c.produtos_faltando.join(', ')}</p>}
+          <p class="op-recibo__data">{pedeVideo ? `${c.video ? 'Vídeo salvo' : 'Sem vídeo'} · ` : ''}concluído às {hora(c.concluido_em)}</p>
         </div>
       </div>
     );
@@ -268,17 +269,17 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
                 )}
               </div>
             </div>
-            {i.situacao === 'nao_feito' && (
+            {(i.situacao === 'nao_feito' || (i.situacao === 'feito' && i.confere_produtos)) && (
               <label class="op-tarefa__obs">
-                <span class="sr">Motivo: {i.titulo}</span>
+                <span class="sr">{i.confere_produtos ? 'Produtos em falta' : 'Motivo'}: {i.titulo}</span>
                 <input
                   class="entrada"
                   type="text"
                   maxLength={300}
-                  placeholder="Por que não foi feito?"
+                  placeholder={i.confere_produtos ? 'O que está faltando? Ex.: Coca-Cola, gelo' : 'Por que não foi feito?'}
                   value={i.observacao ?? ''}
                   ref={(el) => { if (el && foco === i.id) { el.focus(); setFoco(null); } }}
-                  aria-invalid={!i.observacao?.trim() ? true : undefined}
+                  aria-invalid={i.situacao === 'nao_feito' && !i.observacao?.trim() ? true : undefined}
                   onInput={(e) => escrever(i, e.currentTarget.value)}
                   onBlur={(e) => escrever(i, e.currentTarget.value, true)}
                 />
@@ -288,8 +289,8 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
         ))}
       </ol>
 
-      {pedeVideo && <section class="op-abertura__video" aria-label={`Vídeo da ${nome.toLowerCase()}`}>
-        <h3>Vídeo da {nome.toLowerCase()}</h3>
+      {pedeVideo && <section class="op-abertura__video" aria-label={`Vídeo do ${nomeChecklist(tipo)}`}>
+        <h3>Vídeo do {nomeChecklist(tipo)}</h3>
         {temVideo && !regravar ? (
           <div class="op-feito-video">
             <CheckCircle2 aria-hidden="true" />
@@ -315,7 +316,7 @@ function Checklist({ inicial, hoje, tipo, apiUrl, aoVoltar }: { inicial: Checkli
       <div class="op-abertura__fim">
         {falta && <p class="op-abertura__falta" role="status">{falta}</p>}
         <button type="button" class="op-terminal__principal" disabled={!podeConcluir || concluindo} onClick={concluir}>
-          {concluindo ? <LoaderCircle class="girando" aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />} Concluir {nome.toLowerCase()}
+          {concluindo ? <LoaderCircle class="girando" aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />} Concluir {nomeChecklist(tipo)}
         </button>
         {!temVideo && <p class="op-abertura__ajuda">Não consegue enviar o vídeo? Avise o gestor.</p>}
         {!pedeVideo && <p class="op-abertura__ajuda">Marque todas as tarefas como feitas para concluir.</p>}

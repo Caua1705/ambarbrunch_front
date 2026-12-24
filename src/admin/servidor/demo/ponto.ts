@@ -4,6 +4,7 @@
 // funcionárias fictícias, para a tela do tablet e a consulta da gerência serem testadas (o vídeo fica só na memória). Como
 // a produção: a pessoa toca no próprio nome (sem aprovação), concluir exige o vídeo (sem vídeo, só a gerência, com motivo) e o
 // envio ao WhatsApp está desligado.
+import { nomeChecklist, type TipoChecklist } from '../../lib/tipos/abertura';
 import { ADMIN, ErroDemo, GERENCIA, TODOS, hojeFortaleza, resposta, uuid, type Contexto, type Rota } from './roteador';
 
 const desligado = () => {
@@ -25,7 +26,7 @@ const FUNCIONARIAS = [
 ];
 let modelo = [
   'Abrir o café no horário programado', 'Acender luzes e ligar equipamentos', 'Verificar a limpeza geral',
-  'Conferir banheiros e materiais de higiene', 'Organizar mesas e cadeiras', 'Conferir produtos essenciais', 'Abastecer vitrines',
+  'Conferir banheiros e materiais de higiene', 'Organizar mesas e cadeiras', 'Conferir produtos em falta', 'Abastecer vitrines',
   'Conferir as reservas do dia', 'Verificar sistemas e equipamentos', 'Alinhar as atividades da equipe', 'Regar jardim e flores',
   'Verificar a limpeza da entrada', 'Limpar vidros',
 ].map((titulo, i) => ({ id: uuid(), ordem: i + 1, titulo, ativo: true }));
@@ -41,6 +42,8 @@ const checklists: ChecklistDemo[] = [];
 const VIDEO = { max_mb: 15, max_segundos: 90 };
 const WHATSAPP_DESLIGADO = { status: null, modo: 'desligado', envios: 0, pode_reenviar: false };
 
+const confereProdutos = (titulo: string) => /produtos.*falta/i.test(titulo);
+
 function dados(c: ChecklistDemo, comItens = true, gestao = false) {
   const pessoa = FUNCIONARIAS.find((f) => f.id === c.funcionario);
   return {
@@ -51,7 +54,8 @@ function dados(c: ChecklistDemo, comItens = true, gestao = false) {
     nao_feitos: c.itens.filter((i) => i.situacao === 'nao_feito').map((i) => ({ titulo: i.titulo, observacao: i.observacao })),
     video: c.video,
     ...(gestao ? { whatsapp: WHATSAPP_DESLIGADO } : {}),
-    ...(comItens ? { itens: c.itens } : {}),
+    ...(comItens ? { itens: c.itens.map((i) => ({ ...i, confere_produtos: confereProdutos(i.titulo) })) } : {}),
+    produtos_faltando: c.itens.filter((i) => confereProdutos(i.titulo)).flatMap((i) => (i.observacao ?? '').split(/,| e /)).map((p) => p.trim()).filter(Boolean),
   };
 }
 
@@ -67,7 +71,7 @@ async function assumir(ctx: Contexto) {
   const hoje = hojeFortaleza();
   const tipo = ctx.query.get('tipo') ?? 'abertura';
   const existente = checklists.find((c) => c.data === hoje && c.tipo === tipo);
-  if (existente) throw new ErroDemo(409, 'abertura_ja_assumida', `O checklist de ${tipo} de hoje já foi assumido por ${FUNCIONARIAS.find((f) => f.id === existente.funcionario)?.nome_exibicao}.`);
+  if (existente) throw new ErroDemo(409, 'abertura_ja_assumida', `O ${nomeChecklist(tipo as TipoChecklist)} de hoje já foi assumido por ${FUNCIONARIAS.find((f) => f.id === existente.funcionario)?.nome_exibicao}.`);
   if (!FUNCIONARIAS.some((f) => f.id === corpo.funcionario_id)) throw new ErroDemo(404, 'funcionario_nao_encontrado', 'Funcionária não encontrada.');
   const c: ChecklistDemo = {
     id: uuid(), data: hoje, tipo, estado: 'em_andamento', funcionario: corpo.funcionario_id!, assumido_em: new Date().toISOString(), concluido_em: null,
@@ -100,8 +104,8 @@ async function concluir(ctx: Contexto) {
   if (c.itens.some((i) => !i.situacao)) throw new ErroDemo(422, 'tarefas_pendentes', 'Marque todas as tarefas antes de concluir.');
   if (c.itens.some((i) => i.situacao === 'nao_feito' && !i.observacao)) throw new ErroDemo(422, 'observacao_obrigatoria', 'Explique nas observações por que a tarefa não foi feita.');
   const motivo = corpo.sem_video_motivo?.trim() || null;
-  if (c.tipo !== 'fechamento' && !c.video && ctx.papel === 'operador') throw new ErroDemo(422, 'video_obrigatorio', 'Grave e envie o vídeo da abertura para concluir.');
-  if (c.tipo !== 'fechamento' && !c.video && (!motivo || motivo.length < 3)) throw new ErroDemo(422, 'video_obrigatorio', 'Diga por que a abertura vai ser concluída sem vídeo.');
+  if (c.tipo !== 'fechamento' && !c.video && ctx.papel === 'operador') throw new ErroDemo(422, 'video_obrigatorio', 'Grave e envie o vídeo do checklist para concluir.');
+  if (c.tipo !== 'fechamento' && !c.video && (!motivo || motivo.length < 3)) throw new ErroDemo(422, 'video_obrigatorio', 'Diga por que o checklist vai ser concluído sem vídeo.');
   c.estado = 'concluido';
   c.concluido_em = new Date().toISOString();
   c.sem_video_motivo = c.video ? null : motivo;
@@ -110,7 +114,7 @@ async function concluir(ctx: Contexto) {
 
 async function receberVideo(ctx: Contexto) {
   const c = checklist(ctx.params[0]);
-  if (c.estado === 'concluido' && c.video) throw new ErroDemo(409, 'video_ja_enviado', 'O vídeo desta abertura já foi enviado.');
+  if (c.estado === 'concluido' && c.video) throw new ErroDemo(409, 'video_ja_enviado', 'O vídeo deste checklist já foi enviado.');
   const corpo = await ctx.request.arrayBuffer();
   if (!corpo.byteLength) throw new ErroDemo(422, 'video_vazio', 'Vídeo vazio.');
   const duracao = Number(ctx.query.get('duracao'));
@@ -177,14 +181,14 @@ export const ROTAS_PONTO: Rota[] = [
   ['PATCH', /^abertura\/([^/]+)$/, TODOS, salvar],
   ['POST', /^abertura\/([^/]+)\/video\/envio$/, TODOS, (ctx) => {
     const c = checklist(ctx.params[0]);
-    if (c.estado === 'concluido' && c.video) throw new ErroDemo(409, 'video_ja_enviado', 'O vídeo desta abertura já foi enviado.');
+    if (c.estado === 'concluido' && c.video) throw new ErroDemo(409, 'video_ja_enviado', 'O vídeo deste checklist já foi enviado.');
     return { caminho: `/admin/abertura/${c.id}/video`, metodo: 'PUT', token: 'demonstracao', expira_em: new Date(Date.now() + 1800_000).toISOString(), ...VIDEO };
   }],
   ['PUT', /^abertura\/([^/]+)\/video$/, TODOS, receberVideo],
   ['POST', /^abertura\/([^/]+)\/concluir$/, TODOS, concluir],
   ['GET', /^abertura\/([^/]+)$/, GERENCIA, (ctx) => dados(checklist(ctx.params[0]), true, true)],
   ['GET', /^abertura\/([^/]+)\/video$/, GERENCIA, (ctx) => {
-    if (!checklist(ctx.params[0]).video) throw new ErroDemo(404, 'sem_video', 'Esta abertura não tem vídeo.');
+    if (!checklist(ctx.params[0]).video) throw new ErroDemo(404, 'sem_video', 'Este checklist não tem vídeo.');
     return { url: null, mime: 'video/webm', expira_em: new Date(Date.now() + 600_000).toISOString() };
   }],
   ['POST', /^abertura\/([^/]+)\/whatsapp\/reenviar$/, ADMIN, () => {

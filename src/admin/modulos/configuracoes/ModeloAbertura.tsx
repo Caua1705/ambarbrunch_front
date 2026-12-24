@@ -1,4 +1,4 @@
-// Configurações → Ponto → Checklists: as tarefas de cada checklist (Abertura, Reabertura, Fechamento — escolhido no topo)
+// Configurações → Ponto → Checklists: as tarefas de cada checklist (da manhã, da tarde, de fechamento — escolhido no topo)
 // que aparecem no tablet todo dia (só o Proprietário,
 // `abertura.configurar`; o backend confere de novo). Mudar aqui vale a partir do próximo checklist assumido: o de hoje, já
 // começado, continua com as tarefas que tinha. Tarefa nunca é apagada, só desativada (o histórico continua legível).
@@ -13,8 +13,8 @@ import { Dados, EsqueletoTabela } from '../../ui/estados';
 
 const DESCRICAO: Record<TipoChecklist, string> = {
   abertura: 'ao abrir o café pela manhã',
-  reabertura: 'na reabertura das 13h',
-  fechamento: 'no fechamento, ao final do expediente',
+  reabertura: 'à tarde, às 13h',
+  fechamento: 'ao final do expediente',
 };
 
 export function ModeloAbertura() {
@@ -48,7 +48,7 @@ export function ModeloAbertura() {
 
   return (
     <Cartao
-      titulo={`Checklist de ${NOME_CHECKLIST[tipo].toLowerCase()}`}
+      titulo={NOME_CHECKLIST[tipo]}
       descricao={`As tarefas que a equipe preenche no tablet ${DESCRICAO[tipo]}. Vale a partir do próximo checklist.`}
       acoes={<Segmentado<TipoChecklist> rotulo="Qual checklist editar" valor={tipo} aoMudar={(t) => { setEditando(null); setTipo(t); }} opcoes={TIPOS_CHECKLIST} />}
     >

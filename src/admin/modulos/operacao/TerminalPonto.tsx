@@ -1,5 +1,5 @@
 // Seção Ponto do Modo Operação: "Registrar ponto" (o terminal facial, autenticado pela conta logada — sem código de tablet)
-// e "Checklists" — Abertura, Reabertura (13h) e Fechamento, a mesma tela para os três (sem rosto: a pessoa toca no próprio
+// e "Checklists" — da manhã, da tarde (13h) e de fechamento, a mesma tela para os três (sem rosto: a pessoa toca no próprio
 // nome). Sem escolha na URL (?checklist=), abre o do horário. Quem bate o ponto é sempre o rosto identificado no
 // backend, nunca a conta do tablet.
 // Sem reconhecimento facial liberado, sem câmera ou sem internet, a tela diz que nada foi registrado e mostra o caminho do

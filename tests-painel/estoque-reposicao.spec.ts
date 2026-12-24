@@ -23,7 +23,7 @@ test('reposição: por fornecedor, com quanto há, quanto dura e o motivo; a sem
   await expect(leite).toContainText('3 × caixa (12 L)');
   await expect(page.getByRole('list', { name: 'Comprar de fornecedor não definido' })).toContainText('Morango');
   await expect(page.getByRole('list', { name: 'Outros alertas do estoque' })).toContainText('Preço subiu');
-  await expect(page.getByRole('list', { name: 'Faltas avisadas pela equipe' })).toContainText('Papel toalha e água com gás');
+  await expect(page.getByRole('list', { name: 'Faltas avisadas pela equipe' })).toContainText('Papel toalha, Água com gás');
   await expect(page.getByText('Contar o estoque (nunca contado ou contagem antiga)')).toBeVisible();
   await page.getByRole('button', { name: 'Planejar a semana' }).click();
   await expect(leite).toContainText('5 × caixa (12 L)');

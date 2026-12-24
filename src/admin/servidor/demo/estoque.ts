@@ -148,7 +148,7 @@ function reposicaoDemo(semana: boolean): Reposicao {
       return { fornecedor_id: l[0].fornecedor_id, fornecedor: nome || null, itens: l.length, insumos: l.map((i) => i.insumo_id), custo_estimado: custos.length ? d2(custos.reduce((s, i) => s + Number(i.custo_estimado), 0)) : null, sem_preco: l.length - custos.length, texto: l.map((i) => `• ${i.insumo}: ${i.embalagens ?? `${Number(i.quantidade)} ${i.unidade_base}`}`).join('\n') };
     }),
     ja_solicitado: [],
-    avisos_da_equipe: [{ dia: dia(-1), checklist: 'reabertura', tarefa: 'Conferir produtos em falta', aviso: 'Papel toalha e água com gás' }],
+    avisos_da_equipe: [{ dia: dia(-1), checklist: 'Checklist da tarde', tarefa: 'Conferir produtos em falta', aviso: 'Papel toalha e água com gás', produtos: [{ produto: 'Papel toalha' }, { produto: 'Água com gás' }] }],
     pendencias: [
       { codigo: 'contagem', texto: 'Contar o estoque (nunca contado ou contagem antiga)', total: 2, insumos: ['Canela em pó', 'Pistache sem casca'] },
       { codigo: 'prazo', texto: 'Informar o prazo ou os dias de entrega do fornecedor', total: 2, insumos: ['Cream cheese', 'Morango'] },

@@ -134,12 +134,12 @@ test.describe.serial('tablet do café', () => {
     await pagina.getByRole('button', { name: 'Iniciar gravação' }).click();
     await pagina.waitForTimeout(3000);
     await pagina.getByRole('button', { name: 'Parar' }).click();
-    await expect(pagina.getByLabel('Prévia do vídeo da abertura')).toBeVisible();
+    await expect(pagina.getByLabel('Prévia do vídeo do checklist')).toBeVisible();
     await pagina.getByRole('button', { name: 'Enviar vídeo' }).click();
     await expect(pagina.getByText(/^Vídeo salvo/)).toBeVisible();
     expect(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-    await pagina.getByRole('button', { name: 'Concluir abertura' }).click();
-    await expect(pagina.getByText('Abertura concluída', { exact: false })).toBeVisible();
+    await pagina.getByRole('button', { name: 'Concluir checklist da manhã' }).click();
+    await expect(pagina.getByText('Checklist da manhã concluído', { exact: false })).toBeVisible();
 
     // O Proprietário consulta em Equipe → Abertura e assiste ao vídeo (arquivo privado, pelo backend).
     const dono = await browser.newContext();

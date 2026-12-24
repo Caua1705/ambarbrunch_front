@@ -111,7 +111,7 @@ export function Equipe({ eu }: { eu: string }) {
         )}
       </Dados>
       <NovaConta aberta={nova} aoFechar={() => setNova(false)} />
-      <DefinirSenha membro={senhaDe} aoFechar={() => setSenhaDe(null)} />
+      <DefinirSenha key={senhaDe?.id ?? ''} membro={senhaDe} aoFechar={() => setSenhaDe(null)} />
       {elemento}
     </Cartao>
   );
@@ -198,7 +198,6 @@ function DefinirSenha({ membro, aoFechar }: { membro: Membro | null; aoFechar: (
   const [repetir, setRepetir] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  useEffect(() => { setSenha(''); setRepetir(''); setErro(null); }, [membro?.id]);
   if (!membro) return null;
 
   async function salvar(e: Event) {

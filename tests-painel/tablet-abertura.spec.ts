@@ -16,7 +16,7 @@ test.use({
 const abrirChecklist = async (page: Page) => {
   await page.goto(`${DEMO}/admin/operacao?secao=ponto`);
   await page.getByRole('tab', { name: 'Checklists' }).click();
-  await page.getByRole('group', { name: 'Qual checklist' }).getByRole('button', { name: 'Abertura', exact: true }).click();
+  await page.getByRole('group', { name: 'Qual checklist' }).getByRole('button', { name: 'Checklist da manhã', exact: true }).click();
   await expect(page).toHaveURL(/ponto=abertura&checklist=abertura/);
 };
 
@@ -26,7 +26,7 @@ const gravar = async (page: Page, ms: number) => {
   await expect(page.locator('.op-video__rec')).toContainText('/ 1:30');
   await page.waitForTimeout(ms);
   await page.getByRole('button', { name: 'Parar' }).click();
-  await expect(page.getByLabel('Prévia do vídeo da abertura')).toBeVisible();
+  await expect(page.getByLabel('Prévia do vídeo do checklist')).toBeVisible();
 };
 
 test('checklist de abertura: toca no nome, marca, grava o vídeo, envia e conclui — sem modal nem aprovação', async ({ page }) => {
@@ -34,13 +34,13 @@ test('checklist de abertura: toca no nome, marca, grava o vídeo, envia e conclu
   await abrirChecklist(page);
 
   // Os nomes já estão na tela: nenhum botão "Assumir", nenhum rosto, nenhuma confirmação.
-  await expect(page.getByRole('heading', { name: 'Quem está abrindo hoje?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quem vai fazer o checklist da manhã?' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Assumir/ })).toHaveCount(0);
   // Tocou no nome errado: Voltar mostra os nomes de novo e o toque no certo troca (sem modal).
   await page.getByRole('button', { name: /Rayssa/ }).click();
   await expect(page.getByText('Responsável: Rayssa')).toBeVisible();
   await page.getByRole('button', { name: 'Voltar' }).click();
-  await expect(page.getByRole('heading', { name: 'Quem está abrindo hoje?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quem vai fazer o checklist da manhã?' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Rayssa/ })).toHaveAttribute('aria-current', 'true');
   await page.getByRole('button', { name: /Ritiele/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -54,7 +54,7 @@ test('checklist de abertura: toca no nome, marca, grava o vídeo, envia e conclu
   await expect(page.getByText('0 de 13 tarefas')).toBeVisible();
 
   // Concluir fica travado até tudo estar marcado e o vídeo salvo.
-  const concluir = page.getByRole('button', { name: 'Concluir abertura' });
+  const concluir = page.getByRole('button', { name: 'Concluir checklist da manhã' });
   await expect(concluir).toBeDisabled();
   const tarefas = page.locator('.op-tarefa');
   for (let i = 0; i < 12; i++) await tarefas.nth(i).getByRole('button', { name: 'Feito', exact: true }).click();
@@ -68,7 +68,7 @@ test('checklist de abertura: toca no nome, marca, grava o vídeo, envia e conclu
   // Salva sozinho (sem botão de salvar), quando para de digitar.
   await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible();
   await expect(page.getByText('13 de 13 tarefas')).toBeVisible();
-  await expect(page.getByText('Falta o vídeo da abertura.')).toBeVisible();
+  await expect(page.getByText('Falta o vídeo do checklist da manhã.')).toBeVisible();
   await expect(concluir).toBeDisabled();
   // O caminho de "justificar a falta de vídeo" não existe no tablet.
   await expect(page.getByText(/Por que não há vídeo|Não foi possível gravar/)).toHaveCount(0);
@@ -92,7 +92,7 @@ test('checklist de abertura: toca no nome, marca, grava o vídeo, envia e conclu
   expect(await semRolagemHorizontal(page)).toBe(true);
   await expect(concluir).toBeEnabled();
   await concluir.click();
-  await expect(page.getByText('Abertura concluída', { exact: false })).toBeVisible();
+  await expect(page.getByText('Checklist da manhã concluído', { exact: false })).toBeVisible();
   await expect(page.getByText('12 de 13 tarefas feitas')).toBeVisible();
   await expect(page.getByText(/Não feita: Limpar vidros/)).toBeVisible();
 
@@ -151,12 +151,12 @@ test('o endereço antigo /ponto leva ao Modo Operação; a câmera só é libera
 test('fechamento: sem vídeo e sem "Não feito"; conclui só com todas as tarefas feitas', async ({ page }) => {
   await entrarDemo(page, 'operador');
   await page.goto(`${DEMO}/admin/operacao?secao=ponto&ponto=abertura&checklist=fechamento`);
-  await expect(page.getByRole('heading', { name: 'Quem está fechando hoje?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quem vai fazer o checklist da noite?' })).toBeVisible();
   await page.getByRole('button', { name: /Isabela/ }).click();
   await expect(page.getByText('Responsável: Isabela')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Não feito' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Gravar vídeo' })).toHaveCount(0);
-  const concluir = page.getByRole('button', { name: 'Concluir fechamento' });
+  const concluir = page.getByRole('button', { name: 'Concluir checklist da noite' });
   await expect(concluir).toBeDisabled();
   const tarefas = page.locator('.op-tarefa');
   const total = await tarefas.count();
@@ -164,5 +164,5 @@ test('fechamento: sem vídeo e sem "Não feito"; conclui só com todas as tarefa
   await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible();
   await expect(concluir).toBeEnabled();
   await concluir.click();
-  await expect(page.getByText(/Fechamento concluído/)).toBeVisible();
+  await expect(page.getByText(/Checklist da noite concluído/)).toBeVisible();
 });

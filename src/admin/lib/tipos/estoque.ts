@@ -627,7 +627,8 @@ export interface Reposicao {
   por_fornecedor: { fornecedor_id: Uuid | null; fornecedor: string | null; itens: number; insumos: Uuid[]; custo_estimado: Dec | null; sem_preco: number; texto: string }[];
   ja_solicitado: ItemReposicao[];
   /** Falta escrita pela equipe no checklist (3 dias): relato, não saldo. */
-  avisos_da_equipe: { dia: Data; checklist: 'abertura' | 'reabertura' | 'fechamento'; tarefa: string; aviso: string }[];
+  /** Relato da equipe, não contagem. `produtos` (23/12/2026): cada item escrito, com o insumo do cadastro quando só há um. */
+  avisos_da_equipe: { dia: Data; checklist: string; tarefa: string; aviso: string; produtos?: { produto: string; insumo?: string | null }[] }[];
   pendencias: { codigo: string; texto: string; total: number; insumos: string[] }[];
   resumo: { insumos: number; avaliados: number; comprar: number; risco_de_falta: number; custo_estimado: Dec };
   cobertura_fichas: Dec | null;

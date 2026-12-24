@@ -181,6 +181,8 @@ export const financeiro = {
     pedir<RelatorioVendas>('financeiro/relatorios/vendas', { query: canal === 'todos' ? { de, ate, agrupar } : { de, ate, agrupar, canal } }),
   /** Comandas da Eyemobile ainda sem venda (ao vivo, só leitura). Não entram no faturamento. */
   comandasAbertas: () => pedir<ComandasAbertas>('financeiro/relatorios/comandas-abertas'),
+  /** 0089: de quem é o NÚMERO daqui em diante (equipe/sócios ou cliente). Não fecha nem altera a comanda. */
+  marcarComanda: (numero: string, interna: boolean, pessoa: { pessoa_tipo?: 'funcionario' | 'socio'; funcionario_id?: string; descricao?: string } = {}) => pedir<void>(`financeiro/relatorios/comandas-abertas/${encodeURIComponent(numero)}`, { metodo: 'PUT', corpo: { interna, ...pessoa } }),
   evolucao: (meses = 12) => pedir<MesEvolucao[]>('financeiro/relatorios/evolucao', { query: { meses } }),
   resultado: (mes: string) => pedir<ResultadoMes>('financeiro/relatorios/resultado', { query: { mes } }),
   // base 'pagamentos': só o efetivamente pago no período (data real do pagamento); sem base: competência.

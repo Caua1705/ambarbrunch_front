@@ -4,14 +4,16 @@ import type { ConfiguracaoQuiosque, ResultadoCaptura, SessaoAberta } from '../..
 
 export type SituacaoItem = 'feito' | 'nao_feito';
 
-/** Os três checklists do dia (0061, 10/12/2026): abertura (manhã), reabertura (13h) e fechamento. */
+/** Os três checklists do dia (0061). Nomes na tela decididos pelo dono em 23/12/2026; os valores internos não mudam. */
 export type TipoChecklist = 'abertura' | 'reabertura' | 'fechamento';
 export const TIPOS_CHECKLIST: { valor: TipoChecklist; rotulo: string }[] = [
-  { valor: 'abertura', rotulo: 'Abertura' },
-  { valor: 'reabertura', rotulo: 'Reabertura' },
-  { valor: 'fechamento', rotulo: 'Fechamento' },
+  { valor: 'abertura', rotulo: 'Checklist da manhã' },
+  { valor: 'reabertura', rotulo: 'Checklist da tarde' },
+  { valor: 'fechamento', rotulo: 'Checklist da noite' },
 ];
-export const NOME_CHECKLIST: Record<TipoChecklist, string> = { abertura: 'Abertura', reabertura: 'Reabertura', fechamento: 'Fechamento' };
+export const NOME_CHECKLIST: Record<TipoChecklist, string> = { abertura: 'Checklist da manhã', reabertura: 'Checklist da tarde', fechamento: 'Checklist da noite' };
+/** No meio da frase: "o checklist da manhã". */
+export const nomeChecklist = (tipo: TipoChecklist) => NOME_CHECKLIST[tipo].replace(/^C/, 'c');
 /** Sugestão pelo horário de Fortaleza: manhã = abertura; 12h–16h = reabertura; depois, fechamento. */
 export function tipoPelaHora(agora = new Date()): TipoChecklist {
   const h = Number(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', hourCycle: 'h23' }).format(agora));
@@ -25,6 +27,8 @@ export interface ItemChecklist {
   situacao: SituacaoItem | null;
   observacao: string | null;
   marcado_em: string | null;
+  /** 23/12/2026: tarefa de conferir produtos: a observação é a lista do que falta, também com "Feito". */
+  confere_produtos?: boolean;
 }
 
 export interface Responsavel {
@@ -74,6 +78,8 @@ export interface ChecklistAbertura {
   sem_video_motivo: string | null;
   resumo: { total: number; feitos: number; nao_feitos: number; pendentes: number };
   nao_feitos: { titulo: string; observacao: string | null }[];
+  /** 23/12/2026: o que a equipe escreveu que falta (relato, não contagem). */
+  produtos_faltando?: string[];
   video: VideoAbertura | null;
   /** Só nas telas da gerência. */
   whatsapp?: WhatsappAbertura;

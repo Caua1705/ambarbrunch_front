@@ -1154,6 +1154,14 @@ async function lerMultipart(c: Contexto) {
   }
 }
 
+/** 0089 na demonstração: números marcados como da equipe (memória do processo). */
+const COMANDAS_INTERNAS = new Map<string, { nome: string | null; tipo: 'funcionario' | 'socio' | null }>();
+function comandasDemo<T extends { comandas: { comanda: string; valor: string }[] }>(d: T) {
+  const comandas = d.comandas.map((c) => ({ ...c, possivel_interna: COMANDAS_INTERNAS.has(c.comanda), marcacao: COMANDAS_INTERNAS.has(c.comanda) ? 'manual' : null, descricao: null, pessoa: COMANDAS_INTERNAS.get(c.comanda)?.tipo ? { ...COMANDAS_INTERNAS.get(c.comanda)!, situacao: 'confirmada' as const } : null }));
+  const clientes = comandas.filter((c) => !c.possivel_interna);
+  return { ...d, comandas, de_clientes: clientes.length, possiveis_internas: comandas.length - clientes.length, valor_clientes: d2(clientes.reduce((s, c) => s + Number(c.valor), 0)) };
+}
+
 export const ROTAS_FINANCEIRO: Rota[] = [
   // Categorias (§5.7): com ?unidade= só as válidas nela (seletores); todas=true o cadastro (tela Categorias).
   ['GET', R('financeiro/categorias'), TODOS, ({ query }) => {
@@ -1281,12 +1289,14 @@ export const ROTAS_FINANCEIRO: Rota[] = [
   ['POST', R('financeiro/despesas'), GERENCIA, async ({ corpo, query }) => {
     montar();
     const un = unidadeDa(query);
-    const e = await corpo<{ descricao?: string; valor?: string; competencia?: string; categoria?: string; fornecedor?: { id?: string | null; nome?: string | null; documento?: string | null } | null; arquivo_id?: string | null; parcelas?: { vencimento: string; valor: string }[] | null; pagamento?: { pago_em: string; forma: FormaPagamento; arquivo_id?: string | null; conta_pagadora_id?: string | null } | null; responsavel?: 'conjunto' | 'ambar' | 'roll' | null; observacoes?: string | null; itens?: ItemDetalhe[] | null }>();
+    const e = await corpo<{ descricao?: string; valor?: string; competencia?: string; categoria?: string; fornecedor?: { id?: string | null; nome?: string | null; documento?: string | null } | null; arquivo_id?: string | null; parcelas?: { vencimento: string; valor: string }[] | null; pagamento?: { pago_em: string; forma: FormaPagamento; arquivo_id?: string | null; conta_pagadora_id?: string | null } | null; pagamentos?: { valor: string; pago_em: string; forma: FormaPagamento; conta_pagadora_id?: string | null }[] | null; responsavel?: 'conjunto' | 'ambar' | 'roll' | null; observacoes?: string | null; itens?: ItemDetalhe[] | null }>();
+    const partes = e.pagamentos ?? [];
+    if (partes.length && Math.abs(partes.reduce((s, p) => s + Number(p.valor), 0) - Number(e.valor)) > 0.005) throw new ErroDemo(422, 'pagamentos_nao_fecham', 'A soma dos pagamentos difere do valor.');
     if (!e.descricao || !e.valor || Number(e.valor) <= 0 || !e.categoria) throw new ErroDemo(422, 'regra_violada', 'Preencha descrição, valor e categoria.');
     const itensNovos = itensDemo(e.itens);
     if (itensNovos.length && Math.abs(somaItens(itensNovos) - Number(e.valor)) > 0.005) throw new ErroDemo(422, 'detalhamento_diverge', `O detalhamento soma ${d2(somaItens(itensNovos))} e o valor é ${e.valor}.`, { itens: 'Soma diferente do valor.' });
     // 0033: sem data, a demonstração usa a do pagamento/vencimento (só o simulador; o backend guarda sem data).
-    const competencia: string = e.competencia || (e.pagamento?.pago_em ?? e.parcelas?.[0]?.vencimento ?? hojeFortaleza());
+    const competencia: string = e.competencia || (e.pagamento?.pago_em ?? partes[0]?.pago_em ?? e.parcelas?.[0]?.vencimento ?? hojeFortaleza());
     exigirCategoria(e.categoria, un);
     exigirArquivoLivre([e.arquivo_id, e.pagamento?.arquivo_id]);
     if (e.parcelas && Math.abs(e.parcelas.reduce((s, p) => s + Number(p.valor), 0) - Number(e.valor)) > 0.009) throw new ErroDemo(422, 'regra_violada', 'A soma das parcelas difere do valor.');
@@ -1296,12 +1306,18 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     if (porId && porId.ativo === false) throw new ErroDemo(409, 'fornecedor_inativo', `${porId.nome} está desativado: reative no cadastro ou escolha outro.`);
     const forn = porId ?? (e.fornecedor?.nome ? fornecedor(e.fornecedor.nome, e.fornecedor.documento ?? null) : null);
     const acima = Number(e.valor) > 5000;
-    const d = novaDespesa({ descricao: e.descricao, valor: Number(e.valor), competencia, categoria: e.categoria, fornecedor: forn, origem: 'painel', arquivo_id: e.arquivo_id ?? null, status: acima ? 'em_revisao' : 'confirmada', motivos: acima ? ['acima_do_limite'] : [], parcelas: e.pagamento ? [{ vencimento: competencia, valor: Number(e.valor), paga_em: e.pagamento.pago_em, forma: e.pagamento.forma }] : e.parcelas ? e.parcelas.map((p) => ({ vencimento: p.vencimento, valor: Number(p.valor) })) : [{ vencimento: competencia, valor: Number(e.valor) }] });
+    const d = novaDespesa({ descricao: e.descricao, valor: Number(e.valor), competencia, categoria: e.categoria, fornecedor: forn, origem: 'painel', arquivo_id: e.arquivo_id ?? null, status: acima ? 'em_revisao' : 'confirmada', motivos: acima ? ['acima_do_limite'] : [], parcelas: e.pagamento ? [{ vencimento: competencia, valor: Number(e.valor), paga_em: e.pagamento.pago_em, forma: e.pagamento.forma }] : partes.length ? [{ vencimento: competencia, valor: Number(e.valor), paga_em: partes[0].pago_em, forma: partes[0].forma }] : e.parcelas ? e.parcelas.map((p) => ({ vencimento: p.vencimento, valor: Number(p.valor) })) : [{ vencimento: competencia, valor: Number(e.valor) }] });
     d.criado_em = agora();
     d.unidade_negocio_id = UNIDADES[un];
     d.observacoes = obsDemo(e.observacoes);
     d.itens = itensNovos;
-    if (e.pagamento) nasceramPagas.add(d.id);
+    if (partes.length) {
+      const pa = d.parcelas[0];
+      pa.pagamentos = partes.map((p) => ({ ...pa.pagamentos[0], id: id(), valor: d2(Number(p.valor)), pago_em: p.pago_em, forma: p.forma }));
+      montarPagadores();
+      partes.forEach((p, i) => { if (p.conta_pagadora_id) definirPagadorDemo(pa.pagamentos[i].id, p.conta_pagadora_id, true); });
+    }
+    if (e.pagamento || partes.length) nasceramPagas.add(d.id);
     if (e.pagamento?.conta_pagadora_id) { montarPagadores(); for (const pg of pagamentosVivos(d)) definirPagadorDemo(pg.id, e.pagamento.conta_pagadora_id, true); }
     PAG.responsavel.set(d.id, e.responsavel ?? CONFIG.responsavel_padrao);
     return resposta(201, d);
@@ -1798,7 +1814,13 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     if (!['todos', 'presencial', 'delivery'].includes(canal)) throw new ErroDemo(422, 'regra_violada', 'Canal deve ser todos, presencial ou delivery.');
     return vendasPorPeriodo(de, ate, agrupar, canal);
   }],
-  ['GET', R('financeiro/relatorios/comandas-abertas'), GERENCIA, () => ({
+  ['PUT', R('financeiro/relatorios/comandas-abertas/([^/]+)'), GERENCIA, async (ctx) => {
+    const { interna, pessoa_tipo, funcionario_id } = await ctx.corpo<{ interna: boolean; pessoa_tipo?: 'funcionario' | 'socio'; funcionario_id?: string }>();
+    if (interna) COMANDAS_INTERNAS.set(ctx.params[0], { nome: funcionario_id ? 'Funcionário (demo)' : null, tipo: funcionario_id ? 'funcionario' : pessoa_tipo ?? null });
+    else COMANDAS_INTERNAS.delete(ctx.params[0]);
+    return { comanda: ctx.params[0], interna, descricao: null };
+  }],
+  ['GET', R('financeiro/relatorios/comandas-abertas'), GERENCIA, () => comandasDemo({
     disponivel: true, lido_as: '15:20', quantidade: 2, valor: '118.00', aviso: 'Deduzido dos pedidos da Eyemobile que ainda não viraram venda hoje. Não entra no faturamento; valor sem a taxa de serviço.',
     comandas: [
       { comanda: '4', aberta_desde: '14:05', minutos: 75, pedidos: 2, valor: '84.00', atendente: 'Atendente (demo)', itens: [{ produto: 'American Brunch', quantidade: '1' }, { produto: 'Biscoff Latte', quantidade: '2' }] },

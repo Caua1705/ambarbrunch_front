@@ -213,6 +213,15 @@ test('comandas abertas: linha discreta fora do faturamento, com o detalhe num di
   const lista = page.getByRole('list', { name: 'Comandas abertas' });
   await expect(lista.getByRole('listitem').first()).toContainText('Comanda 4');
   await expect(lista).toContainText('1 h 15');
+  // 0089: o número da equipe sai da conta dos clientes e pode voltar.
+  await page.getByRole('button', { name: 'Comanda 6: é da equipe ou de sócio' }).click();
+  await expect(page.getByRole('list', { name: 'Comandas da equipe e dos sócios' })).toContainText('Comanda 6');
+  await expect(lista.getByRole('listitem')).toHaveCount(1);
+  // 24/12: de quem é, escolhido por alguém.
+  await page.getByLabel('Comanda 6: de quem é').selectOption('socio');
+  await expect(page.getByRole('list', { name: 'Comandas da equipe e dos sócios' })).toContainText('De um sócio');
+  await page.getByRole('button', { name: 'Comanda 6: é de cliente' }).click();
+  await expect(lista.getByRole('listitem')).toHaveCount(2);
   await page.route('**/admin/api/financeiro/relatorios/comandas-abertas*', (r) => r.fulfill({ json: { disponivel: false, motivo: 'A Eyemobile não respondeu.' } }));
   await page.reload();
   await expect(kpi(page, 'Receitas').locator('.indicador__valor')).not.toHaveText('');

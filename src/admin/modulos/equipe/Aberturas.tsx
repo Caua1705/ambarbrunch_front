@@ -57,7 +57,7 @@ export function Aberturas({ podeReenviar }: { podeReenviar: boolean }) {
     <div class="pilha">
       <Cartao
         titulo="Checklists"
-        descricao="Abertura, reabertura e fechamento: um de cada por dia, feitos no tablet por quem tocou no próprio nome."
+        descricao="Da manhã, da tarde e de fechamento: um de cada por dia, feitos no tablet por quem tocou no próprio nome."
         acoes={(
           <div class="linha" style={{ flexWrap: 'wrap' }}>
             <Segmentado<TipoChecklist | 'todos'> rotulo="Tipo de checklist" valor={tipo} aoMudar={setTipo} opcoes={[{ valor: 'todos', rotulo: 'Todos' }, ...TIPOS_CHECKLIST]} />
@@ -119,7 +119,7 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
     try {
       await abertura.concluir(c.id, motivo);
       setMotivo(null);
-      mudou(c, `${NOME_CHECKLIST[c.tipo ?? 'abertura']} concluída sem vídeo.`);
+      mudou(c, `${NOME_CHECKLIST[c.tipo ?? 'abertura']} concluído sem vídeo.`);
     } catch (e) {
       avisarErro(e);
     } finally {
@@ -127,7 +127,7 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
     }
   };
   return (
-    <Gaveta aberta={!!id} aoFechar={aoFechar} largura="media" titulo={consulta.dados ? `${NOME_CHECKLIST[consulta.dados.tipo ?? 'abertura']} de ${dataCurta(consulta.dados.data, { semana: true })}` : 'Checklist'} subtitulo={consulta.dados ? `Iniciada às ${horaDe(consulta.dados.assumido_em)}` : undefined}>
+    <Gaveta aberta={!!id} aoFechar={aoFechar} largura="media" titulo={consulta.dados ? `${NOME_CHECKLIST[consulta.dados.tipo ?? 'abertura']} de ${dataCurta(consulta.dados.data, { semana: true })}` : 'Checklist'} subtitulo={consulta.dados ? `Iniciado às ${horaDe(consulta.dados.assumido_em)}` : undefined}>
       <Dados consulta={consulta} recurso="O checklist">
         {(c) => (
           <div class="pilha">
@@ -151,7 +151,7 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
             {c.observacao && <div class="pilha pilha--p"><span class="fraco">Observações gerais</span><p>{c.observacao}</p></div>}
             <div class="pilha pilha--p">
               <span class="fraco">Vídeo</span>
-              {c.video ? <PlayerVideo id={c.id} /> : <p>{c.tipo === 'fechamento' ? 'Fechamento sem vídeo (não exigido).' : c.sem_video_motivo ? `Concluída sem vídeo: ${c.sem_video_motivo}` : 'Sem vídeo.'}</p>}
+              {c.video ? <PlayerVideo id={c.id} /> : <p>{c.tipo === 'fechamento' ? 'O checklist da noite não tem vídeo.' : c.sem_video_motivo ? `Concluído sem vídeo: ${c.sem_video_motivo}` : 'Sem vídeo.'}</p>}
             </div>
 
             {c.estado === 'em_andamento' && !c.video && c.tipo !== 'fechamento' && c.data === hojeISO() && (
@@ -179,7 +179,7 @@ function Detalhe({ id, podeReenviar, aoFechar, aoMudar }: { id: string | null; p
               <div class="pilha pilha--p">
                 <span class="fraco">WhatsApp</span>
                 {!c.whatsapp.status ? (
-                  <p>{c.whatsapp.modo === 'desligado' ? 'Envio ao WhatsApp desligado.' : c.estado === 'concluido' && c.video ? 'Nenhum envio registrado.' : c.tipo === 'fechamento' ? 'Sai quando o fechamento for concluído.' : 'Sai quando o checklist for concluído com o vídeo salvo.'}</p>
+                  <p>{c.whatsapp.modo === 'desligado' ? 'Envio ao WhatsApp desligado.' : c.estado === 'concluido' && c.video ? 'Nenhum envio registrado.' : c.tipo === 'fechamento' ? 'Sai quando o checklist da noite for concluído.' : 'Sai quando o checklist for concluído com o vídeo salvo.'}</p>
                 ) : (
                   <>
                     <Whatsapp w={c.whatsapp} />

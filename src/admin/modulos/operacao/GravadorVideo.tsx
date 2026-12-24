@@ -331,7 +331,7 @@ export function GravadorVideo({ checklistId, maxMb, maxSegundos, apiUrl, aoSalva
       </div>
       {(estado.e === 'previa' || estado.e === 'enviando') && (
         <div class="op-video__tela">
-          <video src={estado.url} controls playsInline muted aria-label="Prévia do vídeo da abertura" />
+          <video src={estado.url} controls playsInline muted aria-label="Prévia do vídeo do checklist" />
         </div>
       )}
       {estado.e === 'previa' && estado.recuperado && <p class="op-video__nota">Vídeo gravado e ainda não enviado.</p>}

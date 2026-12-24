@@ -156,7 +156,7 @@ function AvisosDaEquipe({ d }: { d: Resposta }) {
       <ul class="lista" aria-label="Faltas avisadas pela equipe">
         {d.avisos_da_equipe.map((a, n) => (
           <li key={n} class="lista__item reposicao-item">
-            <span class="lista__texto"><span>{a.aviso}</span><span class="fraco">{dataCurta(a.dia)} · {a.checklist} · {a.tarefa}</span></span>
+            <span class="lista__texto"><span>{a.produtos?.length ? a.produtos.map((p) => p.insumo ?? p.produto).join(', ') : a.aviso}</span><span class="fraco">{dataCurta(a.dia)} · {a.checklist} · {a.tarefa}</span></span>
           </li>
         ))}
       </ul>

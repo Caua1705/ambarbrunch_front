@@ -321,6 +321,8 @@ export interface DespesaEntrada {
   arquivo_id?: Uuid | null;
   parcelas?: { vencimento: Data; valor: Dec }[] | null;
   pagamento?: { pago_em: Data; forma: FormaPagamento; identificador_transacao?: string | null; arquivo_id?: Uuid | null; conta_pagadora_id?: Uuid | null } | null;
+  /** 24/12: compra paga em mais de uma forma: UMA despesa com vários pagamentos (somam o valor), no lugar de `pagamento`. */
+  pagamentos?: { valor: Dec; pago_em: Data; forma: FormaPagamento; identificador_transacao?: string | null; arquivo_id?: Uuid | null; conta_pagadora_id?: Uuid | null }[] | null;
   /** 0031: omitido = o responsável padrão da unidade (Conjunto). */
   responsavel?: ResponsavelNovo | null;
 }
@@ -1944,6 +1946,6 @@ export type ComandasAbertas =
       de_clientes?: number;
       possiveis_internas?: number;
       valor_clientes?: Dec;
-      comandas: { possivel_interna?: boolean; comanda: string; aberta_desde: string; minutos: number; pedidos: number; valor: Dec; atendente: string | null; itens: { produto: string; quantidade: Dec }[] }[];
+      comandas: { possivel_interna?: boolean; /** 0089: 'manual' = alguém disse de quem é o número; 'historico' = dedução. */ marcacao?: 'manual' | 'historico' | null; /** 24/12: confirmada (alguém marcou) ou só indício (nome escrito no pedido). */ pessoa?: { nome: string | null; tipo: 'funcionario' | 'socio' | null; situacao: 'confirmada' | 'indicio' } | null; descricao?: string | null; comanda: string; aberta_desde: string; minutos: number; pedidos: number; valor: Dec; atendente: string | null; itens: { produto: string; quantidade: Dec }[] }[];
       aviso: string;
     };

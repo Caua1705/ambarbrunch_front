@@ -178,6 +178,7 @@ export const MOTIVO_REVISAO: Record<string, string> = {
   tipo_em_conflito: 'A legenda não combina com o documento',
   pode_ser_conta_lancada: 'Pode ser de uma conta já lançada',
   pode_ser_pagamento_registrado: 'Pode ser de um pagamento já lançado',
+  pagamento_dividido: 'Paga em mais de uma forma: falta o valor de cada uma',
   movimentacao_nao_despesa: 'Troco, aporte, retirada ou transferência (não é despesa)',
   corrigido: 'Corrigido no painel',
   // 31/10: valor em dinheiro na legenda diferente do lido; nada foi lançado e corrigir o valor tira o motivo.

@@ -54,6 +54,9 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
   const [forma, setForma] = useState<FormaPagamento>('pix');
   const [pagoEm, setPagoEm] = useState(hojeISO());
   const [ident, setIdent] = useState('');
+  // 24/12: a mesma compra paga em mais de uma forma (R$ 37 em dinheiro + R$ 14,15 no Pix). Uma despesa só: aqui ficam os
+  // OUTROS pagamentos, com valor; o primeiro é sempre o resto, então a soma fecha com o total.
+  const [outros, setOutros] = useState<{ valor: string; forma: FormaPagamento; pagoEm: string; pagador: string; ident: string }[]>([]);
   // 0029: conta que pagou; começa na padrão (a empresarial do Âmbar).
   const contasPag = useContasPagadoras();
   const [pagador, setPagador] = useState('');
@@ -92,6 +95,7 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
     setForma('pix');
     setPagoEm(hojeISO());
     setIdent('');
+    setOutros([]);
     setPagador(contasPag.dados?.padrao_id ?? '');
     setResponsavel(config.dados?.responsavel_padrao ?? 'conjunto');
     setVencimento(hojeISO());
@@ -130,6 +134,8 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
     if (detAtivo && modo === 'automatico' && itens.length) setValor(brl(deCentavos(totalItens(itens))));
   }, [detAtivo, modo, itens]);
   const pago = ed ? ed.parcelas.reduce((s, p) => s + Number(p.valor_pago), 0) : 0;
+  const resto = Math.round((Number(paraDecimal(valor) ?? 0) - outros.reduce((s, o) => s + Number(paraDecimal(o.valor) ?? 0), 0)) * 100) / 100;
+  const mudarOutro = (i: number, m: Partial<(typeof outros)[number]>) => setOutros((l) => l.map((o, j) => (j === i ? { ...o, ...m } : o)));
   const temAberta = ed ? ed.parcelas.some((p) => p.situacao === 'aberta') : false;
   const sensivel = !!ed && pago > 0 && (Number(paraDecimal(valor) ?? ed.valor) !== Number(ed.valor) || responsavel !== ed.responsavel);
   // A lista de contas pode chegar depois de abrir: aí a padrão entra (só se ninguém escolheu outra ainda).
@@ -176,6 +182,10 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
       return salvarEdicao(ed, v!);
     }
     if (situacao === 'paga' && !pagoEm) es.pago_em = 'Informe quando foi pago.';
+    if (situacao === 'paga' && outros.length) {
+      if (outros.some((o) => !(Number(paraDecimal(o.valor) ?? 0) > 0) || !o.pagoEm)) es.pagamentos = 'Informe o valor e a data de cada pagamento.';
+      else if (v && resto <= 0) es.pagamentos = `Os outros pagamentos já somam o valor da despesa (${moeda(v)}).`;
+    }
     // A2: sem competência a despesa ficaria fora do Resultado. Paga sem data: usa a do pagamento.
     if (situacao !== 'paga' && !data) es.competencia = 'Informe a data da despesa (o mês a que ela pertence). O vencimento não serve.';
     if (situacao === 'parcelada') {
@@ -195,7 +205,11 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
       // Sem `pagamento` nem `parcelas`, o backend cria uma conta a pagar que vence na competência.
       responsavel,
       itens: detAtivo && itens.length ? paraApi(itens).itens : null,
-      pagamento: situacao === 'paga' ? { pago_em: pagoEm, forma, identificador_transacao: ident.trim() || null, arquivo_id: arquivo?.id ?? null, conta_pagadora_id: pagador || null } : null,
+      pagamento: situacao === 'paga' && !outros.length ? { pago_em: pagoEm, forma, identificador_transacao: ident.trim() || null, arquivo_id: arquivo?.id ?? null, conta_pagadora_id: pagador || null } : null,
+      ...(situacao === 'paga' && outros.length ? { pagamentos: [
+        { valor: resto.toFixed(2), pago_em: pagoEm, forma, identificador_transacao: ident.trim() || null, conta_pagadora_id: pagador || null },
+        ...outros.map((o) => ({ valor: paraDecimal(o.valor)!, pago_em: o.pagoEm, forma: o.forma, identificador_transacao: o.ident.trim() || null, conta_pagadora_id: o.pagador || null })),
+      ] } : {}),
       parcelas: situacao === 'a_pagar' ? [{ vencimento, valor: v! }] : situacao === 'parcelada' ? parcelas : null,
       ciente_duplicidade: parecida && ciente,
       ...(funcionario ? { funcionario_id: funcionario, finalidade_pessoal: finalidade || null } : {}),
@@ -367,6 +381,42 @@ export function NovaDespesa({ aberta, aoFechar, aoCriar, situacaoInicial = 'paga
             <Campo rotulo="Identificador da transação" opcional class="inteiro" ajuda="Código do Pix (E2E) ou autenticação. Ajuda a conciliar com o extrato.">
               {(id, d) => <input id={id} class="entrada" autocomplete="off" maxLength={120} aria-describedby={d} value={ident} onInput={(e) => setIdent(e.currentTarget.value)} />}
             </Campo>
+          </div>
+        )}
+        {!ed && situacao === 'paga' && (
+          <div class="pilha pilha--p">
+            {outros.length > 0 && <p class="suave pequeno" style={{ margin: 0 }}>Pagamento 1 (acima): <strong class="num">{moeda(Math.max(0, resto))}</strong>, o restante do total.</p>}
+            {outros.map((o, i) => (
+              <fieldset key={i} class="grade-campos" aria-label={`Pagamento ${i + 2}`} style={{ border: 0, padding: 0, margin: 0 }}>
+                <Campo rotulo={`Valor do pagamento ${i + 2}`}>
+                  {(id, d) => <EntradaMoeda id={id} descr={d} valor={o.valor} aoMudar={(x) => mudarOutro(i, { valor: x })} />}
+                </Campo>
+                <Campo rotulo={`Forma do pagamento ${i + 2}`}>
+                  {(id) => (
+                    <select id={id} class="selecao" value={o.forma} onChange={(e) => mudarOutro(i, { forma: e.currentTarget.value as FormaPagamento })}>
+                      {FORMAS.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
+                    </select>
+                  )}
+                </Campo>
+                <Campo rotulo={`Data do pagamento ${i + 2}`}>
+                  {(id) => <input id={id} type="date" class="entrada" max={hojeISO()} value={o.pagoEm} onChange={(e) => mudarOutro(i, { pagoEm: e.currentTarget.value })} />}
+                </Campo>
+                <Campo rotulo={`Conta do pagamento ${i + 2}`}>
+                  {(id) => (
+                    <select id={id} class="selecao" value={o.pagador} onChange={(e) => mudarOutro(i, { pagador: e.currentTarget.value })}>
+                      <option value="">Não informar agora</option>
+                      {(contasPag.dados?.itens ?? []).map((c) => <option key={c.id} value={c.id}>{rotuloConta(c)}{c.padrao ? ' — padrão' : ''}</option>)}
+                    </select>
+                  )}
+                </Campo>
+                <Campo rotulo={`Identificador do pagamento ${i + 2}`} opcional>
+                  {(id) => <input id={id} class="entrada" autocomplete="off" maxLength={120} value={o.ident} onInput={(e) => mudarOutro(i, { ident: e.currentTarget.value })} />}
+                </Campo>
+                <div class="linha"><Botao tamanho="p" variante="fantasma" icone={<Trash2 aria-hidden="true" />} onClick={() => setOutros((l) => l.filter((_, j) => j !== i))}>Remover pagamento {i + 2}</Botao></div>
+              </fieldset>
+            ))}
+            {erros.pagamentos && <span class="campo__erro" role="alert">{erros.pagamentos}</span>}
+            {outros.length < 5 && <div class="linha"><Botao tamanho="p" variante="fantasma" icone={<Plus aria-hidden="true" />} onClick={() => setOutros((l) => [...l, { valor: '', forma: forma === 'pix' ? 'dinheiro' : 'pix', pagoEm, pagador, ident: '' }])}>{outros.length ? 'Mais um pagamento' : 'Pagou de mais de uma forma'}</Botao></div>}
           </div>
         )}
         {!ed && situacao === 'a_pagar' && (

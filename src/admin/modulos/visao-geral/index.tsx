@@ -34,19 +34,20 @@ import { useState } from 'preact/hooks';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarCheck, Info, Users } from 'lucide-preact';
 import type { ContextoPainel } from '../../lib/sessao';
 import { pode, type Modulo } from '../../lib/permissoes';
-import { useConsulta, type Consulta } from '../../lib/consulta';
+import { invalidar, useConsulta, type Consulta } from '../../lib/consulta';
 import { reservas } from '../../lib/api/reservas';
 import { financeiro } from '../../lib/api/financeiro';
 import { estoque } from '../../lib/api/estoque';
 import { moeda, num, hojeISO, dataLonga, dataCurta, inteiro, plural, relativo, mesAno, mesCurto, decimal } from '../../lib/formato';
 import { lerParam, gravarParams } from '../../lib/rotas';
-import { Raiz, Dialogo } from '../../ui/camadas';
+import { Raiz, Dialogo, avisarErro } from '../../ui/camadas';
 import { Indicador, Cartao, Segmentado, Variacao, Situacao, Aviso, Botao } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import { GraficoBarras, Legenda, Ranking, GruposDespesas } from '../../ui/graficos';
 import { GRUPO_RELATORIO, ORDEM_GRUPO_RELATORIO } from '../financeiro/comum';
-import type { PainelFinanceiro, RelatorioVendas } from '../../lib/tipos/financeiro';
+import type { ComandasAbertas as Comandas, PainelFinanceiro, RelatorioVendas } from '../../lib/tipos/financeiro';
 import { statusBase } from '../reservas/comum';
+import { useFuncionariosAtivos } from '../equipe/comum';
 import { OPCOES, MAX_DIAS, periodoDe, anterior, mesDoPeriodo, agrupamento, janelaGrafico, dias, type TipoPeriodo, type Periodo } from './periodo';
 
 /** Visão gerencial (18/12/2026): o pago, na competência. DRE e fluxo de caixa ficam no Financeiro. */
@@ -296,23 +297,61 @@ function Executiva({ produtos }: { produtos: boolean }) {
 function ComandasAbertas() {
   const c = useConsulta('financeiro/relatorios/comandas-abertas', () => financeiro.comandasAbertas(), { intervalo: 60_000 });
   const [aberto, setAberto] = useState(false);
+  const [marcando, setMarcando] = useState<string | null>(null);
+  const equipe = useFuncionariosAtivos();
   const d = c.dados;
-  if (!d?.disponivel || !(d.de_clientes ?? d.quantidade)) return null;
+  if (!d?.disponivel || !d.quantidade) return null;
+  const deClientes = d.de_clientes ?? d.quantidade;
+  const marcar = async (numero: string, interna: boolean, pessoa: Parameters<typeof financeiro.marcarComanda>[2] = {}) => {
+    setMarcando(numero);
+    try {
+      await financeiro.marcarComanda(numero, interna, pessoa);
+      invalidar('financeiro/relatorios/comandas-abertas');
+    } catch (e) {
+      avisarErro(e);
+    } finally {
+      setMarcando(null);
+    }
+  };
+  // De quem é a da casa: só o que alguém escolhe aqui confirma; nome escrito no pedido é indício, nunca certeza.
+  const quem = (x: (Comandas & { disponivel: true })['comandas'][number]) => (
+    <label class="suave pequeno">De quem?{' '}
+      <select class="selecao" aria-label={`Comanda ${x.comanda}: de quem é`} disabled={!!marcando} value=""
+        onChange={(e) => { const v = e.currentTarget.value; if (v) void marcar(x.comanda, true, v === 'socio' ? { pessoa_tipo: 'socio' } : { pessoa_tipo: 'funcionario', funcionario_id: v }); }}>
+        <option value="">{x.pessoa ? 'Trocar…' : 'Escolha…'}</option>
+        <option value="socio">Sócio</option>
+        {(equipe.dados?.itens ?? []).map((f) => <option key={f.id} value={f.id}>{f.nome_exibicao}</option>)}
+      </select>
+    </label>
+  );
+  const linha = (x: (Comandas & { disponivel: true })['comandas'][number]) => (
+    <li key={x.comanda} class="linha linha--entre">
+      <div>
+        <strong>Comanda {x.comanda}</strong>{x.descricao ? ` (${x.descricao})` : ''}: {moeda(x.valor)} · desde {x.aberta_desde} ({x.minutos < 60 ? `${x.minutos} min` : `${Math.floor(x.minutos / 60)} h ${String(x.minutos % 60).padStart(2, '0')}`})
+        <div class="suave pequeno">{x.itens.map((i) => `${decimal(i.quantidade, 2)} ${i.produto}`).join(', ')}{x.atendente ? ` · ${x.atendente}` : ''}</div>
+        {x.possivel_interna && x.pessoa && <div class="pequeno">{x.pessoa.situacao === 'confirmada' ? 'De' : 'Talvez de'} {x.pessoa.nome ?? 'um sócio'}{x.pessoa.situacao === 'indicio' ? ' (nome no pedido, a confirmar)' : ''}</div>}
+        {x.possivel_interna && x.marcacao !== undefined && quem(x)}
+      </div>
+      {x.marcacao !== undefined && <Botao tamanho="p" variante="fantasma" disabled={!!marcando} carregando={marcando === x.comanda} aria-label={`Comanda ${x.comanda}: ${x.possivel_interna ? 'é de cliente' : 'é da equipe ou de sócio'}`} onClick={() => void marcar(x.comanda, !x.possivel_interna)}>{x.possivel_interna ? 'É de cliente' : 'É da equipe'}</Botao>}
+    </li>
+  );
+  const estilo = { listStyle: 'none', padding: 0, margin: 0 };
+  const deCliente = d.comandas.filter((x) => !x.possivel_interna);
+  const internas = d.comandas.filter((x) => x.possivel_interna);
   return (
     <>
       <p class="suave pequeno" style={{ margin: 0 }}>
-        {plural(d.de_clientes ?? d.quantidade, 'comanda aberta', 'comandas abertas')} agora, {moeda(d.valor_clientes ?? d.valor)} ainda fora do faturamento.{' '}
+        {deClientes ? <>{plural(deClientes, 'comanda aberta', 'comandas abertas')} agora, {moeda(d.valor_clientes ?? d.valor)} ainda fora do faturamento.</> : 'Nenhuma comanda de cliente aberta agora; só da equipe ou dos sócios.'}{' '}
         <button type="button" class="link" onClick={() => setAberto(true)}>Ver comandas</button>
       </p>
       <Dialogo aberto={aberto} aoFechar={() => setAberto(false)} titulo="Comandas abertas" acoes={<Botao onClick={() => setAberto(false)}>Fechar</Botao>}>
-        <ul class="pilha pilha--p" style={{ listStyle: 'none', padding: 0, margin: 0 }} aria-label="Comandas abertas">
-          {d.comandas.map((x) => (
-            <li key={x.comanda}>
-              <strong>Comanda {x.comanda}</strong>{x.possivel_interna ? ' (equipe ou sócios)' : ''}: {moeda(x.valor)} · desde {x.aberta_desde} ({x.minutos < 60 ? `${x.minutos} min` : `${Math.floor(x.minutos / 60)} h ${String(x.minutos % 60).padStart(2, '0')}`})
-              <div class="suave pequeno">{x.itens.map((i) => `${decimal(i.quantidade, 2)} ${i.produto}`).join(', ')}{x.atendente ? ` · ${x.atendente}` : ''}</div>
-            </li>
-          ))}
-        </ul>
+        {deCliente.length > 0 && <ul class="pilha pilha--p" style={estilo} aria-label="Comandas abertas">{deCliente.map(linha)}</ul>}
+        {internas.length > 0 && (
+          <>
+            <h3 style={{ margin: deCliente.length ? '16px 0 8px' : '0 0 8px' }}>Equipe e sócios</h3>
+            <ul class="pilha pilha--p" style={estilo} aria-label="Comandas da equipe e dos sócios">{internas.map(linha)}</ul>
+          </>
+        )}
         <p class="suave pequeno">{d.aviso} Lido às {d.lido_as}.</p>
       </Dialogo>
     </>
