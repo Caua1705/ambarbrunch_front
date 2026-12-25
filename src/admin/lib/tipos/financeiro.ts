@@ -1949,3 +1949,29 @@ export type ComandasAbertas =
       comandas: { possivel_interna?: boolean; /** 0089: 'manual' = alguém disse de quem é o número; 'historico' = dedução. */ marcacao?: 'manual' | 'historico' | null; /** 24/12: confirmada (alguém marcou) ou só indício (nome escrito no pedido). */ pessoa?: { nome: string | null; tipo: 'funcionario' | 'socio' | null; situacao: 'confirmada' | 'indicio' } | null; descricao?: string | null; comanda: string; aberta_desde: string; minutos: number; pedidos: number; valor: Dec; atendente: string | null; itens: { produto: string; quantidade: Dec }[] }[];
       aviso: string;
     };
+
+// --- 0093: planejamento e caixa físico -----------------------------------------------------------
+type Cenarios<T> = Record<'conservador' | 'provavel' | 'otimista', T>;
+export interface PrevisaoCaixa {
+  de: string; ate: string; dias: number;
+  contas_a_pagar: { total: string; vencidas: string; confirmadas: string; a_confirmar: string; previstas: string };
+  compras_estimadas: { total: string };
+  a_receber: { total: string };
+  saldo_informado: string | null;
+  resultado: Cenarios<{ vendas: string; sobra_ou_falta: string; saldo_no_fim: string | null }> | null;
+  limites: string[];
+}
+export interface CentralPagamentos {
+  contas: {
+    despesa_id: string; descricao: string; quando: 'vencida' | 'hoje' | 'proxima'; vencimento: string; pago: string; saldo: string;
+    situacao: string; parcela: string | null; favorecido: string | null; forma_habitual: string | null; faltando: string[];
+    pessoas: { nome: string; total: string; motivos: string[] }[];
+  }[];
+  totais: { vencida: string; hoje: string; proxima: string; necessario: string };
+}
+export interface CaixaFisico {
+  saldo_esperado: string | null; aviso: string;
+  desde_a_contagem: { id?: string; dia: string; descricao: string; valor: string; sinal: number; fora_do_caixa?: string | null }[];
+  lancadas_depois_da_contagem: { dia: string; descricao: string; valor: string }[];
+  contagens: { id: string; dia: string; momento: string; valor_contado: string; valor_esperado: string | null; diferenca: string | null; responsavel: string; observacao: string | null }[];
+}

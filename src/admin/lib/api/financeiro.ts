@@ -18,6 +18,7 @@ import type {
   ParcelamentoEntrada, Agrupamento, AgrupamentoResumo,
   SaldosEntreEmpresas, LancamentoRepasse, LancamentoRepasseEntrada, ListaAportes, Aporte, AporteEntrada, FluxoFinanceiro,
   ValoresAReceber, RevisaoRepasses, ProdutosRapidex, EmpresaPagadora,
+  PrevisaoCaixa, CentralPagamentos, CaixaFisico,
 } from '../tipos/financeiro';
 
 const lista = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -348,5 +349,13 @@ export const financeiro = {
     pedir<{ chave: string; produto_interno: ProdutosRapidex['produtos'][number]['produto_interno'] }>('financeiro/relatorios/produtos-rapidex/vinculo', { metodo: 'PUT', corpo: { chave, nome, eye_product_id } }),
   alterarRapidex: (versao: number, r: { rapidex_titular?: EmpresaPagadora | null; rapidex_conta_id?: string | null }) =>
     pedir<ConfiguracaoFinanceira>('financeiro/configuracao', { metodo: 'PUT', corpo: { versao, ...r } }),
+  // --- 0093: planejamento e caixa físico (api_planejamento.py) ---
+  previsao: (dias: number, saldo: string | null) => pedir<PrevisaoCaixa>('financeiro/previsao', { query: { dias: String(dias), saldo: saldo ?? undefined } }),
+  centralPagamentos: (dias: number) => pedir<CentralPagamentos>('financeiro/central-pagamentos', { query: { dias: String(dias) } }),
+  caixaFisico: () => pedir<CaixaFisico>('financeiro/caixa-fisico'),
+  contarCaixa: (c: { dia: string; momento: 'abertura' | 'fechamento'; valor_contado: string; responsavel: string; observacao: string | null }) =>
+    pedir<{ id: string; diferenca: string | null }>('financeiro/caixa-fisico/contagens', { metodo: 'POST', corpo: c }),
+  moverCaixa: (m: { dia: string; tipo: string; valor: string; descricao: string; responsavel: string; chave: string }) =>
+    pedir<{ id: string; aviso?: string }>('financeiro/caixa-fisico/movimentos', { metodo: 'POST', corpo: m }),
   cancelarAcerto: (id: string, motivo: string) => pedir<MovimentoAcerto>(`financeiro/acertos/movimentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
 };

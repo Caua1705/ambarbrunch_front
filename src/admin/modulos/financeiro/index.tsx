@@ -23,11 +23,12 @@ import { usePendenciasBanco } from './PendenciasBanco';
 import { Relatorios } from './Relatorios';
 import { Repasses } from './Repasses';
 import { ContasRecorrentes } from './ContasRecorrentes';
+import { Planejamento } from './Planejamento';
 import { UsuarioFinanceiro, UnidadesFinanceiro, temPermissao } from './comum';
 import '../../estilos/financeiro.css';
 
-export type Aba = 'movimentacoes' | 'contas' | 'recorrentes' | 'pendencias' | 'repasses' | 'relatorios';
-const ABAS: Aba[] = ['movimentacoes', 'contas', 'recorrentes', 'pendencias', 'repasses', 'relatorios'];
+export type Aba = 'movimentacoes' | 'contas' | 'recorrentes' | 'planejamento' | 'pendencias' | 'repasses' | 'relatorios';
+const ABAS: Aba[] = ['movimentacoes', 'contas', 'recorrentes', 'planejamento', 'pendencias', 'repasses', 'relatorios'];
 
 /** Cadastro que saiu do Financeiro: o endereço antigo leva à seção de Configurações que o mostra agora. */
 const CADASTROS = ['categorias', 'fornecedores'];
@@ -154,6 +155,7 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
     { id: 'movimentacoes', rotulo: 'Movimentações' },
     { id: 'contas', rotulo: 'Contas a pagar', contagem: vencidas },
     { id: 'recorrentes', rotulo: 'Contas recorrentes' },
+    { id: 'planejamento', rotulo: 'Planejamento' },
     { id: 'pendencias', rotulo: 'Pendências', contagem: revisar },
     ...(societario ? [{ id: 'repasses' as const, rotulo: 'Repasses' }] : []),
   ];
@@ -169,6 +171,7 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
             {aba === 'movimentacoes' && <Movimentacoes contexto={contexto} />}
             {aba === 'contas' && <ContasAPagar contexto={contexto} abrirDespesa={setDespesa} />}
             {aba === 'pendencias' && <Pendencias contexto={contexto} />}
+            {aba === 'planejamento' && <Planejamento />}
             {aba === 'recorrentes' && <ContasRecorrentes contexto={contexto} />}
             {aba === 'repasses' && societario && <Repasses confirmar={confirmar} />}
             {aba === 'relatorios' && <Relatorios contexto={contexto} />}

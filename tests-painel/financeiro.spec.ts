@@ -30,8 +30,8 @@ test.afterEach(() => expect(erros).toEqual([]));
 test('abas do Gerente (sem Repasses); Movimentações em Receitas | Despesas, sem indicadores, sem Filtros, botões pequenos', async ({ page }) => {
   await page.goto(`${DEMO}/admin/financeiro`);
   const abas = page.getByRole('tablist', { name: 'Seções' }).getByRole('tab');
-  await expect(abas).toHaveCount(4);
-  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Pendências/].entries()) await expect(abas.nth(i)).toHaveText(nome);
+  await expect(abas).toHaveCount(5);
+  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Planejamento/, /^Pendências/].entries()) await expect(abas.nth(i)).toHaveText(nome);
   await expect(aba(page, /^Movimentações/)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.indicador')).toHaveCount(0);
   // Sem a faixa dos cinco indicadores e sem o botão Filtros.
@@ -516,7 +516,7 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   await expect(aba(page, /^Repasses/)).toHaveAttribute('aria-selected', 'true');
   // 17/11: Repasses é a última aba.
   const abas = page.getByRole('tablist', { name: 'Seções' }).getByRole('tab');
-  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Pendências/, /^Repasses/].entries()) await expect(abas.nth(i)).toHaveText(nome);
+  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Planejamento/, /^Pendências/, /^Repasses/].entries()) await expect(abas.nth(i)).toHaveText(nome);
   // 0053 (08/12): três empresas (ÂMBAR, ROLL, ÂMBARXROLL) com bruto, pago e saldo líquido; valores prontos do backend
   // (GET /entre-empresas/saldos, que a demonstração devolve zerado: a resposta vem daqui).
   const item = (descricao: string, empresa: 'ambar' | 'roll' | null, valor: string, a_receber: string, pendencia: string | null = null) => ({

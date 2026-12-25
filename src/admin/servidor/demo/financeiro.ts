@@ -1841,6 +1841,21 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     for (const d of desp) { const x = por.get(d.categoria_codigo) ?? { valor: 0, n: 0 }; x.valor += Number(d.valor); x.n++; por.set(d.categoria_codigo, x); }
     return { total: d2(total), itens: [...por].map(([cat, x]) => ({ grupo: grupoDe(cat), grupo_relatorio: grupoRelatorioDe(cat), categoria: cat, nome: CATEGORIAS.find((c) => c.codigo === cat)?.nome ?? cat, valor: d2(x.valor), despesas: x.n, pct: total ? d2((x.valor / total) * 100) : null })) };
   }],
+  // 0093: planejamento e caixa físico (números fixos: a conta de verdade é do backend).
+  ['GET', R('financeiro/previsao'), GERENCIA, ({ query }) => {
+    const dias = Number(query.get('dias') ?? 7), saldo = query.get('saldo') ? Number(query.get('saldo')) : null, contas = 720.2, compras = 2870.43;
+    const cenario = (vendas: number) => ({ vendas: d2(vendas), sobra_ou_falta: d2(vendas - contas - compras), saldo_no_fim: saldo === null ? null : d2(saldo + vendas - contas - compras) });
+    return { de: hojeFortaleza(), ate: dia(dias - 1, hojeFortaleza()), dias, contas_a_pagar: { total: d2(contas), vencidas: '0.00', confirmadas: '500.00', a_confirmar: '220.20', previstas: '0.00' }, compras_estimadas: { total: d2(compras) }, a_receber: { total: '0.00' }, saldo_informado: saldo === null ? null : d2(saldo), resultado: { conservador: cenario(3100), provavel: cenario(5600), otimista: cenario(6600) }, limites: ['Vendas são cenário, não promessa.'] };
+  }],
+  ['GET', R('financeiro/central-pagamentos'), GERENCIA, () => ({
+    contas: [{ despesa_id: 'demo-passagens', descricao: 'Passagens da semana', quando: 'hoje', vencimento: hojeFortaleza(), pago: '0.00', saldo: '220.20', situacao: 'em aberto', parcela: null, favorecido: 'equipe (ver pessoas)', forma_habitual: 'pix', faltando: ['chave Pix de Ana'], pessoas: [{ nome: 'Ana', total: '12.00', motivos: ['Fechamento semana 14/12 a 20/12'] }] }],
+    totais: { vencida: '0.00', hoje: '220.20', proxima: '0.00', necessario: '220.20' },
+  })],
+  ['GET', R('financeiro/caixa-fisico'), GERENCIA, () => ({
+    saldo_esperado: '73.00', aviso: 'Dinheiro na gaveta, não é saldo bancário nem resultado.', lancadas_depois_da_contagem: [],
+    desde_a_contagem: [{ dia: hojeFortaleza(), descricao: 'Vendas em dinheiro (1)', valor: '20.00', sinal: 1 }, { dia: hojeFortaleza(), descricao: 'Mercado', valor: '47.00', sinal: -1 }],
+    contagens: [{ id: 'demo-contagem', dia: hojeFortaleza(), momento: 'abertura', valor_contado: '100.00', valor_esperado: null, diferenca: null, responsavel: 'Ana', observacao: null }],
+  })],
   ['GET', R('financeiro/fechamento/(\\d{4}-\\d{2})'), GERENCIA, ({ params }) => { montar(); return fechamento(params[0]); }],
   ['GET', R('financeiro/apuracoes/(\\d{4}-\\d{2})'), GERENCIA, ({ params }) => { montar(); const a = E.apuracoes.get(params[0]) ?? { status: 'rascunho', excecao: null }; return { mes: `${params[0]}-01`, status: a.status, excecao_conciliacao: a.excecao }; }],
   ['GET', R('financeiro/apuracoes/(\\d{4}-\\d{2})/participacao'), ADMIN, ({ params }) => {
