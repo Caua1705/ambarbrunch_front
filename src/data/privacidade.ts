@@ -37,7 +37,7 @@ export const privacidade = {
       itens: [
         revisar('O responsável (controlador) pelos dados das reservas é a GIARDIN CAFE BISTRO E BAR LTDA, CNPJ 58.527.734/0001-03, que opera o Âmbar Café, na Rua Tavares Coutinho, 1580, Meireles, Fortaleza - CE, CEP 60160-130.',
           'razão social, CNPJ e endereço conferidos na base da Receita Federal (via BrasilAPI, 29/10/2026): a grafia registrada é GIARDIN, sem o I final, e o nome fantasia lá é GIARDIN CAFE — conferir com o contrato social'),
-        'Esta política trata das reservas do Âmbar Café feitas por este site e das mensagens sobre essas reservas.',
+        'Esta política trata das reservas do Âmbar Café feitas por este site e das conversas com o Âmbar pelo WhatsApp.',
         revisar('Por ser agente de tratamento de pequeno porte, o Âmbar Café não indicou encarregado pelo tratamento de dados (Resolução CD/ANPD nº 2/2022, art. 11). Pedidos e dúvidas sobre os seus dados vão pelo canal de privacidade abaixo.',
           'a dispensa vale para microempresa (a Receita registra MICRO EMPRESA, optante do Simples) que não faça tratamento de alto risco e não integre grupo econômico com receita global acima do limite da LC 123/2006 (art. 3º, II e III)'),
         // 13/12/2026: número comercial único (data/whatsapp.ts). A resposta automática de recebimento era do número antigo:
@@ -67,6 +67,18 @@ export const privacidade = {
         'O telefone não vai nesses avisos. A equipe só o vê no grupo quando a mensagem para você não puder ser entregue e for preciso falar com você diretamente, ou quando você escrever para o WhatsApp oficial do Âmbar: aí o aviso leva seu primeiro nome, seu telefone e o começo da sua mensagem, para a equipe responder.',
       ],
     },
+    // 27/12/2026 (backend 0094, rapidex/conversas.py e muse/comercial.py): cópia das conversas do WhatsApp da loja.
+    // Só o que o sistema faz: texto (sem foto nem áudio), 90 dias, só mensagens a partir desta versão.
+    {
+      id: 'whatsapp', titulo: 'Conversas pelo WhatsApp',
+      itens: [
+        'O atendimento pelo WhatsApp da loja funciona na plataforma Rapidex (pederapidex.com), que recebe e guarda as mensagens conforme a política de privacidade dela.',
+        'O Âmbar guarda no próprio sistema uma cópia do texto dessas conversas: o que você escreveu, o que a equipe ou o atendimento automático respondeu, o dia e a hora, junto do seu nome e telefone. Fotos, áudios e documentos não são copiados; quando o atendimento automático transcreve um áudio, a transcrição entra como texto.',
+        'Usamos essa cópia para não deixar você sem resposta, resolver reclamações e cuidar de pedidos de reserva, evento e encomenda.',
+        'A direção do Âmbar usa um assistente de inteligência artificial que lê trechos dessas conversas, com o seu primeiro nome e só o final do seu telefone. Ele avisa quando alguém está esperando resposta. Ele não responde a você e não toma decisões sobre você.',
+        'Conversar com a gente não autoriza o envio de promoções.',
+      ],
+    },
     {
       id: 'bases', titulo: 'Por que podemos usar esses dados',
       itens: [
@@ -80,6 +92,8 @@ export const privacidade = {
           'bases propostas (06/12/2026): legítimo interesse para a origem da visita — dado mínimo, sem perfil da pessoa e sem envio a terceiros (avaliação do art. 10); consentimento para o id de clique, como nas ferramentas de publicidade'),
         revisar('Quando você escreve para o WhatsApp oficial do Âmbar, usamos a mensagem para responder ao seu pedido (art. 7º, V, quando é sobre uma reserva; art. 7º, IX, nos demais casos).',
           'bases propostas: execução de contrato ou legítimo interesse, conforme o assunto'),
+        revisar('Guardar a cópia das conversas por prazo curto e acompanhar se elas foram respondidas serve para atender você bem (art. 7º, IX — legítimo interesse).',
+          'base proposta (27/12/2026): legítimo interesse, com prazo de 90 dias, trecho mínimo e sem uso para promoção'),
         revisar('A caixa marcada no formulário registra que você conhece esta política. Ela não é uma autorização para promoções.',
           'o formulário diz “Concordo com o uso dos meus dados para esta reserva”; vale como ciência. Outra redação seria mudança no formulário, fora desta etapa'),
       ],
@@ -98,7 +112,8 @@ export const privacidade = {
         'Banco de dados: Supabase, com os dados guardados em São Paulo (Brasil).',
         revisar('Servidor do sistema de reservas e das automações (n8n): servidor virtual da Hostinger no Brasil.',
           'o bloco de IP do servidor está registrado no Brasil (RIPE, 29/10/2026); confirmar no painel da Hostinger a localização do datacenter'),
-        'WhatsApp oficial para falar com você: WhatsApp Business Platform (Meta).',
+        'WhatsApp oficial para falar com você: WhatsApp Business Platform (Meta) e a plataforma de atendimento Rapidex.',
+        'Assistente de inteligência artificial da direção: serviço de outra empresa, que pode tratar os trechos das conversas fora do Brasil.',
         'Aviso interno à equipe: Z-API, que envia os avisos ao grupo pelo WhatsApp da equipe.',
         'Site: Vercel, que hospeda as páginas e registra dados técnicos de acesso, como o endereço IP. O formulário de reserva envia os dados direto ao sistema do Âmbar, sem passar pela Vercel.',
         revisar('A Meta e a Vercel são empresas estrangeiras e podem tratar esses dados fora do Brasil (transferência internacional, art. 33 da lei).',
@@ -109,7 +124,8 @@ export const privacidade = {
     {
       id: 'retencao', titulo: 'Por quanto tempo guardamos',
       itens: [
-        'O sistema não apaga nem anonimiza dados automaticamente, e não há um prazo fixo de exclusão.',
+        'A cópia das conversas do WhatsApp é apagada 90 dias depois de cada mensagem, ou antes, se você pedir.',
+        'Os dados das reservas não são apagados nem anonimizados automaticamente, e não há um prazo fixo de exclusão para eles.',
         'Guardamos o histórico das reservas e os dados de contato de quem reservou (nome, telefone, e-mail e observações) enquanto forem necessários para as finalidades descritas nesta política — registrar e atender as reservas e falar com você sobre elas — ou para cumprir uma obrigação legal.',
         'O registro do seu aceite fica guardado junto da reserva, para comprovar que você conheceu esta política.',
         'A origem da visita fica guardada junto da reserva, pelo mesmo tempo que ela.',
@@ -151,7 +167,8 @@ export const medicao = {
   // GA4, Clarity e Meta Pixel. Backend: `app.cli aprovar-privacidade --unidade ambar_cafe --versao 2026-12-v2`.
   aprovada: true,
   // v2 (06/12/2026): a origem da visita saiu daqui para "Dados da reserva" da política (que virou 2026-12-v1).
-  versao: 'Versão 2026-12-v2',
+  // v4 (27/12/2026): seção "Conversas pelo WhatsApp" e o prazo da cópia (a v3 é o texto da Conversions API, não publicado).
+  versao: 'Versão 2026-12-v4',
   // Conversions API da Meta (backend reservas/meta_capi.py, desligada): o servidor avisa a Meta da reserva confirmada.
   // Muda o que a política diz (a origem da visita "não vai à Meta"; o IP e o navegador não saem do sistema), por isso só
   // entra no site — e o backend só pode ligar AMBAR_META_CAPI_ATIVO — depois que o responsável aprovar este texto
