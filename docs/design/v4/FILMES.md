@@ -24,7 +24,8 @@ tela inteira antes da página e **o último quadro dele é o fundo da capa**: na
   WebM, mas não toca.
 
 `/cardapio/` é renderizada no servidor: os vídeos dela não aparecem em nenhum HTML do build, e por isso
-`astro.config.mjs` (`VIDEOS_DO_SERVIDOR`) os poupa da limpeza de arquivos não citados.
+`astro.config.mjs` (`VIDEOS_DO_SERVIDOR`) os poupa da limpeza de arquivos não citados. Pelo mesmo motivo, os tamanhos do quadro final ficam prontos
+em `src/assets/quadros/`: ao trocar o quadro, rodar `node scripts/media/quadros-prontos.mjs cardapio`.
 
 ## Fontes
 Cenas, scripts e quadros ficam **fora do repositório**: `AMBAR_V5_28-12/` (aberturas; `blender/README.md`) e

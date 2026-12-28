@@ -2,13 +2,16 @@
 // V4 · imagem com direção de arte: um arquivo para tela em pé, outro para tela larga (≥ 960 px), em AVIF e WebP.
 import { getImage } from 'astro:assets';
 import { imagem, corDominante } from '../../lib/media';
+// Tamanhos já convertidos (scripts/media/quadros-prontos.mjs): página renderizada no servidor não espera a conversão.
+const prontos = import.meta.glob<string>('/src/assets/quadros/*.{avif,webp}', { eager: true, query: '?url', import: 'default' });
+const pronto = (src: string, w: number, formato: string) => prontos[`/src/assets/quadros/${src.split('/').pop()?.replace(/\.\w+$/, '')}-${w}.${formato}`];
 interface Props { retrato: string; paisagem?: string; alt: string; sizes?: string; prioridade?: boolean; qualidade?: number; media?: string; class?: string }
 const { retrato, paisagem = retrato, alt, sizes = '100vw', prioridade = false, qualidade = 62, media = '(min-width: 960px)', class: cls } = Astro.props;
 const conjunto = async (src: string, larguras: number[], formato: 'avif' | 'webp') => {
   const m = imagem(src);
   if (!m) return '';
   const ws = [...new Set(larguras.map((w) => Math.min(w, m.width)))];
-  return (await Promise.all(ws.map(async (w) => `${(await getImage({ src: m, width: w, format: formato, quality: qualidade })).src} ${w}w`))).join(', ');
+  return (await Promise.all(ws.map(async (w) => `${pronto(src, w, formato) ?? (await getImage({ src: m, width: w, format: formato, quality: qualidade })).src} ${w}w`))).join(', ');
 };
 const EM_PE = [480, 720, 960, 1080];
 const LARGA = [960, 1280, 1600, 1920];
