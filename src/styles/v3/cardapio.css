@@ -12,7 +12,6 @@
   letter-spacing: var(--tr-titulo); font-synthesis: none;
 }
 .carta__acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-8) var(--e-24); margin-top: var(--e-8); }
-.carta__nota-dlv { width: min(100% - 2 * var(--margem), var(--carta-largura)); margin: var(--e-24) auto 0; font-size: var(--t-nota); color: var(--tinta-2); }
 .carta__fim {
   display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-12);
   width: min(100% - 2 * var(--margem), var(--carta-largura)); margin: var(--e-48) auto 0;

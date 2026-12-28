@@ -87,7 +87,6 @@ export const delivery = {
 
 export const cardapio = {
   ctaDelivery: 'Pedir delivery',
-  notaDelivery: 'Preços do salão. O delivery tem cardápio próprio, pelo WhatsApp.',
 };
 
 export const bio = {
