@@ -57,7 +57,6 @@
 
   /* sombras da casa sobre foto e filme; traços claros sobre fundo escuro */
   --fundo-prato: #14100A;
-  --fundo-cardapio: #5A0D1E;   /* a cor da mesa no filme “O leite escreve” */
   --veu-janela: linear-gradient(to top, rgba(30, 11, 8, .82), rgba(30, 11, 8, .3) 55%, rgba(30, 11, 8, .05));
   --veu-porta: linear-gradient(to top, rgba(30, 11, 8, .88), rgba(30, 11, 8, .45) 38%, rgba(30, 11, 8, 0) 66%);
   --veu-abre-pe: linear-gradient(to top, rgba(22, 9, 6, .94), rgba(22, 9, 6, .80) 34%, rgba(22, 9, 6, .36) 66%, rgba(22, 9, 6, 0));

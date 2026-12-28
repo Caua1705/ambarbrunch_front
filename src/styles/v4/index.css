@@ -4,7 +4,6 @@
 @import url("../v3/index.css");
 @import url("tokens.css") layer(v4-tokens);
 @import url("base.css") layer(v4-base);
-@import url("filme.css") layer(v4-base);
 @import url("abertura.css") layer(v4-componentes);
 @import url("casca.css") layer(v4-componentes);
 @import url("janela.css") layer(v4-componentes);

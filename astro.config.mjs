@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Vídeos de páginas montadas no servidor (/cardapio/ na Vercel): não há HTML no build que os cite. Nunca podar. */
-const VIDEOS_DO_SERVIDOR = /^media\/video\/v4-/;
+const VIDEOS_DO_SERVIDOR = /^media\/video\/abertura-cardapio-/;
 
 /**
  * Tudo em public/ é copiado para o build, referenciado ou não. Vídeos da Roll com autorização pendente

@@ -1,7 +1,7 @@
 # V4 “A luz da casa” — filmes e fotos
 
 ## Aberturas em tela cheia (28/12/2026)
-Quatro filmes do Blender (Cycles, 24 q/s, 3,5–4,3 s), cada um em pé (720 × 1280) e deitado (1440 × 810). O filme ocupa a
+Cinco filmes do Blender (Cycles, 24 q/s, 3,5–4,3 s), cada um em pé (720 × 1280) e deitado (1440 × 810). O filme ocupa a
 tela inteira antes da página e **o último quadro dele é o fundo da capa**: nada é trocado, só o conteúdo chega por cima.
 
 | Página | Filme | História |
@@ -10,6 +10,7 @@ tela inteira antes da página e **o último quadro dele é o fundo da capa**: na
 | `/reservar/` | `reservas` | calçada e letreiro → portão de ripas → estante → jardim → mesa para dois |
 | `/delivery/` | `delivery` | sanduíche se monta na caixa → selo → café e tampa → sacola fecha e é lacrada |
 | `/eventos/` | `eventos` | rente à mesa, o linho corre e a louça pousa → a câmera sobe até a vista de cima |
+| `/cardapio/` | `cardapio` | a cobertura escorre no cinnamon roll → o bowl se monta → a calda cobre o cheesecake → a mesa inteira vista de cima |
 
 - Componente e regras: `components/v4/Abertura.astro` (script em linha, decide antes da 1ª pintura); estilo e transição:
   `styles/v4/abertura.css`; prazos e textos alternativos: `data/v4.ts` (`aberturas`); testes: `tests/e2e/abertura.spec.ts`.
@@ -22,13 +23,12 @@ tela inteira antes da página e **o último quadro dele é o fundo da capa**: na
   `src/assets/media/v4/filmes/<filme>-<lado>-fim.webp` (último quadro, renderizado maior). Apple recebe MP4: diz tocar
   WebM, mas não toca.
 
-## Filme dentro da página
-Só o do cardápio (`filmes.leite`, `components/v4/Filme.astro` + `scripts/v4/filme.js`): quem abre o cardápio está na mesa,
-com fome, e não espera filme. Toca uma vez, 4,7 s, sem controles (abaixo dos 5 s da WCAG 2.2.2).
+`/cardapio/` é renderizada no servidor: os vídeos dela não aparecem em nenhum HTML do build, e por isso
+`astro.config.mjs` (`VIDEOS_DO_SERVIDOR`) os poupa da limpeza de arquivos não citados.
 
 ## Fontes
 Cenas, scripts e quadros ficam **fora do repositório**: `AMBAR_V5_28-12/` (aberturas; `blender/README.md`) e
-`AMBAR_V4_27-12/` (cardápio e a primeira versão dos filmes), na Área de Trabalho do responsável.
+`AMBAR_V4_27-12/` (a primeira versão dos filmes), na Área de Trabalho do responsável.
 
 ## Fotos
 `src/assets/media/v4/fotos/`: acervo real da casa (Drive “CONTEÚDOS ÂMBAR”), convertidas de HEIC para WebP. Em

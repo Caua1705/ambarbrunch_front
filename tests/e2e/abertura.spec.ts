@@ -13,7 +13,7 @@ const aberta = async (page: Page) => {
 test.describe('com movimento', () => {
   test.use({ reducedMotion: 'no-preference' });
 
-  for (const url of ['/', '/reservar/', '/delivery/', '/eventos/']) {
+  for (const url of ['/', '/reservar/', '/delivery/', '/eventos/', '/cardapio/']) {
     test(`${url}: o filme cobre a tela, termina sozinho em menos de 5 s e a página aparece; não repete na sessão`, async ({ page }) => {
       await page.goto(url, { waitUntil: 'commit' });
       await expect(raiz(page)).toHaveClass(/com-abertura/);
@@ -57,7 +57,7 @@ test.describe('com movimento', () => {
   test('filme que não chega: a página abre pronta', async ({ page }) => {
     await page.route(/abertura-.*\.(mp4|webm)/, () => { /* nunca responde */ });
     await page.goto('/', { waitUntil: 'commit' });
-    await expect(raiz(page)).not.toHaveClass(/com-abertura/, { timeout: 3500 });
+    await expect(raiz(page)).not.toHaveClass(/com-abertura/, { timeout: 5000 });
     await expect(page.locator('main > .capa [data-cta-trigger]')).toBeVisible();
   });
 

@@ -1,4 +1,4 @@
-// As aberturas em tela cheia têm teste próprio (abertura.spec.ts, 28/12/2026); aqui, o filme que toca dentro da página.
+// As aberturas em tela cheia (inclusive a do cardápio) têm teste próprio: abertura.spec.ts.
 // Carregamento de mídia (2026-12-11): a 1ª tela com prioridade, o resto preguiçoso; vídeos cinematográficos só depois do
 // `load`, quando chegam perto da tela e com movimento liberado — fora da tela, pausados; mudos, sem som licenciado.
 import { test, expect } from '@playwright/test';
@@ -25,26 +25,4 @@ test('movimento reduzido: nenhum vídeo baixado; capas paradas; vídeos com prel
     expect(await v.getAttribute('preload')).toBe('none');
     expect(await v.evaluate((el: HTMLVideoElement) => el.muted)).toBe(true);
   }
-});
-
-test.describe('filme do cardápio', () => {
-  test.use({ reducedMotion: 'no-preference' });
-  // V4 (2026-12-27): `[data-filme]` (components/v4/Filme.astro + scripts/v4/filme.js); toca uma vez e para no último quadro.
-  // 28/12/2026: sem botão de tocar/pausar (pedido do dono) — por isso precisa durar menos de 5 s (WCAG 2.2.2).
-  test('nada antes do load; toca uma vez, para fora da tela e não tem controles', async ({ page }) => {
-    const cedo: string[] = [];
-    let carregou = false;
-    page.on('load', () => { carregou = true; });
-    page.on('request', (r) => { if (!carregou && /\.(mp4|webm)$/.test(r.url())) cedo.push(r.url()); });
-    await page.goto('/cardapio/');
-    const filme = page.locator('[data-filme]');
-    await expect(filme).toHaveAttribute('data-estado', 'tocando', { timeout: 8000 });
-    expect(cedo).toEqual([]);
-    await expect(filme.locator('button')).toHaveCount(0);
-    expect(await filme.locator('video').evaluate((v: HTMLVideoElement) => v.duration)).toBeLessThan(5);
-    await page.locator('footer#contato').scrollIntoViewIfNeeded();
-    await expect.poll(() => filme.locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-    await expect(filme).toHaveAttribute('data-estado', 'fim', { timeout: 9000 });
-  });
 });

@@ -38,13 +38,8 @@ export const aberturas = {
   reservas: { prazo: 2500, alt: 'Mesa para dois posta diante da parede terracota, com dois cafés, um croissant e um cartão do Âmbar, na luz da tarde' },
   delivery: { prazo: 2500, alt: 'Pedido pronto no balcão: sacola de papel lacrada com o nome Âmbar, copo de café, caixa e croissant' },
   eventos: { prazo: 2500, alt: 'Mesa longa posta para um grupo, vista de cima: caminho de linho, pratos, croissants, cafés e plantas' },
+  cardapio: { prazo: 2500, alt: 'O cardápio servido numa mesa cor de vinho, vista de cima: cinnamon roll com cobertura, croissant, bowl de camarão, café com leite, cheesecake com calda de morango e torradas com ovo' },
 } as const;
 export type IdAbertura = keyof typeof aberturas;
 /** Quando vale o filme deitado. A mesma condição escolhe o vídeo, o último quadro e a composição da capa. */
 export const LADO = '(min-width: 640px) and (min-aspect-ratio: 1/1)';
-
-/** Filmes que tocam dentro da página, sem tela cheia. */
-export const filmes = {
-  leite: { retrato: 'cafe', paisagem: 'cafe', alt: 'Leite vaporizado desenhando uma folha no café, visto de cima, numa mesa cor de vinho com o nome Âmbar' },
-} as const;
-export type IdFilme = keyof typeof filmes;

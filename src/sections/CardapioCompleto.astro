@@ -7,7 +7,7 @@
 import Foto from '../components/Foto.astro';
 import IconeCardapio from '../components/IconeCardapio.astro';
 import Icone from '../components/v3/Icone.astro';
-import Filme from '../components/v4/Filme.astro';
+import Abertura from '../components/v4/Abertura.astro';
 import type { Cardapio, CategoriaVista, GrupoVista } from '../data/cardapio';
 import { cardapio as textos } from '../data/paginas';
 import { destinos } from '../data/canais';
@@ -30,14 +30,17 @@ const MINIATURAS_IMEDIATAS = 5;
 const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapio.comer[0] && n < MINIATURAS_IMEDIATAS;
 ---
 <main class="carta" id="conteudo" data-fonte={FONTE}>
-  <header class="carta__topo">
-    <h1>Cardápio</h1>
-    <!-- 2026-12-11: ação principal = Reservar mesa (botão fixo); secundária = delivery. 28/12: a capa só tem título e ações (sem nota de preços, a pedido do dono) -->
-    <div class="carta__acoes">
-      <a class="bt bt--cheio" href={destinos.reservar} data-origem="cardapio_topo" data-posicao="1" data-cta-trigger>Reservar mesa</a>
+  <!-- 28/12/2026: abertura em tela cheia, como nas outras páginas; título e ações chegam quando o filme termina -->
+  <header class="capa abre carta__capa">
+    <Abertura id="cardapio" />
+    <div class="abre__texto">
+    <h1 class="t-cartaz">Cardápio</h1>
+    <!-- 2026-12-11: ação principal = Reservar mesa (botão fixo); secundária = delivery -->
+    <div class="abre__acoes">
+      <a class="bt bt--luz" href={destinos.reservar} data-origem="cardapio_topo" data-posicao="1" data-cta-trigger>Reservar mesa</a>
       <a class="lk" href={destinos.delivery} data-origem="cardapio_topo" data-posicao="2">{textos.ctaDelivery}</a>
     </div>
-    <Filme id="leite" prioridade sizes="(min-width: 960px) 46vw, 100vw" class="carta__filme" />
+    </div>
   </header>
 
   <nav class="carta__nav" aria-label="Categorias do cardápio" data-carta-nav>

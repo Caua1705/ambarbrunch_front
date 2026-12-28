@@ -3,15 +3,6 @@
    scripts são os de sempre (sections/CardapioCompleto.astro, scripts/cardapio-*.js): aqui só a aparência. */
 
 .carta { --carta-largura: 53rem; padding-bottom: var(--e-64); }
-.carta__topo {
-  display: grid; gap: var(--e-12); justify-items: start;
-  width: min(100% - 2 * var(--margem), var(--carta-largura)); margin-inline: auto; padding-block: var(--e-32) var(--e-24);
-}
-.carta__topo h1 {
-  font-family: var(--fonte-titulo); font-size: var(--t-h1); font-weight: var(--peso-titulo); line-height: var(--lh-capa);
-  letter-spacing: var(--tr-titulo); font-synthesis: none;
-}
-.carta__acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-8) var(--e-24); margin-top: var(--e-8); }
 .carta__fim {
   display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-12);
   width: min(100% - 2 * var(--margem), var(--carta-largura)); margin: var(--e-48) auto 0;

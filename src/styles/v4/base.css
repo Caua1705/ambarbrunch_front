@@ -10,7 +10,7 @@
 .t-h1 { font-size: var(--t-h1); line-height: 1; letter-spacing: -.03em; }
 .v4 .t-h2 { font-size: var(--t-h2); line-height: 1.06; letter-spacing: var(--tr-titulo); }
 
-/* foto que se abre em dez ripas, como a luz na fachada. A classe só existe enquanto anima (scripts/v4/filme.js). */
+/* foto que se abre em dez ripas, como a luz na fachada. A classe só existe enquanto anima (scripts/v4/ripas.js). */
 @property --ripa { syntax: "<percentage>"; inherits: false; initial-value: 10%; }
 .ripas--espera {
   --ripa: 0%;
