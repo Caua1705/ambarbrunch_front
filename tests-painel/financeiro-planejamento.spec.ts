@@ -16,4 +16,13 @@ test('Planejamento: previsão, o que pagar e caixa físico', async ({ page }) =>
   await page.getByRole('button', { name: 'Contar o dinheiro' }).click();
   await expect(page.getByRole('dialog')).toContainText('Total contado');
   await page.screenshot({ path: process.env.FOTO_CAIXA || 'test-results/caixa.png' });
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('table', { name: 'Vendas por turno' })).toBeVisible();
+  await expect(page.getByText('dia sem contagem de fechamento')).toBeVisible();
+  await page.getByRole('button', { name: 'Cartões' }).click();
+  await expect(page.getByRole('table', { name: 'Cobrada na máquina, sem venda' })).toContainText('10000000000004');
+  await page.getByLabel('Arquivo', { exact: true }).setInputFiles({ name: 'stone.xml', mimeType: 'text/xml', buffer: Buffer.from('<Conciliation/>') });
+  await page.getByRole('button', { name: 'Enviar e conferir' }).click();
+  await expect(page.getByText('Arquivo conferido.')).toBeVisible();
+  await page.screenshot({ path: process.env.FOTO_CARTOES || 'test-results/cartoes.png', fullPage: true });
 });

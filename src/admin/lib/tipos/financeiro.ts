@@ -1969,8 +1969,23 @@ export interface CentralPagamentos {
   }[];
   totais: { vencida: string; hoje: string; proxima: string; necessario: string };
 }
+export interface CartaoDivergente { nsu: string; dia: string; comanda: string | null; bruto?: string; na_venda?: string; devolvido?: string }
+interface ResumoCartoes {
+  cobrancas: number; bruto: string; taxa: string; taxa_percentual: string | null; avisos: string[];
+  a_receber_a_vista: { dia: string; cobrancas: number; valor: string }[];
+}
+export interface ConferenciaCartoes {
+  de: string; ate: string; regra: string;
+  stone: ResumoCartoes & {
+    situacao: 'sem_arquivo' | 'parcial' | 'completo'; dias_sem_arquivo: string[]; conferidas: number;
+    divergencias: Record<'cobrada_sem_venda' | 'valor_diferente' | 'devolvida_com_venda_valida' | 'venda_sem_cobranca', CartaoDivergente[]>;
+  };
+  mercado_pago: ResumoCartoes & { situacao: 'sem_arquivo' | 'com_arquivo'; sem_pedido_correspondente: { id_externo: string; dia: string; bruto: string }[] };
+}
 export interface CaixaFisico {
   saldo_esperado: string | null; aviso: string;
+  turnos: { dia: string; turno: string; vendas: number; dinheiro: string; cartao: string; outros: string; total: string }[];
+  divergencias: { tipo: 'diferenca' | 'sem_fechamento'; dia: string; momento?: string; diferenca?: string }[];
   desde_a_contagem: { id?: string; dia: string; descricao: string; valor: string; sinal: number; fora_do_caixa?: string | null }[];
   lancadas_depois_da_contagem: { dia: string; descricao: string; valor: string }[];
   contagens: { id: string; dia: string; momento: string; valor_contado: string; valor_esperado: string | null; diferenca: string | null; responsavel: string; observacao: string | null }[];

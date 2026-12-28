@@ -18,7 +18,7 @@ import type {
   ParcelamentoEntrada, Agrupamento, AgrupamentoResumo,
   SaldosEntreEmpresas, LancamentoRepasse, LancamentoRepasseEntrada, ListaAportes, Aporte, AporteEntrada, FluxoFinanceiro,
   ValoresAReceber, RevisaoRepasses, ProdutosRapidex, EmpresaPagadora,
-  PrevisaoCaixa, CentralPagamentos, CaixaFisico,
+  PrevisaoCaixa, CentralPagamentos, CaixaFisico, ConferenciaCartoes,
 } from '../tipos/financeiro';
 
 const lista = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -352,6 +352,13 @@ export const financeiro = {
   // --- 0093: planejamento e caixa físico (api_planejamento.py) ---
   previsao: (dias: number, saldo: string | null) => pedir<PrevisaoCaixa>('financeiro/previsao', { query: { dias: String(dias), saldo: saldo ?? undefined } }),
   centralPagamentos: (dias: number) => pedir<CentralPagamentos>('financeiro/central-pagamentos', { query: { dias: String(dias) } }),
+  /** 0096: Stone e Mercado Pago contra as vendas (30 dias). O envio só confere, não lança nada. */
+  cartoes: () => pedir<ConferenciaCartoes>('financeiro/cartoes'),
+  enviarCartoes: (arquivo: File) => {
+    const f = new FormData();
+    f.set('arquivo', arquivo);
+    return pedir<{ ja_existia: boolean }>('financeiro/cartoes/arquivos', { metodo: 'POST', formulario: f });
+  },
   caixaFisico: () => pedir<CaixaFisico>('financeiro/caixa-fisico'),
   contarCaixa: (c: { dia: string; momento: 'abertura' | 'fechamento'; valor_contado: string; responsavel: string; observacao: string | null }) =>
     pedir<{ id: string; diferenca: string | null }>('financeiro/caixa-fisico/contagens', { metodo: 'POST', corpo: c }),

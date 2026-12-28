@@ -1,6 +1,7 @@
 // Planejamento (0093, 25/12/2026): o que vai sair e entrar nos próximos dias e o dinheiro da gaveta.
 // Previsão = contas em aberto e fixas que vão nascer + estimativa de compras × cenários de venda. O saldo é só o que a
 // pessoa digitar (não fica guardado): o sistema não lê o banco. Caixa físico é separado do banco e não cria despesa.
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { useConsulta, invalidar } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
@@ -9,10 +10,10 @@ import { Aviso, Botao, Campo, Cartao, Etiqueta, Segmentado } from '../../ui/base
 import { Dialogo } from '../../ui/camadas';
 import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
-import type { CaixaFisico, CentralPagamentos, PrevisaoCaixa } from '../../lib/tipos/financeiro';
+import type { CaixaFisico, CartaoDivergente, CentralPagamentos, ConferenciaCartoes, PrevisaoCaixa } from '../../lib/tipos/financeiro';
 import { avisar, avisarFalha, usePermissao } from './comum';
 
-type Vista = 'previsao' | 'caixa';
+type Vista = 'previsao' | 'caixa' | 'cartoes';
 const CENARIO = { conservador: 'Conservador', provavel: 'Provável', otimista: 'Otimista' } as const;
 const QUANDO = { vencida: 'Vencida', hoje: 'Hoje', proxima: '' } as const;
 
@@ -22,15 +23,15 @@ export function Planejamento() {
     <>
       <div class="barra-ferramentas">
         <Segmentado<Vista> rotulo="Parte do planejamento" valor={vista} aoMudar={setVista}
-          opcoes={[{ valor: 'previsao', rotulo: 'Próximos dias' }, { valor: 'caixa', rotulo: 'Caixa físico' }]} />
+          opcoes={[{ valor: 'previsao', rotulo: 'Próximos dias' }, { valor: 'caixa', rotulo: 'Caixa físico' }, { valor: 'cartoes', rotulo: 'Cartões' }]} />
       </div>
-      {vista === 'previsao' ? <Previsao /> : <Caixa />}
+      {vista === 'previsao' ? <Previsao /> : vista === 'caixa' ? <Caixa /> : <Cartoes />}
     </>
   );
 }
 
 function Previsao() {
-  const [dias, setDias] = useState<'7' | '15' | '30'>('7');
+  const [dias, setDias] = useState<'7' | '15' | '30' | '60'>('7');
   const [texto, setTexto] = useState('');
   const saldo = paraDecimal(texto);
   const previsao = useConsulta(`financeiro/previsao?${dias}&${saldo ?? ''}`, () => financeiro.previsao(Number(dias), saldo));
@@ -38,8 +39,8 @@ function Previsao() {
   return (
     <>
       <div class="barra-ferramentas">
-        <Segmentado<'7' | '15' | '30'> rotulo="Quantos dias" valor={dias} aoMudar={setDias}
-          opcoes={[{ valor: '7', rotulo: '7 dias' }, { valor: '15', rotulo: '15 dias' }, { valor: '30', rotulo: '30 dias' }]} />
+        <Segmentado<'7' | '15' | '30' | '60'> rotulo="Quantos dias" valor={dias} aoMudar={setDias}
+          opcoes={[{ valor: '7', rotulo: '7 dias' }, { valor: '15', rotulo: '15 dias' }, { valor: '30', rotulo: '30 dias' }, { valor: '60', rotulo: '60 dias' }]} />
         <Campo rotulo="Saldo de hoje" opcional ajuda="Só para esta conta. Não fica guardado.">
           {(id, descr) => <EntradaMoeda id={id} descr={descr} valor={texto} aoMudar={setTexto} />}
         </Campo>
@@ -136,6 +137,23 @@ function Caixa() {
                 <Aviso tom="atencao">{plural(c.lancadas_depois_da_contagem.length, 'despesa em dinheiro foi lançada', 'despesas em dinheiro foram lançadas')} depois da contagem do dia: pode explicar uma diferença.</Aviso>
               )}
             </Cartao>
+            {c.divergencias.length > 0 && (
+              <Aviso tom="atencao">
+                <ul class="fin-lista-simples">{c.divergencias.map((d) => (
+                  <li key={`${d.tipo}-${d.dia}-${d.momento ?? ''}`}>{dataCurta(d.dia)}: {d.tipo === 'sem_fechamento' ? 'dia sem contagem de fechamento' : `diferença de ${moeda(d.diferenca ?? '0')} na contagem (${d.momento})`}</li>
+                ))}</ul>
+              </Aviso>
+            )}
+            {c.turnos.length > 0 && (
+              <Cartao titulo="Vendas por turno" descricao="Somado pelas vendas. Abertura e fechamento do turno só existem na Eyemobile.">
+                <div class="tabela-rolagem"><table class="tabela" aria-label="Vendas por turno">
+                  <thead><tr><th>Dia</th><th class="num">Vendas</th><th class="num">Dinheiro</th><th class="num">Cartão</th><th class="num">Outros</th></tr></thead>
+                  <tbody>{c.turnos.map((t) => (
+                    <tr key={t.turno}><td>{dataCurta(t.dia)}</td><td class="num">{t.vendas}</td><td class="num forte">{moeda(t.dinheiro)}</td><td class="num">{moeda(t.cartao)}</td><td class="num">{moeda(t.outros)}</td></tr>
+                  ))}</tbody>
+                </table></div>
+              </Cartao>
+            )}
             {c.contagens.length > 0 && (
               <Cartao titulo="Contagens">
                 <div class="tabela-rolagem"><table class="tabela" aria-label="Contagens do caixa">
@@ -204,5 +222,82 @@ function Formulario({ tipo, aoFechar }: { tipo: 'contagem' | 'movimento'; aoFech
         {!contagem && <p class="fraco">Compra paga em dinheiro é despesa: registre em Movimentações, não aqui.</p>}
       </div>
     </Dialogo>
+  );
+}
+
+// 0096: o arquivo da adquirente contra as vendas. Só confere: não cria receita, despesa nem pagamento.
+const DIVERGENCIA = {
+  cobrada_sem_venda: 'Cobrada na máquina, sem venda', valor_diferente: 'Valor diferente da venda',
+  devolvida_com_venda_valida: 'Devolvida ao cliente, venda continua valendo', venda_sem_cobranca: 'Venda que não está no arquivo',
+} as const;
+
+function Cartoes() {
+  const consulta = useConsulta('financeiro/cartoes', () => financeiro.cartoes());
+  const podeLancar = usePermissao('financeiro.lancar');
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const enviar = async () => {
+    if (!arquivo) return;
+    setEnviando(true);
+    try {
+      const r = await financeiro.enviarCartoes(arquivo);
+      avisar(r.ja_existia ? 'Este arquivo já tinha sido enviado.' : 'Arquivo conferido.', 'ok');
+      setArquivo(null);
+      invalidar('financeiro/cartoes');
+    } catch (e) { avisarFalha(e); } finally { setEnviando(false); }
+  };
+  return (
+    <>
+      {podeLancar && (
+        <Cartao titulo="Enviar arquivo" descricao="Stone: arquivo de conciliação (XML). Mercado Pago: Dinheiro em conta e Liberações (CSV).">
+          <div class="pilha">
+            <Campo rotulo="Arquivo">{(id) => <input id={id} class="entrada" type="file" accept=".xml,.gz,.csv,text/csv,text/xml" onChange={(e) => setArquivo(e.currentTarget.files?.[0] ?? null)} />}</Campo>
+            <div><Botao variante="primario" carregando={enviando} disabled={!arquivo} onClick={() => void enviar()}>Enviar e conferir</Botao></div>
+          </div>
+        </Cartao>
+      )}
+      <Dados consulta={consulta} recurso="A conferência dos cartões" esqueleto={<Cartao><Esqueleto linhas={4} /></Cartao>}>
+        {(c: ConferenciaCartoes) => (
+          <>
+            <Adquirente nome="Stone" x={c.stone} periodo={`De ${dataCurta(c.de)} a ${dataCurta(c.ate)}`}>
+              {c.stone.dias_sem_arquivo.length > 0 && c.stone.situacao !== 'sem_arquivo' && <Aviso tom="atencao">{plural(c.stone.dias_sem_arquivo.length, 'dia ainda sem arquivo', 'dias ainda sem arquivo')}.</Aviso>}
+              {(Object.keys(DIVERGENCIA) as (keyof typeof DIVERGENCIA)[]).map((k) => c.stone.divergencias[k].length > 0 && <Divergentes key={k} titulo={DIVERGENCIA[k]} linhas={c.stone.divergencias[k]} />)}
+            </Adquirente>
+            <Adquirente nome="Mercado Pago" x={c.mercado_pago} periodo={`De ${dataCurta(c.de)} a ${dataCurta(c.ate)}`}>
+              {c.mercado_pago.sem_pedido_correspondente.length > 0 && <p class="fraco">{plural(c.mercado_pago.sem_pedido_correspondente.length, 'cobrança sem pedido correspondente', 'cobranças sem pedido correspondente')}.</p>}
+            </Adquirente>
+            <p class="fraco">{c.regra}</p>
+          </>
+        )}
+      </Dados>
+    </>
+  );
+}
+
+function Adquirente({ nome, x, periodo, children }: { nome: string; x: ConferenciaCartoes['stone'] | ConferenciaCartoes['mercado_pago']; periodo: string; children?: ComponentChildren }) {
+  const aReceber = x.a_receber_a_vista.reduce((s, d) => s + Number(d.valor), 0);
+  if (x.situacao === 'sem_arquivo') return <Cartao titulo={nome}><Vazio compacto titulo="Nenhum arquivo neste período" /></Cartao>;
+  return (
+    <Cartao titulo={nome} descricao={periodo}>
+      <table class="tabela tabela--compacta" aria-label={`Resumo ${nome}`}><tbody>
+        <tr><td>Cobrado ({plural(x.cobrancas, 'cobrança', 'cobranças')})</td><td class="num">{moeda(x.bruto)}</td></tr>
+        <tr><td>Taxa{x.taxa_percentual !== null && ` (${x.taxa_percentual.replace('.', ',')}%)`}</td><td class="num">− {moeda(x.taxa)}</td></tr>
+        <tr><td>A receber (vendas à vista)</td><td class="num">{moeda(String(aReceber.toFixed(2)))}</td></tr>
+      </tbody></table>
+      {x.avisos.map((a) => <Aviso key={a} tom="atencao">{a}</Aviso>)}
+      {children}
+    </Cartao>
+  );
+}
+
+function Divergentes({ titulo, linhas }: { titulo: string; linhas: CartaoDivergente[] }) {
+  return (
+    <div class="tabela-rolagem"><table class="tabela" aria-label={titulo}>
+      <caption>{titulo}</caption>
+      <thead><tr><th>Dia</th><th>Comanda</th><th>NSU</th><th class="num">Na máquina</th><th class="num">Na venda</th></tr></thead>
+      <tbody>{linhas.map((l) => (
+        <tr key={l.nsu}><td>{dataCurta(l.dia)}</td><td>{l.comanda ?? 'sem comanda'}</td><td>{l.nsu}</td><td class="num">{l.bruto ? moeda(l.bruto) : 'não consta'}</td><td class="num">{l.na_venda ? moeda(l.na_venda) : l.devolvido ? `devolvido ${moeda(l.devolvido)}` : 'não consta'}</td></tr>
+      ))}</tbody>
+    </table></div>
   );
 }

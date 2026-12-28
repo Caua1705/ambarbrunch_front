@@ -1851,7 +1851,19 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     contas: [{ despesa_id: 'demo-passagens', descricao: 'Passagens da semana', quando: 'hoje', vencimento: hojeFortaleza(), pago: '0.00', saldo: '220.20', situacao: 'em aberto', parcela: null, favorecido: 'equipe (ver pessoas)', forma_habitual: 'pix', faltando: ['chave Pix de Ana'], pessoas: [{ nome: 'Ana', total: '12.00', motivos: ['Fechamento semana 14/12 a 20/12'] }] }],
     totais: { vencida: '0.00', hoje: '220.20', proxima: '0.00', necessario: '220.20' },
   })],
+  ['GET', R('financeiro/cartoes'), GERENCIA, () => {
+    const h = hojeFortaleza(), ontem = dia(-1, h), resumo = { taxa_percentual: '2.90', avisos: [] };
+    return {
+      de: dia(-30, h), ate: h, regra: 'Só confere: nenhuma receita, despesa ou pagamento é criado.',
+      stone: { ...resumo, situacao: 'parcial', dias_sem_arquivo: [ontem], cobrancas: 2, bruto: '100.00', taxa: '2.90', conferidas: 1, a_receber_a_vista: [{ dia: h, cobrancas: 1, valor: '48.55' }],
+        divergencias: { cobrada_sem_venda: [{ nsu: '10000000000004', dia: ontem, comanda: null, bruto: '50.00' }], valor_diferente: [], devolvida_com_venda_valida: [], venda_sem_cobranca: [] } },
+      mercado_pago: { ...resumo, taxa_percentual: null, situacao: 'sem_arquivo', cobrancas: 0, bruto: '0.00', taxa: '0.00', a_receber_a_vista: [], sem_pedido_correspondente: [] },
+    };
+  }],
+  ['POST', R('financeiro/cartoes/arquivos'), GERENCIA, () => resposta(201, { ja_existia: false })],
   ['GET', R('financeiro/caixa-fisico'), GERENCIA, () => ({
+    turnos: [{ dia: hojeFortaleza(), turno: 'demo-turno', vendas: 8, dinheiro: '20.00', cartao: '310.00', outros: '90.00', total: '420.00' }],
+    divergencias: [{ tipo: 'sem_fechamento', dia: dia(-1, hojeFortaleza()) }],
     saldo_esperado: '73.00', aviso: 'Dinheiro na gaveta, não é saldo bancário nem resultado.', lancadas_depois_da_contagem: [],
     desde_a_contagem: [{ dia: hojeFortaleza(), descricao: 'Vendas em dinheiro (1)', valor: '20.00', sinal: 1 }, { dia: hojeFortaleza(), descricao: 'Mercado', valor: '47.00', sinal: -1 }],
     contagens: [{ id: 'demo-contagem', dia: hojeFortaleza(), momento: 'abertura', valor_contado: '100.00', valor_esperado: null, diferenca: null, responsavel: 'Ana', observacao: null }],
