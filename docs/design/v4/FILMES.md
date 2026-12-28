@@ -17,7 +17,8 @@ tela inteira antes da página e **o último quadro dele é o fundo da capa**: na
   mostra de novo. “Pular abertura”, toque, rolagem ou tecla encerram.
 - Sem filme (página pronta): âncora na URL, movimento reduzido, economia de dados, 2G, autoplay recusado, erro, filme que
   não começa no prazo ou trava por 0,7 s.
-- Arquivos: `public/media/video/abertura-<filme>-<retrato|paisagem>.{mp4,webm}` e
+- Arquivos: `public/media/video/abertura-<filme>-<retrato|paisagem>.web.{mp4,webm}` (sem o `.web` o .gitignore
+  deixa o vídeo fora do deploy) e
   `src/assets/media/v4/filmes/<filme>-<lado>-fim.webp` (último quadro, renderizado maior). Apple recebe MP4: diz tocar
   WebM, mas não toca.
 

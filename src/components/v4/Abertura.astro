@@ -11,7 +11,7 @@ import { aberturas, LADO, type IdAbertura } from '../../data/v4';
 interface Props { id: IdAbertura }
 const { id } = Astro.props;
 const a = aberturas[id];
-const url = (lado: string, ext: string) => `/media/video/abertura-${id}-${lado}.${ext}`;
+const url = (lado: string, ext: string) => `/media/video/abertura-${id}-${lado}.web.${ext}`;
 ---
 <div class="abertura" data-abertura={id} data-lado={LADO} data-prazo={a.prazo}>
   <Quadro class="abertura__fim" retrato={`v4/filmes/${id}-retrato-fim.webp`} paisagem={`v4/filmes/${id}-paisagem-fim.webp`} media={LADO} alt={a.alt} prioridade qualidade={66} />

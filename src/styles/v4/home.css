@@ -37,18 +37,6 @@
 }
 @media (prefers-reduced-motion: reduce) { .cozinha__foto, .cozinha__nome { transition: none; } }
 
-/* a história */
-.antes { display: grid; gap: 32px; padding-block: var(--secao); background: var(--barro); color: var(--sobre-vinho); --foco: var(--sobre-vinho); }
-.antes__foto { margin: 0 20% 0 0; }
-.antes__foto img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
-.antes__texto { display: grid; gap: 20px; padding-inline: var(--margem); }
-.antes__texto p { max-width: 24ch; font-family: var(--fonte-titulo); font-size: var(--t-h2); line-height: 1.12; letter-spacing: -.02em; }
-@media (min-width: 960px) {
-  .antes { grid-template-columns: 5fr 7fr; align-items: end; padding-block: 0; }
-  .antes__foto { margin: 0; }
-  .antes__texto { padding-block: var(--secao); }
-}
-
 /* delivery e eventos */
 .portas { display: grid; }
 .porta { position: relative; display: block; min-height: 118vw; overflow: hidden; color: var(--sobre-vinho); text-decoration: none; --foco: var(--sobre-vinho); }

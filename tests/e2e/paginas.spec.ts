@@ -11,11 +11,11 @@ const texto = (href: string) => new URL(href).searchParams.get('text');
 // V3 (2026-12-12, guia PAGINAS_E_CTAS): a home é curta — capa, gastronomia e experiência, e o rodapé enxuto. A faixa de
 // reações saiu da home (a prova social é o carrossel do /delivery/); título novo da capa; na 1ª dobra, Reservar mesa
 // (principal), Ver cardápio e o atalho do delivery.
-// V4 (2026-12-27): capa → a casa → a cozinha → os ambientes → a história → delivery e eventos.
+// V4 (2026-12-27): capa → a casa → a cozinha → os ambientes → delivery e eventos.
 test('home: a ordem dos blocos e o rodapé com o contato', async ({ page }) => {
   await page.goto('/');
   const blocos = await page.$$eval('main#conteudo > section', (ss) => ss.map((s) => s.id || s.getAttribute('data-origem')));
-  expect(blocos).toEqual(['capa', 'casa', 'gastronomia', 'experiencia', 'historia', 'tambem']);
+  expect(blocos).toEqual(['capa', 'casa', 'gastronomia', 'experiencia', 'tambem']);
   await expect(page.locator('#reacoes, #visite')).toHaveCount(0);
   await expect(page.locator('main#conteudo + footer#contato')).toHaveCount(1);
   await expect(page.locator('h1')).toHaveText('Bom café, boa companhia.', { useInnerText: true });

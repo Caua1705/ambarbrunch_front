@@ -51,3 +51,10 @@ test('espaçamentos fora da escala --s-* (aviso, não falha)', () => {
     .flatMap((d) => [...d.matchAll(/(?<![-\w.])(\d+)px/g)].filter((m) => !ESCALA.has(Number(m[1]))).map(() => `${rel(f)}: ${d}`)));
   test.info().annotations.push({ type: 'aviso', description: `${fora.length} espaçamentos de composição fora da escala (documentados como exceções de seção)` });
 });
+
+// 28/12/2026: as aberturas foram ao ar sem os filmes, porque o .gitignore só deixa passar *.web.mp4 e *.web.webm
+test('nenhum vídeo do site fica fora do Git (e, portanto, do deploy)', () => {
+  const pasta = 'public/media/video';
+  const fora = fs.readdirSync(pasta).filter((f) => /\.(mp4|webm)$/.test(f) && !/\.web\.(mp4|webm)$/.test(f));
+  expect(fora).toEqual([]);
+});

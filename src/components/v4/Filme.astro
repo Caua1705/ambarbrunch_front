@@ -13,7 +13,7 @@ interface Props { id: IdFilme; sizes?: string; prioridade?: boolean; class?: str
 const { id, sizes = '100vw', prioridade = false, class: cls } = Astro.props;
 const f = filmes[id];
 const url = (nome: string, ext: string) => {
-  const rel = `media/video/v4-${nome}.${ext}`;
+  const rel = `media/video/v4-${nome}.web.${ext}`;
   return fs.existsSync(path.join(process.cwd(), 'public', rel)) ? `/${rel}` : undefined;
 };
 const quadro = (nome: string, q: 'inicio' | 'fim') => `v4/filmes/${nome}-${q}.webp`;

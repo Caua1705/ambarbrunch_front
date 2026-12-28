@@ -1,7 +1,7 @@
 ---
 // Home — V4 “A luz da casa” (2026-12-27; abertura em tela cheia de 28/12). Roteiro: o filme (grãos → espresso → croissant com
 // mel → a marca escrita em mel), cujo último quadro é a capa → a casa → a cozinha, como índice do
-// cardápio → os quatro ambientes → a história → delivery e eventos → rodapé.
+// cardápio → os quatro ambientes → delivery e eventos → rodapé.
 // O filme aparece uma vez por sessão, dura ~4 s e pode ser pulado com qualquer gesto. Links antigos com âncora da home seguem para a
 // página correspondente (script no <head>).
 import BaseV4 from '../layouts/BaseV4.astro';
@@ -11,7 +11,7 @@ import Ambientes from '../components/v4/Ambientes.astro';
 import Foto from '../components/Foto.astro';
 import { home as h, delivery } from '../data/paginas';
 import { eventos } from '../data/eventos';
-import { cozinha, historia, manifesto } from '../data/v4';
+import { cozinha, manifesto } from '../data/v4';
 import { destinos } from '../data/canais';
 import { visita } from '../data/visita';
 import { dadosEstruturados, imagensSeo, jsonLd, seo } from '../data/seo';
@@ -77,16 +77,6 @@ const linhas = h.capa.titulo.split('\n');
         <p>{h.experiencia.texto}</p>
       </div>
       <Ambientes modo="conhecer" rotulo="Os quatro ambientes" />
-    </section>
-
-    <section class="antes" id="historia" aria-labelledby="hist-titulo" data-origem="historia">
-      <figure class="antes__foto" data-ripas>
-        <Foto src={historia.foto.src} alt={historia.foto.alt} sizes="(min-width: 960px) 42vw, 80vw" widths={[480, 720, 960, 1280]} />
-      </figure>
-      <div class="antes__texto">
-        <h2 class="t-h1" id="hist-titulo">{historia.titulo}</h2>
-        <p>{historia.texto}</p>
-      </div>
     </section>
 
     <section class="portas" aria-label="Delivery e eventos" id="tambem" data-origem="tambem">

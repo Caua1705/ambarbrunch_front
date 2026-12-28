@@ -32,18 +32,12 @@ const fotos: Record<string, { foto: string; alt: string; ponto?: string }> = {
 };
 export const lugares = listaAmbientes.map((a) => ({ ...a, ...fotos[a.id] }));
 
-export const historia = {
-  titulo: 'Já fomos Giardini.',
-  texto: 'Mudou o nome. Ficaram o jardim, os livros e o piano.',
-  foto: { src: 'v4/fotos/livros.webp', alt: 'Estante de livros na entrada do salão claro, com mesas e o sofá de veludo verde ao fundo' },
-};
-
 /** Aberturas em tela cheia (components/v4/Abertura.astro). `prazo`: quanto se espera o filme começar antes de abrir a página. */
 export const aberturas = {
-  home: { prazo: 1800, alt: 'Croissant com mel num prato escuro e uma xícara de café sobre a mesa de madeira; ao lado, o nome Âmbar escrito em mel' },
-  reservas: { prazo: 1400, alt: 'Mesa para dois posta diante da parede terracota, com dois cafés, um croissant e um cartão do Âmbar, na luz da tarde' },
-  delivery: { prazo: 1400, alt: 'Pedido pronto no balcão: sacola de papel lacrada com o nome Âmbar, copo de café, caixa e croissant' },
-  eventos: { prazo: 1400, alt: 'Mesa longa posta para um grupo, vista de cima: caminho de linho, pratos, croissants, cafés e plantas' },
+  home: { prazo: 3000, alt: 'Croissant com mel num prato escuro e uma xícara de café sobre a mesa de madeira; ao lado, o nome Âmbar escrito em mel' },
+  reservas: { prazo: 2500, alt: 'Mesa para dois posta diante da parede terracota, com dois cafés, um croissant e um cartão do Âmbar, na luz da tarde' },
+  delivery: { prazo: 2500, alt: 'Pedido pronto no balcão: sacola de papel lacrada com o nome Âmbar, copo de café, caixa e croissant' },
+  eventos: { prazo: 2500, alt: 'Mesa longa posta para um grupo, vista de cima: caminho de linho, pratos, croissants, cafés e plantas' },
 } as const;
 export type IdAbertura = keyof typeof aberturas;
 /** Quando vale o filme deitado. A mesma condição escolhe o vídeo, o último quadro e a composição da capa. */
