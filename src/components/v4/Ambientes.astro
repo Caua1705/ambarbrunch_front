@@ -1,0 +1,32 @@
+---
+// V4 · os quatro ambientes como ripas de uma janela: colunas que se abrem sob o cursor ou o foco no desktop, faixas
+// empilhadas no celular. UM componente para home, /reservar/ e /eventos/.
+//  - `reservar`: cada faixa leva ao formulário com `data-ambiente` (scripts/v3/site.js + Medicao.astro select_environment);
+//  - `conhecer` (home): leva a /reservar/#ambientes;  - `eventos`: figura sem link, com a capacidade para eventos.
+import Foto from '../Foto.astro';
+import { lugares } from '../../data/v4';
+import { destinos } from '../../data/canais';
+import { capacidadeEventos } from '../../data/ambientes';
+import { REVISAO } from '../../lib/conteudo';
+interface Props { modo: 'reservar' | 'conhecer' | 'eventos'; rotulo: string }
+const { modo, rotulo } = Astro.props;
+const capacidade = modo === 'eventos' && (capacidadeEventos.confirmada || REVISAO);
+const Peca = modo === 'eventos' ? 'figure' : 'a';
+---
+<ul class:list={['janela', `janela--${modo}`]} aria-label={rotulo} data-ambientes={modo}>
+  {lugares.map((a, i) => (
+    <li class="janela__ripa">
+      <Peca class="janela__peca" style={a.ponto ? `--ponto:${a.ponto}` : undefined}
+        href={modo === 'reservar' ? '#reservar' : modo === 'conhecer' ? destinos.ambientes : undefined}
+        data-ambiente={modo === 'reservar' ? a.id : undefined} data-posicao={modo === 'eventos' ? undefined : String(i + 1)}>
+        <Foto src={a.foto} alt={a.alt} sizes="(min-width: 960px) 60vw, 100vw" widths={[480, 720, 960, 1280]} qualidade={66} />
+        <span class="janela__texto">
+          <strong class="janela__nome">{a.nome}</strong>
+          <span class="janela__clima">{a.clima}</span>
+          {capacidade && <span class="janela__capacidade">{capacidadeEventos.porAmbiente[a.id]}</span>}
+          {modo === 'reservar' && <span class="janela__acao">Reservar aqui</span>}
+        </span>
+      </Peca>
+    </li>
+  ))}
+</ul>

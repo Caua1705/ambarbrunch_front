@@ -22,7 +22,8 @@ test('home com o Clube oculto (pré-lançamento): sem convite, sem item no menu 
   // 2026-12-11: home em quatro blocos; Visite o Âmbar fechava a home. Em 2026-12-12 o “Visite” saiu (endereço e horário
   // ficam no rodapé) e, na V3, a home é capa, gastronomia e experiência: a experiência fecha a home — nenhum bloco do
   // Clube depois dela.
-  expect(ids.at(-1), 'a experiência fecha a home').toBe('experiencia');
+  // V4 (2026-12-27): quem fecha a home são as portas para delivery e eventos.
+  expect(ids.at(-1), 'delivery e eventos fecham a home').toBe('tambem');
   expect(ids.some((id) => /clube/i.test(id)), 'nenhum bloco do Clube na home').toBe(false);
   await expect(page.locator('a[href^="/clube"], a[href*="#clube"]')).toHaveCount(0);
   await expect(page.locator('#menu .sheet__nav a', { hasText: 'Clube' })).toHaveCount(0);

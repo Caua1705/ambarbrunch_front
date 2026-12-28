@@ -1,0 +1,28 @@
+/* V4 · os quatro ambientes como ripas de janela (components/v4/Ambientes.astro) */
+.janela { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; background: var(--noite); }
+.janela__peca { position: relative; display: block; height: clamp(190px, 27svh, 260px); margin: 0; overflow: hidden; color: var(--sobre-vinho); text-decoration: none; --foco: var(--sobre-vinho); }
+.janela__peca:focus-visible { outline-offset: -5px; }
+.janela__peca img { width: 100%; height: 100%; object-fit: cover; object-position: var(--ponto, 50% 50%); transition: scale var(--tempo-ripas) var(--sol); }
+.janela__peca::after { content: ""; position: absolute; inset: 0; background: var(--veu-janela); }
+.janela__texto { position: absolute; z-index: 1; inset: auto 0 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; align-items: baseline; padding: 18px var(--margem); }
+.janela__nome { font-family: var(--fonte-titulo); font-size: var(--t-h2); font-weight: var(--peso-titulo); line-height: 1.05; letter-spacing: var(--tr-titulo); white-space: nowrap; }
+.janela__clima { grid-row: 2; font-size: var(--t-nota); }
+.janela__acao, .janela__capacidade { grid-area: 1 / 2; justify-self: end; font-size: var(--t-nota); font-weight: var(--peso-forte); }
+.janela__acao { text-decoration: underline; text-underline-offset: .35em; }
+
+@media (min-width: 960px) {
+  .janela { display: flex; height: clamp(460px, 74svh, 760px); }
+  .janela__ripa { flex: 1 1 0; min-width: 0; transition: flex-grow var(--tempo-janela) var(--sol); }
+  .janela__peca { height: 100%; }
+  .janela__texto { grid-template-columns: 1fr; padding: 28px; }
+  .janela__nome { white-space: normal; font-size: var(--t-ambiente); }
+  .janela__acao, .janela__capacidade { grid-area: 3 / 1; justify-self: start; margin-top: 8px; font-size: var(--t-corpo); }
+  .janela__peca img { width: 100%; min-width: 46vw; }
+  .janela:not(:hover, :focus-within) .janela__ripa:first-child, .janela__ripa:is(:hover, :focus-within) { flex-grow: 2.6; }
+}
+@media (prefers-reduced-motion: reduce) { .janela__ripa, .janela__peca img { transition: none; } }
+
+.lugar { background: var(--noite); color: var(--sobre-vinho); }
+.lugar__cabeca { display: grid; gap: 16px; padding: var(--secao) var(--margem) clamp(32px, 4vw, 56px); }
+.lugar__cabeca p { max-width: 26rem; font-size: var(--t-lead); color: var(--sobre-escuro-2); }
+@media (min-width: 960px) { .lugar__cabeca { grid-template-columns: 1fr auto; align-items: end; } }

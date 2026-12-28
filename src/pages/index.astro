@@ -1,92 +1,114 @@
 ---
-// Home — V3 “Galeria Sensorial” (2026-12-12). Curta e visual: três blocos e o rodapé enxuto.
-//  1. Capa — mídia real (comida e ambiente), “Bom café, boa companhia.”, Reservar mesa (principal), Ver cardápio e o
-//     atalho do delivery já na 1ª dobra.
-//  2. Gastronomia — três mídias fortes (um vídeo e duas fotos) que levam às categorias do cardápio; Ver cardápio e
-//     Pedir delivery.
-//  3. Experiência (bloco espresso) — o lugar: vídeo que abre no jardim e os quatro ambientes com nome; Conheça os ambientes.
-// Eventos ficam no menu e na bio (sem seção repetida). Endereço e horário: rodapé (id “contato”).
-// Links antigos com âncora da home (#reservar, #ambientes, #eventos, #roll…) seguem para a página correspondente.
-import BaseV3 from '../layouts/BaseV3.astro';
-import Capa from '../components/v3/Capa.astro';
-import Midia from '../components/v3/Midia.astro';
-import Icone from '../components/v3/Icone.astro';
-import { home as h } from '../data/paginas';
+// Home — V4 “A luz da casa” (2026-12-27; abertura em tela cheia de 28/12). Roteiro: o filme (grãos → espresso → croissant com
+// mel → a marca escrita em mel), cujo último quadro é a capa → a casa → a cozinha, como índice do
+// cardápio → os quatro ambientes → a história → delivery e eventos → rodapé.
+// O filme aparece uma vez por sessão, dura ~4 s e pode ser pulado com qualquer gesto. Links antigos com âncora da home seguem para a
+// página correspondente (script no <head>).
+import BaseV4 from '../layouts/BaseV4.astro';
+import Abertura from '../components/v4/Abertura.astro';
+import Quadro from '../components/v4/Quadro.astro';
+import Ambientes from '../components/v4/Ambientes.astro';
+import Foto from '../components/Foto.astro';
+import { home as h, delivery } from '../data/paginas';
+import { eventos } from '../data/eventos';
+import { cozinha, historia, manifesto } from '../data/v4';
 import { destinos } from '../data/canais';
-import { peca } from '../data/galeria';
-import { ambientes, MINIATURAS_LUGAR } from '../data/ambientes';
+import { visita } from '../data/visita';
 import { dadosEstruturados, imagensSeo, jsonLd, seo } from '../data/seo';
 
 const ld = dadosEstruturados(await imagensSeo());
-const capa = peca('homeCapa');
-const lugar = peca('homeExperiencia');
-// mosaico da gastronomia: a peça com vaga de vídeo (data/galeria.ts) toca o vídeo deste build; as demais são fotos
-const destaques = h.gastronomia.destaques.map((d) => {
-  const p = d.vaga ? peca(d.vaga) : undefined;
-  return p?.video ? { ...d, foto: p.foto, alt: p.alt, video: p.video, ponto: p.ponto, previa: p.revisao } : { ...d, video: undefined, ponto: undefined, previa: false };
-});
-// 14/12/2026: os quatro ambientes com nome, cada um levando à escolha dele em /reservar/ (fotos diferentes dos quadros do
-// vídeo da seção, que abre no jardim — data/videos.ts `experiencia`)
-const detalhes = MINIATURAS_LUGAR.map((m) => ({ ...m, nome: ambientes[m.id].nome }));
+const linhas = h.capa.titulo.split('\n');
 ---
-<BaseV3 pagina="inicio" social={{ titulo: 'Âmbar Café — Café, brunch e bons encontros', descricao: seo.descricao, imagem: '/og/home-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Café, brunch e bons encontros' }}>
+<BaseV4 pagina="inicio" capaEscura social={{ titulo: 'Âmbar Café — Café, brunch e bons encontros', descricao: seo.descricao, imagem: '/og/home-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Café, brunch e bons encontros' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <!-- links antigos (âncoras da home de antes de 11/12/2026) → páginas novas, sem passar pela capa -->
-  <script is:inline slot="head">(function(m){var d={'#reservar':'/reservar/#reservar','#ambientes':'/reservar/#ambientes','#eventos':'/eventos/','#roll':'/delivery/','#quem-provou':'/delivery/#provas','#clube':'/clube/','#visite':'/#contato'}[m];if(d&&d.charAt(1)!=='#')location.replace(d+location.search);else if(d)history.replaceState(null,'',d);})(location.hash);</script>
+  <script is:inline slot="head">(function(m){var d={'#reservar':'/reservar/#reservar','#ambientes':'/reservar/#ambientes','#eventos':'/eventos/','#roll':'/delivery/','#quem-provou':'/delivery/','#clube':'/clube/','#visite':'/#contato'}[m];if(d&&d.charAt(1)!=='#')location.replace(d+location.search);else if(d)history.replaceState(null,'',d);})(location.hash);</script>
   <main class="home" id="conteudo">
-    <Capa id="capa" rotulo={h.capa.rotulo} titulo={h.capa.titulo} sub={h.capa.sub}>
-      <Midia slot="midia" foto={capa.foto} alt={capa.alt} video={capa.video} ponto={capa.ponto} previa={capa.revisao} proporcao="livre" prioridade
-        sizes="(min-width: 960px) 48vw, 100vw" widths={[480, 720, 960, 1200]} qualidade={72} />
-      <Fragment slot="acoes">
-        <a class="bt bt--bloco" href={destinos.reservar} data-cta-trigger data-posicao="1">{h.capa.cta} <Icone nome="seta" class="bt__seta" /></a>
-        <div class="acoes--par">
-          <a class="bt bt--contorno" href={destinos.cardapio} data-posicao="2">{h.capa.secundario}</a>
-          <a class="bt bt--contorno" href={destinos.delivery} data-posicao="3">{h.capa.delivery}</a>
+    <section class="capa abre" id="capa" data-origem="capa" aria-labelledby="capa-titulo">
+      <Abertura id="home" />
+      <div class="abre__texto">
+        <h1 class="t-cartaz" id="capa-titulo">{linhas[0]}<br />{linhas[1]}</h1>
+        <p class="abre__sub capa__sub">{h.capa.sub}</p>
+        <div class="abre__acoes">
+          <a class="bt bt--luz" href={destinos.reservar} data-cta-trigger data-posicao="1">{h.capa.cta}</a>
+          <a class="lk" href={destinos.cardapio} data-posicao="2">{h.capa.secundario}</a>
+          <a class="lk" href={destinos.delivery} data-posicao="3">{h.capa.delivery}</a>
         </div>
-      </Fragment>
-    </Capa>
+      </div>
+    </section>
 
-    <section class="secao" id={h.gastronomia.id} aria-labelledby="gastro-titulo" data-origem="gastronomia">
-      <div class="contem">
-        <div class="secao__cabeca">
-          <p class="t-ornado">{h.gastronomia.rotulo}</p>
-          <h2 class="t-h2" id="gastro-titulo">{h.gastronomia.titulo}</h2>
-        </div>
-        <ul class="mosaico">
-          {destaques.map((d, i) => (
-            <li class="mosaico__item">
-              <Midia foto={d.foto} alt={d.alt} video={d.video} ponto={d.ponto} previa={d.previa} proporcao={i === 0 ? '4x5' : '1x1'}
-                sizes={i === 0 ? '(min-width: 720px) 52vw, 100vw' : '(min-width: 720px) 40vw, 50vw'} widths={i === 0 ? [480, 720, 960, 1280] : [240, 360, 540, 720]} />
-              <a class="mosaico__link" href={`${destinos.cardapio}#${d.ancora}`} data-posicao={String(i + 3)}><span class="mosaico__nome">{d.nome}<span class="mosaico__ir" aria-hidden="true"><Icone nome="seta" /></span></span></a>
-            </li>
+    <section class="casa" id="casa" aria-labelledby="casa-titulo" data-origem="casa">
+      <h2 class="casa__frase" id="casa-titulo">{manifesto.titulo}</h2>
+      <figure class="casa__foto" data-ripas>
+        <Foto src="v4/fotos/fachada.webp" alt="Fachada do Âmbar na esquina: paredes terracota e areia, o nome em letras de metal e ripas verticais vermelhas" sizes="(min-width: 960px) 58vw, 100vw" widths={[480, 720, 960, 1280, 1600]} />
+      </figure>
+      <div class="casa__nota">
+        <p>{manifesto.texto}</p>
+        <p>{visita.endereco}<br />{visita.bairro}</p>
+        <a class="lk" href={destinos.mapa} target="_blank" rel="noopener" data-posicao="1">Como chegar</a>
+      </div>
+    </section>
+
+    <section class="cozinha" id={h.gastronomia.id} aria-labelledby="gastro-titulo" data-origem="gastronomia">
+      <div class="cozinha__palco" aria-hidden="true">
+        {cozinha.itens.map((c, i) => (
+          <div class="cozinha__foto" data-prato={c.ancora} data-ativa={i === 0 ? '' : undefined}>
+            <Foto src={c.foto} alt="" sizes="(min-width: 960px) 50vw, 100vw" widths={[480, 720, 960, 1280]} soCor />
+          </div>
+        ))}
+      </div>
+      <div class="cozinha__texto">
+        <h2 class="t-h2" id="gastro-titulo">{h.gastronomia.titulo}</h2>
+        <ul class="cozinha__indice">
+          {cozinha.itens.map((c, i) => (
+            <li><a href={`${destinos.cardapio}#${c.ancora}`} data-prato-link={c.ancora} data-posicao={String(i + 3)}>
+              <span class="cozinha__nome">{c.nome}</span>
+              <span class="cozinha__mini"><Foto src={c.foto} alt={c.alt} sizes="96px" widths={[96, 192, 288]} soCor /></span>
+            </a></li>
           ))}
         </ul>
-        <div class="acoes secao__acoes">
-          <a class="bt bt--contorno" href={destinos.cardapio} data-posicao="1">{h.gastronomia.cta}</a>
-          <a class="lk" href={destinos.delivery} data-posicao="2">{h.gastronomia.secundario} <Icone nome="seta" /></a>
-        </div>
+        <a class="bt bt--luz" href={destinos.cardapio} data-posicao="1">{h.gastronomia.cta}</a>
       </div>
     </section>
 
-    <section class="secao secao--espresso sobre-escuro" id={h.experiencia.id} aria-labelledby="exp-titulo" data-origem="experiencia">
-      <div class="contem duas duas--midia-larga duas--inverte">
-        <div class="lugar__texto">
-          <p class="t-ornado">{h.experiencia.rotulo}</p>
-          <h2 class="t-h2" id="exp-titulo">{h.experiencia.titulo}</h2>
-          <p class="t-lead">{h.experiencia.texto}</p>
-          <ul class="lugar__nomes" aria-label="Os quatro ambientes">
-            {detalhes.map((d) => (
-              <li><figure>
-                <Midia foto={d.foto} alt={d.alt} proporcao="1x1" sizes="(min-width: 960px) 9vw, 22vw" widths={[120, 180, 240, 360]} />
-                <figcaption>{d.nome}</figcaption>
-              </figure></li>
-            ))}
-          </ul>
-          <a class="bt bt--claro" href={destinos.ambientes} data-posicao="1">{h.experiencia.cta} <Icone nome="seta" class="bt__seta" /></a>
-        </div>
-        <Midia foto={lugar.foto} alt={lugar.alt} video={lugar.video} ponto={lugar.ponto} previa={lugar.revisao} proporcao="4x5" class="lugar__midia"
-          sizes="(min-width: 960px) 52vw, 100vw" widths={[480, 720, 960, 1280]} />
+    <section class="lugar" id={h.experiencia.id} aria-labelledby="exp-titulo" data-origem="experiencia">
+      <div class="lugar__cabeca">
+        <h2 class="t-h1" id="exp-titulo">{h.experiencia.titulo}</h2>
+        <p>{h.experiencia.texto}</p>
+      </div>
+      <Ambientes modo="conhecer" rotulo="Os quatro ambientes" />
+    </section>
+
+    <section class="antes" id="historia" aria-labelledby="hist-titulo" data-origem="historia">
+      <figure class="antes__foto" data-ripas>
+        <Foto src={historia.foto.src} alt={historia.foto.alt} sizes="(min-width: 960px) 42vw, 80vw" widths={[480, 720, 960, 1280]} />
+      </figure>
+      <div class="antes__texto">
+        <h2 class="t-h1" id="hist-titulo">{historia.titulo}</h2>
+        <p>{historia.texto}</p>
       </div>
     </section>
+
+    <section class="portas" aria-label="Delivery e eventos" id="tambem" data-origem="tambem">
+      <a class="porta porta--sacola" href={destinos.delivery} data-posicao="1">
+        <Quadro retrato="v4/filmes/delivery-retrato-fim.webp" alt="Sacola de papel do Âmbar lacrada no balcão, com café e croissant" sizes="(min-width: 960px) 50vw, 100vw" />
+        <span class="porta__texto"><strong>{delivery.capa.titulo.replace('\n', ' ')}</strong><span class="porta__ir">Pedir delivery</span></span>
+      </a>
+      <a class="porta porta--mesa" href={destinos.eventos} data-posicao="2">
+        <Quadro retrato="v4/filmes/eventos-retrato-fim.webp" alt="Mesa posta para um grupo, vista de cima" sizes="(min-width: 960px) 50vw, 100vw" />
+        <span class="porta__texto"><strong>{eventos.capa.titulo.replace('\n', ' ')}</strong><span class="porta__ir">Ver eventos</span></span>
+      </a>
+    </section>
   </main>
-</BaseV3>
+</BaseV4>
+<script>
+  // a foto grande acompanha a linha do índice sob o cursor ou o foco (desktop)
+  const palco = document.querySelector('.cozinha__palco');
+  const mostrar = (e: Event) => {
+    const a = (e.target as Element).closest<HTMLElement>('[data-prato-link]');
+    if (!a || !palco) return;
+    palco.querySelectorAll<HTMLElement>('[data-prato]').forEach((f) => f.toggleAttribute('data-ativa', f.dataset.prato === a.dataset.pratoLink));
+  };
+  document.querySelector('.cozinha__indice')?.addEventListener('pointerover', mostrar);
+  document.querySelector('.cozinha__indice')?.addEventListener('focusin', mostrar);
+</script>

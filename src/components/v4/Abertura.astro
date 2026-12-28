@@ -1,0 +1,77 @@
+---
+// Abertura cinematográfica (V5, 28/12/2026): o filme do Blender toma a tela inteira antes da página e o último quadro dele
+// É o fundo da capa — não há troca de imagem, só o conteúdo que chega por cima (styles/v4/abertura.css).
+//  - quem decide é o script em linha logo abaixo, antes da 1ª pintura: a página nunca pisca antes do filme;
+//  - uma vez por sessão e por página; "Pular abertura", rolar, tocar ou teclar encerram na hora;
+//  - rede lenta, travada, economia de dados, movimento reduzido, link com âncora ou autoplay recusado: a página abre pronta;
+//  - sem controles de tocar/pausar: o filme dura menos de 5 s e não repete (WCAG 2.2.2).
+// ?abertura=1 mostra de novo na mesma sessão (avaliação). Fontes: docs/design/v4/FILMES.md.
+import Quadro from './Quadro.astro';
+import { aberturas, LADO, type IdAbertura } from '../../data/v4';
+interface Props { id: IdAbertura }
+const { id } = Astro.props;
+const a = aberturas[id];
+const url = (lado: string, ext: string) => `/media/video/abertura-${id}-${lado}.${ext}`;
+---
+<div class="abertura" data-abertura={id} data-lado={LADO} data-prazo={a.prazo}>
+  <Quadro class="abertura__fim" retrato={`v4/filmes/${id}-retrato-fim.webp`} paisagem={`v4/filmes/${id}-paisagem-fim.webp`} media={LADO} alt={a.alt} prioridade qualidade={66} />
+  <video muted playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableRemotePlayback
+    data-retrato-mp4={url('retrato', 'mp4')} data-retrato-webm={url('retrato', 'webm')}
+    data-paisagem-mp4={url('paisagem', 'mp4')} data-paisagem-webm={url('paisagem', 'webm')}></video>
+  <button class="abertura__pular" type="button" data-pular>Pular abertura</button>
+</div>
+<script is:inline>
+(function () {
+  var raiz = document.documentElement, b = document.currentScript.previousElementSibling, v = b.querySelector('video');
+  var id = b.getAttribute('data-abertura'), CHAVE = 'ambar:aberturas', vistas;
+  try { vistas = sessionStorage.getItem(CHAVE) || ''; } catch (e) { vistas = id; } // sem memória, repetiria a cada página
+  if (/[?&]abertura=1\b/.test(location.search)) vistas = '';
+  var rede = navigator.connection || {};
+  if (vistas.split(' ').indexOf(id) > -1 || document.hidden || location.hash || scrollY > 0 || rede.saveData ||
+    /2g$/.test(rede.effectiveType || '') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  var comecou = false, saiu = false, trava = 0, apple = /^Apple/.test(navigator.vendor);
+  var gestos = ['click', 'wheel', 'touchmove', 'keydown'];
+  var sair = function (corte) {
+    if (saiu) return;
+    saiu = true; clearTimeout(prazo); clearTimeout(trava);
+    gestos.forEach(function (g) { removeEventListener(g, pular, true); });
+    document.removeEventListener('visibilitychange', escondeu);
+    b.classList.remove('abertura--toca');
+    if (corte) b.classList.add('abertura--corta');
+    raiz.classList.remove('com-abertura'); raiz.classList.add('sai-abertura');
+    setTimeout(function () { v.pause(); v.removeAttribute('src'); v.load(); }, 900); // devolve a memória do vídeo
+    setTimeout(function () { raiz.classList.remove('sai-abertura'); }, 2000);
+  };
+  var pular = function (e) {
+    if (e.type === 'keydown' && /^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
+    if (e.type === 'click') { e.preventDefault(); e.stopPropagation(); }
+    sair(true);
+  };
+  var escondeu = function () { if (document.hidden) sair(true); };
+  var tocar = function () { var p = v.play(); if (p) p.catch(function () { if (!comecou) sair(true); }); };
+
+  raiz.classList.add('com-abertura');
+  var prazo = setTimeout(function () { if (!comecou) sair(true); }, +b.getAttribute('data-prazo'));
+  gestos.forEach(function (g) { addEventListener(g, pular, { capture: true, passive: g !== 'click' }); });
+  document.addEventListener('visibilitychange', escondeu);
+  v.addEventListener('playing', function () {
+    clearTimeout(trava);
+    if (comecou || saiu) return;
+    comecou = true; b.classList.add('abertura--toca');
+    try { sessionStorage.setItem(CHAVE, (vistas + ' ' + id).trim()); } catch (e) { /* bloqueado */ }
+  });
+  v.addEventListener('waiting', function () { if (comecou && !v.ended) { clearTimeout(trava); trava = setTimeout(function () { sair(true); }, 700); } });
+  v.addEventListener('ended', function () { sair(false); });
+  v.addEventListener('error', function () { sair(true); });
+
+  var lado = matchMedia(b.getAttribute('data-lado')).matches ? 'paisagem' : 'retrato';
+  // o iPhone diz que toca WebM, mas não chega a tocar: Apple recebe MP4
+  v.src = v.getAttribute('data-' + lado + (!apple && v.canPlayType('video/webm; codecs="vp9"') === 'probably' ? '-webm' : '-mp4'));
+  if (apple) { tocar(); return; }
+  // folga: só começa com 1,2 s na mão (ou tudo), para não engasgar no meio
+  v.preload = 'auto';
+  var folga = function () { if (!saiu && v.paused && !comecou && (v.readyState > 3 || (v.buffered.length && v.buffered.end(0) >= 1.2))) tocar(); };
+  ['canplaythrough', 'progress', 'canplay'].forEach(function (t) { v.addEventListener(t, folga); });
+})();
+</script>

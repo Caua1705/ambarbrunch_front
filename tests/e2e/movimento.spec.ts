@@ -18,12 +18,14 @@ test.describe('com movimento normal', () => {
   test('sem botão de pausa geral e sem pausa antiga presa; capa já visível no 1º quadro', async ({ page }) => {
     // uma pausa salva por versões anteriores não pode deixar o site parado sem botão para voltar
     await page.addInitScript(() => { try { localStorage.setItem('ambar:motion', 'paused'); } catch { /* bloqueado */ } });
+    // 28/12/2026: a abertura em tela cheia (abertura.spec.ts) já vista nesta sessão
+    await page.addInitScript(() => { try { sessionStorage.setItem('ambar:aberturas', 'home'); } catch { /* bloqueado */ } });
     await page.goto('/');
     await expect(page.locator('[data-motion-toggle]')).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveAttribute('data-motion', 'paused');
     expect(await page.evaluate(() => localStorage.getItem('ambar:motion'))).toBeNull();
     // V3: título, foto e ação da capa e a marca do cabeçalho (antes, `.hcapa__titulo` e `.hcapa__logo img`)
-    for (const sel of ['main > .capa h1', 'main > .capa .capa__midia img', 'main > .capa [data-cta-trigger]', '.cab__marca img']) {
+    for (const sel of ['main > .capa h1', 'main > .capa .abertura__fim img', 'main > .capa [data-cta-trigger]', '.cab__marca img']) {
       await expect(page.locator(sel), sel).toBeVisible();
       expect(await opacidade(page.locator(sel)), sel).toBe(1);
     }
@@ -33,13 +35,13 @@ test.describe('com movimento normal', () => {
   test('blocos entram na tela inteiros (nada preso transparente à espera de animação)', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('[data-reveal], [data-ed-revela]')).toHaveCount(0);
-    const pecas = page.locator('#gastronomia .mosaico__item');
+    const pecas = page.locator('#gastronomia .cozinha__indice > li');
     expect(await pecas.count()).toBeGreaterThan(0);
     for (const peca of await pecas.all()) {
       await peca.scrollIntoViewIfNeeded();
       await expect.poll(() => opacidade(peca)).toBe(1);
       await expect.poll(() => opacidade(peca.locator('img').first())).toBe(1);
-      await expect.poll(() => opacidade(peca.locator('.mosaico__nome'))).toBe(1);
+      await expect.poll(() => opacidade(peca.locator('.cozinha__nome'))).toBe(1);
     }
     for (const sel of ['#gastronomia h2', '#experiencia h2', '#experiencia a[href="/reservar/#ambientes"]', 'footer#contato']) {
       const alvo = page.locator(sel).first();

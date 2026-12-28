@@ -201,7 +201,7 @@ test('larguras de celular e tablet, em retrato e paisagem', async ({ page }) => 
 for (const [ancora, categoria] of [['sanduiches', 'Sanduíches'], ['rolls', 'Cinnamon Rolls'], ['cheesecakes', 'Cheesecakes']] as const) {
   test(`vindo da home: o atalho de ${categoria} abre direto na categoria, com o título visível e a categoria marcada`, async ({ page }) => {
     await page.goto('/');
-    const link = page.locator(`#gastronomia .mosaico__item a.mosaico__link[href="/cardapio/#${ancora}"]`);
+    const link = page.locator(`#gastronomia .cozinha__indice a[href="/cardapio/#${ancora}"]`);
     await expect(link).toHaveAttribute('href', `/cardapio/#${ancora}`);
     await link.scrollIntoViewIfNeeded();
     await link.click();

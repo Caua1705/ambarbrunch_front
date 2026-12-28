@@ -4,8 +4,8 @@
 // o primeiro HTML já sai com o preço vigente. Sem adaptador, do build (lib/cardapio/catalogo.ts). No navegador, scripts/cardapio-ao-vivo.js
 // continua conferindo a API (cópia guardada pelo navegador, voltar/avançar); esta página só apresenta. O PDF em public/cardapio/ é gerado do mesmo catálogo (npm run cardapio:pdf) e
 // mantém o mesmo endereço. Esta URL e o preview são os que o WhatsApp envia: não mudar (docs/technical/PREVIEW-LINKS.md).
-// V3 (2026-12-12): só a camada visual mudou (layouts/BaseV3 + styles/v3/cardapio.css); dados, cache, modal e PDF intactos.
-import BaseV3 from '../layouts/BaseV3.astro';
+// V3 (2026-12-12): só a camada visual mudou (layouts/BaseV4 + styles/v3/cardapio.css); dados, cache, modal e PDF intactos.
+import BaseV4 from '../layouts/BaseV4.astro';
 import CardapioCompleto from '../sections/CardapioCompleto.astro';
 import { montarCardapio } from '../data/cardapio';
 import { carregarCatalogo, pdfConfere } from '../lib/cardapio/catalogo';
@@ -24,8 +24,9 @@ if (Astro.isPrerendered) {
 }
 const cardapio = montarCardapio(catalogo);
 ---
-<BaseV3
+<BaseV4
   pagina="cardapio"
+  capaEscura
   titulo="Cardápio — Âmbar Café, cafeteria e brunch no Meireles, Fortaleza"
   descricao="Cardápio completo do Âmbar Café & Brunch, no Meireles, em Fortaleza: croissants, brunchs, sanduíches, bowls, cafés, cinnamon rolls e cheesecakes, com os preços do salão."
   social={{
@@ -38,4 +39,4 @@ const cardapio = montarCardapio(catalogo);
   <script is:inline slot="head">if(location.hash)document.documentElement.style.scrollBehavior='auto';</script>
   <CardapioCompleto cardapio={cardapio} pdfAtual={pdfConfere(catalogo)} />
   <script is:inline type="application/ld+json" set:html={jsonLd(menuEstruturado(cardapio))} />
-</BaseV3>
+</BaseV4>

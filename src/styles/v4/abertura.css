@@ -1,0 +1,65 @@
+/* V4 · abertura em tela cheia e a capa que nasce do último quadro (components/v4/Abertura.astro) */
+.abre { position: relative; display: grid; align-items: end; min-height: 100svh; background: var(--noite); color: var(--sobre-vinho); --foco: var(--sobre-vinho); }
+.abre--interna { min-height: 92svh; }
+.abre + * { position: relative; z-index: 1; }
+/* sempre da altura da tela, presa ao topo: o quadro fica no mesmo lugar em tela cheia e na capa */
+.abertura { position: absolute; inset: 0; overflow: hidden; background: var(--noite); }
+.abertura picture { display: contents; }
+.abertura :is(img, video) { position: absolute; inset: 0 0 auto; width: 100%; height: 100svh; min-height: 100%; object-fit: cover; object-position: var(--ponto, 50% 40%); }
+.abertura video { opacity: 0; pointer-events: none; }
+.abertura::after { content: ""; position: absolute; inset: 0; background: var(--veu-abre-topo) top / 100% 128px no-repeat, var(--veu-abre-pe) bottom / 100% 64% no-repeat; pointer-events: none; }
+
+.abre__texto { position: relative; z-index: 2; display: grid; gap: 14px; padding: calc(var(--cab-altura) + 40svh) var(--margem) 28px; pointer-events: none; }
+.abre__texto a { pointer-events: auto; }
+.abre--interna .t-cartaz { font-size: var(--t-cartaz-m); }
+.abre__sub { font-size: var(--t-lead); color: var(--sobre-escuro-2); }
+.abre__sub ul { display: inline; margin: 0; padding: 0; list-style: none; }
+.abre__sub li { display: inline; }
+.abre__sub li:not(:last-child)::after { content: ", "; }
+.abre__acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.abre__acoes .bt { width: 100%; }
+.abre__acoes .lk { display: inline-flex; align-items: center; min-height: 48px; }
+@media (min-width: 600px) { .abre__acoes .bt { width: auto; } }
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  .abre { align-items: center; }
+  .abre--interna { min-height: 90svh; }
+  .abertura::after { background: var(--veu-abre-topo) top / 100% 128px no-repeat, var(--veu-abre-lado) left / 62% 100% no-repeat; }
+  .abertura :is(img, video) { object-position: var(--ponto-largo, 50% 50%); }
+  .abre__texto { gap: 26px; max-width: 50vw; padding-block: calc(var(--cab-altura) + 16px) 40px; }
+  .abre .t-cartaz { font-size: var(--t-capa-larga); }
+  .abre__sub { max-width: min(38ch, 34vw); text-wrap: balance; }
+  .abre__acoes { column-gap: 32px; }
+}
+
+/* 1 · só o filme. O conteúdo continua no documento (leitor de tela, busca); a tela é do filme. */
+.com-abertura { background: var(--noite); }
+.com-abertura .abertura { position: fixed; z-index: var(--z-abertura); }
+.com-abertura .abertura :is(img, video) { height: 100%; }
+.com-abertura .abertura::after, .com-abertura .abertura__fim img { opacity: 0; }
+.com-abertura .consent, .sai-abertura .consent { visibility: hidden; }
+.abertura--toca video { opacity: 1; }
+.abertura__pular { display: none; }
+.com-abertura .abertura--toca .abertura__pular {
+  position: absolute; z-index: 2; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+  border: 0; background: none; color: var(--sobre-vinho); font: inherit; font-size: var(--t-nota); font-weight: var(--peso-medio); cursor: pointer;
+  -webkit-user-select: none; user-select: none; text-shadow: var(--sombra-filme); animation: abre-surge var(--tempo-foto) var(--atraso-pular) both;
+}
+
+/* 2 · o conteúdo chega sobre o último quadro */
+@media (prefers-reduced-motion: no-preference) {
+  .sai-abertura .abertura video { opacity: 0; transition: opacity var(--tempo-foto) linear; }
+  .sai-abertura .abertura::after { animation: abre-surge var(--tempo-janela) var(--curva) both; }
+  .sai-abertura .cab { animation: abre-desce var(--tempo-janela) var(--sol) var(--passo-3) both; }
+  .sai-abertura .abre__texto > * { animation: abre-sobe var(--tempo-janela) var(--sol) both; }
+  .sai-abertura .abre__texto > :nth-child(1) { animation-delay: var(--passo-1); }
+  .sai-abertura .abre__texto > :nth-child(2) { animation-delay: var(--passo-2); }
+  .sai-abertura .abre__texto > :nth-child(3) { animation-delay: var(--passo-3); }
+  /* páginas internas: a seção seguinte sobe e cobre o pé do quadro */
+  .sai-abertura .abre--interna .abertura { overflow: visible; }
+  .sai-abertura .abre--interna .abertura::before { content: ""; position: absolute; z-index: 1; inset: 100% 0 auto; height: 10svh; background: var(--noite); animation: abre-surge var(--tempo-janela) var(--curva) both; }
+  .sai-abertura .abre--interna + * { animation: abre-cobre var(--tempo-ripas) var(--sol) both; }
+}
+@keyframes abre-surge { from { opacity: 0; } }
+@keyframes abre-sobe { from { opacity: 0; transform: translateY(26px); } }
+@keyframes abre-desce { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes abre-cobre { from { transform: translateY(10svh); } }

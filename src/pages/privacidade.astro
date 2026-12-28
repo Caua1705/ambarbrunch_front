@@ -5,8 +5,8 @@
 // página não pode mais dizer que nada é coletado. Mostra os tratamentos reais já descritos em src/data/privacidade.ts e
 // avisa que o texto aguarda a aprovação do responsável pela empresa — sem os itens pendentes e sem dizer que a política
 // foi aprovada (nem que passou por validação jurídica: decisão do controlador, 29/10/2026).
-// V3 (2026-12-12): só a aparência mudou (layouts/BaseV3); o texto, as regras de exibição e o script do estado são os mesmos.
-import BaseV3 from '../layouts/BaseV3.astro';
+// V3 (2026-12-12): só a aparência mudou (layouts/BaseV4); o texto, as regras de exibição e o script do estado são os mesmos.
+import BaseV4 from '../layouts/BaseV4.astro';
 import { privacidade, medicao, secaoMedicao, comConversionsApi, isRevisar } from '../data/privacidade';
 import { REVISAO, isPendente } from '../lib/conteudo';
 import { FERRAMENTAS, MEDICAO_LIGADA } from '../lib/medicao/config';
@@ -29,7 +29,7 @@ const secoes = capi ? comConversionsApi(base) : base;
 const versao = MEDICAO_LIGADA ? (FERRAMENTAS.capi ? medicao.capi.versao : medicao.versao) : privacidade.versao;
 const notas = (secao: { id: string }) => rascunho || ((previaMedicao || previaCapi) && (secao === secaoNova || (capi && secao.id === 'reserva-dados')));
 ---
-<BaseV3 titulo="Privacidade — Âmbar Café" indexar={false} acaoFixa={false}>
+<BaseV4 titulo="Privacidade — Âmbar Café" indexar={false} acaoFixa={false}>
   <main class="doc" id="conteudo">
     <article class="doc__texto">
       <h1>Privacidade</h1>
@@ -95,4 +95,4 @@ const notas = (secao: { id: string }) => rascunho || ((previaMedicao || previaCa
     })();
     </script>
   )}
-</BaseV3>
+</BaseV4>

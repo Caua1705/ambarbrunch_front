@@ -11,16 +11,17 @@ const texto = (href: string) => new URL(href).searchParams.get('text');
 // V3 (2026-12-12, guia PAGINAS_E_CTAS): a home é curta — capa, gastronomia e experiência, e o rodapé enxuto. A faixa de
 // reações saiu da home (a prova social é o carrossel do /delivery/); título novo da capa; na 1ª dobra, Reservar mesa
 // (principal), Ver cardápio e o atalho do delivery.
-test('home: capa e dois blocos (gastronomia, experiência), nessa ordem, e o rodapé com o contato', async ({ page }) => {
+// V4 (2026-12-27): capa → a casa → a cozinha → os ambientes → a história → delivery e eventos.
+test('home: a ordem dos blocos e o rodapé com o contato', async ({ page }) => {
   await page.goto('/');
   const blocos = await page.$$eval('main#conteudo > section', (ss) => ss.map((s) => s.id || s.getAttribute('data-origem')));
-  expect(blocos).toEqual(['capa', 'gastronomia', 'experiencia']);
+  expect(blocos).toEqual(['capa', 'casa', 'gastronomia', 'experiencia', 'historia', 'tambem']);
   await expect(page.locator('#reacoes, #visite')).toHaveCount(0);
   await expect(page.locator('main#conteudo + footer#contato')).toHaveCount(1);
   await expect(page.locator('h1')).toHaveText('Bom café, boa companhia.', { useInnerText: true });
-  await expect(page.locator('#experiencia a[href="/reservar/#ambientes"]').filter({ hasText: 'Conheça os ambientes' })).toHaveCount(1);
+  await expect(page.locator('#experiencia a[href="/reservar/#ambientes"]')).toHaveCount(4);
   // 14/12/2026: os quatro ambientes com nome, em miniaturas diferentes dos quadros do vídeo
-  await expect(page.locator('#experiencia .lugar__nomes figcaption')).toHaveText(['Jardim', 'Salão principal', 'Lounge', 'Sala privativa']);
+  await expect(page.locator('#experiencia .janela__nome')).toHaveText(['Jardim', 'Salão principal', 'Lounge', 'Sala privativa']);
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('[data-cta-trigger]')).toHaveAttribute('href', '/reservar/');
   await expect(page.locator('[data-cta-trigger]')).toHaveText(/Reservar mesa/);
@@ -34,9 +35,9 @@ test('home: capa e dois blocos (gastronomia, experiência), nessa ordem, e o rod
 test('home: atalhos da gastronomia abrem a categoria certa do cardápio', async ({ page }) => {
   await page.goto('/');
   // V3: mosaico de três mídias (uma grande e duas menores), cada uma com o seu link para uma categoria
-  const hrefs = await page.$$eval('#gastronomia .mosaico__item a.mosaico__link', (as) => as.map((a) => a.getAttribute('href')!));
-  expect(hrefs.length).toBe(3);
-  expect(new Set(hrefs).size, 'cada atalho leva a uma categoria diferente').toBe(3);
+  const hrefs = await page.$$eval('#gastronomia .cozinha__indice a', (as) => as.map((a) => a.getAttribute('href')!));
+  expect(hrefs.length).toBe(7);
+  expect(new Set(hrefs).size, 'cada atalho leva a uma categoria diferente').toBe(7);
   await page.goto('/cardapio/');
   for (const h of hrefs) {
     expect(h).toMatch(/^\/cardapio\/#[\w-]+$/);
@@ -128,13 +129,13 @@ test('/delivery/: um card por categoria de data/delivery.ts, cada um direto ao W
   const cats = categoriasVisiveis();
   // V3 (2026-12-12): cada categoria é uma `.ficha` (mídia + título + ação) em #categorias; o link da ficha cobre o card
   // inteiro (antes, `.dlv-cat__lista > li`, `.dlv-cat__nome` e `a.dlv-cat__rodape`)
-  const cards = page.locator('#categorias ul > li.ficha');
+  const cards = page.locator('#categorias ul > li');
   await expect(cards).toHaveCount(cats.length);
   for (const [i, c] of cats.entries()) {
     const card = cards.nth(i);
     await expect(card).toHaveId(`delivery-${c.id}`);
-    await expect(card.getByRole('heading', { level: 3 })).toHaveText(c.nome);
-    const a = card.locator('a.ficha__link');
+    await expect(card.locator('.pedir__nome')).toHaveText(c.nome);
+    const a = card.locator('a');
     await expect(a).toHaveCount(1);
     await expect(a).toHaveAttribute('target', '_blank');
     await expect(a).toHaveAttribute('href', linkWhatsApp('delivery'));
@@ -160,8 +161,8 @@ test('/eventos/: ação principal é pedir orçamento; menu especial de R$ 60 ap
   const menu = page.locator('#menus');
   await expect(menu.locator('h2')).toHaveText('Menu de confraternizações');
   await expect(menu).toContainText('R$ 60 por pessoa');
-  await expect(menu.locator('.menu60__preco')).toHaveText('R$ 60 por pessoa');
-  const grupos = menu.locator('.menu60__grupo');
+  await expect(menu.locator('.convite__preco')).toHaveText('R$ 60 por pessoa');
+  const grupos = menu.locator('.convite__lista > div');
   await expect(grupos.locator('h3')).toHaveText(['Escolha um prato', 'Escolha uma bebida', 'Cortesia']);
   await expect(grupos.nth(0).locator('li')).toHaveText(['Croissant Caprese', 'Toast Brie & Blueberry', 'Avocado Toast — abacate e ovos mexidos']);
   await expect(grupos.nth(1).locator('li')).toHaveText(['Suco de laranja', 'Cappuccino', 'Iced Latte', 'Espresso']);
@@ -177,8 +178,8 @@ test('/eventos/: ação principal é pedir orçamento; menu especial de R$ 60 ap
   await expect(cta).toHaveAttribute('href', linkWhatsApp('menu60'));
   await expect(cta).toHaveAttribute('target', '_blank');
   // 14/12/2026: capacidades para eventos confirmadas pelo dono, uma por ambiente e só nos cartões
-  await expect(page.locator('#espacos .ambientes__capacidade')).toHaveText(['Até 30 pessoas', 'Até 50 pessoas', 'Até 15 pessoas', 'De 15 a 25 pessoas']);
-  expect(await page.$$eval('main *', (els) => els.filter((e) => e.children.length === 0 && /\d+\s+pessoas/.test(e.textContent || '') && !e.closest('#espacos .ambientes__capacidade')).length)).toBe(0);
+  await expect(page.locator('#espacos .janela__capacidade')).toHaveText(['Até 30 pessoas', 'Até 50 pessoas', 'Até 15 pessoas', 'De 15 a 25 pessoas']);
+  expect(await page.$$eval('main *', (els) => els.filter((e) => e.children.length === 0 && /\d+\s+pessoas/.test(e.textContent || '') && !e.closest('#espacos .janela__capacidade')).length)).toBe(0);
   await expect(page.locator('main a[href="/reservar/"]')).toHaveCount(1);   // só o “Só quer uma mesa?”
 });
 
@@ -209,7 +210,8 @@ test('logo nova no cabeçalho, no rodapé e nos ícones', async ({ page, request
   // V3 (2026-12-12, guia DESIGN_SYSTEM: “Home não precisa de logotipo gigante separado do header”): a capa da home não
   // repete a logo — a marca é a do cabeçalho. 14/12/2026: o rodapé compacto assina com a logo completa (pequena).
   await expect(page.locator('main img[src*="logo-"]')).toHaveCount(0);
-  await expect(page.locator('footer .rodape__marca img')).toHaveAttribute('src', /logo-ambar-cafe/);
+  // V4: o rodapé assina com a palavra ÂMBAR grande
+  await expect(page.locator('footer .rodape__marca img')).toHaveAttribute('src', /logo-ambar-palavra/);
   // a folha do menu leva a mesma logo compacta do cabeçalho
   await expect(page.locator('dialog#menu .sheet__topo img')).toHaveAttribute('src', /logo-ambar-palavra/);
   await page.goto('/bio/');

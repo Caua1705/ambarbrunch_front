@@ -1,0 +1,31 @@
+---
+// Filme curto feito no Blender que toca dentro da página (hoje só o do cardápio; as aberturas são de Abertura.astro).
+// Menos de 5 s, sem áudio, sem laço e sem controles: toca uma vez quando chega à tela e para no último quadro.
+//  - o primeiro quadro já está no HTML; o vídeo só começa depois do `load` (scripts/v4/filme.js);
+//  - movimento reduzido, economia de dados, autoplay recusado ou erro: fica o último quadro.
+import Quadro from './Quadro.astro';
+import { filmes, type IdFilme } from '../../data/v4';
+import { imagem } from '../../lib/media';
+import fs from 'node:fs';
+import path from 'node:path';
+
+interface Props { id: IdFilme; sizes?: string; prioridade?: boolean; class?: string }
+const { id, sizes = '100vw', prioridade = false, class: cls } = Astro.props;
+const f = filmes[id];
+const url = (nome: string, ext: string) => {
+  const rel = `media/video/v4-${nome}.${ext}`;
+  return fs.existsSync(path.join(process.cwd(), 'public', rel)) ? `/${rel}` : undefined;
+};
+const quadro = (nome: string, q: 'inicio' | 'fim') => `v4/filmes/${nome}-${q}.webp`;
+const temFim = !!imagem(quadro(f.retrato, 'fim'));
+const mp4 = url(f.retrato, 'mp4');
+---
+<div class:list={['filme', `filme--${id}`, cls]} data-filme={id}>
+  <Quadro class="filme__inicio" retrato={quadro(f.retrato, 'inicio')} paisagem={quadro(f.paisagem, 'inicio')} alt={f.alt} sizes={sizes} prioridade={prioridade} />
+  {temFim && <Quadro class="filme__fim" retrato={quadro(f.retrato, 'fim')} paisagem={quadro(f.paisagem, 'fim')} alt="" sizes={sizes} />}
+  {mp4 && (
+    <video muted playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableRemotePlayback
+      data-retrato-mp4={mp4} data-retrato-webm={url(f.retrato, 'webm')}
+      data-paisagem-mp4={url(f.paisagem, 'mp4')} data-paisagem-webm={url(f.paisagem, 'webm')}></video>
+  )}
+</div>

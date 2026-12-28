@@ -1,109 +1,73 @@
 ---
-// /delivery/ — V3 “Galeria Sensorial” (2026-12-12). Página comercial do delivery do Âmbar Café — não é loja.
-// 13/12/2026: todo botão e todo card de pedido abrem o WhatsApp comercial único do Âmbar (conectado ao Rapidex; contexto
-// "delivery", data/whatsapp.ts) → medição click_whatsapp {contexto: delivery}. Não é compra.
-// 14/12/2026 (dono): o pedido é só pelo WhatsApp — sai o link do catálogo online do Rapidex (capa e fim da página).
-// Ordem: capa → categorias atuais (data/delivery.ts) → “Quem prova, entende.” (vídeos reais, com a chamada final).
-// Sem “como pedir”, sem explicação do Rapidex e sem preço: o botão basta. Nenhum horário presencial nesta página
-// (o delivery tem horário próprio, mostrado no pedido).
-import BaseV3 from '../layouts/BaseV3.astro';
-import Capa from '../components/v3/Capa.astro';
-import Midia from '../components/v3/Midia.astro';
-import Icone from '../components/v3/Icone.astro';
+// /delivery/ — V4 “A luz da casa” (2026-12-27). Página comercial do delivery do Âmbar Café — não é loja.
+// Todo botão de pedido abre o WhatsApp comercial único do Âmbar (conectado ao Rapidex; contexto "delivery",
+// data/whatsapp.ts) → medição click_whatsapp {contexto: delivery}. Não é compra. Sem preço e sem horário presencial.
+// 27/12/2026: saiu o carrossel de vídeos de criadores — mostrava caixas e o perfil da antiga parceira.
+import BaseV4 from '../layouts/BaseV4.astro';
+import Abertura from '../components/v4/Abertura.astro';
+import Foto from '../components/Foto.astro';
 import WhatsApp from '../components/WhatsApp.astro';
-import Vitrine from '../sections/v3/Vitrine.astro';
 import { delivery as d } from '../data/paginas';
 import { categoriasVisiveis, destaquesVigentes, categoriasEmTexto } from '../data/delivery';
-import { peca } from '../data/galeria';
-import { provasVisiveis } from '../data/criadores';
 import { jsonLd, SITE } from '../data/seo';
 import { linkWhatsApp, linhaWhatsApp } from '../data/whatsapp';
 
 /** Atributos de todo link de pedido pelo WhatsApp (o mesmo número e a mesma mensagem; a origem vai em cada um). */
 const waPedido = { href: linkWhatsApp('delivery'), target: '_blank', rel: 'noopener', 'data-wa': 'delivery', 'data-marca': linhaWhatsApp('delivery') };
-
-const categorias = categoriasVisiveis().map((c) => {
-  const p = c.video ? peca(c.video) : undefined;
-  // sem vídeo disponível neste build, a foto real da categoria
-  return { ...c, midia: p?.video ? p : { foto: c.foto.src, alt: c.foto.alt, video: undefined, ponto: undefined, revisao: false } };
-});
+const categorias = categoriasVisiveis();
 const destaques = destaquesVigentes();
 const oQue = categoriasEmTexto();
-const capa = peca('deliveryCapa');
-const provas = provasVisiveis();
 const ld = {
   '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${SITE}/delivery/#pagina`, url: `${SITE}/delivery/`,
   name: 'Delivery do Âmbar Café', inLanguage: 'pt-BR', isPartOf: { '@id': `${SITE}/#site` }, about: { '@id': `${SITE}/#cafe` },
   potentialAction: { '@type': 'OrderAction', target: linkWhatsApp('delivery') },
 };
 ---
-<BaseV3 pagina="delivery" titulo="Delivery — Âmbar Café, Fortaleza" descricao={`Peça o Âmbar Café em casa ou retire no café. ${oQue} do Âmbar, no Meireles, em Fortaleza.`} social={{ titulo: 'Peça suas delícias favoritas do Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça pelo WhatsApp, em casa ou para retirada.', imagem: '/og/delivery-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Peça suas delícias favoritas' }}>
+<BaseV4 pagina="delivery" capaEscura titulo="Delivery — Âmbar Café, Fortaleza" descricao={`Peça o Âmbar Café em casa ou retire no café. ${oQue} do Âmbar, no Meireles, em Fortaleza.`} social={{ titulo: 'Peça suas delícias favoritas do Âmbar Café', descricao: 'O Âmbar, onde você estiver. Peça pelo WhatsApp, em casa ou para retirada.', imagem: '/og/delivery-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Peça suas delícias favoritas' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <main class="delivery" id="conteudo">
-    <Capa id="dlv" rotulo={d.capa.rotulo} titulo={d.capa.titulo} sub={d.capa.sub}>
-      <Midia slot="midia" foto={capa.foto} alt={capa.alt} video={capa.video} ponto={capa.ponto} previa={capa.revisao} proporcao="livre" prioridade
-        sizes="(min-width: 960px) 48vw, 100vw" widths={[480, 720, 960, 1200]} qualidade={72} />
-      <Fragment slot="acoes">
-        <WhatsApp contexto="delivery" origem="delivery_capa" variante="nu" class="bt bt--bloco" data-cta-trigger data-posicao="1">{d.capa.cta}</WhatsApp>
-      </Fragment>
-    </Capa>
+    <section class="capa abre abre--interna" data-origem="capa" aria-labelledby="dlv-titulo">
+      <Abertura id="delivery" />
+      <div class="abre__texto">
+        <h1 class="t-cartaz" id="dlv-titulo">{d.capa.titulo.split('\n')[0]}<br />{d.capa.titulo.split('\n')[1]}</h1>
+        <p class="abre__sub">{d.capa.sub}</p>
+        <div class="abre__acoes">
+          <WhatsApp contexto="delivery" origem="delivery_capa" variante="nu" class="bt bt--luz" data-cta-trigger data-posicao="1">{d.capa.cta}</WhatsApp>
+        </div>
+      </div>
+    </section>
 
     {destaques.length > 0 && (
-      <section class="secao secao--justa" aria-label="Destaques do delivery" data-origem="destaques">
-        <ul class="contem destaques">
+      <section class="avisos" aria-label="Destaques do delivery" data-origem="destaques">
+        <ul>
           {destaques.map((x, i) => (
-            <li>
-              <a class="atalho" {...waPedido} data-origem={`delivery_destaque_${x.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
-                <Midia foto={x.foto.src} alt={x.foto.alt} proporcao="1x1" sizes="64px" widths={[128, 192]} />
-                <span><span class="atalho__titulo">{x.selo} · {x.titulo}</span><span class="atalho__apoio">{x.texto}</span></span>
-                <Icone nome="seta" />
-              </a>
-            </li>
+            <li><a {...waPedido} data-origem={`delivery_destaque_${x.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
+              <strong>{x.selo} · {x.titulo}</strong> <span>{x.texto}</span>
+            </a></li>
           ))}
         </ul>
       </section>
     )}
 
-    <section class="secao" id="categorias" aria-labelledby="dlv-cat-titulo" data-origem="categorias">
-      <div class="contem">
-        <div class="secao__cabeca">
-          <h2 class="t-h2" id="dlv-cat-titulo">{d.categorias.titulo}</h2>
-        </div>
-        <ul class="grade-cartoes grade-cartoes--larga">
-          {categorias.map((c, i) => (
-            <li class="ficha" id={`delivery-${c.id}`}>
-              <Midia foto={c.midia.foto} alt={c.midia.alt} video={c.midia.video} ponto={c.midia.ponto} previa={c.midia.revisao} proporcao="4x5"
-                sizes="(min-width: 720px) 46vw, 100vw" widths={[480, 720, 960, 1200]} />
-              <div class="ficha__texto">
-                <h3 class="t-h3">{c.nome}</h3>
-                <p class="ficha__apoio">{c.texto}</p>
-                <a class="ficha__link ficha__acao" {...waPedido} data-origem={`delivery_${c.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
-                  {d.categorias.acao} {c.nome.toLowerCase()} <Icone nome="seta" />
-                </a>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+    <section class="pedir" id="categorias" aria-labelledby="dlv-cat-titulo" data-origem="categorias">
+      <h2 class="t-h1" id="dlv-cat-titulo">{d.categorias.titulo}</h2>
+      <ul class="pedir__lista">
+        {categorias.map((c, i) => (
+          <li id={`delivery-${c.id}`}>
+            <a class="pedir__item" {...waPedido} data-origem={`delivery_${c.id.replace(/-/g, '_')}`} data-posicao={String(i + 1)}>
+              <span class="pedir__foto" data-ripas><Foto src={c.foto.src} alt={c.foto.alt} sizes="(min-width: 960px) 50vw, 100vw" widths={[480, 720, 960, 1280]} /></span>
+              <span class="pedir__nome">{c.nome}</span>
+              <span class="pedir__apoio">{c.texto}</span>
+              <span class="pedir__acao">{d.categorias.acao} {c.nome.toLowerCase()}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </section>
 
-    <!-- Fecho da página: os vídeos de quem provou (quando há vídeo autorizado neste build) e a chamada final. A chamada
-         não depende dos vídeos: sem eles, a faixa fica só com “Bateu vontade?” e o botão. -->
-    <section class="secao secao--vinho sobre-escuro provas" id={d.provas.id} aria-labelledby="provas-titulo" tabindex="-1" data-origem="provas">
-      <div class="contem secao__cabeca secao__cabeca--centro">
-        <h2 class="t-h2" id="provas-titulo">{provas.length > 0 ? d.provas.titulo : d.final.titulo}</h2>
-        {provas.length > 0 && <p class="t-lead">{d.provas.sub}</p>}
-      </div>
-      {provas.length > 0 && <Vitrine videos={provas} rotulo="Vídeos de quem provou" />}
-      <div class="contem chamada provas__final">
-        <div class="acoes">
-          <WhatsApp contexto="delivery" origem="delivery_final" variante="nu" class="bt bt--claro" data-posicao="1">{d.final.cta}</WhatsApp>
-        </div>
-      </div>
+    <section class="fecho" id="pedir" aria-labelledby="fim-titulo" data-origem="final">
+      <h2 class="t-cartaz" id="fim-titulo">{d.final.titulo}</h2>
+      <WhatsApp contexto="delivery" origem="delivery_final" variante="nu" class="bt bt--luz" data-posicao="1">{d.final.cta}</WhatsApp>
     </section>
   </main>
-</BaseV3>
-<script>
-  import { initVitrine } from '../scripts/v3/vitrine.js';
-  document.querySelectorAll<HTMLElement>('[data-vitrine]').forEach((v) => initVitrine(v));
-</script>
+</BaseV4>

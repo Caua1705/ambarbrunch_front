@@ -1,27 +1,23 @@
 ---
-// /eventos/ — V3 “Galeria Sensorial” (2026-12-12): landing comercial de eventos e confraternizações. Ação principal em
+// /eventos/ — V4 “A luz da casa” (2026-12-27): landing comercial de eventos e confraternizações. Ação principal em
 // toda a página: solicitar orçamento pelo WhatsApp (contexto "evento"), nunca “reservar mesa”. Conteúdo em
 // data/eventos.ts: só preço, capacidade e prato confirmados pelo dono (capacidades por ambiente confirmadas em 14/12/2026,
 // data/ambientes.ts → capacidadeEventos).
 // Ordem (14/12/2026, refinamento final — página curta e comercial): capa (o lugar e pessoas reunidas, “Faça seu evento
-// no Âmbar.”, ocasiões em etiquetas) → os quatro ambientes com a capacidade para eventos (components/v3/Ambientes) →
+// no Âmbar.”, ocasiões em etiquetas) → os quatro ambientes com a capacidade para eventos (components/v4/Ambientes) →
 // menu de confraternizações (a arte ilustrada oficial + o conteúdo em HTML) → faixa final vinho.
 // Sem “como funciona”. UM pedido de orçamento por tela, sempre com o mesmo rótulo e o mesmo ícone: o da capa, o do fecho
 // e, entre os dois, a ação do cabeçalho (que some quando um deles está na tela). O menu especial tem a própria ação,
 // “Consultar disponibilidade”, com a mensagem do menu (contexto menu60 → click_event_whatsapp {contexto: menu60}).
-import BaseV3 from '../layouts/BaseV3.astro';
-import Capa from '../components/v3/Capa.astro';
-import Midia from '../components/v3/Midia.astro';
-import Icone from '../components/v3/Icone.astro';
+import BaseV4 from '../layouts/BaseV4.astro';
+import Abertura from '../components/v4/Abertura.astro';
 import WhatsApp from '../components/WhatsApp.astro';
-import Ambientes from '../components/v3/Ambientes.astro';
+import Ambientes from '../components/v4/Ambientes.astro';
 import Foto from '../components/Foto.astro';
 import { eventos as e, menuConfraternizacao as menu } from '../data/eventos';
 import { destinos } from '../data/canais';
-import { peca } from '../data/galeria';
 import { jsonLd, SITE } from '../data/seo';
 
-const capa = peca('eventosCapa');
 const ld = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -42,63 +38,55 @@ const ld = {
   ],
 };
 ---
-<BaseV3 pagina="eventos" titulo={e.titulo} descricao={e.descricao} social={{ titulo: 'Confraternizações e eventos no Âmbar Café', descricao: 'Confraternizações, aniversários e encontros no Âmbar: quatro ambientes e menu especial. Peça seu orçamento.', imagem: '/og/eventos-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Confraternizações e eventos' }}>
+<BaseV4 pagina="eventos" capaEscura titulo={e.titulo} descricao={e.descricao} social={{ titulo: 'Confraternizações e eventos no Âmbar Café', descricao: 'Confraternizações, aniversários e encontros no Âmbar: quatro ambientes e menu especial. Peça seu orçamento.', imagem: '/og/eventos-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Confraternizações e eventos' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <main class="eventos" id="conteudo" data-origem="eventos_pagina">
-    <Capa id="ev" rotulo="Eventos e confraternizações" titulo={e.capa.titulo} sub={e.capa.sub}>
-      <Midia slot="midia" foto={capa.foto} alt={capa.alt} video={capa.video} ponto={capa.ponto} previa={capa.revisao} proporcao="livre" prioridade
-        sizes="(min-width: 960px) 48vw, 100vw" widths={[480, 720, 960, 1200]} qualidade={72} />
-      <Fragment slot="acoes">
-        <WhatsApp contexto="evento" origem="capa" variante="nu" class="bt bt--bloco" data-cta-trigger data-posicao="1">{e.capa.cta}</WhatsApp>
-        <ul class="ocasioes" aria-label="Ocasiões">
-          {e.ocasioes.itens.map((o) => <li>{o.nome}</li>)}
-        </ul>
-      </Fragment>
-    </Capa>
-
-    <section class="secao" id="espacos" aria-labelledby="esp-titulo" data-origem="espacos">
-      <div class="contem">
-        <div class="secao__cabeca">
-          <p class="t-ornado">{e.espacos.rotulo}</p>
-          <h2 class="t-h2" id="esp-titulo">{e.espacos.titulo}</h2>
+    <section class="capa abre abre--interna" aria-labelledby="ev-titulo" data-origem="capa">
+      <Abertura id="eventos" />
+      <div class="abre__texto">
+        <h1 class="t-cartaz" id="ev-titulo">{e.capa.titulo.split('\n')[0]}<br />{e.capa.titulo.split('\n')[1]}</h1>
+        <div class="abre__sub">
+          <ul aria-label="Ocasiões">{e.ocasioes.itens.map((o, i) => <li>{i ? o.nome.toLowerCase() : o.nome}</li>)}</ul>
         </div>
-        <Ambientes modo="eventos" rotulo="Ambientes para eventos" />
-      </div>
-    </section>
-
-    <section class="secao secao--areia" id="menus" aria-labelledby="menus-titulo" data-origem="menus">
-      <div class="contem menu60">
-        <figure class="menu60__folha">
-          <Foto src={menu.arte.src} alt={menu.arte.alt} sizes="(min-width: 960px) 460px, min(100vw - 40px, 420px)" widths={[360, 540, 720, 920]} qualidade={80} />
-        </figure>
-        <div class="menu60__texto">
-          <p class="t-ornado">{menu.rotulo}</p>
-          <h2 class="t-h2" id="menus-titulo">{menu.titulo}</h2>
-          <p class="menu60__preco"><span>R$</span> <strong>60</strong> <span>por pessoa</span></p>
-          <!-- o conteúdo da arte, em texto (leitores de tela, busca e quem amplia a fonte); visível e curto -->
-          <div class="menu60__lista">
-            {menu.grupos.map((g) => (
-              <div class="menu60__grupo">
-                <h3>{g.titulo}</h3>
-                <ul>{g.itens.map((i) => <li>{i}</li>)}</ul>
-              </div>
-            ))}
-          </div>
-          <p class="menu60__inclui">{menu.inclui}</p>
-          <WhatsApp contexto="menu60" origem="menu_confraternizacao" variante="nu" class="bt" data-posicao="1">{menu.cta}</WhatsApp>
+        <div class="abre__acoes">
+          <WhatsApp contexto="evento" origem="capa" variante="nu" class="bt bt--luz" data-cta-trigger data-posicao="1">{e.capa.cta}</WhatsApp>
         </div>
       </div>
     </section>
 
-    <section class="secao secao--vinho sobre-escuro" id="orcamento" aria-labelledby="orc-titulo" data-origem="final">
-      <div class="contem chamada">
-        <h2 class="t-h2" id="orc-titulo">{e.final.titulo}</h2>
-        <p class="t-lead">{e.final.texto}</p>
-        <div class="acoes">
-          <WhatsApp contexto="evento" origem="final" variante="nu" class="bt bt--claro" data-posicao="1">{e.cta}</WhatsApp>
-        </div>
-        <p class="chamada__ajuda">{e.mesa} <a href={destinos.reservar}>Reserve uma mesa <Icone nome="seta" /></a></p>
+    <section class="lugar" id="espacos" aria-labelledby="esp-titulo" data-origem="espacos">
+      <div class="lugar__cabeca">
+        <h2 class="t-h1" id="esp-titulo">{e.espacos.titulo}</h2>
       </div>
+      <Ambientes modo="eventos" rotulo="Ambientes para eventos" />
+    </section>
+
+    <section class="convite" id="menus" aria-labelledby="menus-titulo" data-origem="menus">
+      <figure class="convite__folha">
+        <Foto src={menu.arte.src} alt={menu.arte.alt} sizes="(min-width: 960px) 40vw, 86vw" widths={[360, 540, 720, 920]} qualidade={80} />
+      </figure>
+      <div class="convite__texto">
+        <h2 class="t-h2" id="menus-titulo">{menu.titulo}</h2>
+        <p class="convite__preco"><span>R$</span> <strong>60</strong> <span>por pessoa</span></p>
+        <!-- o conteúdo da arte, em texto (leitores de tela, busca e quem amplia a fonte) -->
+        <div class="convite__lista">
+          {menu.grupos.map((g) => (
+            <div>
+              <h3>{g.titulo}</h3>
+              <ul>{g.itens.map((i) => <li>{i}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+        <p class="convite__inclui">{menu.inclui}</p>
+        <WhatsApp contexto="menu60" origem="menu_confraternizacao" variante="nu" class="bt" data-posicao="1">{menu.cta}</WhatsApp>
+      </div>
+    </section>
+
+    <section class="fecho" id="orcamento" aria-labelledby="orc-titulo" data-origem="final">
+      <h2 class="t-cartaz" id="orc-titulo">{e.final.titulo}</h2>
+      <p>{e.final.texto}</p>
+      <WhatsApp contexto="evento" origem="final" variante="nu" class="bt bt--luz" data-posicao="1">{e.cta}</WhatsApp>
+      <p class="fecho__ajuda">{e.mesa} <a class="lk" href={destinos.reservar}>Reserve uma mesa</a></p>
     </section>
   </main>
-</BaseV3>
+</BaseV4>

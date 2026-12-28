@@ -1,0 +1,48 @@
+---
+// V4 · rodapé: a marca grande, onde fica, quando abre e os contatos. Mesmos ids, classes e atributos lidos pela medição
+// (components/Medicao.astro) e pelo menu (id “contato”). `minimo`: uma linha (confirmação da reserva).
+import Logo from '../../components/Logo.astro';
+import Icone from '../../components/v3/Icone.astro';
+import { visita as v } from '../../data/visita';
+import { linkWhatsApp, linhaWhatsApp, NUMERO } from '../../data/whatsapp';
+import { MEDICAO_LIGADA } from '../../lib/medicao/config';
+
+interface Props { minimo?: boolean }
+const { minimo = false } = Astro.props;
+const ano = new Date().getFullYear();
+---
+{minimo ? (
+<footer class="rodape-min">
+  <p>Âmbar Café <span aria-hidden="true">·</span> <a href="/privacidade/">Política de Privacidade</a> <span aria-hidden="true">·</span> © {ano}</p>
+</footer>
+) : (
+<footer class="rodape" id="contato" tabindex="-1" data-origem="rodape">
+  <div class="contem rodape__dentro">
+    <div class="rodape__topo">
+      <a class="rodape__marca" href="/" aria-label="Âmbar Café — início"><Logo versao="palavra" largura={640} alt="Âmbar Café" /></a>
+      <nav class="rodape__redes" aria-label="Instagram">
+        <a class="rodape__rede" href={v.instagram.url} target="_blank" rel="noopener" aria-label={`Instagram ${v.instagram.handle}`}><Icone nome="instagram" /></a>
+      </nav>
+    </div>
+    <div class="rodape__info">
+      <section aria-labelledby="rodape-visite">
+        <h2 class="rodape__titulo" id="rodape-visite">Visite</h2>
+        <address class="rodape__texto">{v.endereco}<br />{v.cidade.replace(' - CE', '')}</address>
+        <a class="rodape__chegar" href={v.mapaUrl} target="_blank" rel="noopener" data-origem="rodape">Como chegar <Icone nome="seta-fora" /></a>
+      </section>
+      <section aria-labelledby="rodape-horario">
+        <h2 class="rodape__titulo" id="rodape-horario">Salão</h2>
+        <p class="rodape__texto">{v.horarios.map((h, i) => <>{i > 0 && <br />}<span>{h.dias}</span><br />{h.horas}</>)}</p>
+      </section>
+    </div>
+    <div class="rodape__base">
+      <a class="rodape__fone" href={linkWhatsApp('geral')} target="_blank" rel="noopener" data-wa="geral" data-marca={linhaWhatsApp('geral')}>WhatsApp {NUMERO.numero}</a>
+      <nav class="rodape__legal" aria-label="Privacidade">
+        <a href="/privacidade/">Privacidade</a>
+        {MEDICAO_LIGADA && <button type="button" data-abrir-consentimento>Preferências de cookies</button>}
+      </nav>
+      <p>© {ano} Âmbar Café</p>
+    </div>
+  </div>
+</footer>
+)}

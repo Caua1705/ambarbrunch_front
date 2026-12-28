@@ -1,0 +1,54 @@
+/* V4 · casca: botões, links, cabeçalho, folha do menu, rodapé e aviso de cookies */
+.v4 .bt { min-height: var(--botao-altura); padding-inline: 28px; border-radius: 0; letter-spacing: -.005em; }
+.v4 .bt--luz { background: var(--sobre-vinho); border-color: var(--sobre-vinho); color: var(--vinho); --foco: var(--sobre-vinho); }
+.v4 .bt--luz:hover { background: var(--brasa); border-color: var(--brasa); color: var(--noite); }
+.v4 .lk { color: inherit; font-weight: var(--peso-medio); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .35em; }
+.v4 .lk:hover { text-decoration-thickness: 2px; }
+
+/* cabeçalho */
+.v4 .cab__acao { min-height: 44px; padding-inline: 18px; }
+.v4 :is(.cab__dentro, .rodape__dentro) { max-width: none; padding-inline: var(--margem); margin-inline: 0; width: 100%; }
+@media (max-width: 359px) { .v4 .cab__acao { padding-inline: 10px; } }
+.v4--escura .cab { position: fixed; inset: 0 0 auto; }
+.v4--escura .cab:not(.cab--rolou) { background: transparent; color: var(--sobre-vinho); --foco: var(--sobre-vinho); }
+.v4--escura .cab:not(.cab--rolou) .cab__marca img, .v4 .sheet .logo { filter: brightness(0) invert(.96) sepia(.12); }
+.v4--escura .cab:not(.cab--rolou) :is(.cab__nav a, .cab__menu) { color: var(--sobre-vinho); }
+.v4--escura .cab:not(.cab--rolou) .cab__nav a::after { background: var(--sobre-vinho); }
+.v4--escura .cab:not(.cab--rolou) .cab__menu:hover { background: var(--toque-claro); }
+.v4--escura .cab:not(.cab--rolou) .cab__acao { background: transparent; border: 1px solid var(--contorno-claro); }
+
+/* folha do menu: a parede cor de vinho inteira, nomes grandes */
+.v4 .sheet { width: min(100vw, 560px); background: var(--vinho); color: var(--sobre-vinho); --foco: var(--sobre-vinho); }
+.v4 .sheet__fechar { color: var(--sobre-vinho); }
+.v4 .sheet__fechar:hover { background: var(--toque-claro); color: var(--sobre-vinho); }
+.v4 .sheet__nav a {
+  min-height: 0; padding-block: 10px; border: 0; background: none; color: var(--sobre-vinho);
+  font-family: var(--fonte-titulo); font-size: var(--t-menu); font-weight: var(--peso-titulo); line-height: 1; letter-spacing: -.03em;
+}
+.v4 .sheet__nav :is(li, a) { border-color: transparent; }
+.v4 .sheet__nav svg { display: none; }
+.v4 .sheet__nav a:is(:hover, [aria-current="page"]) { color: var(--brasa); background: none; }
+.v4 .sheet__acoes .bt { background: var(--sobre-vinho); border-color: var(--sobre-vinho); color: var(--vinho); }
+.v4 .sheet__acoes .bt--contorno { background: transparent; border-color: var(--contorno-claro); color: var(--sobre-vinho); }
+.v4 .sheet__pe, .v4 .sheet__pe strong { color: var(--sobre-vinho); border-color: var(--traco-claro); }
+
+/* rodapé: a marca do tamanho da parede */
+.v4 .rodape { background: var(--noite); color: var(--sobre-vinho); border: 0; padding: var(--secao) 0 28px; --foco: var(--sobre-vinho); }
+.v4 .rodape__dentro { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(40px, 5vw, 72px); }
+.v4 .rodape::before { content: none; }
+.v4 .rodape__topo { display: flex; flex-direction: row; align-items: end; justify-content: space-between; gap: 24px; border: 0; padding: 0; }
+.v4 .rodape__marca { width: min(74%, 640px); }
+.v4 .rodape__marca img { width: 100%; height: auto; filter: brightness(0) saturate(100%) invert(60%) sepia(37%) saturate(1300%) hue-rotate(329deg) brightness(94%); }
+.v4 .rodape :is(a, button, p, address, h2, span) { color: var(--sobre-vinho); }
+.v4 .rodape__rede { border-color: var(--contorno-claro); background: transparent; }
+.v4 .rodape__info { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; border: 0; padding: 0; }
+.v4 .rodape__titulo { font-family: var(--fonte-titulo); font-size: var(--t-h3); font-weight: var(--peso-titulo); letter-spacing: -.01em; text-transform: none; }
+.v4 .rodape__base { border-color: var(--traco-claro); }
+@media (min-width: 960px) {
+  .v4 .rodape__dentro { grid-template-columns: 7fr 5fr; align-items: end; }
+  .v4 .rodape__base { grid-column: 1 / -1; }
+}
+
+/* cookies: discreto, na paleta nova */
+.v4 .consent { border-radius: 0; }
+.v4 .consent__btn { border-radius: 0; }

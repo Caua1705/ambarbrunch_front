@@ -1,0 +1,47 @@
+/* V4 · reservas, eventos, delivery e telas de apoio */
+.v4 main > .capa { padding: 0; }
+.reservar .reserva { background: var(--linho); }
+
+@media (max-width: 599px) { .convite .bt { width: 100%; } }
+
+/* menu de confraternizações: a folha ilustrada e o que ela diz */
+.convite { display: grid; gap: 40px; padding: var(--secao) var(--margem); }
+.convite__folha { margin: 0; }
+.convite__folha img { display: block; width: 100%; height: auto; }
+.convite__texto { display: grid; gap: 28px; justify-items: start; align-content: center; }
+.convite__preco { display: flex; align-items: baseline; gap: 10px; font-family: var(--fonte-titulo); font-size: var(--t-h3); color: var(--vinho); }
+.convite__preco strong { font-size: var(--t-valor); font-weight: var(--peso-titulo); line-height: .8; letter-spacing: -.05em; }
+.convite__lista { display: grid; gap: 20px; width: 100%; }
+.convite__lista > div { display: grid; gap: 6px; padding-top: 16px; border-top: 1px solid var(--linha); }
+.convite__lista h3 { font-size: var(--t-corpo); font-weight: var(--peso-forte); }
+.convite__lista ul { margin: 0; padding: 0; list-style: none; color: var(--tinta-2); line-height: 1.6; }
+.convite__inclui { color: var(--tinta-2); }
+@media (min-width: 720px) { .convite__lista > div { grid-template-columns: 11rem 1fr; } }
+@media (min-width: 960px) { .convite { grid-template-columns: 5fr 6fr; gap: clamp(56px, 8vw, 136px); } }
+
+/* fecho: a última chamada, na parede vinho */
+.fecho { display: grid; gap: 24px; justify-items: start; padding: var(--secao) var(--margem); background: var(--vinho); color: var(--sobre-vinho); --foco: var(--sobre-vinho); }
+.fecho > p { max-width: 32rem; font-size: var(--t-lead); }
+.fecho .lk { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* delivery: duas portas grandes para o pedido */
+.pedir { padding-block: var(--secao); }
+.pedir > h2 { padding-inline: var(--margem); margin-bottom: clamp(32px, 4vw, 56px); }
+.pedir__lista { display: grid; gap: 48px; margin: 0; padding: 0; list-style: none; }
+.pedir__item { display: grid; gap: 6px; color: inherit; text-decoration: none; }
+.pedir__foto { display: block; aspect-ratio: 1; overflow: hidden; margin-bottom: 14px; }
+.pedir__foto img { width: 100%; height: 100%; object-fit: cover; transition: scale var(--tempo-aproxima) var(--sol); }
+.pedir__item > span:not(.pedir__foto) { padding-inline: var(--margem); }
+.pedir__nome { font-family: var(--fonte-titulo); font-size: var(--t-h2); line-height: 1.05; letter-spacing: var(--tr-titulo); }
+.pedir__apoio { color: var(--tinta-2); }
+.pedir__acao { display: inline-flex; align-items: center; min-height: 48px; font-weight: var(--peso-forte); color: var(--vinho); text-decoration: underline; text-underline-offset: .35em; }
+@media (min-width: 960px) { .pedir__lista { grid-template-columns: 1fr 1fr; gap: 3px; } .pedir__foto { aspect-ratio: 4 / 5; max-height: 86svh; width: 100%; } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .pedir__item:hover .pedir__foto img { scale: 1.03; } }
+
+.avisos ul { margin: 0; padding: 0; list-style: none; }
+.avisos a { display: block; padding: 18px var(--margem); background: var(--vinho); color: var(--sobre-vinho); }
+
+/* privacidade: leitura, sem enfeite */
+.v4 .doc { padding-block: clamp(56px, 7vw, 112px); }
+.v4 .doc h1 { font-size: var(--t-h1); line-height: 1; letter-spacing: -.03em; margin-bottom: 24px; }
+.v4 .doc h2 { font-size: var(--t-h3); }

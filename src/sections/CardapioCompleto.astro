@@ -7,6 +7,7 @@
 import Foto from '../components/Foto.astro';
 import IconeCardapio from '../components/IconeCardapio.astro';
 import Icone from '../components/v3/Icone.astro';
+import Filme from '../components/v4/Filme.astro';
 import type { Cardapio, CategoriaVista, GrupoVista } from '../data/cardapio';
 import { cardapio as textos } from '../data/paginas';
 import { destinos } from '../data/canais';
@@ -38,6 +39,7 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
       <a class="lk" href={destinos.delivery} data-origem="cardapio_topo" data-posicao="2">{textos.ctaDelivery}</a>
     </div>
     <p class="carta__nota-dlv">{textos.notaDelivery}</p>
+    <Filme id="leite" sizes="(min-width: 960px) 46vw, 100vw" class="carta__filme" />
   </header>
 
   <nav class="carta__nav" aria-label="Categorias do cardápio" data-carta-nav>

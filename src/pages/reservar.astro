@@ -1,50 +1,46 @@
 ---
-// /reservar/ — V3 “Galeria Sensorial” (2026-12-12): reservas e ambientes numa página só. Capa curta (os ambientes em
+// /reservar/ — V4 “A luz da casa” (2026-12-27): reservas e ambientes numa página só. Capa curta (os ambientes em
 // vídeo/foto), “Escolha seu lugar” (tocar num ambiente já o escolhe no formulário) e o formulário de sempre (ilha
 // ReservaFlow: disponibilidade real da API, idempotência, consentimento, erros e atribuição — nada da lógica mudou).
 // Ninguém precisa ver vídeo nem ambientes para reservar: “Reservar agora” leva direto ao formulário (#reservar). A ação
 // do cabeçalho leva ao mesmo lugar e fica oculta com os cards de ambiente ou o formulário na tela (scripts/v3/acao.js).
-import BaseV3 from '../layouts/BaseV3.astro';
-import Capa from '../components/v3/Capa.astro';
-import Midia from '../components/v3/Midia.astro';
-import Icone from '../components/v3/Icone.astro';
+import BaseV4 from '../layouts/BaseV4.astro';
+import Abertura from '../components/v4/Abertura.astro';
 import Reserva from '../sections/v3/Reserva.astro';
 import { reservar as r } from '../data/paginas';
-import Ambientes from '../components/v3/Ambientes.astro';
-import { peca } from '../data/galeria';
+import Ambientes from '../components/v4/Ambientes.astro';
+import { visita } from '../data/visita';
 import { jsonLd, SITE } from '../data/seo';
 
-const capa = peca('reservarCapa');
 const ld = {
   '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${SITE}/reservar/#pagina`, url: `${SITE}/reservar/`,
   name: 'Reservar mesa no Âmbar Café', inLanguage: 'pt-BR', isPartOf: { '@id': `${SITE}/#site` }, about: { '@id': `${SITE}/#cafe` },
   potentialAction: { '@type': 'ReserveAction', target: `${SITE}/reservar/#reservar` },
 };
 ---
-<BaseV3 pagina="reservar" titulo="Reservar mesa — Âmbar Café, cafeteria e brunch no Meireles, Fortaleza" descricao="Reserve sua mesa no Âmbar Café, no Meireles, em Fortaleza: jardim, salão, lounge ou sala privativa. Terça a domingo, das 07h30 às 18h." social={{ titulo: 'Reserve sua mesa no Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Reserve sua mesa' }}>
+<BaseV4 pagina="reservar" capaEscura titulo="Reservar mesa — Âmbar Café, cafeteria e brunch no Meireles, Fortaleza" descricao="Reserve sua mesa no Âmbar Café, no Meireles, em Fortaleza: jardim, salão, lounge ou sala privativa. Terça a domingo, das 07h30 às 18h." social={{ titulo: 'Reserve sua mesa no Âmbar Café', descricao: 'Jardim, salão, lounge ou sala privativa: escolha seu lugar e reserve sua mesa.', imagem: '/og/reservar-v3.jpg', alt: 'Logo do Âmbar Café sobre creme, com a frase Reserve sua mesa' }}>
   <script type="application/ld+json" slot="head" set:html={jsonLd(ld)} />
   <main class="reservar" id="conteudo">
-    <Capa id="rcapa" rotulo={r.capa.rotulo} titulo={r.capa.titulo} curta>
-      <Midia slot="midia" foto={capa.foto} alt={capa.alt} video={capa.video} ponto={capa.ponto} previa={capa.revisao} proporcao="livre" prioridade
-        sizes="(min-width: 960px) 48vw, 100vw" widths={[480, 720, 960, 1200]} qualidade={72} />
-      <Fragment slot="acoes">
-        <a class="bt bt--bloco" href="#reservar" data-cta-trigger data-posicao="1">{r.capa.cta} <Icone nome="seta-baixo" class="bt__seta" /></a>
-        <a class="bt bt--contorno" href="#ambientes" data-posicao="2">Ver os ambientes</a>
-      </Fragment>
-    </Capa>
-
-    <section class="secao" id={r.ambientes.id} aria-labelledby="amb-titulo" data-origem="ambientes" tabindex="-1">
-      <div class="contem">
-        <div class="secao__cabeca">
-          <p class="t-ornado">{r.ambientes.rotulo}</p>
-          <h2 class="t-h2" id="amb-titulo">{r.ambientes.titulo}</h2>
-          <p class="t-lead">{r.ambientes.sub}</p>
+    <section class="capa abre abre--interna" data-origem="capa" aria-labelledby="rcapa-titulo">
+      <Abertura id="reservas" />
+      <div class="abre__texto">
+        <h1 class="t-cartaz" id="rcapa-titulo">{r.capa.titulo.split('\n')[0]}<br />{r.capa.titulo.split('\n')[1]}</h1>
+        <p class="abre__sub">{visita.horarios[0].dias}, das {visita.horarios[0].horas}. Fechado às segundas.</p>
+        <div class="abre__acoes">
+          <a class="bt bt--luz" href="#reservar" data-cta-trigger data-posicao="1">{r.capa.cta}</a>
+          <a class="lk" href="#ambientes" data-posicao="2">Ver os ambientes</a>
         </div>
-        <!-- 14/12/2026: cartões grandes em trilho (os ambientes são protagonistas sem alongar a página) -->
-        <Ambientes modo="reservar" rotulo="Ambientes para reservar" />
       </div>
+    </section>
+
+    <section class="lugar" id={r.ambientes.id} aria-labelledby="amb-titulo" data-origem="ambientes" tabindex="-1">
+      <div class="lugar__cabeca">
+        <h2 class="t-h1" id="amb-titulo">{r.ambientes.titulo}</h2>
+        <p>{r.ambientes.sub}</p>
+      </div>
+      <Ambientes modo="reservar" rotulo="Ambientes para reservar" />
     </section>
 
     <Reserva titulo="h2" />
   </main>
-</BaseV3>
+</BaseV4>

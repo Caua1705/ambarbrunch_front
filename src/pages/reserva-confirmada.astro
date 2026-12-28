@@ -3,11 +3,11 @@
 // botão fixo nem rodapé). O formulário guarda a reserva criada no sessionStorage da aba e troca de página
 // (location.replace); esta página só lê (islands/ReservaConfirmada). Fora dos buscadores. V3 (2026-12-12): só a
 // aparência mudou.
-import BaseV3 from '../layouts/BaseV3.astro';
+import BaseV4 from '../layouts/BaseV4.astro';
 import Logo from '../components/Logo.astro';
 import ReservaConfirmada from '../islands/ReservaConfirmada';
 ---
-<BaseV3 titulo="Sua reserva — Âmbar Café" descricao="Resumo da reserva feita pelo site do Âmbar Café." indexar={false} enxuta rodape="nenhum">
+<BaseV4 titulo="Sua reserva — Âmbar Café" descricao="Resumo da reserva feita pelo site do Âmbar Café." indexar={false} enxuta rodape="nenhum">
   <div class="confirmada">
     <header class="confirmada__marca">
       <a href="/" aria-label="Âmbar Café — voltar ao início"><Logo versao="palavra" largura={112} alt="Âmbar Café" prioridade /></a>
@@ -18,4 +18,4 @@ import ReservaConfirmada from '../islands/ReservaConfirmada';
       </div>
     </main>
   </div>
-</BaseV3>
+</BaseV4>

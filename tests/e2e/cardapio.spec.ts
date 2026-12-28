@@ -198,11 +198,12 @@ test('home: sem produtos nem preços; atalhos com foto levando às categorias do
   // V3 (2026-12-12, guia PAGINAS_E_CTAS: “2–3 mídias fortes”): o mosaico tem três peças (data/paginas.ts), cada uma com
   // a foto (ou vídeo) e o link para a categoria — antes eram quatro atalhos `.gastro__item a` (Cafés, Croissants,
   // Sanduíches e Cinnamon rolls). A 1ª peça mostra só sanduíches (o croissant é da capa): nome e âncora acompanham.
-  const pecas = secao.locator('.mosaico__item');
-  const atalhos = pecas.locator('a.mosaico__link');
-  await expect(pecas).toHaveCount(3);
-  await expect(atalhos.locator('.mosaico__nome')).toHaveText(['Sanduíches', 'Cinnamon rolls', 'Cheesecakes']);
-  expect(await atalhos.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/cardapio/#sanduiches', '/cardapio/#rolls', '/cardapio/#cheesecakes']);
+  // V4 (2026-12-27): o mosaico virou o índice da cozinha (data/v4.ts), uma linha por categoria, com miniatura no celular
+  const pecas = secao.locator('.cozinha__indice > li');
+  const atalhos = pecas.locator('a');
+  await expect(pecas).toHaveCount(7);
+  await expect(atalhos.locator('.cozinha__nome')).toHaveText(['Croissants', 'Brunchs', 'Sanduíches', 'Bowls', 'Cheesecakes', 'Cinnamon rolls', 'Cafés']);
+  expect(await atalhos.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['croissants', 'brunchs', 'sanduiches', 'bowls', 'cheesecakes', 'rolls', 'cafes'].map((c) => `/cardapio/#${c}`));
   for (const peca of await pecas.all()) {
     // cada atalho com a sua foto, carregada e descrita
     const img = peca.locator('img');
@@ -211,10 +212,10 @@ test('home: sem produtos nem preços; atalhos com foto levando às categorias do
     await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
     expect((await img.getAttribute('alt'))!.length, 'foto com descrição').toBeGreaterThan(10);
     // tocar na peça (no meio da foto) leva à categoria: o link cobre a peça inteira
-    const link = peca.locator('a.mosaico__link');
+    const link = peca.locator('a');
     expect(await peca.evaluate((li) => {
       const r = li.getBoundingClientRect();
-      return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('a.mosaico__link');
+      return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.cozinha__indice a');
     }), `o meio da peça “${await link.textContent()}” é o link`).toBe(true);
   }
   const completo = secao.getByRole('link', { name: /^Ver cardápio/ });

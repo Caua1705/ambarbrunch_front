@@ -1,0 +1,34 @@
+---
+// V4 · imagem com direção de arte: um arquivo para tela em pé, outro para tela larga (≥ 960 px), em AVIF e WebP.
+import { getImage } from 'astro:assets';
+import { imagem, corDominante } from '../../lib/media';
+interface Props { retrato: string; paisagem?: string; alt: string; sizes?: string; prioridade?: boolean; qualidade?: number; media?: string; class?: string }
+const { retrato, paisagem = retrato, alt, sizes = '100vw', prioridade = false, qualidade = 62, media = '(min-width: 960px)', class: cls } = Astro.props;
+const conjunto = async (src: string, larguras: number[], formato: 'avif' | 'webp') => {
+  const m = imagem(src);
+  if (!m) return '';
+  const ws = [...new Set(larguras.map((w) => Math.min(w, m.width)))];
+  return (await Promise.all(ws.map(async (w) => `${(await getImage({ src: m, width: w, format: formato, quality: qualidade })).src} ${w}w`))).join(', ');
+};
+const EM_PE = [480, 720, 960, 1080];
+const LARGA = [960, 1280, 1600, 1920];
+const base = imagem(retrato);
+const uma = paisagem === retrato;
+const fontes = base ? [
+  ...(uma ? [] : [
+    { media, type: 'image/avif', srcset: await conjunto(paisagem, LARGA, 'avif') },
+    { media, type: 'image/webp', srcset: await conjunto(paisagem, LARGA, 'webp') },
+  ]),
+  { media: undefined, type: 'image/avif', srcset: await conjunto(retrato, EM_PE, 'avif') },
+] : [];
+const webp = base ? await conjunto(retrato, EM_PE, 'webp') : '';
+const cor = await corDominante(retrato);
+---
+{base && (
+  <picture class={cls}>
+    {fontes.map((f) => <source media={f.media} type={f.type} srcset={f.srcset} sizes={sizes} />)}
+    <img src={webp.split(' ')[0]} srcset={webp} sizes={sizes} width={base.width} height={base.height} alt={alt}
+      style={cor ? `background-color:${cor}` : undefined}
+      loading={prioridade ? 'eager' : 'lazy'} fetchpriority={prioridade ? 'high' : undefined} decoding="async" />
+  </picture>
+)}

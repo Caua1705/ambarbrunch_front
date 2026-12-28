@@ -25,6 +25,8 @@ const EM_USO = [
   // títulos (escolha registrada no comparativo de /design-system/v3/)
   ['newsreader/files/newsreader-latin-opsz-normal.woff2', 'newsreader-500.woff2', { wght: 500, opsz: 72 }],
   ['newsreader/files/newsreader-latin-opsz-italic.woff2', 'newsreader-500-italico.woff2', { wght: 500, opsz: 72 }],
+  // V4 “A luz da casa” (2026-12-27): títulos grandes e leves
+  ['newsreader/files/newsreader-latin-opsz-normal.woff2', 'newsreader-300.woff2', { wght: 330, opsz: 72 }],
 ];
 const CANDIDATAS = [
   ['dm-sans/files/dm-sans-latin-opsz-normal.woff2', 'cand-dm-sans-titulo-600.woff2', { wght: 600, opsz: 40 }],

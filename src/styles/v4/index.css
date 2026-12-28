@@ -1,0 +1,13 @@
+/* Âmbar Café — V4 “A luz da casa” (2026-12-27) · entrada das páginas públicas (layouts/BaseV4.astro).
+   A base funcional (formulário, cardápio, diálogos, cookies) vem da V3; as camadas v4-* trocam o desenho por cima.
+   /bio/ não carrega este arquivo: continua em styles/v3/index.css, sem mudança. */
+@import url("../v3/index.css");
+@import url("tokens.css") layer(v4-tokens);
+@import url("base.css") layer(v4-base);
+@import url("filme.css") layer(v4-base);
+@import url("abertura.css") layer(v4-componentes);
+@import url("casca.css") layer(v4-componentes);
+@import url("janela.css") layer(v4-componentes);
+@import url("home.css") layer(v4-paginas);
+@import url("paginas.css") layer(v4-paginas);
+@import url("cardapio.css") layer(v4-paginas);

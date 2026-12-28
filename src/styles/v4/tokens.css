@@ -1,0 +1,71 @@
+/* V4 · valores. Os nomes da V3 são redefinidos (o que é herdado muda junto) e entram as cores da casa. */
+:root {
+  --noite: #1E0B08;       /* a parede fora do sol */
+  --barro: #8E3420;       /* terracota */
+  --brasa: #E0744A;       /* terracota ao sol: só sobre noite e vinho */
+  --linho: #F2E9DA;
+  --papel: #FBF6EC;
+
+  --creme: var(--linho);
+  --superficie: var(--papel);
+  --areia: #D9C5A8;
+  --areia-clara: #E8DBC6;
+  --vinho: #5C0E20;
+  --vinho-fundo: #430816;
+  --espresso: var(--noite);
+  --ambar: #B4552F;
+  --tinta: #2A1510;
+  --tinta-2: #624A40;
+  --sobre-vinho: #FBF3E6;
+  --vinho-suave: rgba(92, 14, 32, .08);
+
+  --peso-titulo: 400;     /* cai na Newsreader leve (layouts/BaseV4.astro) */
+  --t-cartaz: clamp(3rem, 1.1rem + 7.4vw, 7.5rem);
+  --t-cartaz-m: clamp(2.125rem, .95rem + 4.9vw, 5.5rem);
+  --t-h1: clamp(2.5rem, 1.5rem + 4.2vw, 5rem);
+  --t-h2: clamp(1.875rem, 1.35rem + 2.2vw, 3.25rem);
+  --t-h3: clamp(1.375rem, 1.24rem + .5vw, 1.625rem);
+  --lh-cartaz: .96;
+  --tr-cartaz: -.035em;
+  --tr-titulo: -.022em;
+
+  --raio-img: 0px;
+  --raio-controle: 0px;
+  --raio-s: 0px;
+  --botao-altura: 56px;
+  --largura: 1320px;
+  --secao: clamp(72px, 6vw + 48px, 152px);
+  --sol: cubic-bezier(.16, .8, .24, 1);
+  --tempo-foto: .5s;        /* troca de foto e deslize de um nome */
+  --tempo-janela: .9s;      /* as ripas dos ambientes se abrindo */
+  --tempo-ripas: 1.1s;      /* a luz entrando numa foto */
+  --passo-1: .10s;          /* a capa se compondo sobre o último quadro */
+  --passo-2: .24s;
+  --passo-3: .38s;
+  --atraso-pular: .4s;
+  --z-abertura: 90;
+  --tempo-aproxima: 1.4s;   /* a foto chegando mais perto, sob o cursor */
+
+  /* tamanhos de um lugar só */
+  --t-capa-larga: clamp(3rem, 5.1vw, 7rem);
+  --t-indice: clamp(1.875rem, 1.2rem + 2.7vw, 3.5rem);
+  --t-menu: clamp(2.25rem, 6.6svh, 3.25rem);
+  --t-ambiente: clamp(1.75rem, 2.5vw, 2.75rem);
+  --t-valor: clamp(5rem, 4rem + 6vw, 9.5rem);
+  --t-prato: 1.3125rem;
+  --t-corpo-m: 1.0625rem;
+
+  /* sombras da casa sobre foto e filme; traços claros sobre fundo escuro */
+  --fundo-prato: #14100A;
+  --fundo-cardapio: #5A0D1E;   /* a cor da mesa no filme “O leite escreve” */
+  --veu-janela: linear-gradient(to top, rgba(30, 11, 8, .82), rgba(30, 11, 8, .3) 55%, rgba(30, 11, 8, .05));
+  --veu-porta: linear-gradient(to top, rgba(30, 11, 8, .88), rgba(30, 11, 8, .45) 38%, rgba(30, 11, 8, 0) 66%);
+  --veu-abre-pe: linear-gradient(to top, rgba(22, 9, 6, .94), rgba(22, 9, 6, .80) 34%, rgba(22, 9, 6, .36) 66%, rgba(22, 9, 6, 0));
+  --veu-abre-topo: linear-gradient(to bottom, rgba(22, 9, 6, .62), rgba(22, 9, 6, 0));   /* sob o cabeçalho */
+  --veu-abre-lado: linear-gradient(to right, rgba(22, 9, 6, .82), rgba(22, 9, 6, .60) 46%, rgba(22, 9, 6, 0));
+  --sombra-filme: 0 0 12px rgba(22, 9, 6, .7);
+  --traco-claro: rgba(251, 243, 230, .22);
+  --contorno-claro: rgba(251, 243, 230, .6);
+  --toque-claro: rgba(251, 243, 230, .13);
+}
+@media (min-width: 960px) { :root { --margem: clamp(48px, 4.4vw, 88px); } }

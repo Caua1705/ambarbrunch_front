@@ -250,7 +250,7 @@ test('ambientes: acessível pelo teclado', async ({ page }) => {
 
 test('home: “Conhecer os ambientes e reservar” leva aos ambientes de /reservar/', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#experiencia a[href="/reservar/#ambientes"]').click();
+  await page.locator('#experiencia a[href="/reservar/#ambientes"]').first().click();
   await expect(page).toHaveURL(/\/reservar\/#ambientes$/);
   await expect(page.locator('#ambientes')).toBeInViewport();
 });

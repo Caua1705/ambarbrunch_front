@@ -1,0 +1,11 @@
+/* V4 · filme curto dentro da página (cardápio): primeiro quadro, vídeo e último quadro na mesma caixa */
+.filme { position: relative; overflow: hidden; isolation: isolate; background: var(--noite); }
+.filme picture { display: contents; }
+.filme img, .filme video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--ponto, 50% 50%); }
+.filme video { opacity: 0; pointer-events: none; }
+.filme:is([data-estado="tocando"], [data-estado="pausado"], [data-estado="fim"]) video { opacity: 1; }
+/* o último quadro só é baixado quando o vídeo não vai tocar */
+.filme .filme__fim img { display: none; }
+.filme[data-estado="parado"] .filme__fim img { display: block; }
+.filme[data-estado="parado"] .filme__inicio img { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .filme:not([data-estado="tocando"], [data-estado="pausado"], [data-estado="fim"]) .filme__fim img { display: block; } }

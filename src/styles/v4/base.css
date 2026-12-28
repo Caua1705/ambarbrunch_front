@@ -1,0 +1,20 @@
+/* V4 · tipografia e o gesto de abertura em ripas */
+.v4 { background: var(--linho); }
+.v4 ::selection { background: var(--barro); color: var(--sobre-vinho); }
+
+.t-cartaz, .t-h1, .v4 .t-h2 {
+  margin: 0; font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-synthesis: none; text-wrap: balance;
+}
+.t-cartaz { font-size: var(--t-cartaz); line-height: var(--lh-cartaz); letter-spacing: var(--tr-cartaz); }
+.t-cartaz--m { font-size: var(--t-cartaz-m); }
+.t-h1 { font-size: var(--t-h1); line-height: 1; letter-spacing: -.03em; }
+.v4 .t-h2 { font-size: var(--t-h2); line-height: 1.06; letter-spacing: var(--tr-titulo); }
+
+/* foto que se abre em dez ripas, como a luz na fachada. A classe só existe enquanto anima (scripts/v4/filme.js). */
+@property --ripa { syntax: "<percentage>"; inherits: false; initial-value: 10%; }
+.ripas--espera {
+  --ripa: 0%;
+  -webkit-mask-image: repeating-linear-gradient(180deg, black 0 var(--ripa), transparent var(--ripa) 10%);
+  mask-image: repeating-linear-gradient(180deg, black 0 var(--ripa), transparent var(--ripa) 10%);
+}
+.ripas--abre { --ripa: 10%; transition: --ripa var(--tempo-ripas) var(--sol); }

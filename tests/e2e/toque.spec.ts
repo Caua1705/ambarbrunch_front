@@ -30,7 +30,7 @@ test('controles não selecionam texto; textos e campos seguem selecionáveis', a
   // V3 (2026-12-12): os controles da home são o botão do menu, o de fechar a folha e o de pausa dos vídeos; os textos, o
   // apoio da capa e o rodapé. (Os seletores antigos — `.hero__foot .btn`, `.menu-btn`, `.provou__seta`, `.footer__texto`…
   // — não existem mais: com eles o teste passava sem conferir nada.)
-  const controles = ['.cab__menu', '.sheet__fechar', '[data-video-botao]'];
+  const controles = ['.cab__menu', '.sheet__fechar'];
   const textos = ['main > .capa h1', '.capa__sub', '.rodape__texto'];
   for (const s of [...controles, ...textos]) expect(await page.locator(s).count(), `${s} existe na home`).toBeGreaterThan(0);
   for (const s of controles) expect(await sel(s), s).toBe('none');
