@@ -11,9 +11,8 @@
   font-family: var(--fonte-titulo); font-size: var(--t-h1); font-weight: var(--peso-titulo); line-height: var(--lh-capa);
   letter-spacing: var(--tr-titulo); font-synthesis: none;
 }
-.carta__sub { font-size: var(--t-lead); color: var(--tinta-2); }
 .carta__acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-8) var(--e-24); margin-top: var(--e-8); }
-.carta__nota-dlv { max-width: 34rem; font-size: var(--t-nota); color: var(--tinta-2); }
+.carta__nota-dlv { width: min(100% - 2 * var(--margem), var(--carta-largura)); margin: var(--e-24) auto 0; font-size: var(--t-nota); color: var(--tinta-2); }
 .carta__fim {
   display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-12);
   width: min(100% - 2 * var(--margem), var(--carta-largura)); margin: var(--e-48) auto 0;
@@ -90,6 +89,9 @@
 }
 .prato__abrir { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .prato__abrir::after { content: ""; position: absolute; inset: 0; }
+/* sem o encolher dos outros botões (base.css): com `scale`, o botão vira a referência do ::after, a área de toque encolhe
+   da linha para o nome no meio do clique e o clique se perde. O retorno de pressão é o fundo da linha. */
+.prato__abrir:active { scale: none; }
 .prato__abrir:focus-visible { outline: none; }
 .prato:has(.prato__abrir:focus-visible) { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: var(--raio-s); }
 .prato:active { background: var(--vinho-suave); }

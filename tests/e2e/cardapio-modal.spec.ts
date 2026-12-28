@@ -57,6 +57,20 @@ test('cada produto do catálogo abre pelo clique na linha, com os dados oficiais
   }
 });
 
+// 28/12/2026: o botão encolhia ao ser pressionado (`scale`) e a área de toque fugia da foto no meio do clique
+test('clicar na foto do prato abre, com o botão pressionado por um instante', async ({ page }) => {
+  await page.goto('/cardapio/');
+  const l = linha(page, 'croissants.caprese');
+  await l.scrollIntoViewIfNeeded();
+  const c = (await l.locator('.prato__foto').boundingBox())!;
+  await page.mouse.move(c.x + 20, c.y + 20);
+  await page.mouse.down();
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-abrir-produto]'), [c.x + 20, c.y + 20])).toBe(true);
+  await page.mouse.up();
+  await expect(modal(page)).toBeVisible();
+});
+
 test('toque de verdade na linha abre e o X fecha, no mesmo ponto da lista', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'só em perfil de toque');
   await page.goto('/cardapio/');

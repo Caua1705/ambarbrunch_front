@@ -165,9 +165,9 @@ export function initProdutoModal(carta) {
   };
 
   carta.addEventListener('click', (ev) => {
-    const botao = /** @type {HTMLElement} */ (ev.target).closest('[data-abrir-produto]');
-    const linha = /** @type {HTMLElement | null} */ (botao?.closest('.prato') ?? null);
-    if (linha) abrir(linha);
+    // a linha inteira abre, não só o botão do nome
+    const linha = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (ev.target).closest('.prato'));
+    if (linha?.querySelector('[data-abrir-produto]')) abrir(linha);
   });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') pararEspera(); });
 

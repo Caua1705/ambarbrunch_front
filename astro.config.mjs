@@ -11,6 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Vídeos de páginas montadas no servidor (/cardapio/ na Vercel): não há HTML no build que os cite. Nunca podar. */
+const VIDEOS_DO_SERVIDOR = /^media\/video\/v4-/;
+
 /**
  * Tudo em public/ é copiado para o build, referenciado ou não. Vídeos da Roll com autorização pendente
  * ficam fora das páginas de produção; este passo também os tira da PASTA do build, para que nenhum
@@ -36,7 +39,7 @@ function podarMidiaNaoReferenciada({ podarCodigo = true } = {}) {
             if (fs.statSync(p).isDirectory()) { podar(p); if (!fs.readdirSync(p).length) fs.rmdirSync(p); continue; }
             const rel = path.relative(raiz, p).replaceAll('\\', '/');
             if (f === '.gitkeep' && rel.startsWith('media/video/')) { fs.rmSync(p); continue; }
-            if (/\.(mp4|webm|vtt)$/.test(f) && !todo.includes(`/${rel}`)) { fs.rmSync(p); logger.info(`fora do build (não referenciado): ${rel}`); }
+            if (/\.(mp4|webm|vtt)$/.test(f) && !VIDEOS_DO_SERVIDOR.test(rel) && !todo.includes(`/${rel}`)) { fs.rmSync(p); logger.info(`fora do build (não referenciado): ${rel}`); }
           }
         };
         if (fs.existsSync(media)) podar(media);

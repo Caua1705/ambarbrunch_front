@@ -31,7 +31,7 @@ test('controles não selecionam texto; textos e campos seguem selecionáveis', a
   // apoio da capa e o rodapé. (Os seletores antigos — `.hero__foot .btn`, `.menu-btn`, `.provou__seta`, `.footer__texto`…
   // — não existem mais: com eles o teste passava sem conferir nada.)
   const controles = ['.cab__menu', '.sheet__fechar'];
-  const textos = ['main > .capa h1', '.capa__sub', '.rodape__texto'];
+  const textos = ['main > .capa h1', '.casa__nota p', '.rodape__texto'];
   for (const s of [...controles, ...textos]) expect(await page.locator(s).count(), `${s} existe na home`).toBeGreaterThan(0);
   for (const s of controles) expect(await sel(s), s).toBe('none');
   for (const s of textos) expect(await sel(s), s).not.toBe('none');

@@ -32,14 +32,12 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
 <main class="carta" id="conteudo" data-fonte={FONTE}>
   <header class="carta__topo">
     <h1>Cardápio</h1>
-    <p class="carta__sub">{textos.sub}</p>
-    <!-- 2026-12-11: ação principal = Reservar mesa (botão fixo); secundária = delivery, com os preços separados -->
+    <!-- 2026-12-11: ação principal = Reservar mesa (botão fixo); secundária = delivery. 28/12: a capa só tem título e ações; a nota dos preços abre a lista -->
     <div class="carta__acoes">
       <a class="bt bt--cheio" href={destinos.reservar} data-origem="cardapio_topo" data-posicao="1" data-cta-trigger>Reservar mesa</a>
       <a class="lk" href={destinos.delivery} data-origem="cardapio_topo" data-posicao="2">{textos.ctaDelivery}</a>
     </div>
-    <p class="carta__nota-dlv">{textos.notaDelivery}</p>
-    <Filme id="leite" sizes="(min-width: 960px) 46vw, 100vw" class="carta__filme" />
+    <Filme id="leite" prioridade sizes="(min-width: 960px) 46vw, 100vw" class="carta__filme" />
   </header>
 
   <nav class="carta__nav" aria-label="Categorias do cardápio" data-carta-nav>
@@ -48,6 +46,7 @@ const imediata = (categoria: CategoriaVista, n: number) => categoria === cardapi
       {temAdicionais && <li><a href="#adicionais">Adicionais</a></li>}
     </ul>
   </nav>
+  <p class="carta__nota-dlv">{textos.notaDelivery}</p>
 
   {grupos.map((g) => (
     <div class="carta__grupo" data-grupo={g.id}>
