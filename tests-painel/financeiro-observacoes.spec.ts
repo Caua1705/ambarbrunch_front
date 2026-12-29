@@ -26,6 +26,7 @@ test('despesa: Observações no cadastro, no detalhe e na edição, sem mudar a 
   await gaveta.getByLabel('Categoria').selectOption({ label: 'Operacional' });
   await gaveta.getByLabel(/^Observações/).fill(NOV);
   await gaveta.getByRole('group', { name: 'Situação do pagamento' }).getByRole('button', { name: 'A pagar' }).click();
+  await gaveta.getByLabel('Data da despesa', { exact: true }).fill(new Date().toISOString().slice(0, 10));
   await gaveta.getByRole('button', { name: 'Lançar despesa' }).click();
   await expect(gaveta).toHaveCount(0);
 
