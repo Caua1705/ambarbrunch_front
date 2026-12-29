@@ -68,6 +68,7 @@ export function FechamentoMes({ mes, contexto }: { mes: string; contexto: Contex
 
   return (
     <>
+      {!!f.dados?.conciliacao.novidades?.length && <Aviso tom="atencao">{f.dados.conciliacao.novidades.join(' ')}</Aviso>}
       <Dados consulta={f} recurso="O fechamento do mês" esqueleto={<Esqueleto linhas={8} />}>
         {(x: Fechamento) => (
           <div class="duas-colunas">

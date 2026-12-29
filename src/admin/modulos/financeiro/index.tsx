@@ -24,11 +24,13 @@ import { Relatorios } from './Relatorios';
 import { Repasses } from './Repasses';
 import { ContasRecorrentes } from './ContasRecorrentes';
 import { Planejamento } from './Planejamento';
+import { EquipeFinanceiro } from './Equipe';
+import { pode } from '../../lib/permissoes';
 import { UsuarioFinanceiro, UnidadesFinanceiro, temPermissao } from './comum';
 import '../../estilos/financeiro.css';
 
-export type Aba = 'movimentacoes' | 'contas' | 'recorrentes' | 'planejamento' | 'pendencias' | 'repasses' | 'relatorios';
-const ABAS: Aba[] = ['movimentacoes', 'contas', 'recorrentes', 'planejamento', 'pendencias', 'repasses', 'relatorios'];
+export type Aba = 'movimentacoes' | 'contas' | 'recorrentes' | 'planejamento' | 'pendencias' | 'equipe' | 'repasses' | 'relatorios';
+const ABAS: Aba[] = ['movimentacoes', 'contas', 'recorrentes', 'planejamento', 'pendencias', 'equipe', 'repasses', 'relatorios'];
 
 /** Cadastro que saiu do Financeiro: o endereço antigo leva à seção de Configurações que o mostra agora. */
 const CADASTROS = ['categorias', 'fornecedores'];
@@ -131,9 +133,10 @@ export default function Financeiro({ contexto }: { contexto: ContextoPainel }) {
 
 function Conteudo({ contexto }: { contexto: ContextoPainel }) {
   const societario = temPermissao(contexto.usuario, 'financeiro.ver_societario');
+  const veEquipe = pode(contexto.usuario.papel, 'equipe.dados_financeiros');
   const [aba, setAba] = useState<Aba>(() => {
     const a = abaDaUrl();
-    return a === 'repasses' && !societario ? 'movimentacoes' : a;
+    return (a === 'repasses' && !societario) || (a === 'equipe' && !veEquipe) ? 'movimentacoes' : a;
   });
   useEffect(() => gravarParams({ aba: aba === 'movimentacoes' ? null : aba }), [aba]);
 
@@ -157,6 +160,7 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
     { id: 'recorrentes', rotulo: 'Contas recorrentes' },
     { id: 'planejamento', rotulo: 'Planejamento' },
     { id: 'pendencias', rotulo: 'Pendências', contagem: revisar },
+    ...(veEquipe ? [{ id: 'equipe' as const, rotulo: 'Equipe' }] : []),
     ...(societario ? [{ id: 'repasses' as const, rotulo: 'Repasses' }] : []),
   ];
   const [despesa, setDespesa] = useState<string | null>(null);
@@ -172,6 +176,7 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
             {aba === 'contas' && <ContasAPagar contexto={contexto} abrirDespesa={setDespesa} />}
             {aba === 'pendencias' && <Pendencias contexto={contexto} />}
             {aba === 'planejamento' && <Planejamento />}
+            {aba === 'equipe' && veEquipe && <EquipeFinanceiro />}
             {aba === 'recorrentes' && <ContasRecorrentes contexto={contexto} />}
             {aba === 'repasses' && societario && <Repasses confirmar={confirmar} />}
             {aba === 'relatorios' && <Relatorios contexto={contexto} />}

@@ -67,8 +67,8 @@ function Pessoa({ p }: { p: PessoaPagamento }) {
             </span>
           </span>
           <span class="pilha pilha--p" style={{ textAlign: 'right' }}>
-            <strong class="num">{moeda(p.a_pagar)}</strong>
-            <span class="fraco">a pagar · pago {moeda(p.pago)} de {moeda(p.previsto)}</span>
+            {p.a_pagar === null ? <strong>A pagar: não identificado</strong> : <strong class="num">{moeda(p.a_pagar)}</strong>}
+            <span class="fraco">{p.a_pagar === null ? `pagamento em grupo · certo até aqui ${moeda(p.a_pagar_conhecido ?? null)}` : 'a pagar'} · pago {moeda(p.pago)} de {moeda(p.previsto)}</span>
           </span>
         </div>
         {p.itens.length ? <ul class="lista">{p.itens.map((i) => <Item key={`${i.despesa_id}-${i.item}`} i={i} />)}</ul> : <p class="fraco">Sem conta no mês ligada a esta pessoa.</p>}
@@ -113,6 +113,16 @@ export function Pagamentos() {
               </dl>
               <p class="fraco">{r.aviso}</p>
             </Cartao>
+            {(r.contas_agrupadas?.length ?? 0) > 0 && (
+              <Cartao titulo="Pagas em grupo, só em parte" descricao="O pagamento não diz de quem foi: o que falta é da conta inteira.">
+                <ul class="lista">{r.contas_agrupadas!.map((c) => (
+                  <li key={c.despesa_id} class="lista__item">
+                    <span class="pilha pilha--p"><strong>{c.conta}</strong><span class="fraco">{c.pessoas.join(', ')} · pago {moeda(c.pago)} de {moeda(c.valor)}</span></span>
+                    <span class="num">falta {moeda(c.falta_pagar)}</span>
+                  </li>
+                ))}</ul>
+              </Cartao>
+            )}
             {r.pessoas.length ? r.pessoas.map((p) => <Pessoa key={p.funcionario_id} p={p} />)
               : <Vazio titulo="Nenhum pagamento ligado a funcionários neste mês">Escolha a pessoa de cada item da folha e das passagens no Financeiro (Ajustar itens ou Contas recorrentes).</Vazio>}
             {r.itens_sem_vinculo.length > 0 && (
@@ -150,7 +160,7 @@ export function PagamentosFuncionario({ funcionarioId }: { funcionarioId: string
                 </span>
                 <span class="linha">
                   <span class="num">{moeda(i.valor)}</span>
-                  <Etiqueta tom={Number(i.pago) >= Number(i.valor) ? 'ok' : 'info'}>{Number(i.pago) >= Number(i.valor) ? 'Pago' : 'A pagar'}</Etiqueta>
+                  <Etiqueta tom={i.pago_agrupado || Number(i.pago) >= Number(i.valor) ? 'ok' : 'info'}>{i.pago_agrupado ? 'Pago (agrupado)' : i.situacao === 'agrupado' ? 'Pagamento agrupado' : i.situacao === 'parcial' ? 'Parcial' : Number(i.pago) >= Number(i.valor) ? 'Pago' : 'A pagar'}</Etiqueta>
                 </span>
               </li>
             ))}

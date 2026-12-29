@@ -653,3 +653,11 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+
+/* Comissões: três colunas que cabem no celular (o nome quebra, os valores não). */
+.fin-comissoes td:first-child .sub {
+  white-space: normal;
+}
+.fin-comissoes .num {
+  white-space: nowrap;
+}

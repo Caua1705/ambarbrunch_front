@@ -218,12 +218,25 @@ function Revisao({ semana, pessoa, perm, chave, aoFechar }: { semana: string; pe
     sucesso: 'Semana reaberta.',
     acao: async (motivo) => { await equipe.reabrirFechamento(semana, pessoa.funcionario_id, motivo); invalidar(chave); },
   });
+  const lancado = () => { invalidar(chave); invalidar('financeiro'); avisar('Diferença lançada na conta da semana seguinte.', 'ok'); };
   const lancar = () => confirmar({
     titulo: 'Lançar a diferença na próxima conta de passagens?',
     texto: `${moeda(pessoa.passagem?.diferenca)} no item de ${pessoa.nome} da conta da semana seguinte (desconto se negativo, acréscimo se positivo). Fica registrado com o motivo e a semana.`,
     confirmar: 'Lançar',
-    sucesso: 'Diferença lançada na conta da semana seguinte.',
-    acao: async () => { await equipe.lancarFechamento(semana, pessoa.funcionario_id); invalidar(chave); invalidar('financeiro'); },
+    acao: async () => {
+      try {
+        await equipe.lancarFechamento(semana, pessoa.funcionario_id);
+        lancado();
+      } catch (e) {
+        if (!(e instanceof ErroApi && e.codigo === 'ajuste_manual_existente')) throw e;
+        // Já há ajuste à mão: pode ser a mesma diferença. Só lança se a pessoa disser que é outra (depois de fechar esta pergunta).
+        const texto = e.message;
+        setTimeout(() => confirmar({
+          titulo: 'Já existe um ajuste feito à mão', texto, confirmar: 'É outra diferença: lançar', perigo: true,
+          acao: async () => { await equipe.lancarFechamento(semana, pessoa.funcionario_id, true); lancado(); },
+        }), 0);
+      }
+    },
   });
 
   const pass = pessoa.passagem;

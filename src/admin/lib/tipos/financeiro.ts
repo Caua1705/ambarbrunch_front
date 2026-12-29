@@ -202,7 +202,23 @@ export interface AdiantamentosDaPessoa {
   adiantamentos: { id: Uuid; descricao: string; valor: Dec; competencia: Data; pago: boolean; situacao: 'a_descontar' | 'descontado_nesta' | 'descontado_em_outra' | 'nao_pago' }[];
 }
 
+/** 0097: valor definitivo confirmado para uma conta paga por valor diferente do previsto. */
+export type TipoQuitacao = 'previsao_incorreta' | 'desconto' | 'abatimento' | 'credito' | 'pagamento_excedente';
+export interface QuitacaoDefinitiva {
+  id: Uuid; parcela_id: Uuid; tipo: TipoQuitacao; tipo_rotulo: string; motivo: string; valor_antes: Dec; valor_definitivo: Dec; valor_pago: Dec; diferenca: Dec;
+  itens: { item_id: Uuid; descricao: string; antes: Dec; depois: Dec }[];
+  status: 'ativa' | 'revertida'; criado_por: string; criado_em: Instante; revertida_por: string | null; revertida_em: Instante | null; revertida_motivo: string | null;
+}
+export interface PreviaQuitacao {
+  parcela_id: Uuid; despesa_id: Uuid; descricao: string; versao: number; recorrente: boolean; bloqueio: string | null;
+  valor_previsto: Dec | null; valor_atual: Dec; valor_pago: Dec; saldo: Dec; diferenca: Dec; situacao: string;
+  tipos_a_menos: { codigo: TipoQuitacao; rotulo: string }[]; tipos_a_mais: { codigo: TipoQuitacao; rotulo: string }[];
+  itens: { id: Uuid; descricao: string; previsto: Dec; pago_identificado: Dec; sugerido: Dec | null }[]; divisao_sugerida: boolean;
+  creditos_abertos: { id: Uuid; descricao: string; disponivel: Dec }[];
+}
 export interface DespesaSaida {
+  /** 0097. Backend antigo não manda: a tela não oferece a ação. */
+  quitacoes?: QuitacaoDefinitiva[];
   /** 0079: funcionário ligado (backend antigo não manda). */
   funcionario_id?: Uuid | null;
   funcionario_nome?: string | null;
@@ -287,6 +303,7 @@ export interface ItemDetalhe {
 export interface DespesaCorrecao {
   versao: number;
   motivo?: string;
+  fornecedor_id?: Uuid;
   descricao?: string;
   valor?: Dec;
   competencia?: Data;
@@ -1215,6 +1232,8 @@ export interface ItemFechamento {
 }
 
 export interface MovimentoDetalhe extends MovimentoBancario {
+  /** 29/12: mês que a descrição ou a conta sugere, com o motivo. Só sugestão. */
+  competencia_sugerida?: { competencia: Data; rotulo: string; motivo: string } | null;
   /** `saida_vinculo` do backend (conciliacao.py). */
   vinculos?: {
     id: Uuid;
@@ -1263,7 +1282,7 @@ export interface Fechamento {
   concluido: boolean;
   pendencias: ItemFechamento[];
   itens: ItemFechamento[];
-  conciliacao: ConciliacaoMes;
+  conciliacao: ConciliacaoMes & { /** Conta já conciliada que recebeu movimentação depois. */ novidades?: string[] };
   apuracao: { status: string; congelada: boolean; qualidade: NivelQualidade | null; excecao_conciliacao: { motivo: string; por: string } | null };
 }
 
@@ -1956,6 +1975,9 @@ export interface PrevisaoCaixa {
   de: string; ate: string; dias: number;
   contas_a_pagar: { total: string; vencidas: string; confirmadas: string; a_confirmar: string; previstas: string };
   compras_estimadas: { total: string };
+  /** 28/12: o que se repete e ninguém cadastrou; já entra na sobra ou falta. */
+  contas_provaveis?: { total: string; itens: { descricao: string; valor: string; vencimento: string; base: string }[] };
+  conferir?: string[];
   a_receber: { total: string };
   saldo_informado: string | null;
   resultado: Cenarios<{ vendas: string; sobra_ou_falta: string; saldo_no_fim: string | null }> | null;
@@ -1978,15 +2000,17 @@ export interface ConferenciaCartoes {
   de: string; ate: string; regra: string;
   stone: ResumoCartoes & {
     situacao: 'sem_arquivo' | 'parcial' | 'completo'; dias_sem_arquivo: string[]; conferidas: number;
-    divergencias: Record<'cobrada_sem_venda' | 'valor_diferente' | 'devolvida_com_venda_valida' | 'venda_sem_cobranca', CartaoDivergente[]>;
+    divergencias: Record<'cobrada_sem_venda' | 'valor_diferente' | 'devolvida_com_venda_valida' | 'venda_sem_cobranca', CartaoDivergente[]> & { devolucao_parcial?: CartaoDivergente[] };
   };
   mercado_pago: ResumoCartoes & { situacao: 'sem_arquivo' | 'com_arquivo'; sem_pedido_correspondente: { id_externo: string; dia: string; bruto: string }[] };
 }
 export interface CaixaFisico {
   saldo_esperado: string | null; aviso: string;
+  /** 0097: sangria do mesmo valor e dia de uma despesa em dinheiro (backend antigo não manda). */
+  conferir?: { movimento_id: string; texto: string }[];
   turnos: { dia: string; turno: string; vendas: number; dinheiro: string; cartao: string; outros: string; total: string }[];
   divergencias: { tipo: 'diferenca' | 'sem_fechamento'; dia: string; momento?: string; diferenca?: string }[];
-  desde_a_contagem: { id?: string; dia: string; descricao: string; valor: string; sinal: number; fora_do_caixa?: string | null }[];
+  desde_a_contagem: { id?: string; origem?: string; dia: string; descricao: string; valor: string; sinal: number; fora_do_caixa?: string | null }[];
   lancadas_depois_da_contagem: { dia: string; descricao: string; valor: string }[];
-  contagens: { id: string; dia: string; momento: string; valor_contado: string; valor_esperado: string | null; diferenca: string | null; responsavel: string; observacao: string | null }[];
+  contagens: { id: string; dia: string; momento: string; valor_contado: string; valor_esperado: string | null; diferenca: string | null; responsavel: string; observacao: string | null; cedulas?: Record<string, number> | null }[];
 }

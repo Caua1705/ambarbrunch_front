@@ -12,7 +12,7 @@ import { moeda, dataCurta } from '../../lib/formato';
 import { Gaveta } from '../../ui/camadas';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import type { ProdutosRapidex as Relatorio, ProdutoRapidex } from '../../lib/tipos/financeiro';
-import { avisar } from './comum';
+import { avisar, avisarFalha } from './comum';
 
 export function ProdutosRapidex({ periodo, aoFechar, editavel = false }: { periodo: [string, string] | null; aoFechar: () => void; editavel?: boolean }) {
   const [de, ate] = periodo ?? ['', ''];
@@ -24,7 +24,7 @@ export function ProdutosRapidex({ periodo, aoFechar, editavel = false }: { perio
       const r = await financeiro.vincularProdutoRapidex(p.chave, p.nome, id || null);
       avisar(r.produto_interno ? `“${p.nome}” somado a “${r.produto_interno.nome}” no ranking.` : `“${p.nome}” sem vínculo: fica separado no ranking.`, 'ok');
       invalidar('financeiro/produtos-rapidex', 'estoque/analises/produtos');
-    } catch { /* o cliente da API já avisa o erro */ } finally {
+    } catch (e) { avisarFalha(e); } finally {
       setSalvando(null);
     }
   };

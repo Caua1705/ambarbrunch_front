@@ -18,8 +18,7 @@ import type {
   ParcelamentoEntrada, Agrupamento, AgrupamentoResumo,
   SaldosEntreEmpresas, LancamentoRepasse, LancamentoRepasseEntrada, ListaAportes, Aporte, AporteEntrada, FluxoFinanceiro,
   ValoresAReceber, RevisaoRepasses, ProdutosRapidex, EmpresaPagadora,
-  PrevisaoCaixa, CentralPagamentos, CaixaFisico, ConferenciaCartoes,
-} from '../tipos/financeiro';
+  PrevisaoCaixa, CentralPagamentos, CaixaFisico, ConferenciaCartoes, PreviaQuitacao, TipoQuitacao } from '../tipos/financeiro';
 
 const lista = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
@@ -146,6 +145,11 @@ export const financeiro = {
   recusarPagamento: (parcelaId: string, pagamentoId: string) => pedir<ConciliacaoFeita>(`financeiro/parcelas/${parcelaId}/recusar-pagamento`, { metodo: 'POST', corpo: { pagamento_id: pagamentoId } }),
   desfazerConciliacao: (id: string, motivo: string) => pedir<ConciliacaoFeita>(`financeiro/conciliacao-contas/${id}/desfazer`, { metodo: 'POST', corpo: { motivo } }),
   pagar: (parcelaId: string, p: PagamentoEntrada) => pedir<ParcelaSaida>(`financeiro/parcelas/${parcelaId}/pagamentos`, { metodo: 'POST', corpo: p }),
+  // 0097: valor definitivo de uma conta paga por valor diferente do previsto (nenhum pagamento é criado ou mudado).
+  previaQuitacao: (parcelaId: string) => pedir<PreviaQuitacao>(`financeiro/parcelas/${parcelaId}/quitacao`),
+  quitarConta: (parcelaId: string, q: { tipo: TipoQuitacao; motivo: string; valor_definitivo: string; versao: number; itens: { id: string; valor: string }[]; credito_origem_id?: string }) =>
+    pedir<{ quitacao_id: string; conta: PreviaQuitacao }>(`financeiro/parcelas/${parcelaId}/quitacao`, { metodo: 'POST', corpo: q }),
+  reverterQuitacao: (id: string, motivo: string) => pedir<{ quitacao_id: string; conta: PreviaQuitacao }>(`financeiro/quitacoes/${id}/reverter`, { metodo: 'POST', corpo: { motivo } }),
   estornarPagamento: (id: string, motivo: string) => pedir<ParcelaSaida>(`financeiro/pagamentos/${id}/estornar`, { metodo: 'POST', corpo: { motivo } }),
   // Outras receitas (fora do PDV): POST 201 com Idempotency-Key; cancelar exige motivo (409 receita_conciliada).
   opcoesReceita: () => pedir<OpcoesReceita>('financeiro/outras-receitas/opcoes'),
@@ -360,9 +364,17 @@ export const financeiro = {
     return pedir<{ ja_existia: boolean }>('financeiro/cartoes/arquivos', { metodo: 'POST', formulario: f });
   },
   caixaFisico: () => pedir<CaixaFisico>('financeiro/caixa-fisico'),
-  contarCaixa: (c: { dia: string; momento: 'abertura' | 'fechamento'; valor_contado: string; responsavel: string; observacao: string | null }) =>
+  contarCaixa: (c: { dia: string; momento: 'abertura' | 'fechamento'; valor_contado: string; responsavel: string; observacao: string | null; cedulas?: Record<string, number> }) =>
     pedir<{ id: string; diferenca: string | null }>('financeiro/caixa-fisico/contagens', { metodo: 'POST', corpo: c }),
   moverCaixa: (m: { dia: string; tipo: string; valor: string; descricao: string; responsavel: string; chave: string }) =>
     pedir<{ id: string; aviso?: string }>('financeiro/caixa-fisico/movimentos', { metodo: 'POST', corpo: m }),
+  historicoCaixa: (de: string, ate: string) => pedir<HistoricoCaixa>('financeiro/caixa-fisico/historico', { query: { de, ate } }),
+  cancelarCaixa: (tipo: 'contagem' | 'movimento', id: string, motivo: string) => pedir<unknown>(`financeiro/caixa-fisico/${tipo}/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
   cancelarAcerto: (id: string, motivo: string) => pedir<MovimentoAcerto>(`financeiro/acertos/movimentos/${id}/cancelar`, { metodo: 'POST', corpo: { motivo } }),
 };
+
+/** Contagens e movimentos do período, com os cancelados (quem e por quê). */
+export interface HistoricoCaixa {
+  contagens: { id: string; dia: string; momento: string; valor_contado: string; valor_esperado: string | null; diferenca: string | null; responsavel: string; registrado_por_nome?: string | null; cancelada_em: string | null; cancelada_por_nome: string | null; cancelada_motivo: string | null }[];
+  movimentos: { id: string; dia: string; tipo_nome: string; valor: string; descricao: string; registrado_por_nome?: string | null; cancelado_em: string | null; cancelado_por_nome: string | null; cancelado_motivo: string | null }[];
+}

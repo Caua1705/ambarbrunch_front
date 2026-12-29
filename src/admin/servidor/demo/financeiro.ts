@@ -15,8 +15,7 @@ import type {
   NivelQualidade, ItemFechamento, EstadoConciliacao, EstadoContaMes, FormaPagamento, TaxaPagamento, MeioPdv,
   AgrupamentoVendas, PeriodoVendas, SimulacaoParticipacao, MovimentoBancario as Mov, TipoDocumento,
   ContaPagadoraCadastro, Pendencia, Responsavel, Tratamento, MovimentoAcerto, ItemDetalhe, Regime,
-  ExtratoPagamento, PendenciasBanco, TipoPendenciaBanco, EstadoContasBancarias,
-} from '../../lib/tipos/financeiro';
+  ExtratoPagamento, PendenciasBanco, TipoPendenciaBanco, EstadoContasBancarias, PreviaQuitacao, QuitacaoDefinitiva, TipoQuitacao } from '../../lib/tipos/financeiro';
 import type { RadarInsight, VisaoGeral } from '../../lib/tipos/visao-geral';
 
 const TODOS: Papel[] = ['admin', 'gerente', 'operador'];
@@ -255,6 +254,10 @@ function montar() {
   const freezer = novaDespesa({ descricao: 'Freezer horizontal 2 portas', valor: 5400, competencia: dia(-20, hoje), categoria: 'equipamentos', fornecedor: fornecedor('Refrigeração Nordeste', '66777888000199'), origem: 'painel', parcelas: [0, 1, 2].map((i) => ({ vencimento: dia(-20 + i * 30, hoje), valor: 1800, paga_em: i === 0 ? dia(-20, hoje) : null, forma: 'boleto' as FormaPagamento })) });
   void freezer;
   novaDespesa({ descricao: 'Pix — Distribuidora Bom Preço', valor: 236.4, competencia: dia(-2, hoje), categoria: 'a_classificar', origem: 'julia', status: 'em_revisao', motivos: ['categoria_a_classificar'], parcelas: [{ vencimento: dia(-2, hoje), valor: 236.4, paga_em: dia(-2, hoje) }], arquivo_id: arquivoFalso('Comprovante Pix', ['Pix enviado', 'R$ 236,40', 'Distribuidora Bom Preço', `${dia(-2, hoje)} 10:42`]) });
+  // 0097: passagens pagas por menos que o previsto (R$ 175,80 × R$ 166,20): a pessoa confirma o valor definitivo.
+  const vt = novaDespesa({ descricao: 'Passagens da equipe (semana passada)', valor: 175.8, competencia: dia(-7, hoje), categoria: 'operacional', origem: 'painel', parcelas: [{ vencimento: dia(-3, hoje), valor: 175.8 }] });
+  vt.itens = [['Sônia', '57.60'], ['Vitoriano', '60.60'], ['Rita', '57.60']].map(([descricao, v]) => ({ id: id(), descricao, valor_base: v, total: v }));
+  for (const [n, v] of [48, 60.6, 57.6].entries()) pagarParcela(vt.parcelas[0].id, v, dia(-3, hoje), 'pix', 'painel', null, 0, vt.itens[n].id!);
   novaDespesa({ descricao: 'Reforma do toldo do jardim', valor: 7900, competencia: dia(-1, hoje), categoria: 'manutencao', origem: 'julia', status: 'em_revisao', motivos: ['acima_do_limite'], fornecedor: fornecedor('Toldos Ceará', '77888999000100'), parcelas: [{ vencimento: dia(9, hoje), valor: 7900 }], arquivo_id: arquivoFalso('Orçamento aprovado', ['Toldos Ceará', 'Reforma toldo', 'R$ 7.900,00']) });
   E.receitas.push({ id: id(), descricao: 'Evento corporativo — café da manhã (faturado)', valor: '4800.00', competencia: dia(-9, hoje), recebido_em: dia(-2, hoje), status: 'confirmada', categoria: 'evento', forma_recebimento: 'transferencia', origem: null, observacao: null, versao: 1 });
   // Taxas do contrato da adquirente: uma vigência antiga do crédito e as atuais.
@@ -1050,6 +1053,43 @@ function valoresDemo(d: Despesa) {
   return { valor_previsto: previsto, valor_confirmado: confirmado ? d.valor : null, valor_pago: d2(pago), saldo: d2(d.status === 'cancelada' ? 0 : Math.max(Number(d.valor) - pago, 0)), valor_confirmado_em: d.valor_confirmado_em ?? null, valor_confirmado_por: d.valor_confirmado_em ? (d.valor_confirmado_por ?? 'Usuário (demo)') : null };
 }
 
+const PASSAGEM_DEMO = { feita: false };
+const CONTAGENS_DEMO: { id: string; dia: string; momento: string; valor_contado: string; valor_esperado: string; diferenca: string; responsavel: string; observacao: string | null; cedulas?: Record<string, number> }[] = [];
+const ACERTOS_DEMO: { id: string; valor: string; dia: string; referente_ate: string; nota: string }[] = [];
+function comissoesDemo(q: URLSearchParams) {
+  const pct = Number(q.get('percentual') ?? 4), h = hojeFortaleza(), com = (v: number) => d2((v * pct) / 100);
+  const vendedor = (nome: string, valor: number) => ({
+    nome, operador_no_caixa: nome, funcionario_id: `demo-${nome.toLowerCase()}`, comissao: com(valor), lancou: { valor_vendido: d2(valor), itens: 2, taxa_servico: '0.00' },
+    consumo_interno_incluido: { valor: '0.00', comissao: '0.00' }, fechou_no_caixa: { contas: 1, valor: d2(valor) },
+    memoria: [{ dia: h, comanda: '12', produto: 'Brunch da casa', quantidade: '2', valor: d2(valor), comissao: com(valor), consumo_interno: false, fechado_por: 'Rita' }],
+  });
+  return {
+    disponivel: true, regra: { confirmada: false, aviso: 'Simulação. Percentual, período e consumo interno são padrões não confirmados. Nada foi lançado na folha.' },
+    de: q.get('de'), ate: q.get('ate'), percentual: String(pct), periodo_incompleto: true, vendedores: [vendedor('Rita', 1000), vendedor('Miguel', 500)], outros_operadores: [],
+    a_confirmar: [{ comanda: '40', fechada_em: h, produto: 'Ragù', valor: '39.00', pode_ser_de: ['Miguel', 'Rita'] }], total: { valor_vendido: '1500.00', itens: 4, comissao: com(1500) },
+  };
+}
+const ROTULO_QUITACAO: Record<TipoQuitacao, string> = { previsao_incorreta: 'previsão incorreta', desconto: 'desconto', abatimento: 'abatimento', credito: 'crédito usado', pagamento_excedente: 'pagamento excedente' };
+function contaDaParcela(parcelaId: string) {
+  montar();
+  const d = E.despesas.find((x) => x.parcelas.some((p) => p.id === parcelaId));
+  if (!d) throw new ErroDemo(404, 'nao_encontrado', 'Conta não encontrada.');
+  return { d, p: d.parcelas.find((x) => x.id === parcelaId)! };
+}
+function previaQuitacaoDemo(parcelaId: string): PreviaQuitacao {
+  const { d, p } = contaDaParcela(parcelaId);
+  const itens = itensComSituacao(d) ?? [];
+  const opcoes = (l: TipoQuitacao[]) => l.map((codigo) => ({ codigo, rotulo: ROTULO_QUITACAO[codigo] }));
+  const completo = itens.length > 0 && p.pagamentos.filter((x) => !x.estornado_em).every((x) => x.item_id);
+  return {
+    parcela_id: p.id, despesa_id: d.id, descricao: d.descricao, versao: d.versao, recorrente: !!d.recorrencia_id, valor_previsto: d.valor_previsto ?? null,
+    bloqueio: d.quitacoes?.some((q) => q.status === 'ativa') ? 'Esta conta já tem valor definitivo. Para mudar, reverta e confirme de novo.' : null,
+    valor_atual: p.valor, valor_pago: p.valor_pago, saldo: p.saldo, diferenca: d2(Number(p.valor_pago) - Number(p.valor)), situacao: p.situacao,
+    tipos_a_menos: opcoes(['previsao_incorreta', 'desconto', 'abatimento', 'credito']), tipos_a_mais: opcoes(['previsao_incorreta', 'pagamento_excedente']),
+    itens: itens.map((i) => ({ id: i.id!, descricao: i.descricao, previsto: i.total!, pago_identificado: i.pago ?? '0.00', sugerido: completo ? i.pago ?? '0.00' : null })), divisao_sugerida: completo, creditos_abertos: [],
+  };
+}
+
 function recalcularParcela(p: ParcelaSaida) {
   const pago = p.pagamentos.filter((x) => !x.estornado_em).reduce((s, x) => s + Number(x.valor) - Number(x.encargos ?? 0), 0);
   p.valor_pago = d2(pago);
@@ -1326,7 +1366,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     const d = achaDespesa(params[0]);
     const g = AGR.find((x) => x.despesas.some((y) => y.despesa_id === d.id));
     const a = g ? saidaAgrupamento(g, false) : null;
-    return { ...d, itens: itensComSituacao(d), ...valoresDemo(d), agrupamento: a ? { id: a.id, titulo: a.titulo, quantidade: a.quantidade, total: a.total } : null };
+    return { ...d, quitacoes: d.quitacoes ?? [], itens: itensComSituacao(d), ...valoresDemo(d), agrupamento: a ? { id: a.id, titulo: a.titulo, quantidade: a.quantidade, total: a.total } : null };
   }],
   ['PATCH', R(`financeiro/despesas/${UUID}`), GERENCIA, async ({ params, corpo }) => {
     const d = achaDespesa(params[0]);
@@ -1361,7 +1401,7 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     if (c.confirmar_valor) { d.valor_confirmado_em = agora(); d.valor_a_confirmar = false; } else if (valorMudou) d.valor_confirmado_em = null;
     d.versao++;
     d.historico.push({ em: agora(), acao: 'corrigir', ator: 'Usuário (demo)', ator_tipo: 'usuario', dados: { antes, motivo: c.motivo } });
-    return { ...d, itens: itensComSituacao(d), ...valoresDemo(d) };
+    return { ...d, quitacoes: d.quitacoes ?? [], itens: itensComSituacao(d), ...valoresDemo(d) };
   }],
   ['POST', R(`financeiro/despesas/${UUID}/confirmar`), GERENCIA, async ({ params, corpo }) => {
     const d = achaDespesa(params[0]);
@@ -1608,6 +1648,42 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     const soma = (f: (c: ContaPagar) => string) => d2(l.reduce((x, c) => x + Number(f(c)), 0));
     return { ...paginar(l, query), totais: { saldo: soma((c) => c.saldo), valor: soma((c) => c.valor), valor_pago: soma((c) => c.valor_pago), quantidade: l.length, canceladas: 0, vencidas: l.filter((c) => c.situacao === 'aberta' && c.vencimento < hoje).length } };
   }],
+  // 0097: valor definitivo, como o backend (quitacao.py): só o valor da conta muda, nunca os pagamentos.
+  ['GET', R(`financeiro/parcelas/${UUID}/quitacao`), GERENCIA, ({ params }) => previaQuitacaoDemo(params[0])],
+  ['POST', R(`financeiro/parcelas/${UUID}/quitacao`), GERENCIA, async ({ params, corpo }) => {
+    const e = await corpo<{ tipo: TipoQuitacao; motivo: string; valor_definitivo?: string | null; itens?: { id: string; valor: string }[] }>();
+    const { d, p } = contaDaParcela(params[0]);
+    if (d.quitacoes?.some((q) => q.status === 'ativa')) throw new ErroDemo(409, 'conta_com_quitacao', 'Esta conta já tem valor definitivo.');
+    const novo = Number(e.valor_definitivo ?? p.valor_pago), dif = novo - Number(p.valor), itens: QuitacaoDefinitiva['itens'] = [];
+    if (novo < Number(p.valor_pago) - 0.005) throw new ErroDemo(422, 'abaixo_do_pago', 'O valor definitivo não pode ser menor que o já pago.');
+    for (const x of e.itens ?? []) {
+      const i = d.itens!.find((y) => y.id === x.id)!, delta = Number(x.valor) - Number(i.total);
+      itens.push({ item_id: x.id, descricao: i.descricao, antes: i.total!, depois: d2(Number(x.valor)) });
+      const ajuste = { descricao: `Quitação definitiva: ${e.motivo}`, valor: d2(Math.abs(delta)) };
+      if (delta > 0) i.acrescimos = [...(i.acrescimos ?? []), ajuste]; else i.descontos = [...(i.descontos ?? []), ajuste];
+      i.total = d2(Number(x.valor));
+    }
+    const q: QuitacaoDefinitiva = { id: id(), parcela_id: p.id, tipo: e.tipo, tipo_rotulo: ROTULO_QUITACAO[e.tipo], motivo: e.motivo, valor_antes: p.valor, valor_definitivo: d2(novo), valor_pago: p.valor_pago, diferenca: d2(dif), itens, status: 'ativa', criado_por: 'Usuário (demo)', criado_em: agora(), revertida_por: null, revertida_em: null, revertida_motivo: null };
+    d.quitacoes = [...(d.quitacoes ?? []), q];
+    p.valor = d2(novo); d.valor = d2(Number(d.valor) + dif); d.versao++;
+    recalcularParcela(p);
+    return resposta(201, { quitacao_id: q.id, conta: previaQuitacaoDemo(p.id) });
+  }],
+  ['POST', R(`financeiro/quitacoes/${UUID}/reverter`), GERENCIA, async ({ params, corpo }) => {
+    const { motivo } = await corpo<{ motivo: string }>();
+    const d = E.despesas.find((x) => x.quitacoes?.some((q) => q.id === params[0]));
+    const q = d?.quitacoes?.find((x) => x.id === params[0]);
+    if (!d || !q) throw new ErroDemo(404, 'nao_encontrado', 'Quitação não encontrada.');
+    const p = d.parcelas.find((x) => x.id === q.parcela_id)!;
+    for (const x of q.itens) {
+      const i = d.itens!.find((y) => y.id === x.item_id)!, sem = (l?: { descricao: string; valor: string }[]) => l?.filter((a) => a.descricao !== `Quitação definitiva: ${q.motivo}`);
+      i.acrescimos = sem(i.acrescimos); i.descontos = sem(i.descontos); i.total = x.antes;
+    }
+    p.valor = q.valor_antes; d.valor = d2(Number(d.valor) - Number(q.diferenca)); d.versao++;
+    recalcularParcela(p);
+    Object.assign(q, { status: 'revertida', revertida_por: 'Usuário (demo)', revertida_em: agora(), revertida_motivo: motivo });
+    return { quitacao_id: q.id, conta: previaQuitacaoDemo(p.id) };
+  }],
   ['POST', R(`financeiro/parcelas/${UUID}/pagamentos`), GERENCIA, async ({ params, corpo }) => {
     montar();
     const e = await corpo<{ pago_em: string; forma: FormaPagamento; valor: string; encargos?: string | null; identificador_transacao?: string | null; arquivo_id?: string | null; conta_pagadora_id?: string | null; item_id?: string | null }>();
@@ -1842,10 +1918,40 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     return { total: d2(total), itens: [...por].map(([cat, x]) => ({ grupo: grupoDe(cat), grupo_relatorio: grupoRelatorioDe(cat), categoria: cat, nome: CATEGORIAS.find((c) => c.codigo === cat)?.nome ?? cat, valor: d2(x.valor), despesas: x.n, pct: total ? d2((x.valor / total) * 100) : null })) };
   }],
   // 0093: planejamento e caixa físico (números fixos: a conta de verdade é do backend).
+  // 29/12: comissões e consumo interno (números fixos; a apuração é do backend). Só o Proprietário.
+  ['GET', R('financeiro/comissoes'), ADMIN, ({ query }) => comissoesDemo(query)],
+  ['POST', R('financeiro/comissoes/comparar'), ADMIN, async ({ corpo }) => {
+    const e = await corpo<{ de: string; ate: string; percentual: string; consumo_interno: string; painel: { funcionario_id: string; comissao: string }[] }>();
+    const c = comissoesDemo(new URLSearchParams({ de: e.de, ate: e.ate, percentual: e.percentual }));
+    const pessoas = e.painel.map((x) => {
+      const v = c.vendedores.find((y) => y.funcionario_id === x.funcionario_id)!, diferenca = d2(Number(v.comissao) - Number(x.comissao));
+      return { funcionario_id: x.funcionario_id, nome: v.nome, confere: Number(diferenca) === 0, comissao: { aqui: v.comissao, painel: x.comissao, diferenca } };
+    });
+    return { ...c, comparacao: { confere: pessoas.every((x) => x.confere), pessoas } };
+  }],
+  ['GET', R('consumo-interno'), ADMIN, ({ query }) => {
+    const h = hojeFortaleza(), acertado = ACERTOS_DEMO.reduce((t, a) => t + Number(a.valor), 0);
+    return {
+      disponivel: true, de: query.get('de'), ate: query.get('ate'), historico_desde: dia(-60, h), gravado_ate: agora(),
+      pessoas: [{ nome: 'Ana', tipo: 'funcionario', funcionario_id: 'demo-ana', acertos: ACERTOS_DEMO,
+        comandas: [{ sessao_id: 'demo-c1', comanda: '81', situacao: 'aberta', primeiro_pedido: h, ultimo_pedido: h, valor: '40.00', preco_cheio: '40.00', valor_devido: '34.00', pedidos: [{ momento: agora(), dia: h, produto: 'Croissant', quantidade: '2', preco_cheio: '40.00', valor: '40.00', valor_devido: '34.00', lancado_por: 'Rita' }] }],
+        resumo: { periodo: { preco_cheio: '40.00', desconto: '6.00', valor_devido: '34.00', tem_desconto_de_15: true, comandas_abertas: 1, comandas_fechadas: 0, itens: 1 }, total: { acertado: d2(acertado), quitado_na_folha: '25.50', falta_acertar: d2(34 - acertado) } } }],
+      nao_identificado: { valor: '12.00', grupos: [{ tipo: 'sem_nome', nome: null, valor: '12.00', comandas: [{ sessao_id: 'demo-c2', comanda: '90', situacao: 'aberta', primeiro_pedido: h, ultimo_pedido: h, valor: '12.00', preco_cheio: '12.00', valor_devido: '12.00' }] }] },
+    };
+  }],
+  ['POST', R('consumo-interno/acertos'), ADMIN, async ({ corpo }) => {
+    const a = await corpo<{ valor: string; dia: string; referente_ate: string; nota: string }>();
+    ACERTOS_DEMO.push({ ...a, id: id() });
+    return resposta(201, { id: ACERTOS_DEMO.at(-1)!.id });
+  }],
+  ['POST', R(`consumo-interno/acertos/${UUID}/cancelar`), ADMIN, ({ params }) => {
+    ACERTOS_DEMO.splice(ACERTOS_DEMO.findIndex((a) => a.id === params[0]), 1);
+    return resposta(204, undefined);
+  }],
   ['GET', R('financeiro/previsao'), GERENCIA, ({ query }) => {
     const dias = Number(query.get('dias') ?? 7), saldo = query.get('saldo') ? Number(query.get('saldo')) : null, contas = 720.2, compras = 2870.43;
-    const cenario = (vendas: number) => ({ vendas: d2(vendas), sobra_ou_falta: d2(vendas - contas - compras), saldo_no_fim: saldo === null ? null : d2(saldo + vendas - contas - compras) });
-    return { de: hojeFortaleza(), ate: dia(dias - 1, hojeFortaleza()), dias, contas_a_pagar: { total: d2(contas), vencidas: '0.00', confirmadas: '500.00', a_confirmar: '220.20', previstas: '0.00' }, compras_estimadas: { total: d2(compras) }, a_receber: { total: '0.00' }, saldo_informado: saldo === null ? null : d2(saldo), resultado: { conservador: cenario(3100), provavel: cenario(5600), otimista: cenario(6600) }, limites: ['Vendas são cenário, não promessa.'] };
+    const cenario = (vendas: number) => ({ vendas: d2(vendas), sobra_ou_falta: d2(vendas - contas - compras - 95), saldo_no_fim: saldo === null ? null : d2(saldo + vendas - contas - compras - 95) });
+    return { de: hojeFortaleza(), ate: dia(dias - 1, hojeFortaleza()), dias, contas_a_pagar: { total: d2(contas), vencidas: '0.00', confirmadas: '500.00', a_confirmar: '220.20', previstas: '0.00' }, contas_provaveis: { total: '95.00', itens: [{ descricao: 'Dedetização', valor: '95.00', vencimento: dia(3, hojeFortaleza()), base: 'paga em 28/11 sem conta fixa cadastrada' }] }, conferir: ['Aluguel: a conta fixa prevê R$ 3.000,00 e o último pagamento foi de R$ 3.150,00.'], compras_estimadas: { total: d2(compras) }, a_receber: { total: '0.00' }, saldo_informado: saldo === null ? null : d2(saldo), resultado: { conservador: cenario(3100), provavel: cenario(5600), otimista: cenario(6600) }, limites: ['Vendas são cenário, não promessa.'] };
   }],
   ['GET', R('financeiro/central-pagamentos'), GERENCIA, () => ({
     contas: [{ despesa_id: 'demo-passagens', descricao: 'Passagens da semana', quando: 'hoje', vencimento: hojeFortaleza(), pago: '0.00', saldo: '220.20', situacao: 'em aberto', parcela: null, favorecido: 'equipe (ver pessoas)', forma_habitual: 'pix', faltando: ['chave Pix de Ana'], pessoas: [{ nome: 'Ana', total: '12.00', motivos: ['Fechamento semana 14/12 a 20/12'] }] }],
@@ -1861,12 +1967,28 @@ export const ROTAS_FINANCEIRO: Rota[] = [
     };
   }],
   ['POST', R('financeiro/cartoes/arquivos'), GERENCIA, () => resposta(201, { ja_existia: false })],
+  ['POST', R('financeiro/caixa-fisico/contagens'), GERENCIA, async ({ corpo }) => {
+    const c = await corpo<{ dia: string; momento: string; valor_contado: string; responsavel: string; observacao: string | null; cedulas?: Record<string, number> }>();
+    CONTAGENS_DEMO.unshift({ ...c, id: id(), valor_esperado: '73.00', diferenca: d2(Number(c.valor_contado) - 73) });
+    return resposta(201, { id: CONTAGENS_DEMO[0].id, diferenca: CONTAGENS_DEMO[0].diferenca });
+  }],
+  ['POST', R(`financeiro/caixa-fisico/contagem/${UUID}/cancelar`), GERENCIA, ({ params }) => {
+    CONTAGENS_DEMO.splice(CONTAGENS_DEMO.findIndex((c) => c.id === params[0]), 1);
+    return resposta(204, undefined);
+  }],
+  ['GET', R('financeiro/caixa-fisico/historico'), GERENCIA, () => ({
+    contagens: [{ id: 'demo-h1', dia: dia(-3, hojeFortaleza()), momento: 'fechamento', valor_contado: '120.00', valor_esperado: '110.00', diferenca: '10.00', responsavel: 'Rita', cancelada_em: agora(), cancelada_por_nome: 'Ana', cancelada_motivo: 'contagem repetida' }],
+    movimentos: [{ id: 'demo-h2', dia: dia(-2, hojeFortaleza()), tipo_nome: 'Sangria', valor: '50.00', descricao: 'Retirada do dono', registrado_por_nome: 'Ana', cancelado_em: null, cancelado_por_nome: null, cancelado_motivo: null }],
+  })],
+  ['GET', R('ponto/passagens-compensar'), ADMIN, () => ({ itens: PASSAGEM_DEMO.feita ? [] : [{ funcionario_id: 'demo-ana', nome: 'Ana Souza', semana: dia(-14, hojeFortaleza()), valor: '9.60', motivos: [], despesa_id: 'demo-passagem', entra_na_semana: dia(7, hojeFortaleza()), valor_da_semana: '57.60', valor_depois: '48.00', impedimento: null }] })],
+  ['POST', R('ponto/passagens-compensar'), ADMIN, () => { PASSAGEM_DEMO.feita = true; return { despesa_id: 'demo-passagem', valor: '9.60' }; }],
   ['GET', R('financeiro/caixa-fisico'), GERENCIA, () => ({
+    conferir: [],
     turnos: [{ dia: hojeFortaleza(), turno: 'demo-turno', vendas: 8, dinheiro: '20.00', cartao: '310.00', outros: '90.00', total: '420.00' }],
     divergencias: [{ tipo: 'sem_fechamento', dia: dia(-1, hojeFortaleza()) }],
     saldo_esperado: '73.00', aviso: 'Dinheiro na gaveta, não é saldo bancário nem resultado.', lancadas_depois_da_contagem: [],
     desde_a_contagem: [{ dia: hojeFortaleza(), descricao: 'Vendas em dinheiro (1)', valor: '20.00', sinal: 1 }, { dia: hojeFortaleza(), descricao: 'Mercado', valor: '47.00', sinal: -1 }],
-    contagens: [{ id: 'demo-contagem', dia: hojeFortaleza(), momento: 'abertura', valor_contado: '100.00', valor_esperado: null, diferenca: null, responsavel: 'Ana', observacao: null }],
+    contagens: [...CONTAGENS_DEMO, { id: 'demo-contagem', dia: hojeFortaleza(), momento: 'abertura', valor_contado: '100.00', valor_esperado: null, diferenca: null, responsavel: 'Ana', observacao: null }],
   })],
   ['GET', R('financeiro/fechamento/(\\d{4}-\\d{2})'), GERENCIA, ({ params }) => { montar(); return fechamento(params[0]); }],
   ['GET', R('financeiro/apuracoes/(\\d{4}-\\d{2})'), GERENCIA, ({ params }) => { montar(); const a = E.apuracoes.get(params[0]) ?? { status: 'rascunho', excecao: null }; return { mes: `${params[0]}-01`, status: a.status, excecao_conciliacao: a.excecao }; }],

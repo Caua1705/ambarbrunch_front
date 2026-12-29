@@ -146,6 +146,12 @@ export function somarMeses(iso: string, meses: number): string {
   return new Date(Date.UTC(a, m - 1 + meses, 1, 12)).toISOString().slice(0, 10);
 }
 
+/** Mesmo dia `i` meses depois (31/01 → 28/02 → 31/03). `somarMeses` volta sempre ao dia 1º. */
+export function mesmoDia(iso: string, i: number): string {
+  const inicio = somarMeses(iso, i);
+  return `${inicio.slice(0, 8)}${String(Math.min(Number(iso.slice(8, 10)), Number(fimMes(inicio).slice(8, 10)))).padStart(2, '0')}`;
+}
+
 /** +5585999991111 → (85) 99999-1111. Mascarados do backend passam como vieram. */
 export function telefone(t: string | null | undefined): string {
   if (!t) return VAZIO;

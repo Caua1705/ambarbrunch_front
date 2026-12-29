@@ -82,6 +82,10 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
   /** 409 despesa_parecida: a pessoa viu a parecida e confirma que é outro gasto. */
   const [parecidas, setParecidas] = useState<Parecida[] | null>(null);
   const [ciente, setCiente] = useState(false);
+  /** Mês a que a despesa ou receita pertence (vazio = o mês da movimentação). */
+  const [competencia, setCompetencia] = useState('');
+  /** 409 credito_parece_venda / receita_parecida: a entrada parece dinheiro já lançado. */
+  const [receitaRepetida, setReceitaRepetida] = useState(false);
   const [pagamento, setPagamento] = useState<string | null>(null);
   const societario = usePermissao('financeiro.ver_societario');
   const m = consulta.dados;
@@ -127,6 +131,7 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
       aoFechar();
     } catch (e) {
       if (e instanceof ErroApi && e.codigo === 'despesa_parecida') setParecidas((e.dados?.parecidas ?? []) as Parecida[]);
+      else if (e instanceof ErroApi && (e.codigo === 'credito_parece_venda' || e.codigo === 'receita_parecida')) setReceitaRepetida(true);
       else avisarFalha(e);
       setErro(e instanceof ErroApi ? e.message : 'Não foi possível concluir.');
     } finally {
@@ -169,11 +174,11 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
     }
     if (decisao === 'despesa') {
       if (!descricao.trim() || !categoria) return setErro('Informe descrição e categoria.');
-      return agir({ acao: 'registrar_despesa', descricao: descricao.trim(), categoria, competencia: m.data, ...(ciente ? { ciente_duplicidade: true } : {}) }, 'Despesa registrada e conciliada.');
+      return agir({ acao: 'registrar_despesa', descricao: descricao.trim(), categoria, competencia: competencia || m.data, ...(ciente ? { ciente_duplicidade: true } : {}) }, 'Despesa registrada e conciliada.');
     }
     if (decisao === 'receita') {
       if (!descricao.trim()) return setErro('Descreva de onde veio a receita.');
-      return agir({ acao: 'registrar_receita', descricao: descricao.trim(), competencia: m.data }, 'Receita registrada e conciliada.');
+      return agir({ acao: 'registrar_receita', descricao: descricao.trim(), competencia: competencia || m.data, ...(ciente ? { ciente_duplicidade: true } : {}) }, 'Receita registrada e conciliada.');
     }
     if (decisao === 'vendas') return agir({ acao: 'liquidar_vendas', meio, de: vDe, ate: vAte }, 'Repasse de vendas vinculado (nenhuma receita nova).');
     if (!classificacao) return setErro('Escolha a classificação.');
@@ -305,12 +310,17 @@ export function Movimento({ id, aoFechar, confirmar }: { id: string | null; aoFe
                         </select>
                       )}
                     </Campo>
+                    <Competencia valor={competencia || m.data} aoMudar={setCompetencia} sugestao={m.competencia_sugerida} />
                   </div>
                 )}
                 {decisao === 'receita' && (
                   <div class="pilha">
                     <p class="fraco">Receita fora do PDV (evento faturado, por exemplo). Venda de balcão já entra pelo PDV: não registre aqui.</p>
                     <Campo rotulo="De onde veio">{(cid) => <input id={cid} class="entrada" value={descricao} onInput={(e) => setDescricao(e.currentTarget.value)} />}</Campo>
+                    <Competencia valor={competencia || m.data} aoMudar={setCompetencia} sugestao={m.competencia_sugerida} />
+                    {receitaRepetida && (
+                      <label class="marcar"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.currentTarget.checked)} /> <span>É outro dinheiro: registrar como receita mesmo assim</span></label>
+                    )}
                   </div>
                 )}
                 {decisao === 'vendas' && (
@@ -416,4 +426,10 @@ function BuscarPagamento({ m, escolhido, aoEscolher }: { m: MovimentoDetalhe; es
       </Dados>
     </div>
   );
+}
+
+/** O mês em que o gasto ou a receita aconteceu, que pode não ser o do banco (conta de dezembro paga em janeiro). */
+function Competencia({ valor, aoMudar, sugestao }: { valor: string; aoMudar: (v: string) => void; sugestao?: MovimentoDetalhe['competencia_sugerida'] }) {
+  const ajuda = sugestao && sugestao.competencia !== valor ? `Parece ser de ${sugestao.rotulo}: ${sugestao.motivo}` : 'Quando aconteceu. Conta de dezembro paga em janeiro é de dezembro.';
+  return <Campo rotulo="Competência" ajuda={ajuda}>{(id, descr) => <input id={id} type="date" class="entrada" aria-describedby={descr} value={valor} onChange={(e) => aoMudar(e.currentTarget.value)} />}</Campo>;
 }

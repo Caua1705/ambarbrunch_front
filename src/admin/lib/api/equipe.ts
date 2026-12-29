@@ -94,7 +94,9 @@ export interface PessoaPagamento {
   previsto: string;
   confirmado: string;
   pago: string;
-  a_pagar: string;
+  /** null = pagamento em grupo: não dá para saber quanto falta para a pessoa (nunca é zero). */
+  a_pagar: string | null;
+  a_pagar_conhecido?: string;
   pendencias: string[];
 }
 export interface RelacaoPagamentos {
@@ -103,11 +105,13 @@ export interface RelacaoPagamentos {
   pessoas: PessoaPagamento[];
   total: { previsto: string; confirmado: string; pago: string; a_pagar: string };
   itens_sem_vinculo: ItemPagamento[];
+  /** 29/12: contas pagas em parte por uma transferência só. */
+  contas_agrupadas?: { despesa_id: string; conta: string; valor: string; pago: string; falta_pagar: string; pessoas: string[] }[];
   aviso: string;
 }
 
 export interface PagamentosDaPessoa {
-  itens: { despesa_id: string; descricao: string; competencia: string; categoria: string; finalidade: string | null; valor: string; pago: string; origem: 'despesa' | 'item' }[];
+  itens: { despesa_id: string; descricao: string; competencia: string; categoria: string; finalidade: string | null; valor: string; pago: string; origem: 'despesa' | 'item'; situacao?: ItemPagamento['situacao']; pago_agrupado?: boolean }[];
   total: string;
   pago: string;
 }
@@ -153,8 +157,9 @@ export const equipe = {
     pedir<{ situacao: string; diferenca: string | null }>(`${P}/fechamento-semana/${semana}/${funcionarioId}/confirmar`, { metodo: 'POST', corpo: { versao } }),
   reabrirFechamento: (semana: string, funcionarioId: string, motivo: string) =>
     pedir<void>(`${P}/fechamento-semana/${semana}/${funcionarioId}/reabrir`, { metodo: 'POST', corpo: { motivo } }),
-  lancarFechamento: (semana: string, funcionarioId: string) =>
-    pedir<{ despesa_id: string; competencia: string; valor: string }>(`${P}/fechamento-semana/${semana}/${funcionarioId}/lancar`, { metodo: 'POST' }),
+  /** `ciente`: a pessoa viu o ajuste feito à mão (409 ajuste_manual_existente) e a diferença é outra. */
+  lancarFechamento: (semana: string, funcionarioId: string, ciente = false) =>
+    pedir<{ despesa_id: string; competencia: string; valor: string }>(`${P}/fechamento-semana/${semana}/${funcionarioId}/lancar`, { metodo: 'POST', query: { ciente_ajuste_manual: ciente || undefined } }),
   /** Salário × folha (só o Proprietário). */
   conferenciaFolha: (mes: string) => pedir<ConferenciaFolha>(`${P}/folha/conferencia`, { query: { mes } }),
   aplicarSalario: (corpo: { funcionario_id: string; recorrencia_id: string; ordem: number; a_partir_de: string }) =>

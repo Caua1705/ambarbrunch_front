@@ -3,12 +3,14 @@
 // Cada tela decide a data que o período filtra (Movimentações: a do lançamento; Contas a pagar: o vencimento).
 import { hojeISO, inicioMes, fimMes, somarMeses, somarDias } from '../../lib/formato';
 
-export type Periodo = 'hoje' | '7d' | '30d' | 'mes' | 'anterior' | 'todo' | 'personalizado' | 'sem_data';
+export type Periodo = 'prox7' | 'prox30' | 'hoje' | '7d' | '30d' | 'mes' | 'anterior' | 'todo' | 'personalizado' | 'sem_data';
 
 /** Intervalo fechado do período. "Todo o período" e "Sem data" caem no mês atual (use `filtroPeriodo` para a consulta). */
 export function intervaloPeriodo(p: Periodo, de: string, ate: string): [string, string] {
   const hoje = hojeISO();
   if (p === 'hoje') return [hoje, hoje];
+  if (p === 'prox7') return [hoje, somarDias(hoje, 7)];
+  if (p === 'prox30') return [hoje, somarDias(hoje, 30)];
   if (p === '7d') return [somarDias(hoje, -6), hoje];
   if (p === '30d') return [somarDias(hoje, -29), hoje];
   if (p === 'mes') return [inicioMes(hoje), fimMes(hoje)];
@@ -26,9 +28,9 @@ export function filtroPeriodo(p: Periodo, de: string, ate: string): { de?: strin
   return { de: d1, ate: d2 };
 }
 
-export function FiltroPeriodo({ valor, aoMudar, de, ate, setDe, setAte, semData = false, rotulo = 'Período' }: {
+export function FiltroPeriodo({ valor, aoMudar, de, ate, setDe, setAte, semData = false, futuro = false, rotulo = 'Período' }: {
   valor: Periodo; aoMudar: (p: Periodo) => void; de: string; ate: string; setDe: (v: string) => void; setAte: (v: string) => void;
-  semData?: boolean; rotulo?: string;
+  semData?: boolean; /** Contas a pagar: oferece os próximos dias e diz que os outros são para trás. */ futuro?: boolean; rotulo?: string;
 }) {
   const [d1, d2] = intervaloPeriodo(valor, de, ate);
   return (
@@ -40,8 +42,10 @@ export function FiltroPeriodo({ valor, aoMudar, de, ate, setDe, setAte, semData 
         aoMudar(novo);
       }}>
         <option value="hoje">Hoje</option>
-        <option value="7d">7 dias</option>
-        <option value="30d">30 dias</option>
+        {futuro && <option value="prox7">Próximos 7 dias</option>}
+        {futuro && <option value="prox30">Próximos 30 dias</option>}
+        <option value="7d">{futuro ? 'Últimos 7 dias' : '7 dias'}</option>
+        <option value="30d">{futuro ? 'Últimos 30 dias' : '30 dias'}</option>
         <option value="mes">Este mês</option>
         <option value="anterior">Mês anterior</option>
         <option value="todo">Todo o período</option>

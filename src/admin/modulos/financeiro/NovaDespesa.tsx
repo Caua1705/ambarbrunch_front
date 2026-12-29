@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Check, Info, ChevronDown, Plus, Trash2 } from 'lucide-preact';
 import { financeiro } from '../../lib/api/financeiro';
 import { ErroApi, novaChave } from '../../lib/api/cliente';
-import { hojeISO, paraDecimal, moeda, somarMeses } from '../../lib/formato';
+import { hojeISO, paraDecimal, moeda, mesmoDia } from '../../lib/formato';
 import { Gaveta } from '../../ui/camadas';
 import { Botao, Campo, Aviso, Segmentado } from '../../ui/base';
 import { EntradaMoeda, EnvioArquivo } from '../../ui/entradas';
@@ -20,15 +20,6 @@ import { CampoFuncionario, usePessoasDosItens } from './Pessoa';
 import { EscolherFornecedor, type FornecedorEscolhido } from './Fornecedores';
 
 export type Situacao = 'paga' | 'a_pagar' | 'parcelada';
-
-/** Mesmo dia `i` meses depois (31/01 → 28/02 → 31/03). */
-function mesmoDia(iso: string, i: number) {
-  const d = Number(iso.slice(8, 10));
-  const inicio = somarMeses(iso, i);
-  const [na, nm] = inicio.split('-').map(Number);
-  const ultimo = new Date(Date.UTC(na, nm, 0)).getUTCDate();
-  return `${inicio.slice(0, 8)}${String(Math.min(d, ultimo)).padStart(2, '0')}`;
-}
 
 const brl = (v: string | number) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 

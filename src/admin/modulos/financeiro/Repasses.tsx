@@ -20,7 +20,7 @@ import { Gaveta, type PedidoConfirmacao } from '../../ui/camadas';
 import { Botao, Cartao, Etiqueta } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import type { EmpresaPagadora, ItemRessarcimento, ListaAportes, SaldosEntreEmpresas } from '../../lib/tipos/financeiro';
-import { RESPONSAVEL, EMPRESA, atualizarFinanceiro } from './comum';
+import { RESPONSAVEL, EMPRESA, atualizarFinanceiro, avisarFalha } from './comum';
 import { DetalheDespesa } from './DetalheDespesa';
 import { EMPRESAS, FormLancamento, type InicialLancamento } from './EntreEmpresas';
 
@@ -46,7 +46,7 @@ const aReceber = (r: SaldosEntreEmpresas, e: EmpresaPagadora) => Math.max(0, cen
 export function ArquivoLink({ id }: { id: string }) {
   return (
     <button type="button" class="link" onClick={async () => {
-      try { const u = await financeiro.urlArquivo(id); window.open(u.url, '_blank', 'noopener'); } catch { /* o cliente da API já avisa o erro */ }
+      try { const u = await financeiro.urlArquivo(id); window.open(u.url, '_blank', 'noopener'); } catch (e) { avisarFalha(e); }
     }}>comprovante</button>
   );
 }

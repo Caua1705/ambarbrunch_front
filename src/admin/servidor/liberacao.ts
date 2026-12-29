@@ -12,7 +12,7 @@ export function moduloDaRota(caminho: string): Modulo | 'arquivos' | 'atendiment
   if (raiz === 'reservas' || raiz === 'clientes') return 'reservas';
   if (raiz === 'atendimento') return 'atendimento';
   if (raiz === 'clube') return 'clube';
-  if (raiz === 'financeiro') return 'financeiro';
+  if (raiz === 'financeiro' || raiz === 'consumo-interno') return 'financeiro';
   if (raiz === 'estoque') return 'estoque';
   if (raiz === 'ponto') return 'equipe';
   // checklist de abertura (Modo Operação e consulta em Equipe)

@@ -516,7 +516,7 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   await expect(aba(page, /^Repasses/)).toHaveAttribute('aria-selected', 'true');
   // 17/11: Repasses é a última aba.
   const abas = page.getByRole('tablist', { name: 'Seções' }).getByRole('tab');
-  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Planejamento/, /^Pendências/, /^Repasses/].entries()) await expect(abas.nth(i)).toHaveText(nome);
+  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Planejamento/, /^Pendências/, /^Equipe/, /^Repasses/].entries()) await expect(abas.nth(i)).toHaveText(nome);
   // 0053 (08/12): três empresas (ÂMBAR, ROLL, ÂMBARXROLL) com bruto, pago e saldo líquido; valores prontos do backend
   // (GET /entre-empresas/saldos, que a demonstração devolve zerado: a resposta vem daqui).
   const item = (descricao: string, empresa: 'ambar' | 'roll' | null, valor: string, a_receber: string, pendencia: string | null = null) => ({
@@ -1001,7 +1001,7 @@ test('Contas a pagar numa tabela só (0056): abertas e pagas juntas, o período 
   await expect(tabela.getByRole('row').filter({ hasText: /A pagar|Vencida|Parcialmente paga/ }).first()).toBeVisible();
   // O mesmo filtro de período de Movimentações, com Personalizado (data inicial e final), aplicado ao vencimento.
   const periodo = page.getByLabel('Período do vencimento');
-  await expect(periodo.locator('option')).toHaveText(['Hoje', '7 dias', '30 dias', 'Este mês', 'Mês anterior', 'Todo o período', 'Personalizado']);
+  await expect(periodo.locator('option')).toHaveText(['Hoje', 'Próximos 7 dias', 'Próximos 30 dias', 'Últimos 7 dias', 'Últimos 30 dias', 'Este mês', 'Mês anterior', 'Todo o período', 'Personalizado']);
   const pedido = page.waitForRequest((r) => /financeiro\/contas-a-pagar\?/.test(r.url()) && new URL(r.url()).searchParams.get('de') === '2020-01-01');
   await periodo.selectOption('personalizado');
   await page.getByLabel('Data inicial').fill('2020-01-01');

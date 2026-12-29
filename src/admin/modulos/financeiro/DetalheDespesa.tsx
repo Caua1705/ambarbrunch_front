@@ -7,7 +7,7 @@ import { Check, Pencil, X, Undo2, Info, Banknote, Building2, CalendarRange, List
 import { useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
 import { ErroApi } from '../../lib/api/cliente';
-import { moeda, dataCurta, dataHora, paraDecimal, num, hojeISO, somarMeses, plural } from '../../lib/formato';
+import { moeda, dataCurta, dataHora, paraDecimal, num, hojeISO, mesmoDia, plural } from '../../lib/formato';
 import { Gaveta, type PedidoConfirmacao } from '../../ui/camadas';
 import { Botao, Campo, Aviso, Etiqueta, Situacao, Segmentado } from '../../ui/base';
 import { EntradaMoeda } from '../../ui/entradas';
@@ -17,7 +17,9 @@ import { ORIGEM, MOTIVO_REVISAO, FORMAS, useCategorias, useNomeCategoria, Opcoes
 import { Anexos } from './Anexos';
 import { CorrigirPagador, rotuloPagador } from './CorrigirPagador';
 import { RessarcimentosDaDespesa } from './Ressarcimentos';
+import { EscolherFornecedor, type FornecedorEscolhido } from './Fornecedores';
 import { Pagar, type ContaParaPagar } from './Pagar';
+import { DefinirValor, Quitacoes, podeQuitar } from './Quitacao';
 import { EditorItens, paraForm, paraApi, totalItens, deCentavos, type ItemForm } from './Detalhamento';
 import { CampoFuncionario, rotuloFinalidade, usePessoasDosItens } from './Pessoa';
 import { ConferenciaPassagens, ConferenciaSalarios } from '../equipe/Correspondencia';
@@ -83,7 +85,7 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
   const { unidades } = useUnidades();
   const lancar = usePermissao('financeiro.lancar');
   const configurar = usePermissao('financeiro.configurar');
-  const [editando, setEditando] = useState<false | 'dados' | 'unidade' | 'parcelar' | 'itens'>(false);
+  const [editando, setEditando] = useState<false | 'dados' | 'unidade' | 'parcelar' | 'itens' | { quitar: string }>(false);
   const [categoria, setCategoria] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [pagar, setPagar] = useState<ContaParaPagar | null>(null);
@@ -150,6 +152,8 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
               <Parcelar d={d} aoTerminar={() => setEditando(false)} />
             ) : editando === 'itens' ? (
               <AjustarItens d={d} aoTerminar={() => setEditando(false)} />
+            ) : typeof editando === 'object' ? (
+              <DefinirValor parcelaId={editando.quitar} aoTerminar={() => setEditando(false)} />
             ) : editando ? (
               <Correcao d={d} aoTerminar={() => setEditando(false)} />
             ) : (
@@ -310,6 +314,11 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                           </Botao>
                         )}
                       </div>
+                      {lancar && podeQuitar(d, p) && (
+                        <div class="linha" style={{ justifyContent: 'flex-end' }}>
+                          <Botao tamanho="p" variante="fantasma" icone={<Check aria-hidden="true" />} onClick={() => setEditando({ quitar: p.id })}>{p.situacao === 'aberta' ? 'Não falta mais nada' : 'Corrigir valor da conta'}</Botao>
+                        </div>
+                      )}
                       {p.pagamentos.map((pg) => (
                         <div key={pg.id} class="linha linha--entre fin-pagamento">
                           <span>
@@ -332,6 +341,8 @@ export function DetalheDespesa({ id, aoFechar, confirmar }: { id: string | null;
                     </div>
                   ))}
                 </section>
+
+                <Quitacoes d={d} lancar={lancar && d.status !== 'cancelada'} confirmar={confirmar} />
 
                 <RessarcimentosDaDespesa d={d} confirmar={confirmar} />
 
@@ -385,7 +396,7 @@ function Parcelar({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
   const n0 = Number(/(\d{1,2})\s*x/i.exec(d.descricao)?.[1] ?? 0);
   const [n, setN] = useState(n0 >= 2 && n0 <= 24 ? n0 : 2);
   const [cada, setCada] = useState(/\dx\s*de\s*(?:R\$\s*)?(\d[\d.]*,\d{2})/i.exec(d.descricao)?.[1] ?? '');
-  const [primeiro, setPrimeiro] = useState(pago ? somarMeses(pago.pago_em, 1) : hojeISO());
+  const [primeiro, setPrimeiro] = useState(pago ? mesmoDia(pago.pago_em, 1) : hojeISO());
   const [datas, setDatas] = useState<Record<number, string>>({});
   const [pagas, setPagas] = useState<Record<number, boolean>>({});
   const [motivo, setMotivo] = useState(n0 >= 2 && n0 <= 24 ? `Compra no cartão em ${n0}x` : 'Compra parcelada no cartão');
@@ -394,7 +405,7 @@ function Parcelar({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
 
   const valorCada = cada ? Number(paraDecimal(cada) ?? 0) : null;
   const valores = dividir(Number(d.valor), n, valorCada);
-  const linhas = valores.map((v, i) => ({ valor: v, vencimento: datas[i] ?? somarMeses(primeiro, i), paga: !!pagas[i] }));
+  const linhas = valores.map((v, i) => ({ valor: v, vencimento: datas[i] ?? mesmoDia(primeiro, i), paga: !!pagas[i] }));
   const total = Math.round(valores.reduce((s, v) => s + v, 0) * 100) / 100;
   const diferenca = Math.round((total - Number(d.valor)) * 100) / 100;
   const saida = linhas.filter((l) => l.paga).reduce((s, l) => s + l.valor, 0);
@@ -485,6 +496,7 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
   const cats = useCategorias();
   const nome = useNomeCategoria();
   const [descricao, setDescricao] = useState(d.descricao);
+  const [fornecedor, setFornecedor] = useState<FornecedorEscolhido | null>(d.fornecedor ? { id: d.fornecedor.id, nome: d.fornecedor.nome } : null);
   const [observacoes, setObservacoes] = useState(d.observacoes ?? '');
   const [valor, setValor] = useState(brl(d.valor));
   const [competencia, setCompetencia] = useState(d.competencia ?? '');
@@ -526,14 +538,16 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
     if (excesso && quemDevolve.trim().length < 2) return setErro(new ErroApi('validacao', 'Diga quem devolve a diferença.', 0, null, { quem: 'Informe quem devolve.' }));
     if (excesso && motivo.trim().length < 10) return setErro(new ErroApi('validacao', 'Justifique o ressarcimento (pelo menos 10 caracteres).', 0, null, { motivo: 'Justifique: o que foi devolvido ou é pessoal.' }));
     if (excesso && !aceitoReceber) return setErro(new ErroApi('validacao', `Confirme que ${moeda(deCentavos(excesso))} serão devolvidos por ${quemDevolve.trim()}.`, 0, null, {}));
-    const c: { versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string; confirmar?: boolean } = { versao: d.versao, motivo: motivo.trim() };
+    const c: { versao: number; motivo: string; descricao?: string; valor?: string; competencia?: string; categoria?: string; observacoes?: string; confirmar?: boolean; fornecedor_id?: string } = { versao: d.versao, motivo: motivo.trim() };
     if (descricao.trim() !== d.descricao) c.descricao = descricao.trim();
     if (observacoes.trim() !== (d.observacoes ?? '')) c.observacoes = observacoes.trim();
     // Excesso: a despesa fica no que saiu da conta (o pago); a diferença vai para o ressarcimento abaixo.
     if (excesso) { if (pago !== anterior) c.valor = deCentavos(pago); } else if (Number(v) !== Number(d.valor)) c.valor = v;
     if (competencia && competencia !== d.competencia) c.competencia = competencia;
     if (categoria !== d.categoria_codigo) c.categoria = categoria;
-    const corrigir = Object.keys(c).length > 2;
+    const fornecedorNovo = fornecedor && 'novo' in fornecedor ? fornecedor.novo : null;
+    if (fornecedor && 'id' in fornecedor && fornecedor.id !== d.fornecedor?.id) c.fornecedor_id = fornecedor.id;
+    const corrigir = Object.keys(c).length > 2 || !!fornecedorNovo;
     if (!corrigir && !mudouPessoa && !excesso) return aoTerminar();
     // Só trocar a pessoa não pede motivo (fica na auditoria do vínculo); o resto, sim.
     if ((corrigir || excesso) && motivo.trim().length < 5) return setErro(new ErroApi('validacao', 'Explique o motivo da correção.', 0, null, { motivo: 'Pelo menos 5 caracteres.' }));
@@ -542,6 +556,10 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
     setEnviando(true);
     setErro(null);
     try {
+      if (fornecedorNovo) {
+        c.fornecedor_id = (await financeiro.criarFornecedor({ nome: fornecedorNovo })).id;
+        setFornecedor({ id: c.fornecedor_id, nome: fornecedorNovo });      // se a correção falhar, tentar de novo não cadastra outra vez
+      }
       if (corrigir) await financeiro.corrigirDespesa(d.id, c);
       if (mudouPessoa) await financeiro.vincularFuncionario(d.id, funcionario || null, funcionario ? (finalidade || null) : null);
       if (excesso) {
@@ -591,6 +609,11 @@ function Correcao({ d, aoTerminar }: { d: DespesaSaida; aoTerminar: () => void }
         <div class="inteiro">
           <CampoFuncionario categoria={categoria} funcionario={funcionario} finalidade={finalidade} aoMudar={(f, fin) => { setFuncionario(f); setFinalidade(fin); }} />
         </div>
+        {!d.compra_id && (
+          <Campo rotulo="Fornecedor" opcional class="inteiro">
+            {(id, dsc) => <EscolherFornecedor id={id} descr={dsc} valor={fornecedor} aoEscolher={(f) => setFornecedor(f ?? (d.fornecedor ? { id: d.fornecedor.id, nome: d.fornecedor.nome } : null))} />}
+          </Campo>
+        )}
         <Campo rotulo="Observações" opcional class="inteiro" ajuda="Informações adicionais. Não muda a descrição nem o valor.">
           {(id, dsc) => <textarea id={id} class="area" rows={3} maxLength={1000} aria-describedby={dsc} value={observacoes} onInput={(e) => setObservacoes(e.currentTarget.value)} />}
         </Campo>

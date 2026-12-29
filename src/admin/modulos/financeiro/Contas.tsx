@@ -62,7 +62,7 @@ export function ContasAPagar({ contexto, abrirDespesa }: { contexto: ContextoPai
           <Search aria-hidden="true" />
           <input class="entrada" type="search" placeholder="Buscar conta ou fornecedor" aria-label="Buscar conta a pagar" maxLength={80} value={busca} onInput={(e) => setBusca(e.currentTarget.value)} />
         </div>
-        <FiltroPeriodo rotulo="Período do vencimento" valor={periodo} aoMudar={setPeriodo} de={de} ate={ate} setDe={setDe} setAte={setAte} />
+        <FiltroPeriodo futuro rotulo="Período do vencimento" valor={periodo} aoMudar={setPeriodo} de={de} ate={ate} setDe={setDe} setAte={setAte} />
         {lancar && (
           <div class="barra-ferramentas__acoes">
             <Suspenso rotulo="Tipo da conta a pagar" gatilho={(g) => <Botao tamanho="p" variante="primario" icone={<Plus aria-hidden="true" />} {...g}>Conta a pagar</Botao>}>

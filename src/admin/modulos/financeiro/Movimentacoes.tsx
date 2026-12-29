@@ -40,13 +40,13 @@ import { FiltroPeriodo, intervaloPeriodo, filtroPeriodo, type Periodo } from './
 import { Dados, Esqueleto, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import type { Agrupamento, Aporte, Lancamento, ListaAportes, ListaLancamentos, OutraReceitaSaida } from '../../lib/tipos/financeiro';
-import { SituacaoLancamento, useCadastroCategorias, nomeCategoria, temPermissao, atualizarFinanceiro, avisar, RESPONSAVEL, MEIO, PARTE, LADOS, EMPRESA, ExtratoDoPagamento } from './comum';
+import { SituacaoLancamento, useCadastroCategorias, nomeCategoria, temPermissao, atualizarFinanceiro, avisarFalha, RESPONSAVEL, MEIO, PARTE, LADOS, EMPRESA, ExtratoDoPagamento } from './comum';
 import { NovaDespesa, EditarDespesa } from './NovaDespesa';
 import { NovaReceita } from './NovaReceita';
 import { DetalheDespesa } from './DetalheDespesa';
 import { NovoAgrupamento, GerenciarAgrupamento, useAgrupamentosDespesas, pedidoDesfazerAgrupamento } from './Agrupamentos';
 import { ProdutosRapidex } from './ProdutosRapidex';
-import { FormAporte } from './EntreEmpresas';
+import { FormAporte, FormTransferencia } from './EntreEmpresas';
 import { ArquivoLink } from './Repasses';
 import { CorrigirPagador } from './CorrigirPagador';
 
@@ -95,6 +95,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
   const [situacao, setSituacao] = useState<SituacaoReceita>('');
   const [nova, setNova] = useState(false);
   const [receita, setReceita] = useState(false);
+  const [transferencia, setTransferencia] = useState(false);
   const [despesa, setDespesa] = useState<string | null>(lerParam('despesa'));
   const [receitaEditar, setReceitaEditar] = useState<OutraReceitaSaida | null>(null);
   const [dia, setDia] = useState<Lancamento | null>(null);
@@ -120,8 +121,8 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
   const abrirReceita = async (id: string) => {
     try {
       setReceitaEditar(await financeiro.outraReceita(id));
-    } catch {
-      avisar('Não foi possível abrir a receita. Tente de novo.', 'erro');
+    } catch (e) {
+      avisarFalha(e);
     }
   };
 
@@ -151,6 +152,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
             {vista === 'despesas' && <Botao tamanho="p" variante="fantasma" icone={<Layers aria-hidden="true" />} onClick={() => setAgrupar(true)}>Agrupar despesas</Botao>}
             {vista === 'receitas' && <Botao tamanho="p" variante="fantasma" onClick={() => setProdutos(intervaloPeriodo(periodo === 'todo' || periodo === 'sem_data' ? 'mes' : periodo, de, ate))}>Produtos do Rapidex</Botao>}
             {societario && <Botao tamanho="p" aria-label="Novo aporte" icone={<Plus aria-hidden="true" />} onClick={() => setAporte(true)}>Aporte</Botao>}
+            {vista !== 'aportes' && <Botao tamanho="p" variante="fantasma" onClick={() => setTransferencia(true)}>Transferência entre contas</Botao>}
             <Botao tamanho="p" aria-label="Outra receita" icone={<Plus aria-hidden="true" />} onClick={() => setReceita(true)}>Receita</Botao>
             <Botao tamanho="p" variante="primario" aria-label="Nova despesa" icone={<Plus aria-hidden="true" />} onClick={() => setNova(true)}>Despesa</Botao>
           </div>
@@ -175,6 +177,7 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
         gerenciarGrupo={setGerenciar}
       />}
       <ProdutosRapidex periodo={produtos} aoFechar={() => setProdutos(null)} editavel={lancar} />
+      {lancar && <FormTransferencia aberto={transferencia} aoFechar={() => setTransferencia(false)} />}
       {societario && <FormAporte aberto={aporte || !!aporteEditar} editar={aporteEditar} aoFechar={() => { setAporte(false); setAporteEditar(null); }} />}
 
       {agrupar && <NovoAgrupamento ocupadas={ocupadas} aoFechar={() => setAgrupar(false)} aoCriar={(id) => { setAgrupar(false); setAbertos((x) => new Set(x).add(id)); }} />}

@@ -5,9 +5,9 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { useConsulta, invalidar } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
-import { moeda, dataCurta, hojeISO, paraDecimal, plural } from '../../lib/formato';
+import { moeda, dataCurta, hojeISO, paraDecimal, plural, somarDias } from '../../lib/formato';
 import { Aviso, Botao, Campo, Cartao, Etiqueta, Segmentado } from '../../ui/base';
-import { Dialogo } from '../../ui/camadas';
+import { Dialogo, useConfirmacao } from '../../ui/camadas';
 import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import type { CaixaFisico, CartaoDivergente, CentralPagamentos, ConferenciaCartoes, PrevisaoCaixa } from '../../lib/tipos/financeiro';
@@ -55,12 +55,19 @@ function Previsao() {
                   <Linha p={p} rotulo="Vendas (cenário)" valor={(c) => (p.resultado && c ? moeda(p.resultado[c].vendas) : 'Sem histórico')} />
                   <Linha p={p} rotulo="A receber" valor={() => moeda(p.a_receber.total)} />
                   <Linha p={p} rotulo="Contas a pagar" valor={() => `− ${moeda(p.contas_a_pagar.total)}`} />
+                  {Number(p.contas_provaveis?.total ?? 0) > 0 && <Linha p={p} rotulo="Contas prováveis (ninguém cadastrou)" valor={() => `− ${moeda(p.contas_provaveis!.total)}`} />}
                   <Linha p={p} rotulo="Compras do dia a dia (estimativa)" valor={() => `− ${moeda(p.compras_estimadas.total)}`} />
                   {p.resultado && <Linha p={p} forte rotulo="Sobra ou falta" valor={(c) => moeda(p.resultado![c!].sobra_ou_falta)} />}
                   {p.resultado && p.saldo_informado !== null && <Linha p={p} forte rotulo="Saldo no fim" valor={(c) => moeda(p.resultado![c!].saldo_no_fim)} />}
                 </tbody>
               </table>
             </div>
+            {(p.contas_provaveis?.itens.length ?? 0) > 0 && (
+              <details class="pilha pilha--p"><summary>De onde vêm as contas prováveis</summary>
+                <ul class="fin-lista-simples">{p.contas_provaveis!.itens.map((x, i) => <li key={i}>{x.descricao}: {moeda(x.valor)}, por volta de {dataCurta(x.vencimento)} ({x.base})</li>)}</ul>
+              </details>
+            )}
+            {(p.conferir?.length ?? 0) > 0 && <Aviso tom="atencao"><ul class="fin-lista-simples">{p.conferir!.map((x) => <li key={x}>{x}</li>)}</ul></Aviso>}
             <ul class="fin-lista-simples fraco">{p.limites.map((l) => <li key={l}>{l}</li>)}</ul>
           </Cartao>
         )}
@@ -101,14 +108,19 @@ function Linha({ p, rotulo, valor, forte }: { p: PrevisaoCaixa; rotulo: string; 
 }
 
 const MOVIMENTOS = [
-  { valor: 'suprimento', rotulo: 'Colocar dinheiro (suprimento)' }, { valor: 'sangria', rotulo: 'Retirar dinheiro (sangria)' },
-  { valor: 'deposito', rotulo: 'Depósito no banco' }, { valor: 'devolucao', rotulo: 'Devolução a cliente' },
+  { valor: 'suprimento', rotulo: 'Colocar dinheiro (suprimento)' }, { valor: 'sangria', rotulo: 'Retirar dinheiro (sangria ou retirada do dono)' },
+  { valor: 'deposito', rotulo: 'Depósito no banco' }, { valor: 'devolucao', rotulo: 'Devolução a cliente' }, { valor: 'fora_do_caixa', rotulo: 'Pagamento em dinheiro que não saiu da gaveta' },
 ] as const;
 
 function Caixa() {
   const caixa = useConsulta('financeiro/caixa-fisico', () => financeiro.caixaFisico());
   const podeLancar = usePermissao('financeiro.lancar');
   const [form, setForm] = useState<'contagem' | 'movimento' | null>(null);
+  const { confirmar, elemento } = useConfirmacao();
+  const desfazer = (tipo: 'contagem' | 'movimento', id: string, nome: string) => confirmar({
+    titulo: `Cancelar ${nome}?`, texto: 'O registro fica no histórico como cancelado e o saldo é refeito.', confirmar: 'Cancelar registro', perigo: true, motivo: { rotulo: 'Motivo', minimo: 3, maximo: 200 },
+    acao: async (motivo) => { await financeiro.cancelarCaixa(tipo, id, motivo); invalidar('financeiro/caixa-fisico'); }, sucesso: 'Registro cancelado.',
+  });
   return (
     <>
       {podeLancar && (
@@ -129,10 +141,12 @@ function Caixa() {
                 <table class="tabela tabela--compacta" aria-label="Movimento desde a última contagem"><tbody>
                   {c.desde_a_contagem.map((x, i) => (
                     <tr key={x.id ?? i}><td>{dataCurta(x.dia)}</td><td>{x.descricao}{x.fora_do_caixa && <span class="sub fraco">não saiu da gaveta ({x.fora_do_caixa})</span>}</td>
-                      <td class="num">{x.sinal === 0 ? moeda(x.valor) : `${x.sinal < 0 ? '−' : '+'} ${moeda(x.valor)}`}</td></tr>
+                      <td class="num">{x.sinal === 0 ? moeda(x.valor) : `${x.sinal < 0 ? '−' : '+'} ${moeda(x.valor)}`}</td>
+                      {podeLancar && <td>{x.origem === 'movimento' && x.id && <Botao tamanho="p" variante="fantasma" aria-label={`Cancelar ${x.descricao}`} onClick={() => desfazer('movimento', x.id!, `“${x.descricao}”`)}>Cancelar</Botao>}</td>}</tr>
                   ))}
                 </tbody></table>
               )}
+              {(c.conferir?.length ?? 0) > 0 && <Aviso tom="atencao"><ul class="fin-lista-simples">{c.conferir!.map((x) => <li key={x.movimento_id}>{x.texto}</li>)}</ul></Aviso>}
               {c.lancadas_depois_da_contagem.length > 0 && (
                 <Aviso tom="atencao">{plural(c.lancadas_depois_da_contagem.length, 'despesa em dinheiro foi lançada', 'despesas em dinheiro foram lançadas')} depois da contagem do dia: pode explicar uma diferença.</Aviso>
               )}
@@ -157,10 +171,11 @@ function Caixa() {
             {c.contagens.length > 0 && (
               <Cartao titulo="Contagens">
                 <div class="tabela-rolagem"><table class="tabela" aria-label="Contagens do caixa">
-                  <thead><tr><th>Dia</th><th>Quem contou</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Diferença</th></tr></thead>
+                  <thead><tr><th>Dia</th><th>Quem contou</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Diferença</th>{podeLancar && <th><span class="sr">Ações</span></th>}</tr></thead>
                   <tbody>{c.contagens.map((x) => (
-                    <tr key={x.id}><td>{dataCurta(x.dia)} ({x.momento})</td><td>{x.responsavel}{x.observacao && <span class="sub fraco">{x.observacao}</span>}</td>
-                      <td class="num">{moeda(x.valor_esperado)}</td><td class="num">{moeda(x.valor_contado)}</td><td class="num forte">{moeda(x.diferenca)}</td></tr>
+                    <tr key={x.id}><td>{dataCurta(x.dia)} ({x.momento})</td><td>{x.responsavel}{x.observacao && <span class="sub fraco">{x.observacao}</span>}{x.cedulas && <span class="sub fraco">{Object.entries(x.cedulas).filter(([, n]) => n > 0).map(([v, n]) => `${n} × ${moeda(v)}`).join(', ')}</span>}</td>
+                      <td class="num">{moeda(x.valor_esperado)}</td><td class="num">{moeda(x.valor_contado)}</td><td class="num forte">{moeda(x.diferenca)}</td>
+                      {podeLancar && <td><Botao tamanho="p" variante="fantasma" aria-label={`Cancelar contagem de ${dataCurta(x.dia)} (${x.momento})`} onClick={() => desfazer('contagem', x.id, `a contagem de ${dataCurta(x.dia)}`)}>Cancelar</Botao></td>}</tr>
                   ))}</tbody>
                 </table></div>
               </Cartao>
@@ -168,12 +183,18 @@ function Caixa() {
           </>
         )}
       </Dados>
-      {form && <Formulario tipo={form} aoFechar={() => setForm(null)} />}
+      {form && <Formulario tipo={form} comCedulas={caixa.dados?.conferir !== undefined} aoFechar={() => setForm(null)} />}
+      {elemento}
+      {caixa.dados?.conferir !== undefined && <HistoricoDoCaixa />}
     </>
   );
 }
 
-function Formulario({ tipo, aoFechar }: { tipo: 'contagem' | 'movimento'; aoFechar: () => void }) {
+// Cédulas e moedas em circulação (o backend recusa outras). Em centavos.
+const CEDULAS = [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 25, 10, 5];
+
+function Formulario({ tipo, comCedulas, aoFechar }: { tipo: 'contagem' | 'movimento'; /** Backend com a 0097. */ comCedulas: boolean; aoFechar: () => void }) {
+  const [cedulas, setCedulas] = useState<Record<number, string>>({});
   const [dia, setDia] = useState(hojeISO());
   const [valor, setValor] = useState('');
   const [responsavel, setResponsavel] = useState('');
@@ -182,15 +203,17 @@ function Formulario({ tipo, aoFechar }: { tipo: 'contagem' | 'movimento'; aoFech
   const [mov, setMov] = useState<(typeof MOVIMENTOS)[number]['valor']>('sangria');
   const [salvando, setSalvando] = useState(false);
   const [chave] = useState(() => `painel-${crypto.randomUUID()}`);
-  const v = paraDecimal(valor);
   const contagem = tipo === 'contagem';
+  const contadas = CEDULAS.flatMap((c) => (/^\d+$/.test(cedulas[c] ?? '') ? [[c, Number(cedulas[c])] as const] : []));
+  const porCedula = contagem && contadas.length > 0;
+  const v = porCedula ? (contadas.reduce((s, [c, n]) => s + c * n, 0) / 100).toFixed(2) : paraDecimal(valor);
   const valido = v !== null && (contagem || Number(v) > 0) && responsavel.trim().length >= 2 && (contagem || texto.trim().length >= 3);
   const salvar = async () => {
     if (!valido || v === null) return;
     setSalvando(true);
     try {
       if (contagem) {
-        const r = await financeiro.contarCaixa({ dia, momento, valor_contado: v, responsavel, observacao: texto.trim() || null });
+        const r = await financeiro.contarCaixa({ dia, momento, valor_contado: v, responsavel, observacao: texto.trim() || null, ...(porCedula ? { cedulas: Object.fromEntries(contadas.map(([c, n]) => [(c / 100).toFixed(2), n])) } : {}) });
         avisar(r.diferenca === null || Number(r.diferenca) === 0 ? 'Contagem registrada.' : `Contagem registrada. Diferença: ${moeda(r.diferenca)}.`, 'ok');
       } else {
         const r = await financeiro.moverCaixa({ dia, tipo: mov, valor: v, descricao: texto, responsavel, chave });
@@ -216,7 +239,15 @@ function Formulario({ tipo, aoFechar }: { tipo: 'contagem' | 'movimento'; aoFech
               {MOVIMENTOS.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
             </select>)}</Campo>
         )}
-        <Campo rotulo={contagem ? 'Total contado' : 'Valor'}>{(id, descr) => <EntradaMoeda id={id} descr={descr} valor={valor} aoMudar={setValor} />}</Campo>
+        {contagem && comCedulas && (
+          <details class="pilha pilha--p"><summary>Contar por cédula e moeda</summary>
+            <div class="grade-campos">{CEDULAS.map((c) => (
+              <Campo key={c} rotulo={moeda((c / 100).toFixed(2))}>{(id) => <input id={id} class="entrada num" inputMode="numeric" maxLength={5} value={cedulas[c] ?? ''} onInput={(e) => { const t = e.currentTarget.value.replace(/\D/g, ''); setCedulas((x) => ({ ...x, [c]: t })); }} />}</Campo>
+            ))}</div>
+          </details>
+        )}
+        {porCedula ? <p>Total contado: <strong class="num">{moeda(v)}</strong></p>
+          : <Campo rotulo={contagem ? 'Total contado' : 'Valor'}>{(id, descr) => <EntradaMoeda id={id} descr={descr} valor={valor} aoMudar={setValor} />}</Campo>}
         <Campo rotulo={contagem ? 'Quem contou' : 'Quem mexeu no dinheiro'}>{(id) => <input id={id} class="entrada" maxLength={80} value={responsavel} onInput={(e) => setResponsavel(e.currentTarget.value)} />}</Campo>
         <Campo rotulo={contagem ? 'Observação' : 'Motivo'} opcional={contagem}>{(id) => <input id={id} class="entrada" maxLength={200} value={texto} onInput={(e) => setTexto(e.currentTarget.value)} />}</Campo>
         {!contagem && <p class="fraco">Compra paga em dinheiro é despesa: registre em Movimentações, não aqui.</p>}
@@ -228,7 +259,7 @@ function Formulario({ tipo, aoFechar }: { tipo: 'contagem' | 'movimento'; aoFech
 // 0096: o arquivo da adquirente contra as vendas. Só confere: não cria receita, despesa nem pagamento.
 const DIVERGENCIA = {
   cobrada_sem_venda: 'Cobrada na máquina, sem venda', valor_diferente: 'Valor diferente da venda',
-  devolvida_com_venda_valida: 'Devolvida ao cliente, venda continua valendo', venda_sem_cobranca: 'Venda que não está no arquivo',
+  devolvida_com_venda_valida: 'Devolvida ao cliente, venda continua valendo', devolucao_parcial: 'Devolvida em parte ao cliente', venda_sem_cobranca: 'Venda que não está no arquivo',
 } as const;
 
 function Cartoes() {
@@ -261,7 +292,7 @@ function Cartoes() {
           <>
             <Adquirente nome="Stone" x={c.stone} periodo={`De ${dataCurta(c.de)} a ${dataCurta(c.ate)}`}>
               {c.stone.dias_sem_arquivo.length > 0 && c.stone.situacao !== 'sem_arquivo' && <Aviso tom="atencao">{plural(c.stone.dias_sem_arquivo.length, 'dia ainda sem arquivo', 'dias ainda sem arquivo')}.</Aviso>}
-              {(Object.keys(DIVERGENCIA) as (keyof typeof DIVERGENCIA)[]).map((k) => c.stone.divergencias[k].length > 0 && <Divergentes key={k} titulo={DIVERGENCIA[k]} linhas={c.stone.divergencias[k]} />)}
+              {(Object.keys(DIVERGENCIA) as (keyof typeof DIVERGENCIA)[]).map((k) => (c.stone.divergencias[k]?.length ?? 0) > 0 && <Divergentes key={k} titulo={DIVERGENCIA[k]} linhas={c.stone.divergencias[k]!} />)}
             </Adquirente>
             <Adquirente nome="Mercado Pago" x={c.mercado_pago} periodo={`De ${dataCurta(c.de)} a ${dataCurta(c.ate)}`}>
               {c.mercado_pago.sem_pedido_correspondente.length > 0 && <p class="fraco">{plural(c.mercado_pago.sem_pedido_correspondente.length, 'cobrança sem pedido correspondente', 'cobranças sem pedido correspondente')}.</p>}
@@ -299,5 +330,36 @@ function Divergentes({ titulo, linhas }: { titulo: string; linhas: CartaoDiverge
         <tr key={l.nsu}><td>{dataCurta(l.dia)}</td><td>{l.comanda ?? 'sem comanda'}</td><td>{l.nsu}</td><td class="num">{l.bruto ? moeda(l.bruto) : 'não consta'}</td><td class="num">{l.na_venda ? moeda(l.na_venda) : l.devolvido ? `devolvido ${moeda(l.devolvido)}` : 'não consta'}</td></tr>
       ))}</tbody>
     </table></div>
+  );
+}
+
+/** Tudo o que foi registrado na gaveta, inclusive o cancelado. Só carrega quando a pessoa abre. */
+function HistoricoDoCaixa() {
+  const [aberto, setAberto] = useState(false);
+  const [de, setDe] = useState(somarDias(hojeISO(), -29));
+  const [ate, setAte] = useState(hojeISO());
+  const h = useConsulta(aberto && de && ate && de <= ate ? `financeiro/caixa-fisico/historico?${de}&${ate}` : null, () => financeiro.historicoCaixa(de, ate));
+  const linhas = h.dados ? [
+    ...h.dados.contagens.map((x) => ({ id: x.id, dia: x.dia, texto: `Contagem (${x.momento}) por ${x.responsavel}`, extra: x.diferenca !== null && Number(x.diferenca) !== 0 ? `diferença de ${moeda(x.diferenca)}` : '', valor: x.valor_contado, cancelado: x.cancelada_em && `Cancelada${x.cancelada_por_nome ? ` por ${x.cancelada_por_nome}` : ''}: ${x.cancelada_motivo ?? 'sem motivo'}` })),
+    ...h.dados.movimentos.map((x) => ({ id: x.id, dia: x.dia, texto: `${x.tipo_nome}: ${x.descricao}`, extra: x.registrado_por_nome ? `por ${x.registrado_por_nome}` : '', valor: x.valor, cancelado: x.cancelado_em && `Cancelado${x.cancelado_por_nome ? ` por ${x.cancelado_por_nome}` : ''}: ${x.cancelado_motivo ?? 'sem motivo'}` })),
+  ].sort((a, b) => b.dia.localeCompare(a.dia)) : [];
+  return (
+    <Cartao titulo="Histórico do caixa" acoes={<Botao tamanho="p" onClick={() => setAberto((x) => !x)}>{aberto ? 'Esconder' : 'Ver histórico'}</Botao>}>
+      {aberto && (
+        <>
+          <div class="barra-ferramentas">
+            <Campo rotulo="De">{(id) => <input id={id} type="date" class="entrada" value={de} onChange={(e) => setDe(e.currentTarget.value)} />}</Campo>
+            <Campo rotulo="Até">{(id) => <input id={id} type="date" class="entrada" value={ate} onChange={(e) => setAte(e.currentTarget.value)} />}</Campo>
+          </div>
+          <Dados consulta={h} recurso="O histórico do caixa" esqueleto={<Esqueleto linhas={4} />}>
+            {() => (linhas.length === 0 ? <Vazio compacto titulo="Nada registrado no período" /> : (
+              <ul class="lista">{linhas.map((x) => (
+                <li key={x.id} class="lista__item"><span>{dataCurta(x.dia)} · {x.texto}{x.extra && <span class="sub fraco">{x.extra}</span>}{x.cancelado && <span class="sub">{x.cancelado}</span>}</span><span class="num">{moeda(x.valor)}</span></li>
+              ))}</ul>
+            ))}
+          </Dados>
+        </>
+      )}
+    </Cartao>
   );
 }

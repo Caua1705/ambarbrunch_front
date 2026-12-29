@@ -7,6 +7,8 @@ test('Planejamento: previsão, o que pagar e caixa físico', async ({ page }) =>
   const previsao = page.getByRole('table', { name: 'Previsão de caixa' });
   await expect(previsao).toContainText('Provável');
   await expect(previsao).not.toContainText('Saldo no fim');
+  await expect(previsao).toContainText('Contas prováveis');
+  await expect(page.getByText(/Aluguel: a conta fixa prevê/)).toBeVisible();
   await expect(page.getByRole('table', { name: 'O que pagar' })).toContainText('chave Pix de Ana');
   await page.getByLabel(/Saldo de hoje/).fill('100000');
   await expect(previsao).toContainText('Saldo no fim');
@@ -16,7 +18,21 @@ test('Planejamento: previsão, o que pagar e caixa físico', async ({ page }) =>
   await page.getByRole('button', { name: 'Contar o dinheiro' }).click();
   await expect(page.getByRole('dialog')).toContainText('Total contado');
   await page.screenshot({ path: process.env.FOTO_CAIXA || 'test-results/caixa.png' });
-  await page.getByRole('button', { name: 'Cancelar' }).click();
+  // Por cédula: o total é a soma, e o registro errado pode ser cancelado.
+  await page.getByText('Contar por cédula e moeda').click();
+  await page.getByRole('dialog').getByLabel(/50,00/).fill('1');
+  await page.getByRole('dialog').getByLabel(/20,00/).fill('2');
+  await expect(page.getByRole('dialog')).toContainText(/Total contado: R\$\s?90,00/);
+  await page.getByLabel('Quem contou').fill('Ana');
+  await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+  const contagens = page.getByRole('table', { name: 'Contagens do caixa' });
+  await expect(contagens).toContainText(/1 × R\$\s?50,00, 2 × R\$\s?20,00|2 × R\$\s?20,00, 1 × R\$\s?50,00/);
+  await contagens.getByRole('button', { name: /^Cancelar contagem/ }).first().click();
+  await page.getByRole('alertdialog').getByLabel('Motivo').fill('Contei errado');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar registro' }).click();
+  await expect(contagens).not.toContainText('× R$');
+  await page.getByRole('button', { name: 'Ver histórico' }).click();
+  await expect(page.getByText('Cancelada por Ana: contagem repetida')).toBeVisible();
   await expect(page.getByRole('table', { name: 'Vendas por turno' })).toBeVisible();
   await expect(page.getByText('dia sem contagem de fechamento')).toBeVisible();
   await page.getByRole('button', { name: 'Cartões' }).click();
