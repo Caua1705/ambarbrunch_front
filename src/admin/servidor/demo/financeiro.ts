@@ -1087,6 +1087,7 @@ function previaQuitacaoDemo(parcelaId: string): PreviaQuitacao {
     valor_atual: p.valor, valor_pago: p.valor_pago, saldo: p.saldo, diferenca: d2(Number(p.valor_pago) - Number(p.valor)), situacao: p.situacao,
     tipos_a_menos: opcoes(['previsao_incorreta', 'desconto', 'abatimento', 'credito']), tipos_a_mais: opcoes(['previsao_incorreta', 'pagamento_excedente']),
     itens: itens.map((i) => ({ id: i.id!, descricao: i.descricao, previsto: i.total!, pago_identificado: i.pago ?? '0.00', sugerido: completo ? i.pago ?? '0.00' : null })), divisao_sugerida: completo, creditos_abertos: [],
+    pagos_a_mais: itens.filter((i) => i.descricao === 'Sônia').map((i) => ({ item_id: i.id!, nome: i.descricao, semana: dia(-7, d.competencia), valor: '5.00' })),
   };
 }
 

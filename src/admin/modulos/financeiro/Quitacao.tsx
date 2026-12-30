@@ -5,7 +5,7 @@ import { Info, Undo2 } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
 import { ErroApi } from '../../lib/api/cliente';
-import { moeda, dataHora, paraDecimal } from '../../lib/formato';
+import { moeda, dataCurta, dataHora, paraDecimal } from '../../lib/formato';
 import type { PedidoConfirmacao } from '../../ui/camadas';
 import { Aviso, Botao, Campo, Etiqueta } from '../../ui/base';
 import { EntradaMoeda } from '../../ui/entradas';
@@ -43,7 +43,9 @@ export function DefinirValor({ parcelaId, aoTerminar }: { parcelaId: string; aoT
 
 function Formulario({ p, aoTerminar }: { p: PreviaQuitacao; aoTerminar: () => void }) {
   const [valor, setValor] = useState(cent(p.valor_pago) !== cent(p.valor_atual) ? brl(p.valor_pago) : '');
-  const [tipo, setTipo] = useState<TipoQuitacao | ''>('');
+  // O pagamento veio menor no mesmo valor que a pessoa tinha recebido a mais: já sugere "crédito usado".
+  const [tipo, setTipo] = useState<TipoQuitacao | ''>(() => (p.itens.some((i) => i.sugerido !== null
+    && (p.pagos_a_mais ?? []).some((a) => a.item_id === i.id && cent(a.valor) === cent(i.previsto) - cent(i.sugerido))) ? 'credito' : ''));
   const [motivo, setMotivo] = useState('');
   const [credito, setCredito] = useState('');
   const [itens, setItens] = useState<Record<string, string>>(() => Object.fromEntries(p.itens.map((i) => [i.id, brl(i.sugerido ?? i.previsto)])));
@@ -57,6 +59,8 @@ function Formulario({ p, aoTerminar }: { p: PreviaQuitacao; aoTerminar: () => vo
   const previstoItens = p.itens.reduce((s, i) => s + cent(i.previsto), 0);
   const somaItens = p.itens.reduce((s, i) => s + cent(paraDecimal(itens[i.id])), 0);
   const faltaItens = p.itens.length ? previstoItens + diferenca - somaItens : 0;
+
+  const aMais = (p.pagos_a_mais ?? []).filter((a) => p.itens.some((i) => i.id === a.item_id && cent(paraDecimal(itens[i.id])) < cent(i.previsto)));
 
   async function salvar(e: Event) {
     e.preventDefault();
@@ -119,6 +123,12 @@ function Formulario({ p, aoTerminar }: { p: PreviaQuitacao; aoTerminar: () => vo
           </select>
         )}
       </Campo>
+      {aMais.length > 0 && (
+        <Aviso tom={escolhido === 'credito' ? 'info' : 'atencao'} icone={<Info aria-hidden="true" />}>
+          {aMais.map((a) => `${a.nome} recebeu ${moeda(a.valor)} a mais na semana de ${dataCurta(a.semana)}.`).join(' ')}{' '}
+          {escolhido === 'credito' ? 'Com “crédito usado”, a diferença abate esse valor e não é descontada de novo.' : 'Se o pagamento veio menor por isso, escolha “Crédito usado”. Senão, a próxima semana desconta de novo.'}
+        </Aviso>
+      )}
       {escolhido === 'credito' && p.creditos_abertos.length > 0 && (
         <Campo rotulo="Crédito usado" opcional>
           {(id) => (

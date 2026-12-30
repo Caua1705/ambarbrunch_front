@@ -196,7 +196,9 @@ export function Movimentacoes({ contexto }: { contexto: ContextoPainel }) {
  * = Paga, mesmo com categoria/pagador ainda por conferir: isso é pendência à parte (etiqueta), não muda o pagamento. */
 function SituacaoDespesa({ l }: { l: Lancamento }) {
   if (l.tipo === 'pagamento') {
-    const paga = <Situacao tom="ok">Paga</Situacao>;
+    // A conta deste pagamento ainda tem saldo: não é "Paga". Backend antigo não manda `falta`.
+    const falta = Number(l.detalhes.falta ?? 0);
+    const paga = falta > 0.004 ? <Situacao tom="info">{`Parcial · falta ${moeda(falta)}`}</Situacao> : <Situacao tom="ok">Paga</Situacao>;
     // 0042: pagamento com juros/multa — o valor da linha é o que saiu; a etiqueta mostra a parte dos encargos.
     const encargos = Number(l.detalhes.encargos ?? 0);
     const juros = encargos > 0 ? <Etiqueta tom="info">{`inclui ${moeda(encargos)} de juros/encargos`}</Etiqueta> : null;
@@ -272,7 +274,7 @@ function Lista(p: {
   const livre = p.periodo === 'todo' || p.periodo === 'sem_data';
   const q = { ...(livre ? {} : { de: d1, ate: d2 }), ...(p.periodo === 'sem_data' ? { sem_data: true } : {}), grupo: vista, busca: p.busca || undefined,
     ...(vista === 'despesas' && p.empresa ? { lado: p.empresa } : {}), ...(vista === 'receitas' && situacao ? { situacao_receita: situacao } : {}) };
-  const lista = useConsulta(`financeiro/lancamentos?${JSON.stringify(q)}`, () => financeiro.lancamentos({ ...q, limite: 200 }));
+  const lista = useConsulta(`financeiro/lancamentos?${JSON.stringify(q)}`, () => financeiro.lancamentosTodos(q));
   // Período vazio: o lançamento mais recente ANTES dele (até um ano), para o vazio dizer onde estão os registros.
   const qAntes = { ...q, de: somarDias(d1, -366), ate: somarDias(d1, -1) };
   const anterior = useConsulta(lista.dados?.total === 0 && !livre ? `financeiro/lancamentos:anterior?${JSON.stringify(qAntes)}` : null,
@@ -287,7 +289,7 @@ function Lista(p: {
   // de um agrupamento achado pelo nome vêm de uma consulta do mesmo período sem a busca.
   const achados = useMemo(() => (p.busca && grupos ? grupos.filter((g) => semAcento(g.titulo).includes(semAcento(p.busca))).map((g) => g.id) : []), [grupos, p.busca]);
   const qSemBusca = { ...q, busca: undefined };
-  const doPeriodo = useConsulta(achados.length ? `financeiro/lancamentos?${JSON.stringify(qSemBusca)}` : null, () => financeiro.lancamentos({ ...qSemBusca, limite: 200 }));
+  const doPeriodo = useConsulta(achados.length ? `financeiro/lancamentos?${JSON.stringify(qSemBusca)}` : null, () => financeiro.lancamentosTodos(qSemBusca));
   /** Pagamentos dos agrupamentos achados pelo nome que a busca não trouxe (somam no topo, para o total bater com a tabela). */
   const extras = useMemo(() => {
     if (!achados.length || !doPeriodo.dados || !lista.dados) return [];
@@ -440,7 +442,7 @@ function Lista(p: {
         } },
       { id: 'situacao', titulo: 'Situação', prioridade: 'media', celula: (x) => (x.tipo === 'pag' ? <span class="linha" style={{ gap: '6px', flexWrap: 'wrap' }}><SituacaoDespesa l={x.l} /><ExtratoDoPagamento x={x.l.detalhes.extrato} /></span> : x.tipo === 'grupo' ? <SituacaoGrupo g={x.g} itens={x.itens} /> : <SituacaoDespesa l={x.itens[0]} />) },
       {
-        id: 'acoes', titulo: '', prioridade: 'media',
+        id: 'acoes', titulo: '',
         celula: (x) => {
           if (x.tipo === 'pag') return acoes.celula(x.l);
           if (x.tipo === 'despesa') return acoes.celula(x.itens[0]);
@@ -563,7 +565,7 @@ function Aportes({ de, ate, busca, confirmar, editar }: { de?: string; ate?: str
     { id: 'destino', titulo: 'Empresa destinatária', prioridade: 'media', ordenar: (a) => a.destino_empresa, celula: (a) => EMPRESA[a.destino_empresa] },
     { id: 'ressarcimento', titulo: 'Gera ressarcimento', prioridade: 'media', ordenar: (a) => (a.reembolsavel ? 1 : 0), celula: (a) => (a.reembolsavel ? 'Sim' : 'Não') },
     { id: 'comprovante', titulo: 'Comprovante', prioridade: 'media', celula: (a) => (a.arquivo_id ? <span onClick={(e) => e.stopPropagation()}><ArquivoLink id={a.arquivo_id} /></span> : <span class="fraco">—</span>) },
-    { id: 'acoes', titulo: '', prioridade: 'media',
+    { id: 'acoes', titulo: '',
       celula: (a) => (
         <span class="linha" style={{ gap: '2px', justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
           <Botao tamanho="p" variante="fantasma" so_icone aria-label={`Editar ${a.descricao}`} icone={<Pencil aria-hidden="true" />} onClick={(e: Event) => { e.stopPropagation(); editar(a); }} />

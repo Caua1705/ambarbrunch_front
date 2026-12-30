@@ -26,7 +26,7 @@ export function Banco({ importacao, aoLimparImportacao, aoImportar, confirmar }:
   const ate = fimMes(de) > hojeISO() ? hojeISO() : fimMes(de);
   // Vindo de uma importação: os últimos 100 dias (limite do backend), só daquele arquivo.
   const q = { de: importacao ? somarDias(ate, -99) : de, ate, conta_id: conta || undefined, situacao: filtro === 'todas' ? undefined : filtro, importacao_id: importacao ?? undefined };
-  const movimentos = useConsulta(`financeiro/movimentos?${JSON.stringify(q)}`, () => financeiro.movimentos(q));
+  const movimentos = useConsulta(`financeiro/movimentos?${JSON.stringify(q)}`, () => financeiro.movimentosTodos(q));
   const estadoMes = useConsulta(`financeiro/conciliacao-mes:${mes}`, () => financeiro.conciliacaoMes(mes));
 
   const colunas: Coluna<MovimentoBancario>[] = [

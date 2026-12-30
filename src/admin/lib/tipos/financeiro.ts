@@ -215,6 +215,8 @@ export interface PreviaQuitacao {
   tipos_a_menos: { codigo: TipoQuitacao; rotulo: string }[]; tipos_a_mais: { codigo: TipoQuitacao; rotulo: string }[];
   itens: { id: Uuid; descricao: string; previsto: Dec; pago_identificado: Dec; sugerido: Dec | null }[]; divisao_sugerida: boolean;
   creditos_abertos: { id: Uuid; descricao: string; disponivel: Dec }[];
+  /** Passagem paga a mais em semana anterior e ainda não descontada. Backend antigo não manda. */
+  pagos_a_mais?: { item_id: Uuid; nome: string; semana: Data; valor: Dec }[];
 }
 export interface DespesaSaida {
   /** 0097. Backend antigo não manda: a tela não oferece a ação. */

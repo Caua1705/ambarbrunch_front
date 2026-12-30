@@ -398,8 +398,8 @@ function BuscarPagamento({ m, escolhido, aoEscolher }: { m: MovimentoDetalhe; es
     const t = setTimeout(() => setBusca(texto.trim()), 300);
     return () => clearTimeout(t);
   }, [texto]);
-  const q = { de: somarDias(m.data, -30), ate: somarDias(m.data, 30), grupo: 'despesas' as const, busca: busca || undefined, limite: 200 };
-  const consulta = useConsulta(`financeiro/lancamentos:vincular?${JSON.stringify(q)}`, () => financeiro.lancamentos(q));
+  const q = { de: somarDias(m.data, -30), ate: somarDias(m.data, 30), grupo: 'despesas' as const, busca: busca || undefined };
+  const consulta = useConsulta(`financeiro/lancamentos:vincular?${JSON.stringify(q)}`, () => financeiro.lancamentosTodos(q));
   const alvo = Number(m.saldo_a_conciliar);
   return (
     <div class="pilha">

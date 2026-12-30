@@ -14,6 +14,12 @@ for (const [nome, viewport] of [['computador', { width: 1366, height: 860 }], ['
     const form = gaveta.getByRole('form', { name: 'Definir valor definitivo' });
     await expect(form.getByLabel('Valor definitivo')).toHaveValue('166,20');
     await expect(form.getByLabel('Sônia')).toHaveValue('48,00');
+    // Recebeu a mais na semana anterior: avisa que só "crédito usado" dá baixa nesse valor.
+    await expect(form).toContainText('Sônia recebeu R$ 5,00 a mais');
+    await expect(form).toContainText('Senão, a próxima semana desconta de novo.');
+    await form.getByLabel('O que explica a diferença').selectOption('credito');
+    await expect(form).toContainText('não é descontada de novo');
+    await form.getByLabel('O que explica a diferença').selectOption('');
     // Sem dizer o que explica a diferença, não salva.
     await form.getByRole('button', { name: 'Confirmar e quitar' }).click();
     await expect(form).toContainText('Escolha o que explica a diferença.');

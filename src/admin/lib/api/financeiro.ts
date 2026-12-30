@@ -64,12 +64,28 @@ function normalizarFila(f: Partial<FilaRevisao> | null | undefined): FilaRevisao
   };
 }
 
+type FiltroLancamentos = { de?: string; ate?: string; sem_data?: boolean; tipo?: string; categoria?: string; origem?: string; status?: string; busca?: string; recebimento?: 'recebida' | 'pendente'; pagador?: string; lado?: string; grupo?: 'receitas' | 'despesas'; situacao_receita?: 'recebidas' | 'a_receber'; limite?: number; deslocamento?: number };
+type FiltroMovimentos = { de: string; ate: string; conta_id?: string; nivel?: NivelConciliacao; situacao?: string; importacao_id?: string; direcao?: string; limite?: number; deslocamento?: number };
+
 export const financeiro = {
   resumo: () => pedir<ResumoFinanceiro>('financeiro/resumo'),
   revisao: async (semCategoria = false) =>
     normalizarFila(await pedir<Partial<FilaRevisao>>('financeiro/revisao', { query: { limite: 100, sem_categoria: semCategoria || undefined } })),
-  lancamentos: (q: { de?: string; ate?: string; sem_data?: boolean; tipo?: string; categoria?: string; origem?: string; status?: string; busca?: string; recebimento?: 'recebida' | 'pendente'; pagador?: string; lado?: string; grupo?: 'receitas' | 'despesas'; situacao_receita?: 'recebidas' | 'a_receber'; limite?: number; deslocamento?: number }) =>
+  lancamentos: (q: FiltroLancamentos): Promise<ListaLancamentos> =>
     pedir<ListaLancamentos>('financeiro/lancamentos', { query: { limite: 100, ...q } }),
+  /** Todas as páginas da lista (200 por vez, até 2.000). Antes, o que passava de 200 ficava escondido. */
+  lancamentosTodos: async (q: FiltroLancamentos): Promise<ListaLancamentos> => {
+    const r = await financeiro.lancamentos({ ...q, limite: 200 });
+    const itens = [...r.itens];
+    for (let desl = 200; itens.length >= desl && desl < Math.min(r.total, 2000); desl += 200) {
+      const mais = (await financeiro.lancamentos({ ...q, limite: 200, deslocamento: desl })).itens;
+      if (!mais.length) break;
+      itens.push(...mais);
+    }
+    // Um lançamento novo entre uma página e outra empurra a lista: a mesma linha não aparece duas vezes.
+    const vistos = new Set<string>();
+    return { ...r, itens: itens.filter((l) => !vistos.has(`${l.tipo}:${l.id}`) && vistos.add(`${l.tipo}:${l.id}`)) };
+  },
   /** Só as categorias VÁLIDAS na unidade do topo (a ponte manda ?unidade=): o que os seletores oferecem. */
   categorias: async () => lista<Categoria>(await pedir<Categoria[]>('financeiro/categorias')),
   /** Cadastro inteiro, com `ativa_na_unidade`, `unidades` e `em_uso` (tela Categorias e nome de lançamento antigo). */
@@ -211,8 +227,20 @@ export const financeiro = {
   mapear: (id: string, mapeamento: MapeamentoCsv, salvar_como?: string) => pedir<Importacao>(`financeiro/extratos/${id}/mapeamento`, { metodo: 'POST', corpo: { mapeamento, salvar_como: salvar_como || null } }),
   cobertura: (id: string, de: string, ate: string) => pedir<Importacao>(`financeiro/extratos/${id}/cobertura`, { metodo: 'POST', corpo: { de, ate } }),
   // Banco: tudo com financeiro.conciliar; reabrir o mês conciliado exige financeiro.configurar (só Proprietário).
-  movimentos: (q: { de: string; ate: string; conta_id?: string; nivel?: NivelConciliacao; situacao?: string; importacao_id?: string; direcao?: string; limite?: number; deslocamento?: number }) =>
+  movimentos: (q: FiltroMovimentos): Promise<Pagina<MovimentoBancario>> =>
     pedir<Pagina<MovimentoBancario>>('financeiro/conciliacao/movimentos', { query: { limite: 100, ...q } }),
+  /** O extrato inteiro do filtro (200 por vez, até 2.000). */
+  movimentosTodos: async (q: FiltroMovimentos): Promise<Pagina<MovimentoBancario>> => {
+    const r = await financeiro.movimentos({ ...q, limite: 200 });
+    const itens = [...r.itens];
+    for (let desl = 200; itens.length >= desl && desl < Math.min(r.total, 2000); desl += 200) {
+      const mais = (await financeiro.movimentos({ ...q, limite: 200, deslocamento: desl })).itens;
+      if (!mais.length) break;
+      itens.push(...mais);
+    }
+    const vistos = new Set<string>();
+    return { ...r, itens: itens.filter((m) => !vistos.has(m.id) && vistos.add(m.id)) };
+  },
   movimento: (id: string) => pedir<MovimentoDetalhe>(`financeiro/conciliacao/movimentos/${id}`),
   acaoMovimento: (id: string, a: Record<string, unknown> & { versao: number; acao: string }) =>
     pedir<MovimentoDetalhe & { conciliacao_id: string }>(`financeiro/conciliacao/movimentos/${id}/acoes`, { metodo: 'POST', corpo: a }),
