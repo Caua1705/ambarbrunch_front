@@ -60,6 +60,8 @@ export default function AprovarOperacao({ token, id }: { token?: string; id?: st
   if (!op) return <div class="carregando-modulo" aria-busy="true"><span class="esqueleto" style="height:220px" /></div>;
 
   const pendente = op.status === 'aguardando' && !feito;
+  // Chave Pix: aprovar não lança nada, só libera a leitura na conversa com a Muse (uma vez, 10 minutos).
+  const pix = op.tipo === 'pix';
   const temDuplicidade = op.avisos.some((a) => a.startsWith('Já existe despesa'));
 
   const anexar = async (arquivo: File | undefined) => {
@@ -123,11 +125,14 @@ export default function AprovarOperacao({ token, id }: { token?: string; id?: st
         {op.arquivo_id && <p class="pequeno suave">Documento enviado pelo Muse junto da proposta.</p>}
         {op.erro && pendente && <Aviso tom="atencao">Última tentativa recusada pela regra do sistema: {op.erro}</Aviso>}
         {erro && <Aviso tom="perigo">{erro}</Aviso>}
-        {feito?.status === 'executada' && (
+        {feito?.status === 'executada' && pix && (
+          <Aviso tom="ok">Liberado. Volte à conversa com a Muse e diga que aprovou: as chaves aparecem uma vez, em até 10 minutos.</Aviso>
+        )}
+        {feito?.status === 'executada' && !pix && (
           <Aviso tom="ok">Feito, pela mesma tela do painel e em seu nome. <a href={ONDE[op.tipo] ?? '/admin'}>Abrir o módulo</a></Aviso>
         )}
         {feito?.status === 'recusada' && <Aviso tom="info">Recusada. Nada foi gravado.</Aviso>}
-        {!pendente && !feito && op.resultado && <p class="pequeno suave">Resultado: {Object.entries(op.resultado).map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}</p>}
+        {!pendente && !feito && !pix && op.resultado && <p class="pequeno suave">Resultado: {Object.entries(op.resultado).map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}</p>}
         <p class="suave pequeno" style="margin:8px 0">
           {pendente ? `Vale até ${dataHora(op.expira_em)}` : `Proposta em ${dataHora(op.criada_em)}`} · impressão {op.impressao.slice(0, 12)}
         </p>
@@ -135,7 +140,7 @@ export default function AprovarOperacao({ token, id }: { token?: string; id?: st
         {pendente && (
           <div class="acoes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:4px">
             <Botao variante="primario" icone={<Check aria-hidden="true" />} carregando={enviando === 'aprovar'} disabled={!!enviando || !op.pode_aprovar} onClick={() => decidir('aprovar')}>
-              Aprovar e lançar
+              {pix ? 'Liberar as chaves' : 'Aprovar e lançar'}
             </Botao>
             <Botao variante="perigo" icone={<X aria-hidden="true" />} carregando={enviando === 'recusar'} disabled={!!enviando} onClick={() => decidir('recusar')}>Recusar</Botao>
           </div>
