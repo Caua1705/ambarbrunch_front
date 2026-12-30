@@ -10,21 +10,31 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(erros).toEqual([]));
 
-test('tablet: produção com a receita na proporção, perda e contagem; nada de custo ou saldo', async ({ page }, info) => {
+test('tablet: produção por número de receitas com o rendimento à parte, perda e contagem; nada de custo ou saldo', async ({ page }, info) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await entrarDemo(page, 'operador');
   await page.goto(`${DEMO}/admin/operacao?secao=estoque`);
   await expect(page.getByRole('tab', { name: 'Produção' })).toHaveAttribute('aria-selected', 'true');
   await page.getByLabel('Quem está registrando').selectOption('Alice (demo)');
   await page.getByLabel('O que foi produzido').last().selectOption({ label: 'Creme de cream cheese (preparo)' });
+  const cream = page.getByLabel('Quantidade de Cream cheese', { exact: true });
+  await expect(cream).toHaveValue('800');
+  await page.getByRole('button', { name: '½×' }).click();
+  await expect(cream).toHaveValue('400');
+  await page.getByRole('button', { name: '2×' }).click();
+  await expect(cream).toHaveValue('1600');
+  await expect(page.getByText('Esperado: 2 kg')).toBeVisible();
+  // Rendeu menos: o que foi usado continua igual.
   await page.getByLabel('Unidade de Quanto rendeu').selectOption('1000');
-  await page.getByLabel('Quanto rendeu', { exact: true }).last().fill('2');
-  await expect(page.getByLabel('Quantidade de Cream cheese', { exact: true })).toHaveValue('1600');
-  await page.getByLabel('Quantidade de Cream cheese', { exact: true }).fill('1500');
+  await page.getByLabel('Quanto rendeu', { exact: true }).last().fill('1,8');
+  await expect(cream).toHaveValue('1600');
+  const envio = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/estoque/operacao/producoes'));
   await page.screenshot({ path: info.outputPath('producao.png'), fullPage: true });
   await page.getByRole('button', { name: 'Registrar produção' }).click();
+  const corpo = (await envio).postDataJSON();
+  expect([Number(corpo.receitas), Number(corpo.rendeu), Number(corpo.ingredientes[0].quantidade)]).toEqual([2, 1800, 1600]);
   const hoje = page.getByRole('region', { name: 'Registrado hoje' });
-  await expect(hoje).toContainText('Creme de cream cheese (preparo) · 2 kg');
+  await expect(hoje).toContainText('Creme de cream cheese (preparo) · 1,8 kg');
 
   await page.getByRole('tab', { name: 'Perda' }).click();
   await page.getByRole('button', { name: 'Registrar perda' }).click();

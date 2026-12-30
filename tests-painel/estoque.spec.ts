@@ -219,7 +219,7 @@ test('ajustar estoque: entrada identificada (sem rota, nada salvo); perda ou uso
   await confirmar(page, 'Registrar a saída?', 'Registrar saída');
   await expect(page.getByText('Saída registrada: Açúcar refinado.')).toBeVisible();
   await expect(insumo.locator('.insumo-saldo')).toContainText('8,5 kg');
-  const ultimo = insumo.locator('.movimento').first();
+  const ultimo = insumo.getByRole('region', { name: 'Histórico de movimentações' }).locator('.movimento').first();
   await expect(ultimo).toContainText('Uso interno');
   await expect(ultimo).toContainText('café da equipe');
   await expect(ultimo).not.toContainText('Perda');
@@ -256,7 +256,7 @@ test('correção de inventário: erro de registro exige justificativa, confirma 
   await expect(registro).toContainText('Gabriela Gerente (demo)');
   await ajuste.getByRole('button', { name: 'Concluir' }).click();
   await expect(insumo.locator('.insumo-saldo')).toContainText('17,5 kg');
-  const ultimo = insumo.locator('.movimento').first();
+  const ultimo = insumo.getByRole('region', { name: 'Histórico de movimentações' }).locator('.movimento').first();
   await expect(ultimo).toContainText('Erro de registro · entrada lançada em dobro');
   await expect(ultimo).toContainText('de 18 para 17,5 kg');
   await page.keyboard.press('Escape');
@@ -325,7 +325,7 @@ test('contar estoque: ação de Insumos em três passos — abertura, diferença
   await expect(linha(page, 'Cogumelo paris')).toContainText('Normal');
   await expect(linha(page, 'Leite integral')).toContainText('40');
   await linha(page, 'Cogumelo paris').click();
-  await expect(page.getByRole('dialog', { name: 'Cogumelo paris' }).locator('.movimento').first()).toContainText('Contagem inicial');
+  await expect(page.getByRole('dialog', { name: 'Cogumelo paris' }).getByRole('region', { name: 'Histórico de movimentações' }).locator('.movimento').first()).toContainText('Contagem inicial');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Contar estoque' }).click();
   await expect(page.getByRole('table', { name: 'Contagens anteriores' }).getByRole('row')).toHaveCount(3);
@@ -386,20 +386,26 @@ test('compras: comprovante da Júlia aparece pendente com "faltam os produtos"; 
   await expect(page.getByRole('group', { name: 'Quais compras' }).getByRole('button')).toHaveText([/Pendentes/, 'Histórico']);
 });
 
-test('fichas técnicas: catálogo dos mais vendidos só com a busca, situação de cada ficha e a margem parcial que não é lucro', async ({ page }) => {
+test('fichas técnicas: catálogo dos mais vendidos com setor, situação e busca, situação de cada ficha e a margem parcial que não é lucro', async ({ page }) => {
   await page.goto(`${DEMO}/admin/estoque?aba=custos`);
   await expect(page.getByRole('tab', { name: 'Fichas técnicas' })).toHaveAttribute('aria-selected', 'true');
   const produtos = page.getByRole('list', { name: 'Produtos da Eyemobile' });
   // Do mais vendido para o menos vendido.
   await expect(produtos.locator('.produto-cartao__nome').first()).toHaveText('Cinnamon roll tradicional');
-  await expect(produtos.getByRole('button', { name: /Roll de pistache/ })).toContainText('Incompleta');
+  await expect(produtos.getByRole('button', { name: /Roll de pistache/ })).toContainText('Sem custo');
   await expect(produtos.getByRole('button', { name: /Roll de chocolate/ })).toContainText('Sem ficha');
   await expect(produtos.getByRole('button', { name: /Cappuccino/ })).toContainText('Completa');
   // Sem vínculo com o catálogo oficial no backend: nenhuma foto inventada.
   await expect(produtos.locator('img')).toHaveCount(0);
   // A falta de vínculo não se repete em cada cartão (fica na gaveta); sem filtros nem o texto de ordenação.
   await expect(produtos).not.toContainText('Não vinculado');
-  await expect(page.getByRole('group', { name: 'Situação da ficha' })).toHaveCount(0);
+  await page.getByRole('group', { name: 'Setor' }).getByRole('button', { name: 'Bar' }).click();
+  await expect(produtos.locator('.produto-cartao')).toHaveCount(3);
+  await page.getByRole('group', { name: 'Setor' }).getByRole('button', { name: 'Todos' }).click();
+  await page.getByLabel('Situação da ficha').selectOption('sem_ficha');
+  await expect(produtos.getByRole('button', { name: /Cappuccino/ })).toHaveCount(0);
+  await expect(produtos.getByRole('button', { name: /Roll de chocolate/ })).toBeVisible();
+  await page.getByLabel('Situação da ficha').selectOption('');
   await expect(page.getByText(/Do mais vendido ao menos vendido/)).toHaveCount(0);
   const cappuccinoCartao = produtos.getByRole('button', { name: /Cappuccino/ });
   await expect(cappuccinoCartao).toContainText('vendidos em 30 dias');
@@ -699,4 +705,120 @@ test('ponta a ponta: cadastrar insumo, escolhê-lo numa compra (e cadastrar outr
   const salva = await (await page.request.get(`${DEMO}/admin/api/estoque/fichas/produto/6002`)).json();
   expect(salva.itens[0]).toMatchObject({ insumo_id: fermento.id });
   expect(Number(salva.itens[0].quantidade)).toBe(15);
+});
+
+test('produções (0098): situação da receita, onde é usada e "Nova produção"; comprado vira produção no mesmo cadastro', async ({ page }, info) => {
+  await page.goto(`${DEMO}/admin/estoque?aba=fichas&secao=producoes`);
+  const lista = page.getByRole('list', { name: 'Produções da casa' });
+  const creme = lista.getByRole('button', { name: /Creme de cream cheese/ });
+  await expect(creme).toContainText('Ainda não usada');
+  await page.screenshot({ path: info.outputPath('producoes.png') });
+  await page.getByRole('button', { name: 'Nova produção' }).click();
+  const nova = page.getByRole('dialog', { name: 'Nova produção' });
+  await expect(nova.getByLabel('Tipo')).toHaveValue('preparo');
+  await nova.getByLabel('Nome').fill('Pasta de teste');
+  await nova.getByLabel(/Estoque mínimo/).fill('0');
+  await nova.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+  await nova.getByRole('button', { name: 'Concluir' }).click();
+  await expect(lista.getByRole('button', { name: /Pasta de teste/ })).toContainText('Sem receita');
+
+  await page.goto(`${DEMO}/admin/estoque`);
+  await page.getByRole('table').getByText('Pistache sem casca').first().click();
+  const gaveta = page.getByRole('dialog', { name: 'Pistache sem casca' });
+  await gaveta.getByText(/Usado em 2 receitas/).click();
+  await expect(gaveta.getByRole('list', { name: 'Usado em' })).toContainText('Latte de pistache');
+  await gaveta.getByRole('button', { name: 'Editar cadastro' }).click();
+  await gaveta.getByRole('button', { name: 'Mudar para produção' }).click();
+  await confirmar(page, 'Pistache sem casca é feito na casa?', 'Mudar para produção');
+  await expect(page.getByText('Agora é uma produção. Cadastre a receita.')).toBeVisible();
+  await page.goto(`${DEMO}/admin/estoque?aba=fichas&secao=producoes`);
+  await expect(lista.getByRole('button', { name: /Pistache sem casca/ })).toContainText('Usada em 2 receitas');
+});
+
+test('custo à mão (0098): vale na hora, sem mudar a quantidade, e fica no histórico', async ({ page }, info) => {
+  await page.goto(`${DEMO}/admin/estoque`);
+  await page.getByRole('table').getByText('Farinha de trigo').first().click();
+  const gaveta = page.getByRole('dialog', { name: 'Farinha de trigo' });
+  const antes = await gaveta.locator('.insumo-saldo__valor').textContent();
+  await gaveta.getByRole('button', { name: 'Atualizar custo' }).click();
+  await gaveta.getByLabel('Custou (R$)').fill('30');
+  await gaveta.getByLabel('Por quanto').fill('5');
+  await page.screenshot({ path: info.outputPath('custo.png') });
+  await gaveta.getByRole('button', { name: 'Salvar custo' }).click();
+  await expect(gaveta.locator('.definicoes')).toContainText('R$ 6,00/kg');
+  await expect(gaveta.locator('.insumo-saldo__valor')).toHaveText(antes!);
+  await gaveta.getByText('Histórico de custos').click();
+  await expect(gaveta.getByRole('list', { name: 'Histórico de custos' })).toContainText('informado à mão');
+});
+
+test('receita sem rendimento (0098): salva vazia, mede no tablet e o custo por grama nasce do lote', async ({ page }, info) => {
+  await page.goto(`${DEMO}/admin/estoque?aba=fichas&secao=producoes`);
+  await page.getByRole('button', { name: 'Nova produção' }).click();
+  const nova = page.getByRole('dialog', { name: 'Nova produção' });
+  await nova.getByLabel('Nome').fill('Geleia de teste');
+  await nova.getByLabel(/Estoque mínimo/).fill('0');
+  await nova.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+  await nova.getByRole('button', { name: 'Concluir' }).click();
+  await page.getByRole('list', { name: 'Produções da casa' }).getByRole('button', { name: /Geleia de teste/ }).click();
+  const g = page.getByRole('dialog', { name: 'Geleia de teste' });
+  await g.getByRole('button', { name: 'Cadastrar ficha' }).click();
+  await g.getByRole('combobox', { name: 'Ingrediente 1' }).fill('refinado');
+  await page.getByRole('option', { name: /Açúcar refinado/ }).click();
+  await g.getByLabel('Quantidade').fill('120');
+  await expect(g.getByLabel(/Quanto rende/)).toHaveValue('');
+  await page.screenshot({ path: info.outputPath('sem-rendimento.png') });
+  await g.getByRole('button', { name: 'Revisar e salvar' }).click();
+  await confirmar(page, 'Cadastrar a ficha técnica?', 'Salvar ficha');
+  await expect(g.locator('.ficha-numeros')).toContainText('A medir');
+  await expect(g.locator('.ficha-numeros')).toContainText('Após produzir');
+
+  await entrarDemo(page, 'operador');
+  await page.goto(`${DEMO}/admin/operacao?secao=estoque`);
+  await page.getByLabel('Quem está registrando').selectOption('Alice (demo)');
+  await page.getByLabel('O que foi produzido').last().selectOption({ label: 'Geleia de teste' });
+  await expect(page.getByText(/Esperado:/)).toHaveCount(0);
+  await page.getByRole('button', { name: '2×' }).click();
+  await page.getByRole('button', { name: 'Registrar produção' }).click();
+  await expect(page.getByText('Informe quanto rendeu.')).toBeVisible();
+  await page.getByLabel('Quanto rendeu', { exact: true }).last().fill('200');
+  await page.getByRole('button', { name: 'Registrar produção' }).click();
+  await expect(page.getByRole('region', { name: 'Registrado hoje' })).toContainText('Geleia de teste · 200 g');
+  await page.reload();
+  await page.getByLabel('O que foi produzido').last().selectOption({ label: 'Geleia de teste' });
+  await expect(page.getByText('Costuma render 100 g')).toBeVisible();
+
+  await entrarDemo(page, 'gerente');
+  await page.goto(`${DEMO}/admin/estoque?aba=fichas&secao=producoes`);
+  await page.getByRole('list', { name: 'Produções da casa' }).getByRole('button', { name: /Geleia de teste/ }).click();
+  await expect(g.locator('[data-teste="rendimento-real"]')).toContainText('100 g por receita em 1 produção');
+  await g.getByText('Últimas produções').click();
+  await expect(g.getByRole('list', { name: 'Últimas produções' })).toContainText('2× a receita');
+  await expect(g.getByRole('list', { name: 'Últimas produções' })).not.toContainText('esperado');
+  await page.screenshot({ path: info.outputPath('com-lote.png') });
+});
+
+test('troca de leite (0098): "a mesma quantidade que sair" vai na ficha e as trocas sem bebida certa ficam a conferir', async ({ page }, info) => {
+  await page.goto(`${DEMO}/admin/estoque`);
+  const trocas = page.locator('[data-teste="trocas-a-conferir"]');
+  await trocas.getByText('1 troca de ingrediente a conferir').click();
+  await expect(trocas).toContainText('Adicional leite de aveia: Cappuccino, Latte de pistache');
+  await trocas.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('trocas.png') });
+
+  await page.goto(`${DEMO}/admin/estoque?aba=fichas`);
+  await page.getByRole('list', { name: 'Produtos da Eyemobile' }).getByRole('button', { name: /Roll de chocolate/ }).click();
+  const g = page.getByRole('dialog', { name: 'Roll de chocolate' });
+  await g.getByRole('button', { name: 'Cadastrar ficha' }).click();
+  await g.getByRole('combobox', { name: 'Ingrediente 1' }).fill('cream cheese');
+  await page.getByRole('option', { name: /^Cream cheese/ }).click();
+  await g.getByText('Opções avançadas').click();
+  await g.getByRole('combobox', { name: /Troca da linha 1/ }).fill('manteiga');
+  await page.getByRole('option', { name: /Manteiga sem sal/ }).click();
+  await g.getByLabel('A mesma quantidade que sair').check();
+  await expect(g.getByLabel('Quantidade', { exact: true })).toBeDisabled();
+  await page.screenshot({ path: info.outputPath('mesma-quantidade.png') });
+  const envio = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/estoque/fichas/produto/5003'));
+  await g.getByRole('button', { name: 'Revisar e salvar' }).click();
+  await confirmar(page, 'Cadastrar a ficha técnica?', 'Salvar ficha');
+  expect((await envio).postDataJSON().itens[0]).toMatchObject({ mesma_quantidade: true });
 });

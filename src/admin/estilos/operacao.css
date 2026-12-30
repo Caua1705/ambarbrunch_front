@@ -725,6 +725,30 @@ button.op-secoes__item {
   grid-template-columns: minmax(0, 1fr) minmax(0, 220px) auto;
   gap: var(--e-2);
 }
+.op-estoque__nome {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+.op-estoque__par {
+  align-items: start;
+}
+.op-vezes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+.op-vezes .segmentado {
+  flex: 1 1 auto;
+}
+.op-vezes .segmentado button {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+  min-height: 48px;
+}
+.op-vezes > .entrada {
+  flex: 0 0 96px;
+}
 .op-qtd {
   display: flex;
   align-items: center;

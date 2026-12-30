@@ -91,3 +91,15 @@ test('cadastro do insumo: entrega, embalagem e validade ficam salvas e o branco 
   await g.getByRole('button', { name: /Editar/ }).click();
   await expect(g.getByLabel('Embalagem de compra')).toHaveValue('saco');
 });
+
+test('produzir (0098): lista à parte do que a casa faz, sem compras nem pedidos', async ({ page }, info) => {
+  await page.goto(`${DEMO}/admin/estoque`);
+  await page.getByRole('button', { name: 'Comprar e produzir' }).click();
+  await page.getByRole('button', { name: 'Produzir', exact: true }).click();
+  const lista = page.getByRole('list', { name: 'Produzir' });
+  await expect(lista.getByRole('listitem')).toHaveCount(1);
+  await expect(lista).toContainText('Creme de cream cheese');
+  await expect(lista).toContainText('1,6 kg');
+  await expect(page.getByRole('button', { name: /Registrar pedido/ })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('produzir.png') });
+});

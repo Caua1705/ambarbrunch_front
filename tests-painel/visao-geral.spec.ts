@@ -119,6 +119,8 @@ test('receitas × despesas sem vendas sincronizadas: nenhuma barra verde (receit
 });
 
 test('o filtro de período (Hoje, 7 dias, 30 dias, Este mês, Personalizado) muda o intervalo pedido ao backend', async ({ page }) => {
+  // Dia fixo: no dia 30 "30 dias" é o mesmo intervalo de "Este mês" (já em cache) e não há pedido novo; no 1 e no 7, idem.
+  await page.clock.setFixedTime(new Date(`${new Date().toISOString().slice(0, 7)}-15T15:00:00Z`));
   await page.goto(`${DEMO}/admin`);
   await expect(kpi(page, 'Receitas').locator('.indicador__valor')).not.toHaveText('—');
   for (const [botao, n] of [['Hoje', 0], ['7 dias', 6], ['30 dias', 29]] as const) {

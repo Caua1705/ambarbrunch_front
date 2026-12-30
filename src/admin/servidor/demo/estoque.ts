@@ -7,7 +7,7 @@
 // backend: Estoque inteiro só para Gerente e Proprietário. Nada sai daqui.
 import type { Rota } from './roteador';
 import { TODOS, GERENCIA, ErroDemo, dia, instante, agoraMenos, uuid, resposta, exigirMotivo, hojeFortaleza } from './roteador';
-import type {
+import type { CustoHistorico, PendenciaFicha, RendimentoReal, PreparoLista, ProducaoFeita, Setor, SituacaoFicha, UnidadeCusto, UsoDoInsumo,
   Insumo, InsumoCadastro, CompraDetalhe, ItemCompra, MovimentoEstoque, FichaLista, FichaDetalhe, FichaSalva, UnidadeBase, Inventario, InventarioResumo,
   CancelamentoEstoque, EtapaCompra, TipoMovimento, DecisaoCancelamento, FechamentoInventario, SugestaoInsumo, CandidataDespesa,
   EstoqueOperacao, FaseDoPedido, ItemReposicao, PedidoCompra, PedidoCompraEntrada, Reposicao,
@@ -143,6 +143,7 @@ function reposicaoDemo(semana: boolean): Reposicao {
   for (const i of comprar) grupos.set(i.fornecedor ?? '', [...(grupos.get(i.fornecedor ?? '') ?? []), i]);
   return {
     dia: hojeFortaleza(), cobrir_dias: semana ? 7 : 0, disponivel: true, alertas: [...comprar, ...outros], comprar,
+    produzir: [item('Creme de cream cheese (preparo)', { saldo: '400.0000', saldo_fonte: 'contagem', quantidade: '1600.0000', alertas: [{ tipo: 'repor', rotulo: 'Repor', tom: 'atencao', motivo: '400 g em estoque, abaixo do mínimo de 2 kg.' }] })],
     por_fornecedor: [...grupos].map(([nome, l]) => {
       const custos = l.filter((i) => i.custo_estimado !== null);
       return { fornecedor_id: l[0].fornecedor_id, fornecedor: nome || null, itens: l.length, insumos: l.map((i) => i.insumo_id), custo_estimado: custos.length ? d2(custos.reduce((s, i) => s + Number(i.custo_estimado), 0)) : null, sem_preco: l.length - custos.length, texto: l.map((i) => `• ${i.insumo}: ${i.embalagens ?? `${Number(i.quantidade)} ${i.unidade_base}`}`).join('\n') };
@@ -506,8 +507,10 @@ const cancelamentos: CancelamentoEstoque[] = [
 // Fichas técnicas -----------------------------------------------------------------------------------------------------
 
 interface FichaDemo {
+  incompleta?: boolean;
   versao: number;
-  rendimento: number;
+  /** null = produção sem rendimento previsto (0098). */
+  rendimento: number | null;
   itens: { insumo: string; quantidade: number; perda: number; opcional: boolean }[];
   versoes: FichaDetalhe['versoes'];
   observacao: string | null;
@@ -535,7 +538,7 @@ const CATALOGO_DEMO = [
 ];
 /** Edições do cardápio comercial na demo (por chave). */
 const cardapioDemo = new Map<string, Record<string, unknown>>();
-const fd = (versao: number, rendimento: number, itens: [string, number, number?, boolean?][], observacao: string | null = null): FichaDemo => ({ versao, rendimento, itens: itens.map(([insumo, quantidade, perda = 0, opcional = false]) => ({ insumo, quantidade, perda, opcional })), versoes: [], observacao, vigente_de: '' });
+const fd = (versao: number, rendimento: number | null, itens: [string, number, number?, boolean?][], observacao: string | null = null): FichaDemo => ({ versao, rendimento, itens: itens.map(([insumo, quantidade, perda = 0, opcional = false]) => ({ insumo, quantidade, perda, opcional })), versoes: [], observacao, vigente_de: '' });
 const produtos: ProdutoDemo[] = [
   { eye_product_id: '4001', produto: 'Cappuccino', grupo: 'CAFÉS', preco: 14, qtd: 312, ficha: fd(2, 1, [['Café em grãos', 18], ['Leite integral', 150, 5], ['Canela em pó', 1, 0, true]]) },
   { eye_product_id: '4002', produto: 'Espresso', grupo: 'CAFÉS', preco: 8, qtd: 268, ficha: fd(1, 1, [['Café em grãos', 9]]) },
@@ -558,15 +561,23 @@ produtos.forEach((p) => {
 const vendidos = () => produtos.filter((p) => p.qtd > 0);
 /** Fichas de preparo (alvo "preparo"), pelo id do insumo de tipo preparo. */
 const fichasPreparo = new Map<string, FichaDemo>([[insumoPorNome('Creme de cream cheese (preparo)').id, fd(1, 1100, [['Cream cheese', 1000], ['Açúcar refinado', 120], ['Manteiga sem sal', 50]])]]);
+const rende4 = (r: number | null) => (r === null ? null : d4(r));
+/** Média real por receita dos lotes feitos (fichas.rendimentos). */
+function realDemo(id: string): RendimentoReal | null {
+  const l = producoesDemo.filter((p) => p.preparo_id === id && p.receitas && !p.estornada_em).map((p) => ({ q: Number(p.quantidade_produzida), r: Number(p.receitas) }));
+  if (!l.length) return null;
+  const por = l.map((x) => x.q / x.r);
+  return { lotes: l.length, media: d4(l.reduce((s, x) => s + x.q, 0) / l.reduce((s, x) => s + x.r, 0)), menor: d4(Math.min(...por)), maior: d4(Math.max(...por)) };
+}
 function datarVersoes(f: FichaDemo) {
-  f.versoes = Array.from({ length: f.versao }, (_, k) => ({ versao: f.versao - k, vigente_de: agoraMenos(60 * 24 * (20 + k * 25)), vigente_ate: k === 0 ? null : agoraMenos(60 * 24 * (20 + (k - 1) * 25)), rendimento: d4(f.rendimento), criada_por: 'usuario:gerente' }));
+  f.versoes = Array.from({ length: f.versao }, (_, k) => ({ versao: f.versao - k, vigente_de: agoraMenos(60 * 24 * (20 + k * 25)), vigente_ate: k === 0 ? null : agoraMenos(60 * 24 * (20 + (k - 1) * 25)), rendimento: rende4(f.rendimento), criada_por: 'usuario:gerente' }));
   f.vigente_de = f.versoes[0].vigente_de;
 }
 produtos.forEach((p) => p.ficha && datarVersoes(p.ficha));
 fichasPreparo.forEach(datarVersoes);
 
 /** Custo da ficha a preço de hoje (fichas.custo_da_ficha): opcional não entra; sem custo → ids em `sem_custo`. */
-function custoFicha(f: FichaDemo) {
+function custoFicha(f: FichaDemo, real: number | null = null) {
   let total = 0;
   const sem: string[] = [];
   const itens = f.itens.map((x) => {
@@ -579,12 +590,32 @@ function custoFicha(f: FichaDemo) {
     }
     return { insumo_id: ins.id, insumo: ins.nome, unidade_base: ins.unidade_base, quantidade: d4(x.quantidade), perda_percentual: d2(x.perda), opcional: x.opcional, custo_unitario: cu === null ? null : d6(cu), custo: custo === null ? null : d2(custo) };
   });
-  return { itens, sem, total, porcao: sem.length ? null : total / f.rendimento };
+  return { itens, sem, total, porcao: sem.length || !(f.rendimento ?? real) ? null : total / (f.rendimento ?? real)! };
 }
 function fichaSaida(alvo: 'produto' | 'preparo', id: string, f: FichaDemo): FichaSalva {
-  const c = custoFicha(f);
-  return { id: `f9000000-0000-4000-8000-${String(Number(id.replace(/\D/g, '').slice(-6)) * 10 + f.versao).padStart(12, '0')}`, alvo, eye_product_id: alvo === 'produto' ? id : null, preparo_id: alvo === 'preparo' ? id : null, versao: f.versao, rendimento: d4(f.rendimento), vigente_de: f.vigente_de, vigente_ate: null, origem: 'painel', observacao: f.observacao, custo_receita: d2(c.total), custo_porcao: c.porcao === null ? null : d6(c.porcao), insumos_sem_custo: c.sem, itens: c.itens };
+  const real = alvo === 'preparo' ? realDemo(id) : null;
+  const c = custoFicha(f, real && Number(real.media));
+  return { id: `f9000000-0000-4000-8000-${String(Number(id.replace(/\D/g, '').slice(-6)) * 10 + f.versao).padStart(12, '0')}`, alvo, eye_product_id: alvo === 'produto' ? id : null, preparo_id: alvo === 'preparo' ? id : null, versao: f.versao, rendimento: rende4(f.rendimento), rendimento_real: real, vigente_de: f.vigente_de, vigente_ate: null, origem: 'painel', observacao: f.observacao, custo_receita: d2(c.total), custo_porcao: c.porcao === null ? null : d6(c.porcao), insumos_sem_custo: c.sem, itens: c.itens, ...diagnosticoDemo(f), incompleta: !!f.incompleta };
 }
+
+const SETOR_DEMO: Record<string, Setor> = { 'CAFÉS': 'bar', ROLLS: 'confeitaria', DOCES: 'confeitaria', SALGADOS: 'cozinha', CROISSANTS: 'cozinha' };
+/** Situação (fichas.diagnostico): produção sem receita antes de ingrediente sem custo. */
+function diagnosticoDemo(f: FichaDemo | null): { situacao: SituacaoFicha; pendencias: PendenciaFicha[] } {
+  if (!f) return { situacao: 'sem_ficha', pendencias: [] };
+  const pendencias: PendenciaFicha[] = [];
+  for (const x of f.itens.filter((y) => !y.opcional)) {
+    const i = insumoPorNome(x.insumo);
+    if (i.tipo === 'preparo' && !fichasPreparo.has(i.id)) pendencias.push({ tipo: 'producao_sem_receita', insumo_id: i.id, nome: i.nome });
+    else if (i.custo_medio === null) pendencias.push({ tipo: 'sem_custo', insumo_id: i.id, nome: i.nome });
+  }
+  return { situacao: f.incompleta ? 'incompleta' : pendencias.some((p) => p.tipo === 'producao_sem_receita') ? 'producao_sem_receita' : pendencias.length ? 'sem_custo' : 'completa', pendencias };
+}
+const usosDemo = (i: InsumoDemo): UsoDoInsumo[] => [
+  ...produtos.filter((p) => p.ficha?.itens.some((x) => x.insumo === i.nome)).map((p) => ({ alvo: 'produto' as const, eye_product_id: p.eye_product_id, preparo_id: null, nome: p.produto, quantidade: d4(p.ficha!.itens.find((x) => x.insumo === i.nome)!.quantidade), via: null })),
+  ...[...fichasPreparo].filter(([, f]) => f.itens.some((x) => x.insumo === i.nome)).map(([id, f]) => ({ alvo: 'preparo' as const, eye_product_id: null, preparo_id: id, nome: acharInsumo(id).nome, quantidade: d4(f.itens.find((x) => x.insumo === i.nome)!.quantidade), via: null })),
+];
+const custosDemo = new Map<string, CustoHistorico[]>();
+const producoesDemo: (ProducaoFeita & { preparo_id: string })[] = [];
 
 function fichaLista(p: ProdutoDemo, dias = 30): FichaLista {
   const c = p.ficha ? custoFicha(p.ficha) : null;
@@ -593,6 +624,7 @@ function fichaLista(p: ProdutoDemo, dias = 30): FichaLista {
     eye_product_id: p.eye_product_id, produto: p.produto, grupo: p.grupo, preco_pdv: d2(p.preco), receita_periodo: d2(p.preco * qtd), quantidade_periodo: d4(qtd),
     // 0028
     preco_cardapio_pdv: p.cardapio ? d2(p.preco) : null, ultimo_preco_vendido: qtd > 0 ? d2(p.preco) : null, vendido_no_periodo: qtd > 0, no_cardapio_pdv: !!p.cardapio,
+    setor: SETOR_DEMO[p.grupo] ?? null, tem_receita: true, ...diagnosticoDemo(p.ficha),
     disponivel_pdv: p.cardapio ? true : null, ativo_pdv: true, origem_cadastro: qtd > 0 ? 'venda' : 'cardapio', catalogo_item_id: p.catalogo ?? null,
     ficha: p.ficha && c ? { versao: p.ficha.versao, custo_porcao_hoje: c.porcao === null ? null : d6(c.porcao), margem_hoje_pct: c.porcao === null ? null : ((1 - c.porcao / p.preco) * 100).toFixed(1), custo_incompleto: c.sem.length > 0 } : null,
   };
@@ -674,24 +706,28 @@ const pagina = <T,>(l: T[], query: URLSearchParams, padrao = 50) => {
 const CREME = insumos[insumos.length - 1];
 const operacaoHoje: EstoqueOperacao['hoje'] = [];
 const EQUIPE_TABLET = ['Alice (demo)', 'Bento (demo)'];
-let ultimaProducao: EstoqueOperacao['receitas'][string] = { origem: 'receita', rendimento: '1000.0000', itens: [{ insumo_id: insumos[7].id, quantidade: '800.0000' }, { insumo_id: insumos[4].id, quantidade: '200.0000' }] };
+const RECEITA_TABLET: EstoqueOperacao['receitas'][string] = { origem: 'receita', rendimento: '1000.0000', itens: [{ insumo_id: insumos[7].id, quantidade: '800.0000' }, { insumo_id: insumos[4].id, quantidade: '200.0000' }] };
 const registrarHoje = (tipo: 'producao' | 'perda' | 'contagem', nome: string, i: InsumoDemo | null, quantidade: string | null, responsavel: string) =>
   operacaoHoje.unshift({ tipo, nome, unidade_base: i?.unidade_base ?? null, quantidade, responsavel, em: new Date().toISOString() });
 
 export const ROTAS_ESTOQUE: Rota[] = [
   ['GET', /^estoque\/operacao$/, TODOS, (): EstoqueOperacao => ({
     insumos: insumos.filter((i) => i.ativo).map((i) => ({ id: i.id, nome: i.nome, unidade_base: i.unidade_base, tipo: i === CREME ? 'preparo' : i.tipo, controle_preparo: i === CREME ? 'lote' : i.controle_preparo, categoria: i.categoria, areas: i.categoria === 'Cafeteria' ? ['bar'] : i.categoria === 'Laticínios' ? ['bar', 'cozinha'] : ['cozinha'] })),
-    receitas: { [CREME.id]: ultimaProducao },
+    receitas: { [CREME.id]: RECEITA_TABLET, ...Object.fromEntries([...fichasPreparo].filter(([id]) => id !== CREME.id).map(([id, f]) => [id, { origem: 'receita' as const, rendimento: rende4(f.rendimento), rendimento_real: realDemo(id), itens: f.itens.map((x) => ({ insumo_id: insumoPorNome(x.insumo).id, quantidade: d4(x.quantidade) })) }])) },
     equipe: EQUIPE_TABLET,
     hoje: operacaoHoje,
   })],
   ['POST', /^estoque\/operacao\/producoes$/, TODOS, async ({ corpo }) => {
-    const p = await corpo<{ preparo_id: string; rendeu: string; ingredientes: { insumo_id: string; quantidade: string }[]; responsavel: string; ciente_repetida?: boolean }>();
+    const p = await corpo<{ preparo_id: string; receitas?: string; rendeu: string; ingredientes: { insumo_id: string; quantidade: string }[]; responsavel: string; ciente_repetida?: boolean }>();
     if (!p.ciente_repetida && operacaoHoje.some((h) => h.tipo === 'producao' && h.quantidade === p.rendeu)) throw new ErroDemo(409, 'producao_repetida', 'Uma produção igual acabou de ser registrada.');
     for (const x of p.ingredientes) movimentar(acharInsumo(x.insumo_id), 'producao_saida', -Number(x.quantidade), null, null);
-    movimentar(CREME, 'producao_entrada', Number(p.rendeu), null, null);
-    ultimaProducao = { origem: 'ultima_producao', rendimento: p.rendeu, itens: p.ingredientes };
-    registrarHoje('producao', CREME.nome, CREME, p.rendeu, p.responsavel);
+    const feito = acharInsumo(p.preparo_id);
+    const prevista = feito === CREME ? Number(RECEITA_TABLET.rendimento) : fichasPreparo.get(feito.id)?.rendimento ?? null;
+    movimentar(feito, 'producao_entrada', Number(p.rendeu), null, null);
+    const esperado = p.receitas && prevista ? Number(p.receitas) * prevista : null;
+    const dif = esperado === null ? null : Number(p.rendeu) - esperado;
+    producoesDemo.unshift({ preparo_id: feito.id, id: uuid(), receitas: p.receitas ?? null, rendimento_esperado: esperado === null ? null : d4(esperado), quantidade_produzida: d4(Number(p.rendeu)), divergencia: dif === null ? null : d4(dif), divergencia_pct: dif === null ? null : ((dif / esperado!) * 100).toFixed(1), custo_total: null, custo_unitario: null, responsavel: p.responsavel, produzido_em: new Date().toISOString(), estornada_em: null });
+    registrarHoje('producao', feito.nome, feito, p.rendeu, p.responsavel);
     return resposta(201, { id: uuid() });
   }],
   ['POST', /^estoque\/operacao\/perdas$/, TODOS, async ({ corpo }) => {
@@ -732,6 +768,7 @@ export const ROTAS_ESTOQUE: Rota[] = [
       saldo_confiavel: { insumos: ativos.filter((i) => i.saldo_confiavel).length, total: ativos.length },
       baixa_automatica: false,
       inicio_controle: dia(-21),
+      trocas_a_conferir: [{ venda_id: uuid(), data_hora: agoraMenos(90), comanda: '12', troca: 'Adicional leite de aveia', itens: 'Cappuccino, Latte de pistache' }],
       unidade: { codigo: 'ambar', nome: 'Âmbar Brunch', teste: false },
     };
   }],
@@ -778,11 +815,38 @@ export const ROTAS_ESTOQUE: Rota[] = [
   }],
   ['GET', new RegExp(`^estoque/insumos/${U}$`), GERENCIA, ({ params }) => {
     const i = acharInsumo(params[0]);
-    const usado_em = [
-      ...produtos.filter((p) => p.ficha?.itens.some((x) => x.insumo === i.nome)).map((p) => ({ alvo: 'produto' as const, eye_product_id: p.eye_product_id, preparo_id: null, nome: p.produto, quantidade: d4(p.ficha!.itens.find((x) => x.insumo === i.nome)!.quantidade) })),
-      ...[...fichasPreparo].filter(([, f]) => f.itens.some((x) => x.insumo === i.nome)).map(([id, f]) => ({ alvo: 'preparo' as const, eye_product_id: null, preparo_id: id, nome: acharInsumo(id).nome, quantidade: d4(f.itens.find((x) => x.insumo === i.nome)!.quantidade) })),
-    ];
-    return { ...cadastroInsumo(i), saldo: i.saldo, custo_medio: i.custo_medio, saldo_confiavel: i.saldo_confiavel, motivo_nao_confiavel: i.motivo_nao_confiavel, precos: [...i.precos].reverse().slice(0, 12), usado_em };
+    return { ...cadastroInsumo(i), saldo: i.saldo, custo_medio: i.custo_medio, saldo_confiavel: i.saldo_confiavel, motivo_nao_confiavel: i.motivo_nao_confiavel, precos: [...i.precos].reverse().slice(0, 12), usado_em: usosDemo(i),
+      setor: null, custos: custosDemo.get(i.id) ?? [], custo_origem: custosDemo.has(i.id) ? 'manual' : i.custo_medio ? 'compra' : null, custo_em: custosDemo.get(i.id)?.[0].valido_em ?? null, producoes: producoesDemo.filter((p) => p.preparo_id === i.id) };
+  }],
+  // 0098
+  ['GET', /^estoque\/preparos$/, GERENCIA, (): PreparoLista[] => insumos.filter((i) => i.ativo && i.tipo === 'preparo').map((i) => {
+    const f = fichasPreparo.get(i.id) ?? null;
+    const real = realDemo(i.id);
+    const porcao = f ? custoFicha(f, real && Number(real.media)).porcao : null;
+    return { id: i.id, nome: i.nome, unidade_base: i.unidade_base, versao: i.versao, controle_preparo: i.controle_preparo, setor: 'confeitaria', setor_escolhido: false, rendimento: f ? rende4(f.rendimento) : null, rendimento_real: real, custo_unitario: porcao === null ? null : d6(porcao), contado: !!i.ultima_contagem_em, usado_em: usosDemo(i), ...diagnosticoDemo(f) };
+  })],
+  ['POST', new RegExp(`^estoque/insumos/${U}/custo$`), GERENCIA, async ({ params, corpo }) => {
+    const i = acharInsumo(params[0]);
+    const e = await corpo<{ preco: string; quantidade: string; unidade: UnidadeCusto }>();
+    i.custo_medio = d6(Number(e.preco) / (Number(e.quantidade) * { g: 1, kg: 1000, ml: 1, l: 1000, un: 1, dz: 12 }[e.unidade]));
+    custosDemo.set(i.id, [{ custo_unitario: i.custo_medio, valido_em: new Date().toISOString(), origem: 'manual', descricao: `R$ ${e.preco} por ${e.quantidade} ${e.unidade}`, observacao: null, aplicado: true, por: 'Gabriela Gerente (demo)' }, ...(custosDemo.get(i.id) ?? [])]);
+    return resposta(201, { id: uuid(), custo_unitario: i.custo_medio });
+  }],
+  ['POST', new RegExp(`^estoque/insumos/${U}/tipo$`), GERENCIA, async ({ params, corpo }) => {
+    const i = acharInsumo(params[0]);
+    i.tipo = (await corpo<{ tipo: 'comprado' | 'preparo' }>()).tipo;
+    i.controle_preparo = i.tipo === 'preparo' ? 'lote' : null;
+    i.versao++;
+    return cadastroInsumo(i);
+  }],
+  ['POST', new RegExp(`^estoque/compras/${U}/aproveitar-custo$`), GERENCIA, ({ params }) => {
+    const c = acharCompra(params[0]);
+    const feitos = c.itens.filter((x) => x.situacao === 'confirmado');
+    if (!feitos.length) throw new ErroDemo(409, 'sem_itens_conferidos', 'Ligue ao menos um item ao insumo dele antes de usar o custo.');
+    const abertos = c.itens.filter((x) => x.situacao === 'pendente' || x.situacao === 'sugerido').length;
+    if (!abertos) c.arquivada_em = new Date().toISOString();
+    c.versao++;
+    return { custos: feitos.length, aplicados: feitos.length, itens_abertos: abertos, arquivada: !abertos };
   }],
   ['PATCH', new RegExp(`^estoque/insumos/${U}$`), GERENCIA, async (c) => {
     const i = acharInsumo(c.params[0]);
@@ -1251,15 +1315,16 @@ export const ROTAS_ESTOQUE: Rota[] = [
   ['PUT', /^estoque\/fichas\/(produto|preparo)\/([\w-]+)$/, GERENCIA, async ({ params, corpo }): Promise<FichaSalva> => {
     const alvo = params[0] as 'produto' | 'preparo';
     const { f: atual, definir } = acharFicha(alvo, params[1]);
-    const e = await corpo<{ rendimento: string; itens: { insumo_id: string; quantidade: string; perda_percentual?: string; opcional?: boolean }[]; observacao?: string }>();
-    if (!(Number(e.rendimento) > 0)) throw new ErroDemo(422, 'regra_violada', 'O rendimento precisa ser maior que zero.');
+    const e = await corpo<{ rendimento: string | null; itens: { insumo_id: string; quantidade: string; perda_percentual?: string; opcional?: boolean }[]; observacao?: string; incompleta?: boolean }>();
+    const vazio = alvo === 'preparo' && e.rendimento == null;
+    if (!vazio && !(Number(e.rendimento) > 0)) throw new ErroDemo(422, 'regra_violada', 'O rendimento precisa ser maior que zero.');
     if (!e.itens?.length) throw new ErroDemo(422, 'regra_violada', 'Informe pelo menos um ingrediente.');
     if (new Set(e.itens.map((i) => i.insumo_id)).size !== e.itens.length) throw new ErroDemo(422, 'ingrediente_repetido', 'Ingrediente repetido na ficha.');
     if (alvo === 'preparo' && e.itens.some((i) => i.insumo_id === params[1])) throw new ErroDemo(422, 'ciclo_na_ficha', 'O preparo não pode entrar na própria ficha.');
     const versao = (atual?.versao ?? 0) + 1;
     const agora = new Date().toISOString();
-    const versoes = [{ versao, vigente_de: agora, vigente_ate: null, rendimento: d4(Number(e.rendimento)), criada_por: 'usuario:demo' }, ...(atual?.versoes ?? []).map((v, k) => (k === 0 ? { ...v, vigente_ate: agora } : v))];
-    const nova: FichaDemo = { versao, rendimento: Number(e.rendimento), itens: e.itens.map((x) => ({ insumo: acharInsumo(x.insumo_id).nome, quantidade: Number(x.quantidade), perda: Number(x.perda_percentual ?? 0), opcional: !!x.opcional })), versoes, observacao: e.observacao ?? null, vigente_de: agora };
+    const versoes = [{ versao, vigente_de: agora, vigente_ate: null, rendimento: vazio ? null : d4(Number(e.rendimento)), criada_por: 'usuario:demo' }, ...(atual?.versoes ?? []).map((v, k) => (k === 0 ? { ...v, vigente_ate: agora } : v))];
+    const nova: FichaDemo = { versao, rendimento: vazio ? null : Number(e.rendimento), itens: e.itens.map((x) => ({ insumo: acharInsumo(x.insumo_id).nome, quantidade: Number(x.quantidade), perda: Number(x.perda_percentual ?? 0), opcional: !!x.opcional })), versoes, observacao: e.observacao ?? null, vigente_de: agora, incompleta: e.incompleta ?? atual?.incompleta };
     definir(nova);
     return fichaSaida(alvo, params[1], nova);
   }],

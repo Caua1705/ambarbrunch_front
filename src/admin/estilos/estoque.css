@@ -762,6 +762,24 @@
   flex: 1 1 220px;
   max-width: 320px;
 }
+.fichas-situacao {
+  flex: 0 1 200px;
+  width: auto;
+}
+.lista--cartao {
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+}
+.custo-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr 110px;
+  gap: var(--e-3);
+  align-items: end;
+}
+.custo-form__inteiro {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 .produtos-grade {
   display: grid;
   /* Cartões largos (3 por linha no tablet, 4 no computador): cada um legível sem apertar os números. */

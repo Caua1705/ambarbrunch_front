@@ -13,7 +13,7 @@ import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import type { FichaLista } from '../../lib/tipos/estoque';
 import type { PermissoesEstoque } from './comum';
-import { GavetaFicha, alvoDoProduto, porVendas, situacaoFicha, useFichas, type AlvoFicha } from './Fichas';
+import { GavetaFicha, alvoDoProduto, porVendas, useFichas, type AlvoFicha } from './Fichas';
 import { Relatorios, teoricoConfiavel } from './Relatorios';
 
 export function CustosCmv({ perm, pode, cobertura, baixa, responsavel }: {
@@ -42,9 +42,9 @@ export function CustosCmv({ perm, pode, cobertura, baixa, responsavel }: {
         {(lista) => {
           const todos = [...lista].sort(porVendas);
           const comFicha = todos.filter((f) => f.ficha);
-          const semFicha = todos.filter((f) => !f.ficha);
-          const semCusto = todos.filter((f) => situacaoFicha(f) === 'incompleta');
-          const completas = todos.filter((f) => situacaoFicha(f) === 'completa');
+          const semFicha = todos.filter((f) => !f.ficha && f.tem_receita !== false);
+          const semCusto = todos.filter((f) => f.ficha?.custo_incompleto);
+          const completas = todos.filter((f) => f.ficha && !f.ficha.custo_incompleto);
           if (!comFicha.length)
             return (
               <Cartao>

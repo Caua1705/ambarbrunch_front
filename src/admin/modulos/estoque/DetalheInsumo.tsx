@@ -7,15 +7,17 @@ import { Pencil, Info, ChefHat, SlidersHorizontal } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { estoque } from '../../lib/api/estoque';
 import { ErroApi, novaChave } from '../../lib/api/cliente';
-import { custoBase, relativo, dataHora, plural } from '../../lib/formato';
-import { Gaveta, avisar } from '../../ui/camadas';
+import { custoBase, relativo, dataHora } from '../../lib/formato';
+import { Gaveta, avisar, useConfirmacao } from '../../ui/camadas';
 import { Botao, Campo, Aviso } from '../../ui/base';
 import { Dados, Esqueleto } from '../../ui/estados';
-import type { Insumo, InsumoDetalhe, MovimentoEstoque, UnidadeBase } from '../../lib/tipos/estoque';
+import type { Insumo, InsumoDetalhe, MovimentoEstoque, Setor, UnidadeBase } from '../../lib/tipos/estoque';
 import {
   UNIDADE, ORIGEM_CONTAGEM, rotuloMovimento, ehUsoInterno, atualizarEstoque, situacaoEstoque, SituacaoEstoque, unidadeExibicao, numeroEm, paraBase, textoMotivo,
   UNIDADES_CADASTRO, unidadeCadastro, unidadesDaBase, aceitaEstoqueIdeal, useEstoque0028, type UnidadeCadastro, type PermissoesEstoque,
 } from './comum';
+import { CustoInsumo, ORIGEM_CUSTO } from './CustoInsumo';
+import { UsadoEm } from './Producoes';
 import { escolhidoDe, type InsumoEscolhido } from './SeletorInsumo';
 import { CamposReposicao, PERFIL, reposicaoInicial, reposicaoParaApi, temReposicao } from './CamposReposicao';
 
@@ -90,7 +92,7 @@ export function DetalheInsumo({ id, perm, inicioControle, responsavel, aoFechar,
           editando ? (
             <EditarInsumo i={i} aoTerminar={() => { setEditando(false); consulta.recarregar(); }} />
           ) : (
-            <Resumo i={i} linha={linha} inicioControle={inicioControle} movs={movs} responsavel={responsavel} aoMais={mais} />
+            <Resumo i={i} podeEditar={perm.editar} linha={linha} inicioControle={inicioControle} movs={movs} responsavel={responsavel} aoMais={mais} />
           )
         }
       </Dados>
@@ -98,8 +100,9 @@ export function DetalheInsumo({ id, perm, inicioControle, responsavel, aoFechar,
   );
 }
 
-function Resumo({ i, linha, inicioControle, movs, responsavel, aoMais }: {
+function Resumo({ i, podeEditar, linha, inicioControle, movs, responsavel, aoMais }: {
   i: InsumoDetalhe;
+  podeEditar: boolean;
   linha: Insumo | null;
   inicioControle: string | null;
   movs: { itens: MovimentoEstoque[]; proximo: number | null; carregando: boolean } | null;
@@ -129,8 +132,8 @@ function Resumo({ i, linha, inicioControle, movs, responsavel, aoMais }: {
         <dd class="num">{!aceitaEstoqueIdeal(i) ? <span class="fraco">Ainda não salvo pelo sistema</span> : i.estoque_ideal == null ? <span class="fraco">Não definido</span> : `${numeroEm(i.estoque_ideal, u.fator)} ${u.rotulo}`}</dd>
         {/* Só com saldo confiável o backend calcula o que falta (com a baixa desligada vem null: nada de número inventado). */}
         {linha?.falta_para_ideal != null && <><dt>Falta para o ideal</dt><dd class="num">{numeroEm(linha.falta_para_ideal, u.fator)} {u.rotulo}</dd></>}
-        <dt>Custo médio</dt>
-        <dd class="num">{i.custo_medio === null ? <span class="fraco">Sem compra com preço</span> : custoBase(i.custo_medio, i.unidade_base)}</dd>
+        <dt>Custo</dt>
+        <dd class="num">{i.custo_medio === null ? <span class="fraco">Sem custo</span> : custoBase(i.custo_medio, i.unidade_base)}{i.custo_medio !== null && i.custo_origem && <span class="fraco"> · {ORIGEM_CUSTO[i.custo_origem]}{i.custo_em ? `, ${relativo(i.custo_em)}` : ''}</span>}</dd>
         <dt>Última compra</dt>
         <dd>{ultimaEntrada ? relativo(ultimaEntrada) : <span class="fraco">Nenhuma</span>}</dd>
         <dt>Última contagem</dt>
@@ -147,8 +150,9 @@ function Resumo({ i, linha, inicioControle, movs, responsavel, aoMais }: {
           </>
         )}
         {i.tipo === 'preparo' && <><dt>Preparo</dt><dd>{CONTROLE[i.controle_preparo ?? 'explodir']}</dd></>}
-        {i.usado_em.length > 0 && <><dt>Usado em</dt><dd>{plural(i.usado_em.length, 'ficha técnica', 'fichas técnicas')}</dd></>}
       </dl>
+      <CustoInsumo key={i.id} i={i} podeEditar={podeEditar} />
+      <UsadoEm usos={i.usado_em} base={i.unidade_base} />
 
       <section class="pilha pilha--p" aria-label="Histórico de movimentações">
         <h3 class="secao-titulo">Histórico</h3>
@@ -219,13 +223,26 @@ function SeletorUnidade({ id, base, valor, aoMudar }: { id: string; base: Insumo
 function EditarInsumo({ i, aoTerminar }: { i: InsumoDetalhe; aoTerminar: () => void }) {
   const inicial = unidadeExibicao(i.unidade_base, i.estoque_minimo, i.estoque_ideal).fator;
   const [fator, setFator] = useState<1 | 1000>(inicial);
-  const [f, setF] = useState({ nome: i.nome, minimo: emTexto(i.estoque_minimo, inicial), ideal: emTexto(i.estoque_ideal, inicial), prazo: i.prazo_reposicao_dias === null ? '' : String(i.prazo_reposicao_dias), ativo: i.ativo, controle: i.controle_preparo ?? 'explodir' });
+  const [f, setF] = useState({ nome: i.nome, minimo: emTexto(i.estoque_minimo, inicial), ideal: emTexto(i.estoque_ideal, inicial), prazo: i.prazo_reposicao_dias === null ? '' : String(i.prazo_reposicao_dias), ativo: i.ativo, controle: i.controle_preparo ?? 'explodir', setor: (i.setor ?? '') as Setor | '' });
+  const { confirmar, elemento } = useConfirmacao();
   const [rep, setRep] = useState(() => reposicaoInicial(i, inicial));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<ErroApi | null>(null);
   const comReposicao = temReposicao(i) && i.tipo !== 'preparo';
   const comIdeal = aceitaEstoqueIdeal(i);
   const rotuloU = unidadesDaBase(i.unidade_base).find((u) => u.fator === fator)?.valor ?? i.unidade_base;
+  const virarProducao = () =>
+    confirmar({
+      titulo: `${i.nome} é feito na casa?`,
+      texto: 'Passa a ser uma produção, com receita e registro no tablet. O saldo, o histórico e as fichas que o usam continuam.',
+      confirmar: 'Mudar para produção',
+      acao: async () => {
+        await estoque.mudarTipo(i.id, i.versao, 'preparo');
+        atualizarEstoque();
+        aoTerminar();
+      },
+      sucesso: 'Agora é uma produção. Cadastre a receita.',
+    });
   async function salvar(e: Event) {
     e.preventDefault();
     if (!f.nome.trim()) return setErro(new ErroApi('validacao', 'Informe o nome.'));
@@ -247,7 +264,7 @@ function EditarInsumo({ i, aoTerminar }: { i: InsumoDetalhe; aoTerminar: () => v
         estoque_minimo: minimo,
         ...(ideal !== undefined ? { estoque_ideal: ideal } : comIdeal && i.estoque_ideal != null ? { estoque_ideal: null } : {}),
         ...(prazo !== undefined ? { prazo_reposicao_dias: prazo } : {}),
-        ...(i.tipo === 'preparo' ? { controle_preparo: f.controle } : {}),
+        ...(i.tipo === 'preparo' ? { controle_preparo: f.controle, ...(f.setor ? { setor: f.setor } : {}) } : {}),
         ...(comReposicao ? await reposicaoParaApi(rep, fator) : {}),
         ativo: f.ativo,
       });
@@ -282,10 +299,26 @@ function EditarInsumo({ i, aoTerminar }: { i: InsumoDetalhe; aoTerminar: () => v
             )}
           </Campo>
         )}
+        {i.tipo === 'preparo' && i.setor !== undefined && (
+          <Campo rotulo="Quem produz">
+            {(id) => (
+              <select id={id} class="selecao" value={f.setor} onChange={(e) => setF({ ...f, setor: e.currentTarget.value as Setor | '' })}>
+                {!i.setor && <option value="">Pelos produtos que usam</option>}
+                <option value="bar">Bar</option>
+                <option value="confeitaria">Confeitaria</option>
+                <option value="cozinha">Cozinha</option>
+              </select>
+            )}
+          </Campo>
+        )}
         {comReposicao && <CamposReposicao i={i} f={rep} setF={setRep} rotuloU={rotuloU} />}
         <label class="marcar inteiro"><input type="checkbox" checked={f.ativo} onChange={(e) => setF({ ...f, ativo: e.currentTarget.checked })} /> Insumo ativo</label>
       </div>
-      <p class="fraco">Unidade cadastrada: {UNIDADE[i.unidade_base]}.</p>
+      <p class="fraco">
+        Unidade cadastrada: {UNIDADE[i.unidade_base]}.
+        {i.tipo === 'comprado' && i.setor !== undefined && <> É feito na casa? <button type="button" class="link" onClick={virarProducao}>Mudar para produção</button></>}
+      </p>
+      {elemento}
       <div class="linha" style={{ justifyContent: 'flex-end' }}>
         <Botao onClick={aoTerminar} disabled={enviando}>Voltar</Botao>
         <Botao type="submit" variante="primario" carregando={enviando}>Salvar</Botao>
@@ -324,7 +357,7 @@ export interface PedidoCadastroRapido {
  *  unidade) e volta ao nome; a lista "Cadastrados agora" abre cada um. Insumos parecidos
  *  aparecem como aviso (nunca bloqueio). Tipo "preparo da casa" não muda depois (o backend não deixa): campo discreto. No
  *  modo rápido (`rapido`), cadastra um só e devolve ao fluxo que pediu. */
-export function NovoInsumo({ aberto, aoFechar, aoAbrir, rapido }: { aberto: boolean; aoFechar: () => void; aoAbrir: (id: string) => void; rapido?: PedidoCadastroRapido | null }) {
+export function NovoInsumo({ aberto, aoFechar, aoAbrir, rapido, tipo = 'comprado' }: { aberto: boolean; tipo?: 'comprado' | 'preparo'; aoFechar: () => void; aoAbrir: (id: string) => void; rapido?: PedidoCadastroRapido | null }) {
   const [f, setF] = useState(VAZIO_NOVO);
   // Uma chave por cadastro: reenviar depois de uma falha de rede não cria (nem abre o estoque) duas vezes.
   const chave = useRef(novaChave());
@@ -340,9 +373,9 @@ export function NovoInsumo({ aberto, aoFechar, aoAbrir, rapido }: { aberto: bool
     if (aberto) {
       setErro(null);
       setFeitos([]);
-      setF(rapido ? { ...VAZIO_NOVO, nome: rapido.nome, unidade: rapido.unidade ? UNIDADE_DA_BASE[rapido.unidade] : VAZIO_NOVO.unidade } : VAZIO_NOVO);
+      setF(rapido ? { ...VAZIO_NOVO, nome: rapido.nome, unidade: rapido.unidade ? UNIDADE_DA_BASE[rapido.unidade] : VAZIO_NOVO.unidade } : { ...VAZIO_NOVO, tipo });
     }
-  }, [aberto, rapido]);
+  }, [aberto, rapido, tipo]);
   const u = unidadeCadastro(f.unidade);
   const preparo = f.tipo === 'preparo';
   // Antes de cadastrar, insumos que parecem o mesmo (0028): só aviso — a pessoa decide usar o existente ou criar.
@@ -360,7 +393,7 @@ export function NovoInsumo({ aberto, aoFechar, aoAbrir, rapido }: { aberto: bool
 
   function proximo(id: string, nomeFeito: string, aviso?: boolean) {
     setFeitos((x) => [{ id, nome: nomeFeito, aviso }, ...x]);
-    setF({ ...VAZIO_NOVO, unidade: f.unidade });
+    setF({ ...VAZIO_NOVO, unidade: f.unidade, tipo });
     setTimeout(() => nome.current?.focus(), 0);
   }
 
@@ -385,7 +418,7 @@ export function NovoInsumo({ aberto, aoFechar, aoAbrir, rapido }: { aberto: bool
     try {
       const r = await estoque.criarInsumo(
         {
-          nome: nomeFeito, unidade_base: u.base, tipo: f.tipo, controle_preparo: preparo ? 'explodir' : null,
+          nome: nomeFeito, unidade_base: u.base, tipo: f.tipo, controle_preparo: preparo ? 'lote' : null,
           estoque_minimo: minimo.v, ...(comIdeal && ideal.v ? { estoque_ideal: ideal.v } : {}),
         },
         chave.current,
@@ -422,7 +455,7 @@ export function NovoInsumo({ aberto, aoFechar, aoAbrir, rapido }: { aberto: bool
     <Gaveta
       aberta={aberto}
       aoFechar={fechar}
-      titulo={rapido ? 'Cadastrar insumo' : 'Novo insumo'}
+      titulo={rapido ? 'Cadastrar insumo' : tipo === 'preparo' ? 'Nova produção' : 'Novo insumo'}
       rodape={<><Botao onClick={fechar}>{feitos.length ? 'Concluir' : 'Cancelar'}</Botao><Botao variante="primario" type="submit" form="form-novo-insumo" carregando={enviando}>{rapido ? 'Cadastrar e usar' : 'Cadastrar'}</Botao></>}
     >
       <form id="form-novo-insumo" class="pilha" onSubmit={criar} noValidate>

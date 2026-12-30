@@ -3,7 +3,7 @@
 // `?unidade=` em toda consulta; no envio de arquivo (multipart) o backend lê a unidade do FORMULÁRIO, então ela vai lá.
 import { pedir, novaChave } from './cliente';
 import type { Pagina, Cursor } from '../tipos/comum';
-import type { EstoqueOperacao,
+import type { EstoqueOperacao, PreparoLista, Setor, UnidadeCusto,
   CompraDetalhe, CompraLista, CompraManualEntrada, ConfirmacaoCompra, DespesaDaCompra, FichaDetalhe, FichaLista, FichaSalva, Insumo, InsumoCadastro,
   InsumoDetalhe, MovimentoEstoque, ResolucaoItem, ResumoEstoque, SugestaoInsumo, ProdutoAnalise, Ruptura, Reposicao, PedidoCompra, PedidoCompraEntrada, Cardapio,
   FornecedoresAnalise, CmvAnalise, SugestaoInventario, Inventario, InventarioResumo, ContagemItem, FechamentoInventario, UnidadeBase, EtapaCompra,
@@ -30,7 +30,7 @@ export const estoque = {
     pedir<{ criados: number; linhas: { linha: number; nome: string; unidade_base: UnidadeBase; situacao: 'novo' | 'semelhante' | 'ja_existe' | 'repetido_na_lista' | 'invalido' | 'criado'; mensagem?: string; semelhantes?: { nome: string }[] }[] }>(
       'estoque/insumos/lote', { metodo: 'POST', corpo: { itens, confirmar } }),
   /** Campos omitidos não mudam; `estoque_ideal: null` LIMPA o ideal (0028); os campos de reposição também aceitam null (0087). */
-  alterarInsumo: (id: string, i: { versao: number; nome?: string; categoria?: string; estoque_minimo?: string; estoque_ideal?: string | null; controle_preparo?: 'explodir' | 'lote'; prazo_reposicao_dias?: number; ativo?: boolean } & Partial<Pick<InsumoCadastro, 'estoque_seguranca' | 'perfil_reposicao' | 'validade_dias' | 'dias_entrega' | 'frequencia_entrega_dias' | 'fornecedor_id' | 'unidade_compra' | 'fator_compra' | 'compra_minima'>>) =>
+  alterarInsumo: (id: string, i: { versao: number; nome?: string; categoria?: string; estoque_minimo?: string; estoque_ideal?: string | null; controle_preparo?: 'explodir' | 'lote'; prazo_reposicao_dias?: number; ativo?: boolean; setor?: Setor } & Partial<Pick<InsumoCadastro, 'estoque_seguranca' | 'perfil_reposicao' | 'validade_dias' | 'dias_entrega' | 'frequencia_entrega_dias' | 'fornecedor_id' | 'unidade_compra' | 'fator_compra' | 'compra_minima'>>) =>
     pedir<InsumoCadastro>(`estoque/insumos/${id}`, { metodo: 'PATCH', corpo: i }),
   /** Combobox (0028): acha pelo nome e pelos textos de nota já confirmados. Backend anterior: 404 de rota. */
   opcoesInsumo: (busca: string, limite = 50) => pedir<OpcaoInsumo[]>('estoque/insumos/opcoes', { query: { busca: busca || undefined, limite } }),
@@ -125,8 +125,18 @@ export const estoque = {
   /** `incluir_sem_venda` (0028): também os produtos do cardápio da loja e os que já têm ficha. O backend anterior ignora. */
   fichas: (situacao: 'sem_ficha' | 'com_ficha' | 'todas' = 'todas', dias = 30, incluir_sem_venda = false) =>
     pedir<FichaLista[]>('estoque/fichas', { query: { situacao, dias, ...(incluir_sem_venda ? { incluir_sem_venda: true } : {}) } }),
+  /** 0098: o que é feito na casa, com a situação da receita e onde é usado. */
+  preparos: () => pedir<PreparoLista[]>('estoque/preparos'),
+  /** 0098: custo à mão; a quantidade em estoque não muda. */
+  informarCusto: (id: string, c: { preco: string; quantidade: string; unidade: UnidadeCusto }, chave: string) =>
+    pedir<{ id: string }>(`estoque/insumos/${id}/custo`, { metodo: 'POST', corpo: c, idempotencia: chave }),
+  /** 0098: comprado ↔ produção, no mesmo cadastro. */
+  mudarTipo: (id: string, versao: number, tipo: 'comprado' | 'preparo') => pedir<{ id: string }>(`estoque/insumos/${id}/tipo`, { metodo: 'POST', corpo: { versao, tipo } }),
+  /** 0098: só o preço dos itens conferidos; nada entra no estoque nem muda no Financeiro. */
+  aproveitarCusto: (id: string, versao: number) =>
+    pedir<{ custos: number; aplicados: number; itens_abertos: number; arquivada: boolean }>(`estoque/compras/${id}/aproveitar-custo`, { metodo: 'POST', corpo: { versao } }),
   ficha: (alvo: 'produto' | 'preparo', id: string) => pedir<FichaDetalhe>(`estoque/fichas/${alvo}/${id}`),
-  salvarFicha: (alvo: 'produto' | 'preparo', id: string, f: { rendimento: string; itens: { insumo_id: string; quantidade: string; perda_percentual?: string; opcional?: boolean; substitui_insumo_id?: string }[]; observacao?: string }) =>
+  salvarFicha: (alvo: 'produto' | 'preparo', id: string, f: { rendimento: string | null; itens: { insumo_id: string; quantidade: string; perda_percentual?: string; opcional?: boolean; substitui_insumo_id?: string; mesma_quantidade?: boolean }[]; observacao?: string; incompleta?: boolean }) =>
     pedir<FichaSalva>(`estoque/fichas/${alvo}/${id}`, { metodo: 'PUT', corpo: f }),
   // Vendas canceladas depois da baixa (estoque.visualizar). Sem `situacao` o backend usa "pendente".
   cancelamentos: (situacao: SituacaoCancelamento = 'pendente', limite = 100, deslocamento = 0) =>
@@ -154,7 +164,7 @@ export const estoque = {
 /** Estoque no tablet (0088): registrar produção, perda e contagem com `estoque.operar`. Repetir com a MESMA chave não grava duas vezes. */
 export const estoqueTablet = {
   tela: () => pedir<EstoqueOperacao>('estoque/operacao'),
-  produzir: (p: { preparo_id: string; rendeu: string; ingredientes: { insumo_id: string; quantidade: string }[]; responsavel: string; observacao?: string; ciente_repetida?: boolean }, chave: string) =>
+  produzir: (p: { preparo_id: string; receitas?: string; rendeu: string; ingredientes: { insumo_id: string; quantidade: string }[]; responsavel: string; observacao?: string; ciente_repetida?: boolean }, chave: string) =>
     pedir<{ id: string }>('estoque/operacao/producoes', { metodo: 'POST', corpo: p, idempotencia: chave }),
   perder: (p: { insumo_id: string; quantidade: string; motivo: string; responsavel: string; observacao?: string }, chave: string) =>
     pedir<{ id: number }>('estoque/operacao/perdas', { metodo: 'POST', corpo: p, idempotencia: chave }),

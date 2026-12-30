@@ -1,6 +1,6 @@
 // Estoque em três abas: Insumos (o que temos, quanto e o que está acabando — a primeira tela, com "Contar estoque" e o
 // detalhe de cada insumo), Compras (conferência do que foi lançado no Financeiro; o Estoque não cria compra nem despesa) e
-// Fichas técnicas (catálogo dos produtos da Eyemobile, com a seção "Custos e CMV"). Sem botão genérico de movimento:
+// Fichas técnicas (Produtos da Eyemobile, Produções da casa, Custos e CMV). Sem botão genérico de movimento:
 // entradas nascem na conferência de Compras; perda e correção de inventário saem de "Ajustar estoque", na gaveta do
 // insumo. O cadastro rápido de insumo (aberto pelo seletor de insumos de Compras e Fichas) mora aqui, uma vez só, e devolve
 // o insumo criado ao fluxo que pediu. Vendas canceladas depois da baixa (só existem com a baixa automática ligada) abrem
@@ -29,12 +29,13 @@ import { Reposicao } from './Reposicao';
 import { CadastroRapido, type CadastrarInsumo } from './SeletorInsumo';
 import { Contagem } from './Contagem';
 import { Fichas, GavetaFicha, type AlvoFicha } from './Fichas';
+import { Producoes } from './Producoes';
 import { CustosCmv } from './Custos';
 import { Cancelamentos } from './Cancelamentos';
 
 export type AreaEstoque = 'insumos' | 'compras' | 'fichas';
 const AREAS: AreaEstoque[] = ['insumos', 'compras', 'fichas'];
-type SecaoFichas = 'produtos' | 'custos';
+type SecaoFichas = 'produtos' | 'producoes' | 'custos';
 // Nomes antigos (links já compartilhados, rotaPainel, sino, Financeiro) caem na área certa.
 const APELIDOS: Record<string, { area: AreaEstoque; secao?: SecaoFichas; contagem?: boolean; cancelamentos?: boolean; reposicao?: boolean }> = {
   estoque: { area: 'insumos' },
@@ -62,7 +63,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
   const [compra, setCompra] = useState<string | null>(null);
   const [comprar, setComprar] = useState(false);
   const [insumo, setInsumo] = useState<string | null>(null);
-  const [novoInsumo, setNovoInsumo] = useState(false);
+  const [novo, setNovo] = useState<'comprado' | 'preparo' | null>(null);
   const [ficha, setFicha] = useState<AlvoFicha | null>(null);
   const [cancelamentos, setCancelamentos] = useState(false);
   const [ajuste, setAjuste] = useState<Insumo | null>(null);
@@ -76,6 +77,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
     setArea(apelido?.area ?? ((AREAS as string[]).includes(lida) ? (lida as AreaEstoque) : 'insumos'));
     const s = apelido?.secao ?? lerParam('secao');
     if (s === 'custos' || s === 'cmv') setSecao('custos');
+    else if (s === 'producoes') setSecao('producoes');
     if (apelido?.contagem || lerParam('vista') === 'contagem') setContando(true);
     if (apelido?.reposicao || lerParam('vista') === 'reposicao') setComprar(true);
     setCompra(lerParam('compra'));
@@ -125,12 +127,12 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
       />
       <div role="tabpanel" id={`painel-${area ?? 'insumos'}`} aria-labelledby={`aba-${area ?? 'insumos'}`} class="pilha" style={{ gap: '16px' }}>
         {!area && <Esqueleto linhas={6} altura={28} />}
-        {area === 'insumos' && !contando && !comprar && <Insumos perm={perm} aoAbrir={setInsumo} aoNovo={() => setNovoInsumo(true)} aoContar={contar} aoComprar={() => setComprar(true)} aoCancelamentos={() => setCancelamentos(true)} />}
+        {area === 'insumos' && !contando && !comprar && <Insumos perm={perm} aoAbrir={setInsumo} aoNovo={() => setNovo('comprado')} aoContar={contar} aoComprar={() => setComprar(true)} aoCancelamentos={() => setCancelamentos(true)} />}
         {area === 'insumos' && !contando && comprar && (
           <>
             <div class="estoque-voltar">
               <Botao variante="fantasma" icone={<ArrowLeft aria-hidden="true" />} onClick={() => setComprar(false)}>Insumos</Botao>
-              <h2 class="estoque-voltar__titulo">O que comprar</h2>
+              <h2 class="estoque-voltar__titulo">Comprar e produzir</h2>
             </div>
             <Reposicao aoAbrirInsumo={setInsumo} aoPendentes={() => irCompras()} />
           </>
@@ -147,9 +149,11 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
         {area === 'compras' && <Compras perm={perm} aberta={compra} aoAbrir={setCompra} />}
         {area === 'fichas' && (
           <>
-            {perm.editar && <Segmentado<SecaoFichas> rotulo="Fichas técnicas" valor={secao} aoMudar={setSecao} opcoes={[{ valor: 'produtos', rotulo: 'Produtos' }, { valor: 'custos', rotulo: 'Custos e CMV' }]} />}
+            {perm.editar && <Segmentado<SecaoFichas> rotulo="Fichas técnicas" valor={secao} aoMudar={setSecao} opcoes={[{ valor: 'produtos', rotulo: 'Produtos' }, { valor: 'producoes', rotulo: 'Produções' }, { valor: 'custos', rotulo: 'Custos e CMV' }]} />}
             {secao === 'produtos' && perm.editar ? (
               <Fichas pode={perm.editar} responsavel={responsavel} />
+            ) : secao === 'producoes' && perm.editar ? (
+              <Producoes responsavel={responsavel} aoNova={() => setNovo('preparo')} />
             ) : (
               <CustosCmv
                 perm={perm}
@@ -172,7 +176,7 @@ export default function Estoque({ contexto }: { contexto: ContextoPainel }) {
         aoAjustar={setAjuste}
         aoFicha={(i) => { setInsumo(null); setFicha({ alvo: 'preparo', id: i.id, nome: i.nome, unidade: i.unidade_base }); }}
       />
-      <NovoInsumo aberto={novoInsumo} aoFechar={() => setNovoInsumo(false)} aoAbrir={(id) => { setNovoInsumo(false); setArea('insumos'); setContando(false); setInsumo(id); }} />
+      <NovoInsumo aberto={!!novo} tipo={novo ?? 'comprado'} aoFechar={() => setNovo(null)} aoAbrir={(id) => { setNovo(null); setArea('insumos'); setContando(false); setInsumo(id); }} />
       <GavetaFicha alvo={ficha} aoFechar={() => setFicha(null)} responsavel={responsavel} />
       <AjusteEstoque
         insumo={ajuste}

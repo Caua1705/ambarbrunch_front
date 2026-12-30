@@ -3,7 +3,7 @@
 // Cada cartão: foto (só quando o produto está vinculado ao catálogo oficial pelo id estável; o vínculo ainda não existe no
 // backend, e a falta dele fica na gaveta, não repetida em cada cartão), nome, vendidos em 30 dias, preço, custo calculado
 // e a situação da ficha. Ao abrir, a ficha: preço, custo dos ingredientes e margem de
-// contribuição parcial (não é lucro), ingredientes e versões. Custo e margem vêm prontos do backend e só aparecem com todos
+// contribuição parcial (não é lucro), ingredientes e versões. Filtros: setor (Bar, Confeitaria, Cozinha) e situação (0098). Custo e margem vêm prontos do backend e só aparecem com todos
 // os ingredientes com preço conhecido. Editar cria uma versão nova a partir de agora (as vendas passadas não mudam).
 // Só gerência (estoque.editar; o backend confere: 403).
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -13,23 +13,51 @@ import { estoque } from '../../lib/api/estoque';
 import { moeda, pct, quantidade, dataCurta, num, decimal, custoBase, plural } from '../../lib/formato';
 import { Gaveta, avisar, useConfirmacao } from '../../ui/camadas';
 import { ErroApi } from '../../lib/api/cliente';
-import { Botao, Campo, Situacao, Aviso } from '../../ui/base';
+import type { ComponentChildren } from 'preact';
+import { Botao, Campo, Segmentado, Situacao, Aviso } from '../../ui/base';
 import { Dados, Esqueleto, Vazio, Falha } from '../../ui/estados';
 import type { Dec } from '../../lib/tipos/comum';
-import type { FichaDetalhe, FichaLista, UnidadeBase } from '../../lib/tipos/estoque';
+import type { FichaDetalhe, FichaLista, Setor, SituacaoFicha, UnidadeBase } from '../../lib/tipos/estoque';
 import { UNIDADE, UNIDADE_CURTA, atualizarEstoque, paraBase, quantidadeDigitada, unidadesDaBase } from './comum';
 import { fotoDoCatalogo } from './fotos';
+import { DetalhesDaProducao } from './Producoes';
 import { SeletorInsumo, type InsumoEscolhido } from './SeletorInsumo';
 
-export type SituacaoFicha = 'sem' | 'incompleta' | 'completa';
-export const situacaoFicha = (f: FichaLista): SituacaoFicha => (!f.ficha ? 'sem' : f.ficha.custo_incompleto ? 'incompleta' : 'completa');
-/** "Completa" = todos os ingredientes listados têm preço conhecido. Se faltou listar um ingrediente, só quem conhece a
- *  receita sabe — a gaveta da ficha lembra disso. */
+/** A situação vem do backend (0098); no anterior, só dá para saber se há ficha e se falta preço. */
+export const situacaoFicha = (f: FichaLista): SituacaoFicha => (!f.ficha ? 'sem_ficha' : f.situacao ?? (f.ficha.custo_incompleto ? 'sem_custo' : 'completa'));
+/** "Completa" = todos os ingredientes listados têm receita e preço. Se faltou listar um ingrediente, quem cadastra marca
+ *  "Ainda falta ingrediente" (vira Incompleta). */
 export const SITUACAO_FICHA: Record<SituacaoFicha, { rotulo: string; tom: 'ok' | 'atencao' | 'neutro' }> = {
-  sem: { rotulo: 'Sem ficha', tom: 'atencao' },
-  incompleta: { rotulo: 'Incompleta', tom: 'neutro' },
+  sem_ficha: { rotulo: 'Sem ficha', tom: 'atencao' },
+  incompleta: { rotulo: 'Incompleta', tom: 'atencao' },
+  producao_sem_receita: { rotulo: 'Produção sem receita', tom: 'atencao' },
+  sem_custo: { rotulo: 'Sem custo', tom: 'neutro' },
   completa: { rotulo: 'Completa', tom: 'ok' },
 };
+
+export interface FiltroDasFichas { busca: string; setor: Setor | 'todos'; situacao: SituacaoFicha | '' }
+export const FILTRO_INICIAL: FiltroDasFichas = { busca: '', setor: 'todos', situacao: '' };
+export function passaNoFiltro(f: FiltroDasFichas, x: { setor?: Setor | null; situacao: SituacaoFicha }, ...textos: (string | null)[]) {
+  const t = f.busca.trim().toLowerCase();
+  return (f.setor === 'todos' || x.setor === f.setor) && (!f.situacao || x.situacao === f.situacao) && (!t || textos.some((s) => s?.toLowerCase().includes(t)));
+}
+/** Setor, situação e busca: a mesma barra em Produtos e Produções. */
+export function FiltroFichas({ valor, aoMudar, buscar, acao }: { valor: FiltroDasFichas; aoMudar: (f: FiltroDasFichas) => void; buscar: string; acao?: ComponentChildren }) {
+  return (
+    <div class="barra-ferramentas">
+      <Segmentado<Setor | 'todos'> rotulo="Setor" valor={valor.setor} aoMudar={(setor) => aoMudar({ ...valor, setor })} opcoes={[{ valor: 'todos', rotulo: 'Todos' }, { valor: 'bar', rotulo: 'Bar' }, { valor: 'confeitaria', rotulo: 'Confeitaria' }, { valor: 'cozinha', rotulo: 'Cozinha' }]} />
+      <select class="selecao fichas-situacao" aria-label="Situação da ficha" value={valor.situacao} onChange={(e) => aoMudar({ ...valor, situacao: e.currentTarget.value as SituacaoFicha | '' })}>
+        <option value="">Todas as situações</option>
+        {Object.entries(SITUACAO_FICHA).map(([k, s]) => <option key={k} value={k}>{s.rotulo}</option>)}
+      </select>
+      <div class="entrada-grupo fichas-busca">
+        <Search aria-hidden="true" />
+        <input class="entrada" type="search" placeholder={buscar} aria-label={buscar} value={valor.busca} onInput={(e) => aoMudar({ ...valor, busca: e.currentTarget.value })} />
+      </div>
+      {acao}
+    </div>
+  );
+}
 /** Mais vendidos primeiro (quantidade em 30 dias; empate pela receita). */
 export const porVendas = (a: FichaLista, b: FichaLista) =>
   num(b.quantidade_periodo)! - num(a.quantidade_periodo)! || num(b.receita_periodo)! - num(a.receita_periodo)! || a.produto.localeCompare(b.produto, 'pt-BR');
@@ -41,6 +69,8 @@ export interface AlvoFicha {
   nome: string;
   grupo?: string | null;
   preco?: Dec | null;
+  /** Cardápios com preços diferentes para o mesmo produto. */
+  precosDivergentes?: Dec[];
   /** Margem a preço de hoje, calculada pelo backend (lista de fichas). */
   margem?: Dec | null;
   /** Unidade-base do preparo (o rendimento é medido nela). */
@@ -52,7 +82,7 @@ export interface AlvoFicha {
 }
 
 export const alvoDoProduto = (f: FichaLista): AlvoFicha => ({
-  alvo: 'produto', id: f.eye_product_id, nome: f.produto, grupo: f.grupo, preco: f.preco_pdv,
+  alvo: 'produto', id: f.eye_product_id, nome: f.produto, grupo: f.grupo, preco: f.preco_pdv, precosDivergentes: f.precos_divergentes,
   margem: f.ficha && !f.ficha.custo_incompleto ? f.ficha.margem_hoje_pct : null, semFicha: !f.ficha, catalogo: f.catalogo_item_id,
 });
 
@@ -63,26 +93,19 @@ export const useFichas = (pode: boolean, semVenda = false) =>
   useConsulta(pode ? `estoque/fichas?30${semVenda ? ':todos' : ''}` : null, () => estoque.fichas('todas', 30, semVenda));
 
 export function Fichas({ pode, responsavel }: { pode: boolean; responsavel: (r: string | null | undefined, nome?: string | null) => string | null }) {
-  const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useState(FILTRO_INICIAL);
   const [aberta, setAberta] = useState<AlvoFicha | null>(null);
   const lista = useFichas(pode, true);
 
-  const todos = useMemo(() => [...(lista.dados ?? [])].sort(porVendas), [lista.dados]);
-  const linhas = useMemo(() => {
-    const t = busca.trim().toLowerCase();
-    return todos.filter((f) => !t || f.produto.toLowerCase().includes(t) || (f.grupo ?? '').toLowerCase().includes(t));
-  }, [todos, busca]);
+  // Camiseta e embalagem não têm receita: só aparecem se alguém cadastrou uma.
+  const todos = useMemo(() => (lista.dados ?? []).filter((f) => f.ficha || f.tem_receita !== false).sort(porVendas), [lista.dados]);
+  const linhas = useMemo(() => todos.filter((f) => passaNoFiltro(filtro, { setor: f.setor, situacao: situacaoFicha(f) }, f.produto, f.grupo)), [todos, filtro]);
 
   if (!pode) return <Vazio icone={<Lock aria-hidden="true" />} titulo="Fichas técnicas são da gerência">Custos dos produtos ficam com a gerência.</Vazio>;
 
   return (
     <>
-      <div class="barra-ferramentas">
-        <div class="entrada-grupo fichas-busca">
-          <Search aria-hidden="true" />
-          <input class="entrada" type="search" placeholder="Buscar produto" aria-label="Buscar produto" value={busca} onInput={(e) => setBusca(e.currentTarget.value)} />
-        </div>
-      </div>
+      <FiltroFichas valor={filtro} aoMudar={setFiltro} buscar="Buscar produto" />
       <Dados consulta={lista} recurso="Os produtos" esqueleto={<div class="produtos-grade">{[0, 1, 2, 3, 4, 5].map((k) => <span key={k} class="esqueleto" style={{ height: '150px' }} />)}</div>}>
         {() =>
           linhas.length ? (
@@ -90,7 +113,7 @@ export function Fichas({ pode, responsavel }: { pode: boolean; responsavel: (r: 
               {linhas.map((f) => <li key={f.eye_product_id}><CartaoProduto f={f} aoAbrir={() => setAberta(alvoDoProduto(f))} /></li>)}
             </ul>
           ) : todos.length ? (
-            <Vazio compacto titulo="Nenhum produto com essa busca" />
+            <Vazio compacto titulo="Nenhum produto com esse filtro" />
           ) : (
             <Vazio icone={<UtensilsCrossed aria-hidden="true" />} titulo="Nenhum produto da Eyemobile ainda">Os produtos aparecem quando o cardápio da loja ou as vendas chegam da Eyemobile.</Vazio>
           )
@@ -118,7 +141,7 @@ function CartaoProduto({ f, aoAbrir }: { f: FichaLista; aoAbrir: () => void }) {
           <span><span class="produto-cartao__rotulo">Preço de venda</span><strong class="num">{moeda(f.preco_pdv)}</strong></span>
           <span><span class="produto-cartao__rotulo">Custo calculado</span><strong class={`num${s === 'completa' ? '' : ' fraco'}`}>{s === 'completa' ? moeda(f.ficha!.custo_porcao_hoje) : '—'}</strong></span>
         </span>
-        <Situacao tom={SITUACAO_FICHA[s].tom} destaque={s === 'sem'}>{SITUACAO_FICHA[s].rotulo}</Situacao>
+        <Situacao tom={SITUACAO_FICHA[s].tom} destaque={s === 'sem_ficha'}>{SITUACAO_FICHA[s].rotulo}</Situacao>
       </span>
     </button>
   );
@@ -154,8 +177,9 @@ export function GavetaFicha({ alvo, aoFechar, responsavel }: { alvo: AlvoFicha |
         <div class="pilha">
           {!preparo && <Vinculo alvo={alvo} />}
           <Vazio icone={<FileText aria-hidden="true" />} titulo={preparo ? 'Este preparo ainda não tem ficha técnica' : 'Este produto ainda não tem ficha técnica'}>
-            {preparo ? 'Sem ficha, o preparo não tem custo e os produtos que o usam ficam incompletos.' : `Liste os ingredientes do estoque e a quantidade de cada um. Preço de venda: ${moeda(alvo.preco)}.`}
+            {preparo ? 'Liste os ingredientes. Sem isso, os produtos que a usam ficam sem custo.' : `Liste os ingredientes do estoque e a quantidade de cada um. Preço de venda: ${moeda(alvo.preco)}.`}
           </Vazio>
+          {preparo && <DetalhesDaProducao id={alvo.id} />}
         </div>
       ) : consulta.erro && !consulta.dados ? (
         <Falha erro={consulta.erro} aoTentar={consulta.recarregar} recurso="A ficha" />
@@ -163,6 +187,12 @@ export function GavetaFicha({ alvo, aoFechar, responsavel }: { alvo: AlvoFicha |
         <Dados consulta={consulta} recurso="A ficha" esqueleto={<Esqueleto linhas={8} />}>
           {(f: FichaDetalhe) => {
             const nomes = new Map(f.itens.map((i) => [i.insumo_id, i.insumo]));
+            const semReceita = (f.pendencias ?? []).filter((p) => p.tipo === 'producao_sem_receita').map((p) => p.nome);
+            const semPreco = f.pendencias ? f.pendencias.filter((p) => p.tipo === 'sem_custo').map((p) => p.nome) : f.insumos_sem_custo.map((id) => nomes.get(id) ?? 'insumo');
+            const aguarda = (f.pendencias ?? []).filter((p) => p.tipo === 'aguarda_producao').map((p) => p.nome);
+            const varia = f.itens.some((i) => i.mesma_quantidade);
+            const semMedida = preparo && f.rendimento === null;
+            const real = f.rendimento_real;
             const custoOk = !f.insumos_sem_custo.length && f.custo_porcao !== null;
             const preco = num(alvo.preco);
             const contribuicao = custoOk && preco !== null && !salvou ? preco - Number(f.custo_porcao) : null;
@@ -172,26 +202,40 @@ export function GavetaFicha({ alvo, aoFechar, responsavel }: { alvo: AlvoFicha |
                 <section class="ficha-numeros" aria-label="Custo e margem">
                   {preparo ? (
                     <>
-                      <div><span class="ficha-numeros__rotulo">Custo por {alvo.unidade ? UNIDADE_CURTA[alvo.unidade] : 'unidade'}</span><strong class="num">{custoOk ? moeda(f.custo_porcao) : <span class="fraco">Indisponível</span>}</strong></div>
-                      <div><span class="ficha-numeros__rotulo">Custo da receita</span><strong class="num">{custoOk ? moeda(f.custo_receita) : <span class="fraco">Indisponível</span>}</strong></div>
+                      <div><span class="ficha-numeros__rotulo">Custo</span><strong class="num">{custoOk ? custoBase(f.custo_porcao, alvo.unidade ?? 'un') : <span class="fraco">{semMedida && f.custo_receita !== null ? 'Após produzir' : 'Indisponível'}</span>}</strong></div>
+                      <div><span class="ficha-numeros__rotulo">Custo da receita</span><strong class="num">{!f.insumos_sem_custo.length && f.custo_receita !== null ? moeda(f.custo_receita) : <span class="fraco">Indisponível</span>}</strong></div>
                     </>
                   ) : (
                     <>
                       <div><span class="ficha-numeros__rotulo">Preço de venda</span><strong class="num">{moeda(alvo.preco)}</strong></div>
-                      <div><span class="ficha-numeros__rotulo">Custo dos ingredientes</span><strong class="num">{custoOk ? moeda(f.custo_porcao) : <span class="fraco">Indisponível</span>}</strong></div>
+                      <div><span class="ficha-numeros__rotulo">Custo dos ingredientes</span><strong class="num">{custoOk ? moeda(f.custo_porcao) : <span class="fraco">{varia ? 'Varia com a bebida' : 'Indisponível'}</span>}</strong></div>
                       <div>
                         <span class="ficha-numeros__rotulo">Margem de contribuição parcial</span>
                         <strong class="num">{contribuicao !== null ? <>{moeda(contribuicao)} <span class="fraco">({pct(alvo.margem)})</span></> : <span class="fraco">—</span>}</strong>
                       </div>
                     </>
                   )}
-                  <div><span class="ficha-numeros__rotulo">Rendimento</span><strong class="num">{preparo && alvo.unidade ? quantidade(f.rendimento, alvo.unidade) : `${decimal(f.rendimento, 2)} ${num(f.rendimento) === 1 ? 'porção' : 'porções'}`}</strong></div>
+                  <div><span class="ficha-numeros__rotulo">Rendimento</span><strong class="num">{f.rendimento === null ? (real && alvo.unidade ? `cerca de ${quantidade(real.media, alvo.unidade)}` : <span class="fraco">A medir</span>) : preparo && alvo.unidade ? quantidade(f.rendimento, alvo.unidade) : `${decimal(f.rendimento, 2)} ${num(f.rendimento) === 1 ? 'porção' : 'porções'}`}</strong></div>
                 </section>
                 {!preparo && contribuicao !== null && <p class="fraco" data-teste="aviso-margem">Preço de venda − custo dos ingredientes. Não é lucro líquido: não inclui mão de obra, embalagens, taxas nem despesas fixas.</p>}
+                {preparo && real && alvo.unidade && <p class="fraco" data-teste="rendimento-real">Na prática: {quantidade(real.media, alvo.unidade)} por receita em {plural(real.lotes, 'produção', 'produções')}{real.lotes > 1 && ` (de ${quantidade(real.menor, alvo.unidade)} a ${quantidade(real.maior, alvo.unidade)})`}.</p>}
+                {semMedida && !real && <p class="fraco">O rendimento é medido em cada produção; o custo por {alvo.unidade ? UNIDADE_CURTA[alvo.unidade] : 'unidade'} aparece depois da primeira.</p>}
+                {!preparo && (alvo.precosDivergentes?.length ?? 0) > 1 && <p class="fraco" data-teste="precos-divergentes">Preços diferentes nos cardápios da loja: {alvo.precosDivergentes!.map((p) => moeda(p)).join(' e ')}. A margem usa o menor.</p>}
                 {!preparo && salvou && <p class="fraco">Margem atualizada na lista de produtos.</p>}
-                {f.insumos_sem_custo.length > 0 && (
+                {f.incompleta && <Aviso tom="atencao" icone={<Info aria-hidden="true" />}>Marcada como incompleta: ainda falta ingrediente.</Aviso>}
+                {semReceita.length > 0 && (
                   <Aviso tom="atencao" icone={<Info aria-hidden="true" />}>
-                    <strong>Custo indisponível:</strong> {f.insumos_sem_custo.map((id) => nomes.get(id) ?? 'insumo').join(', ')} ainda sem preço (nenhuma compra conferida com valor). Custo e margem ficam sem número até lá.
+                    <strong>Falta a receita de:</strong> {semReceita.join(', ')}. Cadastre em Produções.
+                  </Aviso>
+                )}
+                {aguarda.length > 0 && (
+                  <Aviso tom="atencao" icone={<Info aria-hidden="true" />}>
+                    <strong>Aguarda a primeira produção:</strong> {aguarda.join(', ')}. O custo aparece quando ela for registrada no tablet.
+                  </Aviso>
+                )}
+                {semPreco.length > 0 && (
+                  <Aviso tom="atencao" icone={<Info aria-hidden="true" />}>
+                    <strong>Sem custo:</strong> {semPreco.join(', ')}. Informe em Insumos → Atualizar custo ou confira uma nota.
                   </Aviso>
                 )}
                 <div class="tabela-rolagem" style={{ border: '1px solid var(--borda)', borderRadius: '12px' }}>
@@ -200,23 +244,24 @@ export function GavetaFicha({ alvo, aoFechar, responsavel }: { alvo: AlvoFicha |
                     <tbody>
                       {f.itens.map((i) => (
                         <tr key={i.insumo_id}>
-                          <td>{i.insumo}{i.opcional && <span class="sub">opcional (fora do custo)</span>}</td>
-                          <td class="num">{quantidade(i.quantidade, i.unidade_base)}</td>
+                          <td>{i.insumo}{i.opcional && <span class="sub">opcional (fora do custo)</span>}{i.substitui_insumo && <span class="sub">no lugar de {i.substitui_insumo}</span>}</td>
+                          <td class="num">{i.mesma_quantidade ? 'a mesma' : quantidade(i.quantidade, i.unidade_base)}</td>
                           <td class="num" data-prioridade="baixa">{num(i.perda_percentual) ? pct(i.perda_percentual) : '—'}</td>
-                          <td class="num">{i.custo === null ? <span class="fraco">sem preço</span> : moeda(i.custo)}</td>
+                          <td class="num">{i.custo === null ? <span class="fraco">{i.mesma_quantidade ? 'varia' : 'sem preço'}</span> : moeda(i.custo)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
                 <p class="fraco" data-teste="aviso-ingredientes">O custo considera só os ingredientes listados: confira se a receita está completa.{f.observacao ? ` · ${f.observacao}` : ''}</p>
+                {preparo && <DetalhesDaProducao id={alvo.id} />}
                 <section class="pilha pilha--p">
                   <h3 class="secao-titulo linha" style={{ gap: '6px' }}><History size={13} aria-hidden="true" /> Versões</h3>
                   <ul class="lista" style={{ border: '1px solid var(--borda)', borderRadius: '12px' }}>
                     {f.versoes.map((v) => (
                       <li key={v.versao} class="linha linha--entre" style={{ padding: '10px 14px' }}>
                         <span><strong style={{ fontWeight: 500 }}>Versão {v.versao}</strong>{v.vigente_ate === null && <span class="fraco"> · em uso</span>}</span>
-                        <span class="fraco">desde {dataCurta(v.vigente_de.slice(0, 10), { ano: true })}{v.vigente_ate ? ` até ${dataCurta(v.vigente_ate.slice(0, 10), { ano: true })}` : ''} · rend. {decimal(v.rendimento, 2)}{v.criada_por && responsavel ? ` · ${responsavel(v.criada_por)}` : ''}</span>
+                        <span class="fraco">desde {dataCurta(v.vigente_de.slice(0, 10), { ano: true })}{v.vigente_ate ? ` até ${dataCurta(v.vigente_ate.slice(0, 10), { ano: true })}` : ''} · {v.rendimento === null ? 'rendimento a medir' : `rend. ${decimal(v.rendimento, 2)}`}{v.criada_por && responsavel ? ` · ${responsavel(v.criada_por)}` : ''}</span>
                       </li>
                     ))}
                   </ul>
@@ -334,23 +379,26 @@ interface LinhaFicha {
   opcional: boolean;
   /** 0069 (E5): troca — este ingrediente entra no lugar deste outro de um prato da mesma venda ("Troca Pão", "Leite de aveia"). */
   substitui: InsumoEscolhido | null;
+  /** 0098: entra o mesmo tanto que deixou de sair (leites). */
+  mesma: boolean;
 }
-const linhaNova = (): LinhaFicha => ({ insumo: null, fator: 1, quantidade: '', perda: '', opcional: false, substitui: null });
+const linhaNova = (): LinhaFicha => ({ insumo: null, fator: 1, quantidade: '', perda: '', opcional: false, substitui: null, mesma: false });
 const decimalDigitado = (t: string) => quantidadeDigitada(t) ?? String(Number(t.replace(',', '.')));
 
 function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: FichaDetalhe | null; aoTerminar: (salvou: boolean) => void }) {
   const [linhas, setLinhas] = useState<LinhaFicha[]>(() =>
     atual?.itens.length
       ? atual.itens.map((i) => ({ insumo: { id: i.insumo_id, nome: i.insumo, unidade_base: i.unidade_base, custo_medio: i.custo_unitario }, fator: 1, quantidade: String(Number(i.quantidade)).replace('.', ','), perda: Number(i.perda_percentual) ? String(Number(i.perda_percentual)).replace('.', ',') : '', opcional: i.opcional,
-          substitui: i.substitui_insumo_id ? { id: i.substitui_insumo_id, nome: i.substitui_insumo ?? 'Insumo', unidade_base: i.unidade_base } : null }))
+          substitui: i.substitui_insumo_id ? { id: i.substitui_insumo_id, nome: i.substitui_insumo ?? 'Insumo', unidade_base: i.unidade_base } : null, mesma: !!i.mesma_quantidade }))
       : [linhaNova()],
   );
-  const [rendimento, setRendimento] = useState(atual ? String(Number(atual.rendimento)).replace('.', ',') : '1');
+  const [rendimento, setRendimento] = useState(atual ? (atual.rendimento === null ? '' : String(Number(atual.rendimento)).replace('.', ',')) : alvo.alvo === 'preparo' ? '' : '1');
   const [obs, setObs] = useState(atual?.observacao ?? '');
   // Rendimento, perda, opcional e observação ficam em "Opções avançadas" (receitas em lote). Abertas de saída só quando a
   // ficha já usa alguma delas, para ninguém editar sem ver. O preparo da casa mede o rendimento na sua unidade: fica à vista.
   const preparo = alvo.alvo === 'preparo';
-  const [avancado, setAvancado] = useState(() => !!atual && (Number(atual.rendimento) !== 1 || !!atual.observacao || atual.itens.some((i) => Number(i.perda_percentual) > 0 || i.opcional || !!i.substitui_insumo_id)));
+  const [avancado, setAvancado] = useState(() => !!atual && ((alvo.alvo === 'produto' && Number(atual.rendimento) !== 1) || !!atual.observacao || atual.itens.some((i) => Number(i.perda_percentual) > 0 || i.opcional || !!i.substitui_insumo_id)));
+  const [incompleta, setIncompleta] = useState(!!atual?.incompleta);
   const [erro, setErro] = useState<string | null>(null);
   const [invalida, setInvalida] = useState<number | null>(null);
   const { confirmar, elemento } = useConfirmacao();
@@ -360,31 +408,34 @@ function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: Fich
     e.preventDefault();
     const usadas = linhas.map((l, k) => ({ l, k })).filter(({ l }) => l.insumo || l.quantidade);
     if (!usadas.length) return setErro('Adicione pelo menos um ingrediente.');
-    const itens: { insumo_id: string; quantidade: string; perda_percentual: string; opcional: boolean; substitui_insumo_id?: string }[] = [];
+    const itens: { insumo_id: string; quantidade: string; perda_percentual: string; opcional: boolean; substitui_insumo_id?: string; mesma_quantidade?: boolean }[] = [];
     for (const { l, k } of usadas) {
       setInvalida(k);
       if (!l.insumo) return setErro(`Linha ${k + 1}: escolha o ingrediente no cadastro de insumos.`);
-      const q = paraBase(l.quantidade, l.fator);
+      const mesma = l.mesma && !!l.substitui && !preparo;
+      if (mesma && l.substitui!.unidade_base !== l.insumo.unidade_base) return setErro(`${l.insumo.nome}: "mesma quantidade" só entre ingredientes medidos na mesma unidade.`);
+      const q = mesma ? '1' : paraBase(l.quantidade, l.fator);
       if (!q || !(Number(q) > 0)) return setErro(`${l.insumo.nome}: informe a quantidade.`);
       const p = Number(decimalDigitado(l.perda || '0'));
       if (!(p >= 0 && p < 100)) return setErro(`${l.insumo.nome}: a perda vai de 0 a 99%.`);
       if (l.substitui && l.substitui.id === l.insumo.id) return setErro(`${l.insumo.nome}: a troca precisa ser por outro ingrediente.`);
       // Só vai quando há troca: backend anterior à 0069 não conhece o campo.
       itens.push({ insumo_id: l.insumo.id, quantidade: q, perda_percentual: decimalDigitado(l.perda || '0'), opcional: l.opcional,
-        ...(l.substitui && !preparo ? { substitui_insumo_id: l.substitui.id } : {}) });
+        ...(l.substitui && !preparo ? { substitui_insumo_id: l.substitui.id } : {}), ...(mesma ? { mesma_quantidade: true } : {}) });
     }
     setInvalida(null);
     if (new Set(itens.map((l) => l.insumo_id)).size !== itens.length) return setErro('Cada ingrediente entra uma vez só: some as quantidades na mesma linha.');
-    if (!(Number(decimalDigitado(rendimento)) > 0)) return setErro('O rendimento precisa ser maior que zero.');
+    const semRendimento = preparo && !rendimento.trim();
+    if (!semRendimento && !(Number(decimalDigitado(rendimento)) > 0)) return setErro('O rendimento precisa ser maior que zero.');
     setErro(null);
     const semPreco = usadas.filter(({ l }) => l.insumo && !l.opcional && l.insumo.custo_medio === null).map(({ l }) => l.insumo!.nome);
     confirmar({
       titulo: atual ? `Salvar a versão ${atual.versao + 1} da ficha?` : 'Cadastrar a ficha técnica?',
-      texto: `${plural(itens.length, 'ingrediente', 'ingredientes')}. Vale a partir de agora; vendas passadas não mudam.${semPreco.length ? ` Sem preço ainda: ${semPreco.join(', ')} — o custo fica incompleto até a primeira compra.` : ''}`,
+      texto: `${plural(itens.length, 'ingrediente', 'ingredientes')}. Vale a partir de agora; vendas passadas não mudam.${semPreco.length ? ` Sem preço ainda: ${semPreco.join(', ')} — o custo aparece quando o preço for informado.` : ''}`,
       confirmar: 'Salvar ficha',
       acao: async () => {
         try {
-          await estoque.salvarFicha(alvo.alvo, alvo.id, { rendimento: decimalDigitado(rendimento), itens, observacao: obs.trim() || undefined });
+          await estoque.salvarFicha(alvo.alvo, alvo.id, { rendimento: semRendimento ? null : decimalDigitado(rendimento), itens, observacao: obs.trim() || undefined, ...(incompleta || atual?.incompleta ? { incompleta } : {}) });
         } finally {
           atualizarEstoque();
         }
@@ -396,8 +447,9 @@ function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: Fich
 
   const rendimentoCampo = (
     <Campo
-      rotulo={preparo ? `Rendimento (${alvo.unidade ? UNIDADE_CURTA[alvo.unidade] : 'unidade do preparo'})` : 'Rendimento (porções)'}
-      ajuda={preparo ? 'Quanto a receita inteira rende.' : 'Feito na hora: 1.'}
+      rotulo={preparo ? `Quanto rende (${alvo.unidade ? UNIDADE_CURTA[alvo.unidade] : 'unidade do preparo'})` : 'Rendimento (porções)'}
+      opcional={preparo}
+      ajuda={preparo ? 'Não sabe? Deixe vazio: é medido em cada produção.' : 'Feito na hora: 1.'}
     >
       {(id, d) => <input id={id} class="entrada num" inputMode="decimal" aria-describedby={d} value={rendimento} onInput={(e) => setRendimento(e.currentTarget.value)} />}
     </Campo>
@@ -433,13 +485,14 @@ function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: Fich
                     valor={l.substitui}
                     excluir={l.insumo.id}
                     descr="Para itens de troca (Troca Pão, leite vegetal): na venda, este ingrediente deixa de sair de um prato que o use."
-                    aoEscolher={(i) => set(k, { substitui: i })}
+                    aoEscolher={(i) => set(k, { substitui: i, ...(i ? {} : { mesma: false }) })}
                   />
                 )}
+                {avancado && !preparo && l.substitui && <label class="marcar"><input type="checkbox" checked={l.mesma} onChange={(e) => set(k, { mesma: e.currentTarget.checked })} /> A mesma quantidade que sair</label>}
               </div>
               <label class="itens-tabela__celula">
                 <span class="itens-tabela__rotulo">Quantidade</span>
-                <input class="entrada num" inputMode="decimal" aria-label="Quantidade" value={l.quantidade} onInput={(e) => set(k, { quantidade: e.currentTarget.value })} />
+                <input class="entrada num" inputMode="decimal" aria-label="Quantidade" disabled={l.mesma} placeholder={l.mesma ? 'igual' : undefined} value={l.mesma ? '' : l.quantidade} onInput={(e) => set(k, { quantidade: e.currentTarget.value })} />
               </label>
               <label class="itens-tabela__celula">
                 <span class="itens-tabela__rotulo">Unidade</span>
@@ -466,6 +519,7 @@ function EditorFicha({ alvo, atual, aoTerminar }: { alvo: AlvoFicha; atual: Fich
       </div>
       <p class="fraco">Produto pronto (água, refrigerante): o item do estoque e 1 un.</p>
       {preparo && <div class="grade-campos">{rendimentoCampo}</div>}
+      <label class="marcar"><input type="checkbox" checked={incompleta} onChange={(e) => setIncompleta(e.currentTarget.checked)} /> Ainda falta ingrediente</label>
       <details class="mais-opcoes" open={avancado} onToggle={(e) => setAvancado((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>Opções avançadas</summary>
         <div class="grade-campos">

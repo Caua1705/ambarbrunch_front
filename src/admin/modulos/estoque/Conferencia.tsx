@@ -138,6 +138,23 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
       },
       sucesso: 'Compra arquivada.',
     });
+  // 0098: nota antiga (mercadoria já contada) — aproveita só o preço dos itens conferidos.
+  const conferidos = c?.itens.filter((x) => x.situacao === 'confirmado').length ?? 0;
+  const soCusto = () =>
+    confirmar({
+      titulo: 'Usar só o custo desta nota?',
+      texto: `O preço de ${conferidos === 1 ? '1 item conferido' : `${conferidos} itens conferidos`} vira o custo do insumo, se for o mais recente. Nada entra no estoque; a despesa, o pagamento e o documento não mudam.`,
+      confirmar: 'Usar só o custo',
+      acao: async () => {
+        try {
+          const r = await estoque.aproveitarCusto(c!.id, c!.versao);
+          avisar(`${r.aplicados} de ${r.custos} ${r.custos === 1 ? 'custo atualizado' : 'custos atualizados'}${r.itens_abertos ? '. A nota continua em Pendentes: há itens por conferir' : ''}.`, 'ok');
+        } finally {
+          consulta.recarregar();
+          atualizarEstoque();
+        }
+      },
+    });
   async function reabrir() {
     setOcupado(true);
     try {
@@ -179,6 +196,7 @@ export function Conferencia({ id, perm, aoFechar, aoAbrir }: { id: string | null
         <span class="fraco" style={{ marginRight: 'auto', alignSelf: 'center' }} data-teste="pendencias-conferencia">
           {pendenciasTexto.length ? pendenciasTexto.slice(0, 2).join(' · ') : 'Tudo conferido'}
         </span>
+        {perm.editar && conferidos > 0 && <Botao variante="fantasma" onClick={soCusto}>Usar só o custo</Botao>}
         {perm.editar && <Botao variante="fantasma" onClick={arquivar}>Arquivar</Botao>}
         {perm.editar && <Botao variante="fantasma" onClick={cancelar}>Cancelar compra</Botao>}
         <Botao key="continuar" variante="primario" icone={<Check aria-hidden="true" />} disabled={!podeSeguir} onClick={() => setPasso('confirmar')}>Continuar</Botao>

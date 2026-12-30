@@ -1,9 +1,9 @@
-// Reposição (0087), aberta por "O que comprar" em Insumos: o que comprar hoje (ou para a semana), por fornecedor e com o motivo; o que já foi
+// Reposição (0087), aberta por "Comprar e produzir" em Insumos ("Produzir" é a lista à parte do que a casa faz, 0098): o que comprar hoje (ou para a semana), por fornecedor e com o motivo; o que já foi
 // pedido e o que está para chegar; os outros alertas; e o que falta cadastrar ou contar para a conta sair. Tudo vem
 // calculado do backend (app/modulos/estoque/reposicao.py). Registrar um pedido NÃO compra, não paga, não envia mensagem e
 // não mexe no saldo: serve para não pedir de novo e acompanhar a chegada. A entrada no estoque continua na conferência.
 import { useState } from 'preact/hooks';
-import { ClipboardCopy, PackageCheck, ShoppingCart, Truck, Info, ListChecks } from 'lucide-preact';
+import { ClipboardCopy, PackageCheck, ShoppingCart, ChefHat, Truck, Info, ListChecks } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { estoque } from '../../lib/api/estoque';
 import { ErroApi, novaChave } from '../../lib/api/cliente';
@@ -28,7 +28,8 @@ const ABERTAS: FaseDoPedido[] = ['aguardando_recebimento', 'solicitado', 'aguard
 type Grupo = { fornecedor_id: string | null; fornecedor: string | null; itens: ItemReposicao[] };
 
 export function Reposicao({ aoAbrirInsumo, aoPendentes }: { aoAbrirInsumo: (id: string) => void; aoPendentes: () => void }) {
-  const [semana, setSemana] = useState(false);
+  const [ver, setVer] = useState<'hoje' | 'semana' | 'produzir'>('hoje');
+  const semana = ver === 'semana';
   const [pedir, setPedir] = useState<Grupo | null>(null);
   const [chegou, setChegou] = useState<PedidoCompra | null>(null);
   const { confirmar, elemento } = useConfirmacao();
@@ -48,10 +49,10 @@ export function Reposicao({ aoAbrirInsumo, aoPendentes }: { aoAbrirInsumo: (id: 
   return (
     <>
       <div class="barra-ferramentas">
-        <Segmentado rotulo="Para quando" valor={semana ? 'semana' : 'hoje'} aoMudar={(v) => setSemana(v === 'semana')} opcoes={[{ valor: 'hoje', rotulo: 'Comprar hoje' }, { valor: 'semana', rotulo: 'Planejar a semana' }]} />
+        <Segmentado rotulo="Para quando" valor={ver} aoMudar={setVer} opcoes={[{ valor: 'hoje', rotulo: 'Comprar hoje' }, { valor: 'semana', rotulo: 'Planejar a semana' }, { valor: 'produzir', rotulo: 'Produzir' }]} />
       </div>
       <Dados consulta={c} recurso="A reposição" esqueleto={<EsqueletoTabela />}>
-        {(d) => (
+        {(d) => ver === 'produzir' ? <Produzir d={d} aoAbrirInsumo={aoAbrirInsumo} /> : (
           <>
             <Comprar d={d} semana={semana} aoPedir={setPedir} aoAbrirInsumo={aoAbrirInsumo} />
             <Pedidos pedidos={d.pedidos} aoChegou={setChegou} aoCancelar={cancelar} aoPendentes={aoPendentes} />
@@ -70,6 +71,20 @@ export function Reposicao({ aoAbrirInsumo, aoPendentes }: { aoAbrirInsumo: (id: 
       {chegou && <RegistrarChegada pedido={chegou} aoFechar={() => setChegou(null)} />}
       {elemento}
     </>
+  );
+}
+
+/** O que a casa faz e está acabando: quanto fazer, quanto há e por quê. */
+function Produzir({ d, aoAbrirInsumo }: { d: Resposta; aoAbrirInsumo: (id: string) => void }) {
+  const itens = d.produzir ?? [];
+  return (
+    <Cartao justo={itens.length > 0} titulo="Produzir">
+      {itens.length ? (
+        <ul class="lista" aria-label="Produzir">{itens.map((i) => <Linha key={i.insumo_id} i={i} aoAbrir={aoAbrirInsumo} />)}</ul>
+      ) : (
+        <Vazio compacto icone={<ChefHat aria-hidden="true" />} titulo="Nada para produzir agora">Aparece aqui a produção contada que está abaixo do mínimo ou não cobre o consumo.</Vazio>
+      )}
+    </Cartao>
   );
 }
 

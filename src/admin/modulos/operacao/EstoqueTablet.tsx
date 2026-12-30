@@ -1,8 +1,8 @@
 // Estoque no tablet (22/12/2026): três registros da rotina, cada um numa tela só — Produção (o que foi feito, quanto rendeu
 // e o que foi usado de verdade), Perda e Contagem. A conta é do tablet: quem fez é escolhido na lista da equipe. Sem custo e
 // sem o saldo do sistema (a contagem é cega, para ninguém copiar o número); desfazer é da gerência, no painel.
-// A produção já vem com os ingredientes da receita (ou da última vez) na proporção do rendimento: a pessoa só corrige o que
-// foi diferente. Cada envio tem uma chave: tocar duas vezes ou reenviar depois de uma queda de internet não grava em dobro.
+// A produção vem com os ingredientes da receita (ou da última vez) × quantas receitas; quanto rendeu é informado à parte e
+// nunca muda o que foi usado (0098). Cada envio tem uma chave: tocar duas vezes ou reenviar depois de uma queda de internet não grava em dobro.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ChefHat, ClipboardList, Plus, Search, Trash2, X } from 'lucide-preact';
 import { useConsulta, invalidar } from '../../lib/consulta';
@@ -95,12 +95,19 @@ function EscolherInsumo({ rotulo, itens, valor, aoMudar }: { rotulo: string; ite
   );
 }
 
-interface LinhaUso { insumo_id: string; valor: string; fator: 1 | 1000; mexida: boolean }
+interface LinhaUso { insumo_id: string; valor: string; fator: 1 | 1000; /** Quanto vai em 1 receita (base); null = a pessoa mexeu ou acrescentou. */ porReceita: number | null; nova?: boolean }
+const VEZES = ['0.5', '1', '2', '3'];
+const vezesTexto = (v: string) => (v === '0.5' ? '½×' : `${v}×`);
+const semMilhar = (n: number) => numeroEm(Math.round(n * 100) / 100, 1).replace(/\./g, '');
 
+/** Escolher, tocar em quantas receitas, dizer quanto rendeu. O rendimento nunca muda o que foi usado: render menos é
+ *  divergência (fica registrada), não ingrediente a menos. */
 function Producao({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; aoConcluir: (t: string) => void }) {
   const preparos = d.insumos.filter((i) => i.tipo === 'preparo' && i.controle_preparo === 'lote');
   const porId = useMemo(() => new Map(d.insumos.map((i) => [i.id, i])), [d.insumos]);
   const [preparo, setPreparo] = useState('');
+  const [vezes, setVezes] = useState('1');
+  const [outra, setOutra] = useState(false);
   const [rendeu, setRendeu] = useState<{ valor: string; fator: 1 | 1000 }>({ valor: '', fator: 1 });
   const [usos, setUsos] = useState<LinhaUso[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -109,27 +116,30 @@ function Producao({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; a
   const { confirmar, elemento } = useConfirmacao();
   const alvo = porId.get(preparo);
   const receita = d.receitas[preparo];
+  const n = Number(vezes.replace(',', '.'));
+  const multiplicador = n > 0 && n <= 100 ? n : null;
+  const esperado = receita?.origem === 'receita' && receita.rendimento !== null && multiplicador ? Number(receita.rendimento) * multiplicador : null;
 
-  const linhasDa = (id: string, rendeuBase: number | null): LinhaUso[] => {
-    const r = d.receitas[id];
-    if (!r) return [{ insumo_id: '', valor: '', fator: 1, mexida: false }];
-    const escala = rendeuBase && Number(r.rendimento) > 0 ? rendeuBase / Number(r.rendimento) : 1;
-    return r.itens.map((x) => ({ insumo_id: x.insumo_id, valor: numeroEm(Math.round(Number(x.quantidade) * escala * 100) / 100, 1).replace(/\./g, ''), fator: 1, mexida: false }));
-  };
+  // Sem previsão, a média dos lotes já feitos serve só de referência.
+  const costuma = receita?.origem === 'receita' && !esperado && receita.rendimento_real && multiplicador ? Number(receita.rendimento_real.media) * multiplicador : null;
+
   const escolher = (id: string) => {
+    const r = d.receitas[id];
     setPreparo(id);
+    setVezes('1');
+    setOutra(false);
     setRendeu({ valor: '', fator: 1 });
-    setUsos(id ? linhasDa(id, null) : []);
+    setUsos(!id ? [] : r ? r.itens.map((x) => ({ insumo_id: x.insumo_id, valor: semMilhar(Number(x.quantidade)), fator: 1, porReceita: Number(x.quantidade) })) : [{ insumo_id: '', valor: '', fator: 1, porReceita: null, nova: true }]);
     setErro(null);
     chave.current = novaChave();
   };
-  const mudarRendeu = (valor: string, fator: 1 | 1000) => {
-    setRendeu({ valor, fator });
-    const base = paraBase(valor, fator);
-    // A sugestão acompanha o rendimento só até a pessoa mexer em algum ingrediente.
-    if (receita && base && Number(base) > 0 && !usos.some((u) => u.mexida)) setUsos(linhasDa(preparo, Number(base)));
+  const mudarVezes = (v: string) => {
+    setVezes(v);
+    const k = Number(v.replace(',', '.'));
+    // O que a pessoa corrigiu à mão fica como ela deixou.
+    if (k > 0 && k <= 100) setUsos(usos.map((u) => (u.porReceita === null ? u : { ...u, valor: semMilhar(u.porReceita * k), fator: 1 })));
   };
-  const mudar = (k: number, p: Partial<LinhaUso>) => setUsos(usos.map((u, i) => (i === k ? { ...u, ...p, mexida: true } : u)));
+  const mudar = (k: number, p: Partial<LinhaUso>) => setUsos(usos.map((u, i) => (i === k ? { ...u, ...p, porReceita: null } : u)));
 
   async function enviar(ciente = false): Promise<void> {
     const rende = paraBase(rendeu.valor, rendeu.fator);
@@ -137,13 +147,17 @@ function Producao({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; a
     const ingredientes = usados.map((u) => ({ insumo_id: u.insumo_id, quantidade: paraBase(u.valor, u.fator) }));
     if (!quem) return setErro('Escolha quem está registrando.');
     if (!alvo) return setErro('Escolha o que foi produzido.');
+    if (receita && !multiplicador) return setErro('Informe quantas receitas foram feitas.');
     if (!rende || !(Number(rende) > 0)) return setErro('Informe quanto rendeu.');
     if (!ingredientes.length || ingredientes.some((i) => !i.insumo_id || !i.quantidade || !(Number(i.quantidade) > 0))) return setErro('Informe cada ingrediente usado e a quantidade.');
     if (enviando) return;
     setEnviando(true);
     setErro(null);
     try {
-      await estoqueTablet.produzir({ preparo_id: preparo, rendeu: rende, ingredientes: ingredientes as { insumo_id: string; quantidade: string }[], responsavel: quem, ...(ciente ? { ciente_repetida: true } : {}) }, chave.current);
+      await estoqueTablet.produzir({
+        preparo_id: preparo, ...(receita?.origem === 'receita' ? { receitas: String(multiplicador) } : {}), rendeu: rende,
+        ingredientes: ingredientes as { insumo_id: string; quantidade: string }[], responsavel: quem, ...(ciente ? { ciente_repetida: true } : {}),
+      }, chave.current);
       aoConcluir(`${alvo.nome}: produção registrada.`);
       escolher('');
     } catch (e) {
@@ -155,28 +169,40 @@ function Producao({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; a
     }
   }
 
-  if (!preparos.length) return <Vazio titulo="Nenhum preparo cadastrado">A gerência cadastra os preparos em Estoque → Insumos.</Vazio>;
+  if (!preparos.length) return <Vazio titulo="Nenhuma produção cadastrada">A gerência cadastra em Estoque → Fichas técnicas → Produções.</Vazio>;
   return (
     <form class="op-estoque__form" onSubmit={(e) => { e.preventDefault(); void enviar(); }} noValidate>
-      <div class="op-estoque__par">
-        <Campo rotulo="O que foi produzido">{() => <EscolherInsumo rotulo="O que foi produzido" itens={preparos} valor={preparo} aoMudar={escolher} />}</Campo>
-        {alvo && <Campo rotulo="Quanto rendeu">{() => <Quantidade rotulo="Quanto rendeu" base={alvo.unidade_base} valor={rendeu.valor} fator={rendeu.fator} aoMudar={mudarRendeu} />}</Campo>}
-      </div>
+      <Campo rotulo="O que foi produzido">{() => <EscolherInsumo rotulo="O que foi produzido" itens={preparos} valor={preparo} aoMudar={escolher} />}</Campo>
+      {alvo && (
+        <div class="op-estoque__par">
+          {receita && (
+            <Campo rotulo={receita.origem === 'receita' ? 'Quantas receitas' : 'Quantas vezes a última produção'}>
+              {() => (
+                <div class="op-vezes">
+                  <Segmentado rotulo="Quantas receitas" valor={outra ? 'outra' : vezes} aoMudar={(v) => { setOutra(v === 'outra'); if (v !== 'outra') mudarVezes(v); }} opcoes={[...VEZES.map((v) => ({ valor: v, rotulo: vezesTexto(v) })), { valor: 'outra', rotulo: 'Outra' }]} />
+                  {outra && <input class="entrada num" inputMode="decimal" aria-label="Número de receitas" value={vezes.replace('.', ',')} onInput={(e) => mudarVezes(e.currentTarget.value)} />}
+                </div>
+              )}
+            </Campo>
+          )}
+          <Campo rotulo="Quanto rendeu de verdade" ajuda={esperado ? `Esperado: ${comUnidade(esperado, alvo.unidade_base)}` : costuma ? `Costuma render ${comUnidade(costuma, alvo.unidade_base)}` : undefined}>{() => <Quantidade rotulo="Quanto rendeu" base={alvo.unidade_base} valor={rendeu.valor} fator={rendeu.fator} aoMudar={(valor, fator) => setRendeu({ valor, fator })} />}</Campo>
+        </div>
+      )}
       {alvo && (
         <fieldset class="op-estoque__usos">
           <legend>O que foi usado</legend>
-          {receita && <p class="fraco">{receita.origem === 'receita' ? 'Vem da receita.' : 'Vem da última produção.'} Corrija o que foi diferente.</p>}
+          {receita && <p class="fraco">Corrija só o que foi diferente. Se rendeu menos, não diminua aqui.</p>}
           {usos.map((u, k) => {
             const i = porId.get(u.insumo_id);
             return (
               <div class="op-estoque__uso" key={k}>
-                <EscolherInsumo rotulo={`Ingrediente ${k + 1}`} itens={d.insumos.filter((x) => x.id !== preparo)} valor={u.insumo_id} aoMudar={(id) => mudar(k, { insumo_id: id, fator: 1 })} />
+                {u.nova || !i ? <EscolherInsumo rotulo={`Ingrediente ${k + 1}`} itens={d.insumos.filter((x) => x.id !== preparo)} valor={u.insumo_id} aoMudar={(id) => mudar(k, { insumo_id: id, fator: 1 })} /> : <span class="op-estoque__nome">{i.nome}</span>}
                 <Quantidade rotulo={`Quantidade de ${i?.nome ?? `ingrediente ${k + 1}`}`} base={i?.unidade_base ?? 'un'} valor={u.valor} fator={u.fator} aoMudar={(valor, fator) => mudar(k, { valor, fator })} />
-                <Botao so_icone variante="fantasma" aria-label={`Tirar ${i?.nome ?? 'ingrediente'}`} icone={<X aria-hidden="true" />} onClick={() => setUsos(usos.filter((_, x) => x !== k).map((x) => ({ ...x, mexida: true })))} />
+                <Botao so_icone variante="fantasma" aria-label={`Tirar ${i?.nome ?? 'ingrediente'}`} icone={<X aria-hidden="true" />} onClick={() => setUsos(usos.filter((_, x) => x !== k))} />
               </div>
             );
           })}
-          <Botao icone={<Plus aria-hidden="true" />} onClick={() => setUsos([...usos, { insumo_id: '', valor: '', fator: 1, mexida: true }])}>Outro ingrediente</Botao>
+          <Botao variante="fantasma" icone={<Plus aria-hidden="true" />} onClick={() => setUsos([...usos, { insumo_id: '', valor: '', fator: 1, porReceita: null, nova: true }])}>Outro ingrediente</Botao>
         </fieldset>
       )}
       {erro && <Aviso tom="perigo">{erro}</Aviso>}

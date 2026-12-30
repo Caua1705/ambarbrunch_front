@@ -118,3 +118,28 @@ test('compras (B3): nota parecida com um Pix que espera conferência mostra a di
   await expect(gaveta.locator('[data-teste="status-conferencia"]')).toHaveText('Itens ainda não informados.');
   await expect(gaveta.getByText('Ler a nota fiscal (opcional)')).toBeVisible();
 });
+
+test('compras (0098): "Usar só o custo" aproveita o preço conferido, sem entrada no estoque, e a nota sai de Pendentes', async ({ page }, info) => {
+  const NOTA = 'e2000000-0000-4000-8000-000000000007';
+  const insumos = async () => (await (await page.request.get(`${DEMO}/admin/api/estoque/insumos?limite=200`)).json()).itens.map((i: { nome: string; saldo: string }) => `${i.nome}:${i.saldo}`);
+  const antes = await insumos();
+  await page.goto(`${DEMO}/admin/estoque?aba=compras&compra=${NOTA}`);
+  const gaveta = page.getByRole('dialog');
+  // Só aparece com ao menos um item ligado ao insumo por uma pessoa.
+  const confirmarItem = gaveta.getByRole('button', { name: /^Confirmar Pão de fermentação natural/ });
+  await expect(confirmarItem.or(page.getByRole('button', { name: 'Usar só o custo' })).first()).toBeVisible();
+  if (await confirmarItem.count()) {
+    await expect(page.getByRole('button', { name: 'Usar só o custo' })).toHaveCount(0);
+    await confirmarItem.click();
+  }
+  await page.getByRole('button', { name: 'Usar só o custo' }).click();
+  const c = page.getByRole('alertdialog').or(page.getByRole('dialog', { name: 'Usar só o custo desta nota?' })).last();
+  await expect(c).toContainText('Nada entra no estoque; a despesa, o pagamento e o documento não mudam.');
+  await page.screenshot({ path: info.outputPath('so-custo.png') });
+  const envio = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/compras/${NOTA}/aproveitar-custo`));
+  await c.getByRole('button', { name: 'Usar só o custo' }).click();
+  expect((await envio).ok()).toBe(true);
+  await expect(page.getByText('1 de 1 custo atualizado.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Voltar para Pendentes' })).toBeVisible();
+  expect(await insumos()).toEqual(antes);
+});

@@ -34,6 +34,8 @@ export interface ResumoEstoque {
   inicio_controle: Data | null;
   /** 0088: vendido desde que a baixa vale e ainda sem ficha (o saldo pode estar acima do real). */
   vendas_sem_ficha?: { desde: Data; produtos: number; quantidade: Dec } | null;
+  /** 0098: trocas (leite, pão) vendidas sem dar para saber em qual item: nada foi trocado no estoque. */
+  trocas_a_conferir?: { venda_id: Uuid; data_hora: Instante; comanda: string | null; troca: string | null; itens: string | null }[];
   /** Unidade de negócio da consulta (`teste`: unidade de ensaio). Opcional: respostas antigas não traziam. */
   unidade?: { codigo: string; nome: string; teste: boolean };
 }
@@ -161,7 +163,13 @@ export interface InsumoDetalhe extends InsumoCadastro {
   saldo_confiavel: boolean;
   motivo_nao_confiavel: MotivoNaoConfiavel | null;
   precos: { ocorreu_em: Instante; custo_unitario: Dec | null; quantidade: Dec; compra_item_id: Uuid | null }[];
-  usado_em: { alvo: 'produto' | 'preparo'; eye_product_id: string | null; preparo_id: Uuid | null; nome: string | null; quantidade: Dec }[];
+  usado_em: UsoDoInsumo[];
+  /** 0098 (ausentes no backend anterior). */
+  setor?: Setor | null;
+  custo_em?: Instante | null;
+  custo_origem?: OrigemCusto | null;
+  custos?: CustoHistorico[];
+  producoes?: ProducaoFeita[];
   /** 0088: a última contagem fechada que incluiu este insumo. */
   ultima_contagem?: { contado_em: Instante | null; quantidade_contada: Dec; diferenca: Dec | null; origem: OrigemContagem; responsavel: string | null } | null;
 }
@@ -442,7 +450,52 @@ export interface SugestaoInsumo {
   alertas: string[];
 }
 
+export type Setor = 'bar' | 'confeitaria' | 'cozinha';
+/** 0098: da mais grave para a mais leve. */
+export type SituacaoFicha = 'sem_ficha' | 'incompleta' | 'producao_sem_receita' | 'sem_custo' | 'completa';
+export interface PendenciaFicha { tipo: 'ingrediente_inativo' | 'producao_sem_receita' | 'sem_custo' | 'aguarda_producao'; insumo_id: Uuid; nome: string }
+/** Rendimento por receita medido nos lotes já feitos. */
+export interface RendimentoReal { lotes: number; media: Dec; menor: Dec; maior: Dec }
+export interface UsoDoInsumo { alvo: 'produto' | 'preparo'; eye_product_id: string | null; preparo_id: Uuid | null; nome: string | null; quantidade: Dec; via?: string | null }
+/** 0098: o que é feito na casa (GET /admin/estoque/preparos). */
+export interface PreparoLista {
+  id: Uuid;
+  nome: string;
+  unidade_base: UnidadeBase;
+  versao: number;
+  controle_preparo: 'explodir' | 'lote' | null;
+  setor: Setor | null;
+  setor_escolhido: boolean;
+  rendimento: Dec | null;
+  rendimento_real?: RendimentoReal | null;
+  custo_unitario: Dec | null;
+  contado: boolean;
+  situacao: SituacaoFicha;
+  pendencias: PendenciaFicha[];
+  usado_em: UsoDoInsumo[];
+}
+export type OrigemCusto = 'compra' | 'nota_historica' | 'manual' | 'producao';
+export type UnidadeCusto = 'g' | 'kg' | 'ml' | 'l' | 'un' | 'dz';
+export interface CustoHistorico { custo_unitario: Dec; valido_em: Instante; origem: OrigemCusto; descricao: string | null; observacao: string | null; aplicado: boolean; por: string | null }
+export interface ProducaoFeita {
+  id: Uuid;
+  receitas: Dec | null;
+  rendimento_esperado: Dec | null;
+  quantidade_produzida: Dec;
+  divergencia: Dec | null;
+  divergencia_pct: Dec | null;
+  custo_total: Dec | null;
+  custo_unitario: Dec | null;
+  responsavel: string | null;
+  produzido_em: Instante;
+  estornada_em: Instante | null;
+}
+
 export interface FichaLista {
+  /** 0098 (ausentes no backend anterior). */
+  setor?: Setor | null;
+  tem_receita?: boolean;
+  situacao?: SituacaoFicha;
   eye_product_id: string;
   produto: string;
   grupo: string | null;
@@ -463,6 +516,8 @@ export interface FichaLista {
   ativo_pdv?: boolean | null;
   origem_cadastro?: string | null;
   preco_cardapio_pdv?: Dec | null;
+  /** Cardápios da loja com preços diferentes: a margem usa o menor. */
+  precos_divergentes?: Dec[];
   ultimo_preco_vendido?: Dec | null;
 }
 
@@ -476,6 +531,8 @@ export interface ItemFichaDetalhe {
   /** 0069 (E5): troca — entra no lugar deste insumo de outro item da mesma venda. Ausente em backend anterior. */
   substitui_insumo_id?: Uuid | null;
   substitui_insumo?: string | null;
+  /** 0098: entra o mesmo tanto que deixou de sair; a `quantidade` não vale. */
+  mesma_quantidade?: boolean;
   custo_unitario: Dec | null;
   custo: Dec | null;
 }
@@ -487,7 +544,9 @@ export interface FichaSalva {
   eye_product_id: string | null;
   preparo_id: Uuid | null;
   versao: number;
-  rendimento: Dec;
+  /** null = produção em lote sem rendimento previsto (0098). */
+  rendimento: Dec | null;
+  rendimento_real?: RendimentoReal | null;
   vigente_de: Instante;
   vigente_ate: Instante | null;
   origem: string;
@@ -496,12 +555,15 @@ export interface FichaSalva {
   custo_porcao: Dec | null;
   /** IDs dos insumos (não nomes) sem custo conhecido. */
   insumos_sem_custo: Uuid[];
+  /** 0098 (ausentes no backend anterior). */
+  incompleta?: boolean;
+  pendencias?: PendenciaFicha[];
   itens: ItemFichaDetalhe[];
 }
 
 /** GET /admin/estoque/fichas/{alvo}/{id}; 404 `sem_ficha` quando ainda não existe. */
 export interface FichaDetalhe extends FichaSalva {
-  versoes: { versao: number; vigente_de: Instante; vigente_ate: Instante | null; rendimento: Dec; criada_por: string | null }[];
+  versoes: { versao: number; vigente_de: Instante; vigente_ate: Instante | null; rendimento: Dec | null; criada_por: string | null }[];
 }
 
 export interface ProdutoAnalise {
@@ -624,6 +686,8 @@ export interface Reposicao {
   disponivel: boolean;
   alertas: ItemReposicao[];
   comprar: ItemReposicao[];
+  /** 0098: o que a casa faz (ausente no backend anterior). */
+  produzir?: ItemReposicao[];
   por_fornecedor: { fornecedor_id: Uuid | null; fornecedor: string | null; itens: number; insumos: Uuid[]; custo_estimado: Dec | null; sem_preco: number; texto: string }[];
   ja_solicitado: ItemReposicao[];
   /** Falta escrita pela equipe no checklist (3 dias): relato, não saldo. */
@@ -746,7 +810,7 @@ export type StatusInventario = 'aberto' | 'fechado' | 'cancelado';
 export interface EstoqueOperacao {
   insumos: { id: Uuid; nome: string; unidade_base: UnidadeBase; tipo: 'comprado' | 'preparo'; controle_preparo: 'explodir' | 'lote' | null; categoria: string | null; areas: ('bar' | 'cozinha')[] | null }[];
   /** Por preparo: os ingredientes da receita ou, sem ela, os da última produção registrada. */
-  receitas: Record<Uuid, { origem: 'receita' | 'ultima_producao'; rendimento: Dec; itens: { insumo_id: Uuid; quantidade: Dec | number }[] }>;
+  receitas: Record<Uuid, { origem: 'receita' | 'ultima_producao'; rendimento: Dec | null; rendimento_real?: RendimentoReal | null; itens: { insumo_id: Uuid; quantidade: Dec | number }[] }>;
   equipe: string[];
   hoje: { tipo: 'producao' | 'perda' | 'contagem'; nome: string; unidade_base: UnidadeBase | null; quantidade: Dec | null; responsavel: string | null; em: Instante }[];
 }
