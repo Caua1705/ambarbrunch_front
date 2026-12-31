@@ -77,7 +77,8 @@ export const estoque = {
   inventarios: (q: { status?: StatusInventario; limite?: number } = {}) => pedir<InventarioResumo[]>('estoque/inventarios', { query: { limite: 20, ...q } }),
   abrirInventario: (escopo: EscopoInventario, insumos?: string[]) => pedir<Inventario>('estoque/inventarios', { metodo: 'POST', corpo: { escopo, insumos: insumos ?? null } }),
   inventario: (id: string) => pedir<Inventario>(`estoque/inventarios/${id}`),
-  contar: (id: string, insumoId: string, quantidade: string) => pedir<ContagemItem>(`estoque/inventarios/${id}/itens/${insumoId}`, { metodo: 'PUT', corpo: { quantidade } }),
+  /** `quantidade` null apaga (volta a não contado). `visto` = o que a tela mostrava: 409 `contado_em_outro_aparelho` se já mudou. */
+  contar: (id: string, insumoId: string, quantidade: string | null, extra: { visto: string | null; ha_segundos: number }) => pedir<ContagemItem>(`estoque/inventarios/${id}/itens/${insumoId}`, { metodo: 'PUT', corpo: { quantidade, ...extra } }),
   fecharInventario: (id: string) => pedir<FechamentoInventario>(`estoque/inventarios/${id}/fechar`, { metodo: 'POST' }),
   cancelarInventario: (id: string) => pedir<{ id: string; status: StatusInventario }>(`estoque/inventarios/${id}/cancelar`, { metodo: 'POST' }),
   // Compras (conferir: estoque.conferir; cancelar: estoque.editar)
@@ -102,7 +103,7 @@ export const estoque = {
     return pedir<{ id: string; etapa: EtapaCompra; substitui: string; ja_existia: boolean }>(`estoque/compras/${id}/nota`, { metodo: 'POST', formulario: f });
   },
   resolverItem: (compraId: string, itemId: string, r: ResolucaoItem) => pedir<CompraDetalhe>(`estoque/compras/${compraId}/itens/${itemId}`, { metodo: 'PATCH', corpo: r }),
-  confirmarCompra: (id: string, c: { versao: number; recebida_em?: string; despesa?: DespesaDaCompra; motivo_divergencia?: string; diferenca_financeira?: { motivo: MotivoDiferenca; observacao: string } }) => pedir<ConfirmacaoCompra>(`estoque/compras/${id}/confirmar`, { metodo: 'POST', corpo: c }),
+  confirmarCompra: (id: string, c: { versao: number; recebida_em?: string; /** Chegou no dia de uma contagem: já estava na prateleira contada? (409 recebida_no_dia_da_contagem) */ ja_contada?: boolean; despesa?: DespesaDaCompra; motivo_divergencia?: string; diferenca_financeira?: { motivo: MotivoDiferenca; observacao: string } }) => pedir<ConfirmacaoCompra>(`estoque/compras/${id}/confirmar`, { metodo: 'POST', corpo: c }),
   /** 0088: tira da fila sem cancelar nem mexer no Financeiro; reabrir devolve. */
   arquivarCompra: (id: string, motivo: string) => pedir<CompraDetalhe>(`estoque/compras/${id}/arquivar`, { metodo: 'POST', corpo: { motivo } }),
   reabrirCompra: (id: string) => pedir<CompraDetalhe>(`estoque/compras/${id}/reabrir`, { metodo: 'POST' }),
@@ -168,7 +169,7 @@ export const estoqueTablet = {
     pedir<{ id: string }>('estoque/operacao/producoes', { metodo: 'POST', corpo: p, idempotencia: chave }),
   perder: (p: { insumo_id: string; quantidade: string; motivo: string; responsavel: string; observacao?: string }, chave: string) =>
     pedir<{ id: number }>('estoque/operacao/perdas', { metodo: 'POST', corpo: p, idempotencia: chave }),
-  contar: (p: { itens: { insumo_id: string; quantidade: string }[]; responsavel: string; area?: 'bar' | 'cozinha' }, chave: string) =>
+  contar: (p: { itens: { insumo_id: string; quantidade: string; ha_segundos: number }[]; responsavel: string; area?: 'bar' | 'cozinha' }, chave: string) =>
     pedir<{ id: string; itens: number }>('estoque/operacao/contagens', { metodo: 'POST', corpo: p, idempotencia: chave }),
 };
 

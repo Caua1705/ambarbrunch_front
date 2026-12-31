@@ -9,6 +9,8 @@ interface Entrada {
   erro?: ErroApi;
   em: number;
   promessa?: Promise<void>;
+  /** Invalidada enquanto carregava: a resposta pode ser de antes da mudança, então busca de novo. */
+  suja?: boolean;
 }
 
 const cache = new Map<string, Entrada>();
@@ -24,7 +26,7 @@ function buscar(chave: string, fn: () => Promise<unknown>) {
   if (atual.promessa) return atual.promessa;
   const promessa = fn()
     .then((dados) => {
-      cache.set(chave, { dados, em: Date.now() });
+      cache.set(chave, { dados, em: cache.get(chave)?.suja ? 0 : Date.now() });
     })
     .catch((e: unknown) => {
       const erro = e instanceof ErroApi ? e : new ErroApi('servidor', 'Erro inesperado ao carregar.');
@@ -43,7 +45,7 @@ export function invalidar(...prefixos: string[]) {
   for (const chave of [...cache.keys()]) {
     if (prefixos.some((p) => chave === p || chave.startsWith(`${p}:`) || chave.startsWith(`${p}?`) || chave.startsWith(`${p}/`))) {
       const e = cache.get(chave)!;
-      cache.set(chave, { ...e, em: 0 });
+      cache.set(chave, { ...e, em: 0, suja: !!e.promessa });
       avisar(chave);
     }
   }

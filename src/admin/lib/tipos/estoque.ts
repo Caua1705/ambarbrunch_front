@@ -619,7 +619,7 @@ export interface Ruptura {
 
 /** Reposição (0087, app/modulos/estoque/reposicao.py): recomendação com o motivo; nunca compra nem envia nada. */
 export type PerfilReposicao = 'fresco' | 'frequente' | 'refrigerado' | 'antecipado' | 'minimo' | 'periodico';
-export type TipoAlertaEstoque = 'falta' | 'repor' | 'vencimento' | 'excesso' | 'preco' | 'consumo_incompativel' | 'divergencia';
+export type TipoAlertaEstoque = 'esgotado' | 'negativo' | 'falta' | 'repor' | 'vencimento' | 'excesso' | 'preco' | 'consumo_incompativel' | 'divergencia';
 export interface ItemReposicao {
   insumo_id: Uuid;
   insumo: string;
@@ -694,7 +694,7 @@ export interface Reposicao {
   /** Relato da equipe, não contagem. `produtos` (23/12/2026): cada item escrito, com o insumo do cadastro quando só há um. */
   avisos_da_equipe: { dia: Data; checklist: string; tarefa: string; aviso: string; produtos?: { produto: string; insumo?: string | null }[] }[];
   pendencias: { codigo: string; texto: string; total: number; insumos: string[] }[];
-  resumo: { insumos: number; avaliados: number; comprar: number; risco_de_falta: number; custo_estimado: Dec };
+  resumo: { insumos: number; avaliados: number; comprar: number; risco_de_falta: number; esgotados?: number; negativos?: number; custo_estimado: Dec };
   cobertura_fichas: Dec | null;
   premissas: string[];
   aviso: string;
@@ -843,14 +843,14 @@ export interface Inventario {
   aberto_em: Instante;
   fechado_em: Instante | null;
   versao: number;
-  itens: { insumo_id: Uuid; insumo: string; unidade_base: UnidadeBase; quantidade_contada: Dec | null; quantidade_sistema: Dec | null; diferenca: Dec | null; valor_diferenca: Dec | null; contado_em: Instante | null }[];
+  itens: { insumo_id: Uuid; insumo: string; unidade_base: UnidadeBase; areas?: ('bar' | 'cozinha')[] | null; quantidade_contada: Dec | null; quantidade_sistema: Dec | null; diferenca: Dec | null; valor_diferenca: Dec | null; contado_em: Instante | null }[];
 }
 
 /** PUT /admin/estoque/inventarios/{id}/itens/{insumo}. */
 export interface ContagemItem {
   insumo_id: Uuid;
-  quantidade_contada: Dec;
-  contado_em: Instante;
+  quantidade_contada: Dec | null;
+  contado_em: Instante | null;
 }
 
 /** POST /admin/estoque/inventarios/{id}/fechar (operacoes.fechar_inventario). */
@@ -859,6 +859,8 @@ export interface FechamentoInventario {
   ajustes: { insumo_id: Uuid; insumo: string; unidade_base: UnidadeBase; sistema: Dec; contado: Dec; diferenca: Dec; valor: Dec | null }[];
   valor_total: Dec;
   nao_contados: number;
+  /** Insumos ajustados por outra pessoa depois de contados aqui: ficou o mais novo. */
+  superados?: string[];
 }
 
 export type SituacaoCancelamento = 'pendente' | 'nao_produzido' | 'produzido_descartado' | 'produzido_aproveitado' | 'nao_apurado' | 'sem_efeito';

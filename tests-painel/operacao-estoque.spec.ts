@@ -54,7 +54,22 @@ test('tablet: produção por número de receitas com o rendimento à parte, perd
   await expect(page.getByLabel('Leite integral', { exact: true })).toHaveValue('41000');
   await page.getByLabel('Quem está registrando').selectOption('Bento (demo)');
   await page.screenshot({ path: info.outputPath('contagem.png') });
+  // A resposta se perde e a pessoa toca de novo: vai a mesma chave (o servidor não grava em dobro), mesmo depois de recarregar.
+  const chaves: (string | undefined)[] = [];
+  await page.route('**/operacao/contagens', (r) => {
+    chaves.push(r.request().headers()['idempotency-key']);
+    expect(r.request().postDataJSON().itens[0].ha_segundos).toBeGreaterThanOrEqual(0);
+    return chaves.length === 1 ? r.abort() : r.continue();
+  });
   await page.getByRole('button', { name: 'Registrar contagem (1)' }).click();
+  await expect(page.getByText(/Sem conexão/)).toBeVisible();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Contagem' }).click();
+  await page.getByLabel('Quem está registrando').selectOption('Bento (demo)');
+  await page.getByRole('button', { name: 'Registrar contagem (1)' }).click();
+  await expect.poll(() => chaves.length).toBe(2);
+  expect(chaves[0]).toBeTruthy();
+  expect(chaves[1]).toBe(chaves[0]);
   await expect(hoje).toContainText('Contagem · 1 item');
   await expect(page.locator('.op-estoque')).not.toContainText('R$');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

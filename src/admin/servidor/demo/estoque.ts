@@ -657,6 +657,7 @@ const inventarios: InventarioDemo[] = [];
     }),
   });
 })();
+const areasDemo = (i: InsumoDemo): ('bar' | 'cozinha')[] => (i.categoria === 'Cafeteria' ? ['bar'] : i.categoria === 'Laticínios' ? ['bar', 'cozinha'] : ['cozinha']);
 function acharInventario(id: string) {
   const i = inventarios.find((x) => x.id === id);
   if (!i) throw new ErroDemo(404, 'nao_encontrado', 'Contagem não encontrada.');
@@ -712,7 +713,7 @@ const registrarHoje = (tipo: 'producao' | 'perda' | 'contagem', nome: string, i:
 
 export const ROTAS_ESTOQUE: Rota[] = [
   ['GET', /^estoque\/operacao$/, TODOS, (): EstoqueOperacao => ({
-    insumos: insumos.filter((i) => i.ativo).map((i) => ({ id: i.id, nome: i.nome, unidade_base: i.unidade_base, tipo: i === CREME ? 'preparo' : i.tipo, controle_preparo: i === CREME ? 'lote' : i.controle_preparo, categoria: i.categoria, areas: i.categoria === 'Cafeteria' ? ['bar'] : i.categoria === 'Laticínios' ? ['bar', 'cozinha'] : ['cozinha'] })),
+    insumos: insumos.filter((i) => i.ativo).map((i) => ({ id: i.id, nome: i.nome, unidade_base: i.unidade_base, tipo: i === CREME ? 'preparo' : i.tipo, controle_preparo: i === CREME ? 'lote' : i.controle_preparo, categoria: i.categoria, areas: areasDemo(i) })),
     receitas: { [CREME.id]: RECEITA_TABLET, ...Object.fromEntries([...fichasPreparo].filter(([id]) => id !== CREME.id).map(([id, f]) => [id, { origem: 'receita' as const, rendimento: rende4(f.rendimento), rendimento_real: realDemo(id), itens: f.itens.map((x) => ({ insumo_id: insumoPorNome(x.insumo).id, quantidade: d4(x.quantidade) })) }])) },
     equipe: EQUIPE_TABLET,
     hoje: operacaoHoje,
@@ -925,7 +926,7 @@ export const ROTAS_ESTOQUE: Rota[] = [
     const ids = escopo === 'total' ? insumos.filter((i) => i.ativo).map((i) => i.id) : escopo === 'lista' ? [...new Set(e.insumos!)] : sugestaoContagem().map((s) => s.insumo_id);
     const inv: InventarioDemo = {
       id: uuid(), escopo, status: 'aberto', aberto_por: GERENTE_DEMO, aberto_em: new Date().toISOString(), fechado_em: null, versao: 1,
-      itens: ids.map((id) => acharInsumo(id)).map((i) => ({ insumo_id: i.id, insumo: i.nome, unidade_base: i.unidade_base, quantidade_contada: null, quantidade_sistema: null, diferenca: null, valor_diferenca: null, contado_em: null })),
+      itens: ids.map((id) => acharInsumo(id)).map((i) => ({ insumo_id: i.id, insumo: i.nome, unidade_base: i.unidade_base, areas: areasDemo(i), quantidade_contada: null, quantidade_sistema: null, diferenca: null, valor_diferenca: null, contado_em: null })),
     };
     inventarios.push(inv);
     return resposta(201, saidaInventario(inv));
@@ -934,8 +935,9 @@ export const ROTAS_ESTOQUE: Rota[] = [
   ['PUT', new RegExp(`^estoque/inventarios/${U}/itens/${U}$`), GERENCIA, async ({ params, corpo }) => {
     const inv = acharInventario(params[0]);
     if (inv.status !== 'aberto') throw new ErroDemo(409, 'inventario_fechado', 'Contagem já fechada.');
-    const q = Number((await corpo<{ quantidade: string }>()).quantidade);
-    if (!(q >= 0)) throw new ErroDemo(422, 'regra_violada', 'Quantidade contada não pode ser negativa.');
+    const e = await corpo<{ quantidade: string | null; visto?: string | null }>();
+    const q = e.quantidade === null ? null : Number(e.quantidade);
+    if (q !== null && !(q >= 0)) throw new ErroDemo(422, 'regra_violada', 'Quantidade contada não pode ser negativa.');
     let it = inv.itens.find((x) => x.insumo_id === params[1]);
     // Como o backend: insumo fora da lista entra na contagem ao ser contado.
     if (!it) {
@@ -943,8 +945,10 @@ export const ROTAS_ESTOQUE: Rota[] = [
       it = { insumo_id: ins.id, insumo: ins.nome, unidade_base: ins.unidade_base, quantidade_contada: null, quantidade_sistema: null, diferenca: null, valor_diferenca: null, contado_em: null };
       inv.itens.push(it);
     }
-    it.quantidade_contada = d4(q);
-    it.contado_em = new Date().toISOString();
+    const nova = q === null ? null : d4(q);
+    if (e.visto !== undefined && it.quantidade_contada !== nova && it.quantidade_contada !== (e.visto === null ? null : d4(Number(e.visto)))) throw new ErroDemo(409, 'contado_em_outro_aparelho', 'Este item foi mudado em outro aparelho.', { quantidade_contada: it.quantidade_contada });
+    it.quantidade_contada = nova;
+    it.contado_em = q === null ? null : new Date().toISOString();
     return { insumo_id: it.insumo_id, quantidade_contada: it.quantidade_contada, contado_em: it.contado_em };
   }],
   ['POST', new RegExp(`^estoque/inventarios/${U}/fechar$`), GERENCIA, ({ params }): FechamentoInventario => {

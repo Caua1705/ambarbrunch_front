@@ -24,10 +24,13 @@ const ABAS: { id: Aba; rotulo: string; Icone: typeof ChefHat }[] = [
 const MOTIVOS = [['vencido', 'Venceu'], ['quebra', 'Quebrou ou estragou'], ['preparo', 'Sobra de preparo'], ['desperdicio', 'Preparado e jogado fora'], ['alimentacao_equipe', 'Comida da equipe'], ['uso_interno', 'Degustação ou teste'], ['outro', 'Outro']] as const;
 const RASCUNHO = 'op-contagem-rascunho';
 const horaFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit' });
+const quandoFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const comUnidade = (v: string | number, base: UnidadeBase) => {
   const u = unidadeExibicao(base, v);
   return `${numeroEm(v, u.fator)} ${u.rotulo}`;
 };
+/** O envio anterior chegou, mas a resposta se perdeu, e os números mudaram depois: já está registrado, não repete. */
+const jaRegistrado = (e: unknown) => e instanceof ErroApi && e.codigo === 'chave_reutilizada';
 const mensagem = (e: unknown) => (e instanceof ErroApi ? e.message : 'Não foi possível registrar. Tente de novo.');
 
 export function EstoqueTablet() {
@@ -163,7 +166,10 @@ function Producao({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; a
     } catch (e) {
       if (e instanceof ErroApi && e.codigo === 'producao_repetida') {
         confirmar({ titulo: 'É outra produção?', texto: 'Uma produção igual acabou de ser registrada. Confirme só se foi feita mais uma.', confirmar: 'Sim, foi mais uma', acao: async () => enviar(true) });
-      } else setErro(mensagem(e));
+      } else {
+        if (jaRegistrado(e)) invalidar('estoque/operacao');
+        setErro(mensagem(e));
+      }
     } finally {
       setEnviando(false);
     }
@@ -237,6 +243,7 @@ function Perda({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; aoCo
       setInsumo(''); setQ({ valor: '', fator: 1 }); setMotivo(''); setObs('');
       chave.current = novaChave();
     } catch (x) {
+      if (jaRegistrado(x)) invalidar('estoque/operacao');
       setErro(mensagem(x));
     } finally {
       setEnviando(false);
@@ -245,7 +252,7 @@ function Perda({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; aoCo
   return (
     <form class="op-estoque__form" onSubmit={enviar} noValidate>
       <div class="op-estoque__par">
-        <Campo rotulo="O que se perdeu">{() => <EscolherInsumo rotulo="O que se perdeu" itens={d.insumos} valor={insumo} aoMudar={(id) => { setInsumo(id); setQ({ valor: '', fator: 1 }); }} />}</Campo>
+        <Campo rotulo="O que se perdeu">{() => <EscolherInsumo rotulo="O que se perdeu" itens={d.insumos} valor={insumo} aoMudar={(id) => { setInsumo(id); setQ({ valor: '', fator: 1 }); chave.current = novaChave(); }} />}</Campo>
         {alvo && <Campo rotulo="Quanto">{() => <Quantidade rotulo="Quanto se perdeu" base={alvo.unidade_base} valor={q.valor} fator={q.fator} aoMudar={(valor, fator) => setQ({ valor, fator })} />}</Campo>}
       </div>
       <div class="op-estoque__par">
@@ -265,35 +272,43 @@ function Perda({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; aoCo
   );
 }
 
-type Valores = Record<string, { valor: string; fator: 1 | 1000 }>;
-function lerRascunho(): Valores {
+/** `em`: quando foi digitado; o que se vendeu depois continua valendo. */
+type Valores = Record<string, { valor: string; fator: 1 | 1000; em?: number }>;
+interface Rascunho { chave: string; valores: Valores }
+function lerRascunho(): Rascunho {
   try {
-    return JSON.parse(localStorage.getItem(RASCUNHO) ?? '{}') as Valores;
+    const r = JSON.parse(localStorage.getItem(RASCUNHO) ?? '{}') as Partial<Rascunho> | Valores;
+    if ('chave' in r && 'valores' in r) return r as Rascunho;
+    return { chave: novaChave(), valores: r as Valores };
   } catch {
-    return {};
+    return { chave: novaChave(), valores: {} };
   }
 }
+const ANTIGO_MS = 6 * 3_600_000;
 
 function Contagem({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; aoConcluir: (t: string) => void }) {
   const [area, setArea] = useState<'bar' | 'cozinha' | 'tudo'>('bar');
   const [busca, setBusca] = useState('');
-  const [valores, setValores] = useState<Valores>(lerRascunho);
+  // O que foi digitado e a chave do envio sobrevivem a uma recarga: a contagem leva tempo, e reenviar não pode gravar em dobro.
+  const [{ chave, valores }, setRascunho] = useState<Rascunho>(lerRascunho);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const chave = useRef(novaChave());
-  // O que foi digitado sobrevive a uma recarga da tela: a contagem da casa inteira leva tempo.
+  const limpar = () => setRascunho({ chave: novaChave(), valores: {} });
   useEffect(() => {
     try {
-      localStorage.setItem(RASCUNHO, JSON.stringify(valores));
+      localStorage.setItem(RASCUNHO, JSON.stringify({ chave, valores }));
     } catch {
       /* sem armazenamento: vale só nesta tela */
     }
-  }, [valores]);
+  }, [chave, valores]);
   const t = busca.trim().toLowerCase();
   const visiveis = d.insumos.filter((i) => (t ? i.nome.toLowerCase().includes(t) : area === 'tudo' || !i.areas?.length || i.areas.includes(area)));
   const contados = d.insumos.filter((i) => valores[i.id]?.valor.trim());
+  const maisAntigo = Math.min(...contados.map((i) => valores[i.id]!.em ?? Date.now()));
+  const antigo = contados.length > 0 && Date.now() - maisAntigo > ANTIGO_MS;
   const enviar = async () => {
-    const itens = contados.map((i) => ({ i, quantidade: paraBase(valores[i.id]!.valor, valores[i.id]!.fator) }));
+    const agora = Date.now();
+    const itens = contados.map((i) => ({ i, ha_segundos: Math.min(86_400, Math.max(0, Math.round((agora - (valores[i.id]!.em ?? agora)) / 1000))), quantidade: paraBase(valores[i.id]!.valor, valores[i.id]!.fator) }));
     const ruim = itens.find((x) => x.quantidade === null);
     if (!quem) return setErro('Escolha quem está registrando.');
     if (ruim) return setErro(`Confira o número de ${ruim.i.nome}.`);
@@ -301,12 +316,16 @@ function Contagem({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; a
     setEnviando(true);
     setErro(null);
     try {
-      await estoqueTablet.contar({ responsavel: quem, itens: itens.map((x) => ({ insumo_id: x.i.id, quantidade: x.quantidade! })), ...(area !== 'tudo' && contados.every((i) => i.areas?.includes(area)) ? { area } : {}) }, chave.current);
+      await estoqueTablet.contar({ responsavel: quem, itens: itens.map((x) => ({ insumo_id: x.i.id, quantidade: x.quantidade!, ha_segundos: x.ha_segundos })), ...(area !== 'tudo' && contados.every((i) => i.areas?.includes(area)) ? { area } : {}) }, chave);
       aoConcluir(`Contagem registrada: ${itens.length} ${itens.length === 1 ? 'item' : 'itens'}.`);
-      setValores({});
-      chave.current = novaChave();
+      limpar();
     } catch (e) {
-      setErro(mensagem(e));
+      if (jaRegistrado(e)) {
+        // Contar de novo é seguro (vale a contagem mais nova): só precisa de um envio novo.
+        invalidar('estoque/operacao');
+        setRascunho({ chave: novaChave(), valores });
+        setErro('A contagem anterior já tinha sido registrada. Toque de novo para registrar os números que você mudou.');
+      } else setErro(mensagem(e));
     } finally {
       setEnviando(false);
     }
@@ -314,6 +333,11 @@ function Contagem({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; a
   return (
     <div class="op-estoque__form">
       <p class="fraco">Conte só o que está na prateleira. Item em branco não muda; se acabou, escreva 0.</p>
+      {antigo && (
+        <Aviso tom="atencao">
+          Há números digitados {quandoFmt.format(new Date(maisAntigo))}. <Botao tamanho="p" onClick={limpar}>Começar do zero</Botao>
+        </Aviso>
+      )}
       <div class="op-estoque__filtro">
         <Segmentado rotulo="Área" valor={area} aoMudar={setArea} opcoes={[{ valor: 'bar', rotulo: 'Bar' }, { valor: 'cozinha', rotulo: 'Cozinha' }, { valor: 'tudo', rotulo: 'Tudo' }]} />
         <div class="entrada-grupo">
@@ -325,7 +349,7 @@ function Contagem({ d, quem, aoConcluir }: { d: EstoqueOperacao; quem: string; a
         {visiveis.map((i) => (
           <li key={i.id}>
             <span>{i.nome}</span>
-            <Quantidade rotulo={i.nome} base={i.unidade_base} valor={valores[i.id]?.valor ?? ''} fator={valores[i.id]?.fator ?? 1} aoMudar={(valor, fator) => setValores({ ...valores, [i.id]: { valor, fator } })} />
+            <Quantidade rotulo={i.nome} base={i.unidade_base} valor={valores[i.id]?.valor ?? ''} fator={valores[i.id]?.fator ?? 1} aoMudar={(valor, fator) => setRascunho({ chave, valores: { ...valores, [i.id]: { valor, fator, em: Date.now() } } })} />
           </li>
         ))}
       </ul>

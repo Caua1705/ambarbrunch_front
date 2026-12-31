@@ -50,6 +50,9 @@ export function ConfirmarCompra({ c, perm, form, aoConfirmar, aoEnviando, aoAbri
   const difFin = c.financeiro && !c.financeiro.confere ? c.financeiro : null;
   const [difMotivo, setDifMotivo] = useState<MotivoDiferenca | null>(null);
   const [difObs, setDifObs] = useState('');
+  // Chegou no dia em que algum item foi contado: só quem estava lá sabe se a mercadoria já entrou na contagem.
+  const [noDia, setNoDia] = useState<string[]>([]);
+  const [jaContada, setJaContada] = useState<boolean | null>(null);
   const [erro, setErro] = useState<ErroApi | null>(null);
   const [procurando, setProcurando] = useState<string | null>(null);
   // Um envio por vez, mesmo com dois cliques antes de o botão desabilitar (o backend também é idempotente).
@@ -89,16 +92,22 @@ export function ConfirmarCompra({ c, perm, form, aoConfirmar, aoEnviando, aoAbri
     if (difFin && !difMotivo) return setErro(new ErroApi('validacao', 'Escolha o motivo da diferença entre produtos e pagamento.'));
     if (difFin && difObs.trim().length < 5) return setErro(new ErroApi('validacao', 'Explique a diferença entre produtos e pagamento (pelo menos 5 caracteres).'));
     if (!recebida || recebida > hojeISO()) return setErro(new ErroApi('validacao', 'Informe o dia em que a mercadoria chegou (até hoje).'));
+    if (noDia.length && jaContada === null) return setErro(new ErroApi('validacao', 'Responda se a mercadoria já estava na prateleira quando foi contada.'));
     if (enviandoRef.current) return;
     enviandoRef.current = true;
     aoEnviando(true);
     setErro(null);
     try {
-      const r = await estoque.confirmarCompra(c.id, { versao: c.versao, recebida_em: recebida, despesa, ...(divergencia ? { motivo_divergencia: motivoDiv.trim() } : {}), ...(difFin && difMotivo ? { diferenca_financeira: { motivo: difMotivo, observacao: difObs.trim() } } : {}) });
+      const r = await estoque.confirmarCompra(c.id, { versao: c.versao, recebida_em: recebida, ...(noDia.length && jaContada !== null ? { ja_contada: jaContada } : {}), despesa, ...(divergencia ? { motivo_divergencia: motivoDiv.trim() } : {}), ...(difFin && difMotivo ? { diferenca_financeira: { motivo: difMotivo, observacao: difObs.trim() } } : {}) });
       atualizarEstoque();
       aoConfirmar({ despesa_id: r.despesa_id, movimentos: r.movimentos, ja_estava_confirmada: r.ja_estava_confirmada });
     } catch (x) {
       const er = x instanceof ErroApi ? x : new ErroApi('servidor', 'Não foi possível confirmar.');
+      if (er.codigo === 'recebida_no_dia_da_contagem') {
+        setNoDia((er.dados?.insumos as string[] | undefined) ?? ['Um item desta compra']);
+        setJaContada(null);
+        return;
+      }
       setErro(er);
       if (er.codigo === 'despesa_ja_registrada' && fortes[0]) setEscolha(`vincular:${fortes[0].despesa_id}`);
       // O pagamento espera a conferência: nada de conta nova; volta para a vinculável (se houver) e recarrega as candidatas.
@@ -130,8 +139,18 @@ export function ConfirmarCompra({ c, perm, form, aoConfirmar, aoEnviando, aoAbri
       </Aviso>
 
       <Campo rotulo="Dia em que a mercadoria chegou" ajuda="Se chegou antes da última contagem do insumo, ela já está no saldo e não soma de novo.">
-        {(id, d) => <input id={id} type="date" class="entrada" style={{ maxWidth: '220px' }} aria-describedby={d} max={hojeISO()} value={recebida} onChange={(e) => setRecebida(e.currentTarget.value)} />}
+        {(id, d) => <input id={id} type="date" class="entrada" style={{ maxWidth: '220px' }} aria-describedby={d} max={hojeISO()} value={recebida} onChange={(e) => { setRecebida(e.currentTarget.value); setNoDia([]); setJaContada(null); }} />}
       </Campo>
+      {noDia.length > 0 && (
+        <fieldset class="pilha pilha--p" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend class="secao-titulo" style={{ marginBottom: '8px' }}>A mercadoria já estava na prateleira quando foi contada?</legend>
+          <p class="fraco" style={{ margin: 0 }}>Contado no mesmo dia: {noDia.join(', ')}.</p>
+          <div class="opcoes-despesa" role="radiogroup" aria-label="A mercadoria já estava na prateleira quando foi contada?">
+            <label class="opcao"><input type="radio" name="ja-contada" checked={jaContada === true} onChange={() => setJaContada(true)} /><span class="opcao__texto"><strong>Sim, já foi contada</strong><span>Não soma de novo no estoque.</span></span></label>
+            <label class="opcao"><input type="radio" name="ja-contada" checked={jaContada === false} onChange={() => setJaContada(false)} /><span class="opcao__texto"><strong>Não, chegou depois</strong><span>Soma ao que foi contado.</span></span></label>
+          </div>
+        </fieldset>
+      )}
 
       <fieldset class="pilha pilha--p" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend class="secao-titulo" style={{ marginBottom: '8px' }}>Como esta compra aparece no Financeiro</legend>

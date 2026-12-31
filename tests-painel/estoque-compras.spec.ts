@@ -74,8 +74,22 @@ test('compras: produtos do cadastro com subtotal; R$ 222 contra um Pix de R$ 186
   await gaveta.getByRole('button', { name: 'Salvar itens' }).click();
   await expect(gaveta.locator('[data-teste="soma-produtos"]')).toContainText('Confere');
   await page.getByRole('button', { name: 'Continuar' }).click();
+  // Chegou no mesmo dia de uma contagem: só segue depois de responder se já estava na prateleira.
+  const respostas: (boolean | undefined)[] = [];
+  await page.route('**/confirmar', (r) => {
+    respostas.push(r.request().postDataJSON().ja_contada);
+    return respostas.length === 1
+      ? r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ detail: 'Contados no mesmo dia.', codigo: 'recebida_no_dia_da_contagem', dados: { insumos: ['Ovos'] } }) })
+      : r.continue();
+  });
+  await page.getByRole('button', { name: 'Confirmar recebimento' }).click();
+  await expect(gaveta.getByText('Contado no mesmo dia: Ovos.')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirmar recebimento' }).click();
+  await expect(gaveta.getByText('Responda se a mercadoria já estava na prateleira quando foi contada.')).toBeVisible();
+  await gaveta.getByRole('radio', { name: /Sim, já foi contada/ }).check();
   await page.getByRole('button', { name: 'Confirmar recebimento' }).click();
   await expect(gaveta.getByRole('heading', { name: 'Compra confirmada' })).toBeVisible();
+  expect(respostas).toEqual([undefined, true]);
 });
 
 test('compras (B3): nota parecida com um Pix que espera conferência mostra a diferença, não vincula nem vira conta nova, e leva à conferência do Pix', async ({ page }) => {

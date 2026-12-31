@@ -185,7 +185,7 @@ function OutrosAlertas({ d, aoAbrirInsumo }: { d: Resposta; aoAbrirInsumo: (id: 
   const outros = d.alertas.filter((i) => !comprando.has(i.insumo_id));
   if (!outros.length) return null;
   return (
-    <Cartao justo titulo="Outros alertas" descricao="Preço, validade, excesso e consumo que não bate">
+    <Cartao justo titulo="Outros alertas" descricao="Esgotados, saldo negativo, preço, validade, excesso e consumo que não bate">
       <ul class="lista" aria-label="Outros alertas do estoque">
         {outros.map((i) => <Linha key={i.insumo_id} i={i} aoAbrir={aoAbrirInsumo} tipos={i.alertas.map((a) => a.tipo)} />)}
       </ul>

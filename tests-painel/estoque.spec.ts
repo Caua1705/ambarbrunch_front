@@ -303,6 +303,38 @@ test('contar estoque: ação de Insumos em três passos — abertura, diferença
     await campo.press('Enter');
     await expect(tabela.getByRole('row', { name: new RegExp(nome) })).toContainText('Salvo');
   }
+  // Zero é "acabou"; apagar volta a "não contado" (e não fica valendo o número antigo).
+  const ovos = tabela.getByLabel(/Quantidade contada de Ovos/);
+  const linhaOvos = tabela.getByRole('row', { name: /Ovos/ });
+  await ovos.fill('0');
+  await ovos.press('Enter');
+  await expect(linhaOvos).toContainText('Salvo: acabou');
+  await ovos.fill('');
+  await ovos.press('Enter');
+  await expect(linhaOvos).toContainText('Não contado');
+  // Sem internet: fica guardado aqui, a revisão não abre, e recarregar a tela não perde.
+  await page.route('**/itens/**', (r) => r.abort());
+  await ovos.fill('100');
+  await page.getByRole('button', { name: 'Revisar diferenças' }).click();
+  await expect(page.getByText(/1 número ainda não foi salvo/)).toBeVisible();
+  await expect(linhaOvos).toContainText('Sem conexão: guardado aqui');
+  await expect(page.locator('.guia-passos__item--atual')).toContainText('Informar quantidades');
+  await page.unroute('**/itens/**');
+  await page.reload();
+  await expect(ovos).toHaveValue('100');
+  await expect(linhaOvos).toContainText('Salvo');
+  // Outro aparelho mudou o mesmo item: pergunta em vez de trocar em silêncio.
+  let outro = true;
+  await page.route('**/itens/**', (r) => (outro ? r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ detail: 'Este item foi mudado em outro aparelho.', codigo: 'contado_em_outro_aparelho', dados: { quantidade_contada: '90.0000' } }) }) : r.continue()));
+  await ovos.fill('101');
+  await ovos.press('Enter');
+  await expect(linhaOvos).toContainText('Outro aparelho gravou 90 un');
+  outro = false;
+  await page.unroute('**/itens/**');
+  await linhaOvos.getByRole('button', { name: 'Manter o outro' }).click();
+  await ovos.fill('100');
+  await ovos.press('Enter');
+  await expect(linhaOvos).toContainText('Salvo');
   // Sair no meio não muda saldo: o leite continua 42 L até a confirmação.
   await page.getByRole('button', { name: 'Insumos', exact: true }).click();
   await expect(linha(page, 'Leite integral')).toContainText('42');

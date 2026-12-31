@@ -1,19 +1,21 @@
 // Contagem (inventário), aberta por "Contar estoque" em Insumos, em três passos: 1) selecionar itens → 2) informar quantidades → 3) revisar e confirmar.
 // Há no máximo uma contagem aberta por unidade e quem diz qual é o backend (GET …/inventarios?status=aberto): ela pode ser
-// retomada em qualquer aparelho, e cada número é salvo ao sair do campo. A revisão mostra a diferença PREVISTA (contado
-// − saldo de agora); o ajuste oficial é o do backend, calculado no instante da confirmação, e cada ajuste vira um
+// retomada em qualquer aparelho, e cada número é salvo ao sair do campo (lancamentos.ts guarda o que ainda não foi). A revisão só
+// abre com tudo salvo e mostra a diferença PREVISTA (contado − saldo de agora); o ajuste oficial é o do backend, pelo saldo do
+// instante em que cada item foi contado (o que se vendeu depois continua valendo), e cada ajuste vira um
 // movimento ligado à contagem e a quem confirmou. Item nunca conferido é "abertura": a contagem vira o saldo de partida.
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Check, Info, Search, CheckCircle2, History, ArrowLeft } from 'lucide-preact';
 import { useConsulta, invalidar } from '../../lib/consulta';
 import { estoque } from '../../lib/api/estoque';
 import { ErroApi } from '../../lib/api/cliente';
 import { relativo, plural, dataHora } from '../../lib/formato';
 import { Gaveta, useConfirmacao, avisar, avisarErro } from '../../ui/camadas';
-import { Botao, Aviso, Etiqueta, Cartao, Situacao, type Tom } from '../../ui/base';
+import { Botao, Aviso, Etiqueta, Cartao, Segmentado, Situacao, type Tom } from '../../ui/base';
 import { Dados, Esqueleto, EsqueletoTabela, Vazio } from '../../ui/estados';
 import { Tabela, type Coluna } from '../../ui/tabela';
 import type { FechamentoInventario, Insumo, Inventario, InventarioResumo, StatusInventario, UnidadeBase } from '../../lib/tipos/estoque';
+import { descartarRascunhos, useLancamentos, type Lancamento } from './lancamentos';
 import { ORIGEM_CONTAGEM, atualizarEstoque, conferido, numeroEm, paraBase, situacaoEstoque, unidadeExibicao, type PermissoesEstoque } from './comum';
 
 const STATUS: Record<StatusInventario, { rotulo: string; tom: Tom }> = { aberto: { rotulo: 'Em andamento', tom: 'atencao' }, fechado: { rotulo: 'Confirmada', tom: 'ok' }, cancelado: { rotulo: 'Cancelada', tom: 'apagado' } };
@@ -28,6 +30,13 @@ export function Contagem({ perm, inicioControle, responsavel, aoConcluir }: { pe
   const [ver, setVer] = useState<string | null>(null);
   const id = aberta.dados?.[0]?.id ?? null;
   const porId = useMemo(() => new Map((catalogo.dados?.itens ?? []).map((i) => [i.id, i])), [catalogo.dados]);
+  // A contagem deste aparelho foi encerrada em outro lugar: o que não chegou a ser salvo não entrou, e a pessoa fica sabendo.
+  const conhecida = aberta.dados !== undefined && !aberta.atualizando;
+  useEffect(() => {
+    if (!conhecida) return;
+    const n = descartarRascunhos(id);
+    if (n) avisar(`${plural(n, 'número digitado aqui não entrou', 'números digitados aqui não entraram')}: aquela contagem já foi encerrada.`, 'erro');
+  }, [conhecida, id]);
   const passo = resultado ? 3 : !id ? 1 : revisar ? 3 : 2;
 
   return (
@@ -41,7 +50,7 @@ export function Contagem({ perm, inicioControle, responsavel, aoConcluir }: { pe
             !id ? (
               <Selecionar perm={perm} catalogo={catalogo.dados?.itens ?? []} inicioControle={inicioControle} />
             ) : (
-              <ContagemAberta id={id} perm={perm} porId={porId} inicioControle={inicioControle} revisar={revisar} aoRevisar={setRevisar} aoConfirmar={(r, aberturas) => { setRevisar(false); setResultado({ r, aberturas }); }} />
+              <ContagemAberta key={id} id={id} perm={perm} porId={porId} inicioControle={inicioControle} revisar={revisar} aoRevisar={setRevisar} aoConfirmar={(r, aberturas) => { setRevisar(false); setResultado({ r, aberturas }); }} />
             )
           }
         </Dados>
@@ -201,10 +210,28 @@ function ContagemAberta({ id, perm, porId, inicioControle, revisar, aoRevisar, a
 }) {
   const inv = useConsulta(`estoque/inventarios/${id}`, () => estoque.inventario(id));
   const [busca, setBusca] = useState('');
+  const [area, setArea] = useState<'tudo' | 'bar' | 'cozinha'>('tudo');
+  const [conferindo, setConferindo] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
   const { confirmar, elemento } = useConfirmacao();
+  const lanc = useLancamentos(id, inv.dados, atualizarContagem, () => { aoRevisar(false); atualizarContagem(); });
   const d = inv.dados;
   const contados = d?.itens.filter((i) => i.quantidade_contada !== null) ?? [];
+  // O que a pessoa vê como contado agora, salvo ou não.
+  const digitados = d?.itens.filter((i) => { const l = lanc.de(i.insumo_id); return (l ? l.base : lanc.salvo(i.insumo_id, i.quantidade_contada)) !== null; }).length ?? 0;
   const total = d?.itens.length ?? 0;
+
+  /** Só revisa com tudo salvo: uma diferença sobre número que não chegou enganaria. */
+  async function irParaRevisao() {
+    setConferindo(true);
+    setAviso(null);
+    const faltam = await lanc.enviarTudo();
+    setConferindo(false);
+    if (faltam) return setAviso(`${plural(faltam, 'número ainda não foi salvo', 'números ainda não foram salvos')}. Resolva os itens marcados antes de revisar.`);
+    atualizarContagem();
+    invalidar('estoque/insumos');
+    aoRevisar(true);
+  }
 
   const cancelar = () =>
     confirmar({
@@ -215,6 +242,7 @@ function ContagemAberta({ id, perm, porId, inicioControle, revisar, aoRevisar, a
       acao: async () => {
         try {
           await estoque.cancelarInventario(id);
+          lanc.limpar();
         } finally {
           aoRevisar(false);
           atualizarContagem();
@@ -225,7 +253,7 @@ function ContagemAberta({ id, perm, porId, inicioControle, revisar, aoRevisar, a
   const fechar = () =>
     confirmar({
       titulo: 'Confirmar a contagem?',
-      texto: `${plural(contados.length, 'item contado', 'itens contados')}. Cada diferença vira um ajuste no histórico, com o seu nome. O saldo usado é o deste instante.${total - contados.length ? ` ${plural(total - contados.length, 'item sem número fica', 'itens sem número ficam')} como está.` : ''}`,
+      texto: `${plural(contados.length, 'item contado', 'itens contados')}. Cada diferença vira um ajuste no histórico, com o seu nome. O que foi vendido ou recebido depois de contar continua valendo.${total - contados.length ? ` ${plural(total - contados.length, 'item não contado fica', 'itens não contados ficam')} como está.` : ''}`,
       confirmar: 'Confirmar contagem',
       acao: async () => {
         try {
@@ -239,21 +267,27 @@ function ContagemAberta({ id, perm, porId, inicioControle, revisar, aoRevisar, a
     });
 
   const t = busca.trim().toLowerCase();
-  const visiveis = (d?.itens ?? []).filter((i) => !t || i.insumo.toLowerCase().includes(t));
+  const temArea = d?.itens.some((i) => i.areas?.length) ?? false;
+  const visiveis = (d?.itens ?? []).filter((i) => (t ? i.insumo.toLowerCase().includes(t) : area === 'tudo' || !i.areas?.length || i.areas.includes(area)));
 
   return (
     <Cartao
       titulo={revisar ? 'Revisar as diferenças' : 'Informe o que tem na prateleira'}
-      descricao={d ? `Começou ${relativo(d.aberto_em)} · ${contados.length} de ${total} contados` : undefined}
+      descricao={d ? `Começou ${relativo(d.aberto_em)} · ${digitados} de ${total} contados` : undefined}
       acoes={perm.visualizar && d ? <Botao tamanho="p" variante="fantasma" onClick={cancelar}>Cancelar contagem</Botao> : undefined}
       justo
     >
       <Dados consulta={inv} recurso="A contagem" esqueleto={<div class="cartao__corpo"><Esqueleto linhas={8} /></div>}>
         {(d: Inventario) =>
           revisar ? (
-            <Revisao itens={contados} faltam={total - contados.length} porId={porId} inicioControle={inicioControle} aoVoltar={() => aoRevisar(false)} aoConfirmar={fechar} />
+            <Revisao itens={contados} faltam={d.itens.filter((i) => i.quantidade_contada === null).map((i) => i.insumo)} porId={porId} inicioControle={inicioControle} aoVoltar={() => aoRevisar(false)} aoConfirmar={fechar} />
           ) : (
             <div class="contagem-lista">
+              {temArea && (
+                <div class="contagem-lista__busca">
+                  <Segmentado rotulo="Área" valor={area} aoMudar={setArea} opcoes={[{ valor: 'tudo', rotulo: 'Tudo' }, { valor: 'bar', rotulo: 'Bar' }, { valor: 'cozinha', rotulo: 'Cozinha' }]} />
+                </div>
+              )}
               {d.itens.length > 8 && (
                 <div class="entrada-grupo contagem-lista__busca">
                   <Search aria-hidden="true" />
@@ -267,14 +301,14 @@ function ContagemAberta({ id, perm, porId, inicioControle, revisar, aoRevisar, a
                   </thead>
                   <tbody>
                     {visiveis.map((it) => (
-                      <LinhaContagem key={it.insumo_id} inventario={d.id} it={it} linha={porId.get(it.insumo_id)} inicioControle={inicioControle} editavel={perm.visualizar} />
+                      <LinhaContagem key={it.insumo_id} lanc={lanc} l={lanc.de(it.insumo_id)} it={it} linha={porId.get(it.insumo_id)} inicioControle={inicioControle} editavel={perm.visualizar} />
                     ))}
                   </tbody>
                 </table>
               </div>
               <div class="contagem-lista__rodape">
-                <span class="fraco">Cada número é salvo ao sair do campo: dá para continuar depois, em outro aparelho.</span>
-                <Botao variante="primario" disabled={!contados.length} onClick={() => aoRevisar(true)}>Revisar diferenças</Botao>
+                {aviso && lanc.pendentes > 0 ? <Aviso tom="perigo">{aviso}</Aviso> : <span class="fraco">Em branco = não contado. Se acabou, escreva 0. Dá para continuar depois, em outro aparelho.</span>}
+                <Botao variante="primario" disabled={!digitados} carregando={conferindo} onClick={() => void irParaRevisao()}>Revisar diferenças</Botao>
               </div>
             </div>
           )
@@ -285,47 +319,53 @@ function ContagemAberta({ id, perm, porId, inicioControle, revisar, aoRevisar, a
   );
 }
 
-function LinhaContagem({ inventario, it, linha, inicioControle, editavel }: { inventario: string; it: ItemInv; linha: Insumo | undefined; inicioControle: string | null; editavel: boolean }) {
-  const u = unidadeDaLinha(it, linha);
-  const [valor, setValor] = useState(it.quantidade_contada === null ? '' : numeroEm(it.quantidade_contada, u.fator).replace(/\./g, ''));
-  const [salvando, setSalvando] = useState(false);
-  const [salvo, setSalvo] = useState<string | null>(it.quantidade_contada);
-  const [erro, setErro] = useState<string | null>(null);
+const emTexto = (base: string | null, fator: 1 | 1000) => (base === null ? '' : numeroEm(base, fator).replace(/\./g, ''));
+
+function LinhaContagem({ lanc, l, it, linha, inicioControle, editavel }: { lanc: ReturnType<typeof useLancamentos>; l: Lancamento | undefined; it: ItemInv; linha: Insumo | undefined; inicioControle: string | null; editavel: boolean }) {
+  const salvo = lanc.salvo(it.insumo_id, it.quantidade_contada);
+  // A unidade não muda com a linha aberta: 1200 digitado em g não pode virar 1200 kg depois de salvo.
+  const [u] = useState(() => unidadeExibicao(it.unidade_base, linha?.saldo, linha?.estoque_minimo, l?.base ?? it.quantidade_contada));
+  const [valor, setValor] = useState(() => emTexto(l ? l.base : it.quantidade_contada, u.fator));
+  const campo = useRef<HTMLInputElement>(null);
   const abertura = !linha || !conferido(linha, inicioControle);
-  async function salvar() {
-    if (!valor.trim()) return;
-    const base = paraBase(valor, u.fator);
-    if (base === null) return setErro('Número inválido');
-    if (salvo !== null && Number(salvo) === Number(base)) return setErro(null);
-    setSalvando(true);
-    setErro(null);
-    try {
-      const r = await estoque.contar(inventario, it.insumo_id, base);
-      setSalvo(r.quantidade_contada);
-      atualizarContagem();
-    } catch (e) {
-      setErro(e instanceof ErroApi ? e.message : 'Não salvou');
-    } finally {
-      setSalvando(false);
-    }
-  }
+  // Outro aparelho mudou (ou o conflito ficou com o dele): mostra o que está salvo, sem atrapalhar quem está digitando.
+  useEffect(() => {
+    if (!l && document.activeElement !== campo.current) setValor(emTexto(salvo, u.fator));
+  }, [salvo, !l]);
+  const situacao =
+    l?.estado === 'conflito' ? (
+      <span class="linha" style={{ flexWrap: 'wrap', gap: '6px' }}>
+        <span style={{ color: 'var(--perigo)' }}>Outro aparelho {l.outro == null ? 'apagou' : `gravou ${numeroEm(l.outro, u.fator)} ${u.rotulo}`}.</span>
+        <Botao tamanho="p" onClick={() => lanc.resolver(it.insumo_id, true)}>Usar o meu</Botao>
+        <Botao tamanho="p" variante="fantasma" onClick={() => { setValor(emTexto(l.outro ?? null, u.fator)); lanc.resolver(it.insumo_id, false); }}>Manter o outro</Botao>
+      </span>
+    ) : l?.mensagem ? <span style={{ color: 'var(--perigo)' }}>{l.mensagem}</span>
+    : l?.estado === 'enviando' ? 'Salvando…'
+    : l ? 'Ainda não salvo'
+    : salvo !== null ? (Number(salvo) === 0 ? 'Salvo: acabou' : 'Salvo')
+    : abertura ? 'Não contado · primeira contagem' : 'Não contado';
   return (
     <tr>
       <td>
         <span class="principal-celula">{it.insumo}</span>
-        <span class="sub" role="status">{erro ? <span style={{ color: 'var(--perigo)' }}>{erro}</span> : salvando ? 'Salvando…' : salvo !== null ? 'Salvo' : abertura ? 'Primeira contagem' : ''}</span>
+        <span class="sub" role="status">{situacao}</span>
       </td>
       <td class="num fraco" data-prioridade="media">{abertura ? 'Não conferido' : numeroEm(linha?.saldo, u.fator)}</td>
       <td class="num">
         <input
+          ref={campo}
           class="entrada num entrada-contagem"
           inputMode="decimal"
           aria-label={`Quantidade contada de ${it.insumo} em ${u.rotulo}`}
-          placeholder="0"
+          placeholder="—"
           value={valor}
           disabled={!editavel}
-          onInput={(e) => setValor(e.currentTarget.value)}
-          onBlur={salvar}
+          onInput={(e) => {
+            const v = e.currentTarget.value;
+            setValor(v);
+            lanc.digitar(it.insumo_id, v.trim() ? paraBase(v, u.fator) ?? undefined : null, salvo);
+          }}
+          onBlur={() => void lanc.enviar(it.insumo_id)}
           onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
         />
       </td>
@@ -335,7 +375,7 @@ function LinhaContagem({ inventario, it, linha, inicioControle, editavel }: { in
 }
 
 /** Passo 3: o que vai mudar. Diferença PREVISTA (contado − saldo de agora), em cada unidade; abertura não tem diferença. */
-function Revisao({ itens, faltam, porId, inicioControle, aoVoltar, aoConfirmar }: { itens: ItemInv[]; faltam: number; porId: Map<string, Insumo>; inicioControle: string | null; aoVoltar: () => void; aoConfirmar: () => void }) {
+function Revisao({ itens, faltam, porId, inicioControle, aoVoltar, aoConfirmar }: { itens: ItemInv[]; faltam: string[]; porId: Map<string, Insumo>; inicioControle: string | null; aoVoltar: () => void; aoConfirmar: () => void }) {
   const linhas = itens.map((it) => {
     const l = porId.get(it.insumo_id);
     const abertura = !l || !conferido(l, inicioControle);
@@ -363,8 +403,14 @@ function Revisao({ itens, faltam, porId, inicioControle, aoVoltar, aoConfirmar }
         </table>
       </div>
       <Aviso tom="info" icone={<Info aria-hidden="true" />}>
-        {plural(mudam, 'insumo muda', 'insumos mudam')} de saldo{faltam ? `; ${plural(faltam, 'item sem número fica', 'itens sem número ficam')} como está` : ''}. A diferença final é calculada na confirmação, com o saldo daquele instante, e fica no histórico com o seu nome.
+        {plural(mudam, 'insumo muda', 'insumos mudam')} de saldo{faltam.length ? `; ${plural(faltam.length, 'item não contado fica', 'itens não contados ficam')} como está` : ''}. O que foi vendido ou recebido depois de contar entra na conta ao confirmar.
       </Aviso>
+      {faltam.length > 0 && (
+        <details class="fraco">
+          <summary>Ver o que não foi contado ({faltam.length})</summary>
+          <p>{faltam.join(', ')}</p>
+        </details>
+      )}
       <div class="linha" style={{ justifyContent: 'flex-end' }}>
         <Botao icone={<ArrowLeft aria-hidden="true" />} onClick={aoVoltar}>Voltar e corrigir</Botao>
         <Botao variante="primario" icone={<Check aria-hidden="true" />} onClick={aoConfirmar}>Confirmar contagem</Botao>
@@ -411,10 +457,11 @@ function Resultado({ r, aberturas, aoConcluir }: { r: FechamentoInventario; aber
   return (
     <Cartao
       titulo={<span class="linha"><CheckCircle2 size={16} aria-hidden="true" /> Contagem confirmada</span>}
-      descricao={`${plural(r.ajustes.length, 'item contado', 'itens contados')} · ${plural(mudaram, 'ajuste lançado', 'ajustes lançados')}${aberturas.size ? ` · ${plural(aberturas.size, 'saldo inicial', 'saldos iniciais')}` : ''}${r.nao_contados ? ` · ${plural(r.nao_contados, 'item sem número ficou', 'itens sem número ficaram')} como estava` : ''}`}
+      descricao={`${plural(r.ajustes.length, 'item contado', 'itens contados')} · ${plural(mudaram, 'ajuste lançado', 'ajustes lançados')}${aberturas.size ? ` · ${plural(aberturas.size, 'saldo inicial', 'saldos iniciais')}` : ''}${r.nao_contados ? ` · ${plural(r.nao_contados, 'item não contado ficou', 'itens não contados ficaram')} como estava` : ''}`}
       acoes={<Botao tamanho="p" variante="primario" onClick={aoConcluir}>Concluir</Botao>}
       justo
     >
+      {!!r.superados?.length && <div class="cartao__corpo"><Aviso tom="atencao" icone={<Info aria-hidden="true" />}>Ficou o ajuste mais novo, feito depois desta contagem: {r.superados.join(', ')}.</Aviso></div>}
       {r.ajustes.length ? <TabelaAjustes rotulo="Ajustes da contagem" linhas={r.ajustes.map((a) => ({ abertura: aberturas.has(a.insumo_id), insumo_id: a.insumo_id, insumo: a.insumo, unidade_base: a.unidade_base, sistema: a.sistema, contado: a.contado, diferenca: a.diferenca }))} /> : <Vazio compacto titulo="Nenhum ajuste" />}
     </Cartao>
   );
