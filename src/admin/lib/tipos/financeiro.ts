@@ -808,6 +808,10 @@ export interface PainelFinanceiro {
     delivery: Dec | null;
     outras: Dec;
     vendas: number;
+    /** Faturamento ÷ vendas, Presencial + Delivery (31/12: o mesmo número da Júlia e da Muse). */
+    ticket_medio?: Dec | null;
+    ticket_presencial?: Dec | null;
+    ticket_delivery?: Dec | null;
     completo: boolean;
     periodos?: Balde[];
   };
@@ -833,7 +837,9 @@ export interface PainelFinanceiro {
   /** Competência: resultado gerencial/parcial. Caixa: saldo de caixa do período (entradas − saídas; não é saldo bancário). */
   resultado: ResultadoParcial | SaldoCaixa;
   obrigacoes: { contas: ContasResumo; em_aberto: { qtd: number; valor: Dec } };
-  anterior?: { de: Data; ate: Data; receitas: Dec | null; despesas: Dec; resultado: Dec | null; resultado_tipo: string };
+  /** Realizado: contas do período ainda em aberto (o Resultado só desconta o que foi pago). */
+  a_pagar_do_periodo?: { qtd: number; valor: Dec; vencido: Dec };
+  anterior?: { de: Data; ate: Data; receitas: Dec | null; despesas: Dec; resultado: Dec | null; resultado_tipo: string; ticket_medio?: Dec | null };
   mes_completo?: { de: Data; ate: Data; despesas: Dec; despesas_apos_o_periodo: Dec; transcorrido_dias: number; dias_no_mes: number };
   qualidade: { despesas_sem_competencia: { qtd: number; valor: Dec } };
 }
@@ -1279,7 +1285,18 @@ export interface Apuracao {
   [k: string]: unknown;
 }
 
+/** 0099: o que dá para afirmar do mês. `lucro_liquido` só vem com tudo o que é essencial conferido. */
+export interface LeituraFechamento {
+  situacao: 'completo' | 'incompleto'; texto: string;
+  lucro_liquido: Dec | null; resultado_ate_aqui: Dec | null; resultado_operacional: Dec | null;
+  fluxo_de_caixa: { entradas: Dec | null; saidas: Dec; valor: Dec | null } | null;
+  falta: string[]; fora_dos_numeros: string[];
+}
+
 export interface Fechamento {
+  leitura?: LeituraFechamento;
+  /** Mês fechado que recebeu lançamento depois; o número fechado não muda. */
+  mudou_depois_de_fechar?: { resultado_fechado: Dec; resultado_hoje: Dec; diferenca: Dec; aviso: string } | null;
   mes: Data;
   concluido: boolean;
   pendencias: ItemFechamento[];
@@ -1751,7 +1768,7 @@ export interface LancamentoRepasseEntrada {
   arquivo_id?: Uuid | null;
 }
 
-export interface DevolucaoAporte { id: Uuid; valor: Dec; data: Data; descricao: string | null; arquivo_id: Uuid | null; cancelado_em: Instante | null; conta_origem: ContaCurta; conta_destino: ContaCurta }
+export interface DevolucaoAporte { id: Uuid; valor: Dec; data: Data; descricao: string | null; arquivo_id: Uuid | null; cancelado_em: Instante | null; cancelado_motivo?: string | null; conta_origem: ContaCurta; conta_destino: ContaCurta }
 export interface Aporte {
   id: Uuid;
   data: Data;
@@ -1776,7 +1793,7 @@ export interface Aporte {
   cancelado_motivo: string | null;
   devolucoes: DevolucaoAporte[];
 }
-export interface ListaAportes { itens: Aporte[]; totais: { aportado: Dec; reembolsavel: Dec; devolvido: Dec; a_devolver: Dec } }
+export interface ListaAportes { itens: Aporte[]; por_origem?: { origem_tipo: 'empresa' | 'socio'; nome: string; aportado: Dec; devolvido: Dec; a_devolver: Dec }[]; totais: { aportado: Dec; reembolsavel: Dec; devolvido: Dec; a_devolver: Dec } }
 export interface AporteEntrada {
   data: Data;
   valor: string;

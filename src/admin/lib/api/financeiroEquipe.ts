@@ -1,4 +1,4 @@
-// Comissão por vendedor e consumo interno por pessoa (29/12/2026). Só o Proprietário. Nada aqui desconta ou lança na folha.
+// Comissão por vendedor e consumo interno por pessoa (29/12/2026). Só o Proprietário. 0099: a comissão conferida pode ir para a folha.
 import { pedir, ErroApi } from './cliente';
 
 export interface VendedorComissao {
@@ -13,12 +13,24 @@ export interface ComparacaoComissoes {
   confere: boolean;
   pessoas: { funcionario_id: string; nome: string | null; confere: boolean; comissao: { aqui: string; painel: string | null; diferenca: string | null } }[];
 }
+/** `chave` só vem do backend com a 0099; sem ela não dá para escolher o vendedor. */
+export interface ItemEmDuvida { chave?: string; comanda: string | null; fechada_em: string; produto: string; valor: string; pode_ser_de: string[] }
+export interface PreviaFolha {
+  folha_id: string; folha: string; mes: string; de: string; ate: string; total: string; bloqueios: string[]; aviso: string;
+  pessoas: { funcionario_id: string; nome: string; valor_vendido: string; comissao: string; impede: string | null; a_confirmar: ItemEmDuvida[] }[];
+}
+export interface LancamentoFolha {
+  id: string; tipo: 'comissao' | 'proporcional'; nome: string; folha: string; descricao: string; valor: string; de: string; ate: string;
+  status: 'ativo' | 'revertido'; revertido_motivo: string | null; esta_na_folha: boolean; aviso?: string;
+}
 export interface Comissoes {
   disponivel: boolean; motivo?: string;
   regra: { confirmada: boolean; aviso: string };
   de: string; ate: string; percentual: string; periodo_incompleto: boolean;
   vendedores: VendedorComissao[]; outros_operadores?: VendedorComissao[];
-  a_confirmar: { comanda: string | null; fechada_em: string; produto: string; valor: string; pode_ser_de: string[] }[];
+  a_confirmar: ItemEmDuvida[];
+  /** 0099: itens com o vendedor já escolhido por uma pessoa. */
+  decididas?: (ItemEmDuvida & { decidido_para: string })[];
   total?: { valor_vendido: string; itens: number; comissao: string };
   comparacao?: ComparacaoComissoes | null;
 }
@@ -71,6 +83,21 @@ export const financeiroEquipe = {
   /** Os números lidos na Eyemobile × os daqui. Não guarda o que foi digitado. */
   compararComissoes: (f: FiltroComissoes, painel: { funcionario_id: string; comissao: string }[]) =>
     pedir<Comissoes>('financeiro/comissoes/comparar', { metodo: 'POST', corpo: { ...f, painel } }),
+  definirVendedor: (f: FiltroComissoes, chave: string, vendedor: string | null) =>
+    pedir<unknown>('financeiro/comissoes/vendedor', { metodo: 'POST', corpo: { chave, vendedor, de: f.de, ate: f.ate } }),
+  previaFolha: (f: FiltroComissoes, mes: string) => pedir<PreviaFolha>('financeiro/comissoes/folha/previa', { metodo: 'POST', corpo: { ...f, mes } }),
+  /** `esperado` = os valores da prévia: se as vendas mudaram, o backend recusa. */
+  lancarNaFolha: (f: FiltroComissoes, mes: string, esperado: Record<string, string>, aceitarDuvidas: boolean) =>
+    pedir<unknown>('financeiro/comissoes/folha', { metodo: 'POST', corpo: { ...f, mes, pessoas: Object.keys(esperado), esperado, aceitar_duvidas: aceitarDuvidas } }),
+  lancamentosDaFolha: async (): Promise<LancamentoFolha[]> => {
+    try {
+      return (await pedir<{ itens: LancamentoFolha[] }>('financeiro/comissoes/folha/lancamentos')).itens;
+    } catch (e) {
+      if (semRota(e)) return [];
+      throw e;
+    }
+  },
+  reverterDaFolha: (id: string, motivo: string) => pedir<unknown>(`financeiro/comissoes/folha/lancamentos/${id}/reverter`, { metodo: 'POST', corpo: { motivo } }),
   consumo: async (de: string, ate: string): Promise<ConsumoInterno> => {
     const r = await pedir<ConsumoInterno>('consumo-interno', { query: { de, ate, detalhar: true } });
     return r.disponivel && r.pessoas.some((p) => !p.resumo) ? { ...r, disponivel: false, motivo: SEM_ROTA } : r;

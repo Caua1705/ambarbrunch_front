@@ -96,6 +96,15 @@ function rotaInexistente(detail: unknown): boolean {
   return (detail as { loc?: unknown[]; input?: unknown }[]).every((d) => d.loc?.[0] === 'path' && typeof d.input === 'string' && /^[a-z][a-z_-]*$/.test(d.input));
 }
 
+/** Vários pedidos podem voltar 401 juntos: uma ida ao login só (a segunda cancelaria a primeira no meio). O prazo é para
+ *  uma ida que não se completou, ou a página que volta do histórico, não ficar presa sem login. */
+let idaAoLogin = 0;
+function irAoLogin() {
+  if (typeof location === 'undefined' || Date.now() - idaAoLogin < 5_000) return;
+  idaAoLogin = Date.now();
+  location.assign(`/admin/login?volta=${encodeURIComponent(location.pathname + location.search)}`);
+}
+
 export async function converterErro(res: Response): Promise<ErroApi> {
   const corpo = (await res.json().catch(() => ({}))) as { detail?: unknown; codigo?: string; dados?: Record<string, unknown> };
   const codigo = corpo.codigo ?? null;
@@ -110,7 +119,7 @@ export async function converterErro(res: Response): Promise<ErroApi> {
   const s = res.status;
   if (s === 401) {
     // Sessão expirada: volta ao login lembrando onde a pessoa estava.
-    if (typeof location !== 'undefined') location.assign(`/admin/login?volta=${encodeURIComponent(location.pathname + location.search)}`);
+    irAoLogin();
     return new ErroApi('sessao', 'Sua sessão terminou. Entre de novo.', s, codigo);
   }
   if (s === 403) return new ErroApi('permissao', detalhe ?? 'Seu perfil não tem acesso a isso.', s, codigo);

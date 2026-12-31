@@ -117,6 +117,8 @@ export function useConfirmacao() {
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Dois cliques no mesmo instante chegam antes de o botão desativar: a trava vale na hora.
+  const emCurso = useRef(false);
   const confirmar = useCallback((p: PedidoConfirmacao) => {
     setPedido(p);
     setMotivo('');
@@ -127,7 +129,8 @@ export function useConfirmacao() {
   const minimo = m ? (m.obrigatorio === false ? 0 : m.minimo ?? 5) : 0;
   const invalido = !!m && motivo.trim().length < minimo;
   const executar = async () => {
-    if (!pedido || invalido) return;
+    if (!pedido || invalido || emCurso.current) return;
+    emCurso.current = true;
     setEnviando(true);
     setErro(null);
     try {
@@ -135,8 +138,10 @@ export function useConfirmacao() {
       if (pedido.sucesso) avisar(pedido.sucesso, 'ok');
       setPedido(null);
     } catch (e) {
-      setErro(e instanceof ErroApi ? e.message : 'Não foi possível concluir.');
+      // Recusa de um campo (422): aqui não há campo para destacar, então vale a explicação do próprio campo.
+      setErro(e instanceof ErroApi ? Object.values(e.campos).join(' ') || e.message : 'Não foi possível concluir.');
     } finally {
+      emCurso.current = false;
       setEnviando(false);
     }
   };

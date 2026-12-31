@@ -338,7 +338,8 @@ function HistoricoDoCaixa() {
   const [aberto, setAberto] = useState(false);
   const [de, setDe] = useState(somarDias(hojeISO(), -29));
   const [ate, setAte] = useState(hojeISO());
-  const h = useConsulta(aberto && de && ate && de <= ate ? `financeiro/caixa-fisico/historico?${de}&${ate}` : null, () => financeiro.historicoCaixa(de, ate));
+  const valido = !!de && !!ate && de <= ate;
+  const h = useConsulta(aberto && valido ? `financeiro/caixa-fisico/historico?${de}&${ate}` : null, () => financeiro.historicoCaixa(de, ate));
   const linhas = h.dados ? [
     ...h.dados.contagens.map((x) => ({ id: x.id, dia: x.dia, texto: `Contagem (${x.momento}) por ${x.responsavel}`, extra: x.diferenca !== null && Number(x.diferenca) !== 0 ? `diferença de ${moeda(x.diferenca)}` : '', valor: x.valor_contado, cancelado: x.cancelada_em && `Cancelada${x.cancelada_por_nome ? ` por ${x.cancelada_por_nome}` : ''}: ${x.cancelada_motivo ?? 'sem motivo'}` })),
     ...h.dados.movimentos.map((x) => ({ id: x.id, dia: x.dia, texto: `${x.tipo_nome}: ${x.descricao}`, extra: x.registrado_por_nome ? `por ${x.registrado_por_nome}` : '', valor: x.valor, cancelado: x.cancelado_em && `Cancelado${x.cancelado_por_nome ? ` por ${x.cancelado_por_nome}` : ''}: ${x.cancelado_motivo ?? 'sem motivo'}` })),
@@ -351,13 +352,13 @@ function HistoricoDoCaixa() {
             <Campo rotulo="De">{(id) => <input id={id} type="date" class="entrada" value={de} onChange={(e) => setDe(e.currentTarget.value)} />}</Campo>
             <Campo rotulo="Até">{(id) => <input id={id} type="date" class="entrada" value={ate} onChange={(e) => setAte(e.currentTarget.value)} />}</Campo>
           </div>
-          <Dados consulta={h} recurso="O histórico do caixa" esqueleto={<Esqueleto linhas={4} />}>
+          {!valido ? <Aviso tom="atencao">Confira o período: a data inicial é depois da final ou falta uma data.</Aviso> : <Dados consulta={h} recurso="O histórico do caixa" esqueleto={<Esqueleto linhas={4} />}>
             {() => (linhas.length === 0 ? <Vazio compacto titulo="Nada registrado no período" /> : (
               <ul class="lista">{linhas.map((x) => (
                 <li key={x.id} class="lista__item"><span>{dataCurta(x.dia)} · {x.texto}{x.extra && <span class="sub fraco">{x.extra}</span>}{x.cancelado && <span class="sub">{x.cancelado}</span>}</span><span class="num">{moeda(x.valor)}</span></li>
               ))}</ul>
             ))}
-          </Dados>
+          </Dados>}
         </>
       )}
     </Cartao>

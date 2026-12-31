@@ -112,10 +112,12 @@ export function Segmentado<T extends string>({ opcoes, valor, aoMudar, rotulo }:
 }
 
 /** Abas do módulo (Financeiro e Estoque): o estado vive na URL (?aba=), então voltar/avançar e links funcionam. */
+/** `atual` pode ser uma tela sem aba na barra (só por endereço): nenhuma fica marcada e a primeira recebe o Tab. */
 export function Abas<T extends string>({ abas, atual, aoMudar }: { abas: { id: T; rotulo: string; contagem?: number | null }[]; atual: T; aoMudar: (id: T) => void }) {
+  const foraDaBarra = !abas.some((a) => a.id === atual);
   return (
     <div class="abas" role="tablist" aria-label="Seções">
-      {abas.map((a) => (
+      {abas.map((a, n) => (
         <button
           key={a.id}
           role="tab"
@@ -124,14 +126,14 @@ export function Abas<T extends string>({ abas, atual, aoMudar }: { abas: { id: T
           aria-controls={`painel-${a.id}`}
           onClick={() => aoMudar(a.id)}
           onKeyDown={(e) => {
-            const i = abas.findIndex((x) => x.id === atual);
+            const i = foraDaBarra ? n : abas.findIndex((x) => x.id === atual);
             if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
               const prox = abas[(i + (e.key === 'ArrowRight' ? 1 : abas.length - 1)) % abas.length];
               aoMudar(prox.id);
               requestAnimationFrame(() => document.getElementById(`aba-${prox.id}`)?.focus());
             }
           }}
-          tabIndex={a.id === atual ? 0 : -1}
+          tabIndex={a.id === atual || (foraDaBarra && n === 0) ? 0 : -1}
         >
           {a.rotulo}
           {a.contagem ? <span class="nav__conta">{a.contagem}</span> : null}

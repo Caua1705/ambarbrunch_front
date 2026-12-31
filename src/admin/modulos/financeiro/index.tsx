@@ -1,3 +1,4 @@
+// 30/12: Planejamento e Equipe também saíram da barra; ?aba=planejamento e ?aba=equipe (com a permissão) continuam abrindo.
 // Financeiro: Movimentações | Contas a pagar | Contas recorrentes | Pendências | Repasses (Conjunto → Âmbar e Roll, só
 // com financeiro.ver_societario; Repasses fica por último; substitui os antigos Acertos). Movimentações (despesas, outras receitas e pagamentos: consultar e registrar), Contas a
 // pagar (o que falta pagar, vencidas, parciais, pagas e as contas fixas) e Pendências (despesa incompleta, o que o extrato
@@ -31,6 +32,9 @@ import '../../estilos/financeiro.css';
 
 export type Aba = 'movimentacoes' | 'contas' | 'recorrentes' | 'planejamento' | 'pendencias' | 'equipe' | 'repasses' | 'relatorios';
 const ABAS: Aba[] = ['movimentacoes', 'contas', 'recorrentes', 'planejamento', 'pendencias', 'equipe', 'repasses', 'relatorios'];
+
+/** Telas que só abrem pelo endereço: sem aba na barra, o painel leva o próprio nome. */
+const SEM_ABA: Partial<Record<Aba, string>> = { planejamento: 'Planejamento', equipe: 'Equipe', relatorios: 'Relatórios' };
 
 /** Cadastro que saiu do Financeiro: o endereço antigo leva à seção de Configurações que o mostra agora. */
 const CADASTROS = ['categorias', 'fornecedores'];
@@ -158,9 +162,7 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
     { id: 'movimentacoes', rotulo: 'Movimentações' },
     { id: 'contas', rotulo: 'Contas a pagar', contagem: vencidas },
     { id: 'recorrentes', rotulo: 'Contas recorrentes' },
-    { id: 'planejamento', rotulo: 'Planejamento' },
     { id: 'pendencias', rotulo: 'Pendências', contagem: revisar },
-    ...(veEquipe ? [{ id: 'equipe' as const, rotulo: 'Equipe' }] : []),
     ...(societario ? [{ id: 'repasses' as const, rotulo: 'Repasses' }] : []),
   ];
   const [despesa, setDespesa] = useState<string | null>(null);
@@ -171,7 +173,7 @@ function Conteudo({ contexto }: { contexto: ContextoPainel }) {
       <UnidadesFinanceiro.Provider value={{ unidade: contexto.unidade, unidades: contexto.unidades }}>
         <Raiz>
           <Abas<Aba> atual={aba} aoMudar={ir} abas={abas} />
-          <div role="tabpanel" id={`painel-${aba}`} aria-labelledby={`aba-${aba}`} class="pilha fin-painel" style={{ gap: '20px' }}>
+          <div role="tabpanel" id={`painel-${aba}`} {...(SEM_ABA[aba] ? { 'aria-label': SEM_ABA[aba] } : { 'aria-labelledby': `aba-${aba}` })} class="pilha fin-painel" style={{ gap: '20px' }}>
             {aba === 'movimentacoes' && <Movimentacoes contexto={contexto} />}
             {aba === 'contas' && <ContasAPagar contexto={contexto} abrirDespesa={setDespesa} />}
             {aba === 'pendencias' && <Pendencias contexto={contexto} />}

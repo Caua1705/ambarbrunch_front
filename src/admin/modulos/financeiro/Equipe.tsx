@@ -1,5 +1,6 @@
 // Equipe (29/12/2026, só o Proprietário): o que cada pessoa tem a receber, a comissão por vendedor e o consumo interno.
-// Só consulta e conferência: nada aqui lança, desconta ou paga. O consumo registra apenas o acerto que já aconteceu.
+// Nada aqui paga. A comissão só vai para a folha depois da prévia e da confirmação (FolhaComissao.tsx, 0099); o consumo
+// registra apenas o acerto que já aconteceu.
 import { useState } from 'preact/hooks';
 import { invalidar, useConsulta } from '../../lib/consulta';
 import { financeiroEquipe, type Comissoes, type ConsumoInterno, type FiltroComissoes, type PessoaConsumo, type VendedorComissao } from '../../lib/api/financeiroEquipe';
@@ -9,7 +10,8 @@ import { Dialogo, useConfirmacao } from '../../ui/camadas';
 import { EntradaMoeda } from '../../ui/entradas';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
 import { Pagamentos } from '../equipe/Pagamentos';
-import { avisar, avisarFalha } from './comum';
+import { avisar, avisarFalha, usePermissao } from './comum';
+import { ItensEmDuvida, LancadosNaFolha, LevarParaFolha } from './FolhaComissao';
 
 type Vista = 'pagamentos' | 'comissoes' | 'consumo';
 
@@ -81,9 +83,9 @@ function PainelComissoes() {
         </div>
       </div>
       {!valido && <Aviso tom="atencao">Confira o período e o percentual.</Aviso>}
-      <Dados consulta={consulta} recurso="As comissões" esqueleto={<Cartao><Esqueleto linhas={6} /></Cartao>}>
+      {valido && <Dados consulta={consulta} recurso="As comissões" esqueleto={<Cartao><Esqueleto linhas={6} /></Cartao>}>
         {(c: Comissoes) => (!c.disponivel ? <Cartao><Vazio compacto titulo="Comissões indisponíveis">{c.motivo}</Vazio></Cartao> : <TabelaComissoes key={JSON.stringify(filtro)} c={c} filtro={filtro} />)}
-      </Dados>
+      </Dados>}
     </>
   );
 }
@@ -91,13 +93,18 @@ function PainelComissoes() {
 function TabelaComissoes({ c, filtro }: { c: Comissoes; filtro: FiltroComissoes }) {
   const [aberto, setAberto] = useState<string | null>(null);
   const [comparando, setComparando] = useState(false);
+  const [levando, setLevando] = useState(false);
+  const lancar = usePermissao('financeiro.lancar');
   const chave = (v: VendedorComissao) => `${v.funcionario_id}-${v.operador_no_caixa}`;
   const detalhe = c.vendedores.find((v) => chave(v) === aberto);
   return (
     <>
       <Aviso tom="info">{c.regra.aviso}</Aviso>
       <Cartao titulo="Comissão por vendedor" descricao={`De ${dataCurta(c.de)} a ${dataCurta(c.ate)}${c.periodo_incompleto ? ' · período ainda correndo' : ''}`}
-        acoes={c.vendedores.length > 0 && <Botao tamanho="p" onClick={() => setComparando(true)}>Comparar com a Eyemobile</Botao>}>
+        acoes={c.vendedores.length > 0 && <>
+          <Botao tamanho="p" onClick={() => setComparando(true)}>Comparar com a Eyemobile</Botao>
+          {lancar && c.decididas && <Botao tamanho="p" onClick={() => setLevando(true)}>Levar para a folha</Botao>}
+        </>}>
         {c.vendedores.length === 0 ? <Vazio compacto titulo="Nenhuma venda de funcionário no período" /> : (
           <div class="tabela-rolagem">
             <table class="tabela fin-comissoes" aria-label="Comissão por vendedor">
@@ -121,11 +128,8 @@ function TabelaComissoes({ c, filtro }: { c: Comissoes; filtro: FiltroComissoes 
         )}
         {(c.outros_operadores?.length ?? 0) > 0 && <p class="fraco">Sem comissão (sócio ou login sem funcionário): {c.outros_operadores!.map((v) => `${v.nome} ${moeda(v.lancou.valor_vendido)}`).join(' · ')}.</p>}
       </Cartao>
-      {c.a_confirmar.length > 0 && (
-        <Cartao titulo="Para confirmar" descricao="Duas pessoas lançaram o mesmo produto na mesma conta e um foi retirado: a Eyemobile não diz qual.">
-          <ul class="fin-lista-simples">{c.a_confirmar.map((d, i) => <li key={i}>{dataCurta(d.fechada_em)}, comanda {d.comanda ?? 'sem número'}: {d.produto} ({moeda(d.valor)}) pode ser de {d.pode_ser_de.join(' ou ')}.</li>)}</ul>
-        </Cartao>
-      )}
+      <ItensEmDuvida c={c} filtro={filtro} />
+      <LancadosNaFolha />
       {detalhe && (
         <Dialogo aberto aoFechar={() => setAberto(null)} titulo={`Cálculo de ${detalhe.nome}`} acoes={<Botao onClick={() => setAberto(null)}>Fechar</Botao>}>
           <div class="tabela-rolagem" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
@@ -139,6 +143,7 @@ function TabelaComissoes({ c, filtro }: { c: Comissoes; filtro: FiltroComissoes 
           </div>
         </Dialogo>
       )}
+      {levando && <LevarParaFolha filtro={filtro} aoFechar={() => setLevando(false)} />}
       {comparando && <Comparar c={c} filtro={filtro} aoFechar={() => setComparando(false)} />}
     </>
   );
@@ -175,7 +180,8 @@ function Consumo() {
   const [ate, setAte] = useState(hojeISO());
   const [acertar, setAcertar] = useState<PessoaConsumo | null>(null);
   const { confirmar, elemento } = useConfirmacao();
-  const consulta = useConsulta(de && ate && de <= ate ? `financeiro/consumo?${de}&${ate}` : null, () => financeiroEquipe.consumo(de, ate));
+  const valido = !!de && !!ate && de <= ate;
+  const consulta = useConsulta(valido ? `financeiro/consumo?${de}&${ate}` : null, () => financeiroEquipe.consumo(de, ate));
   const mes = (n: number) => { const m = somarMeses(de, n), hoje = hojeISO(); setDe(m); setAte(fimMes(m) > hoje && m <= hoje ? hoje : fimMes(m)); };
   return (
     <>
@@ -184,7 +190,8 @@ function Consumo() {
         <Campo rotulo="Até">{(id) => <input id={id} type="date" class="entrada" value={ate} onChange={(e) => setAte(e.currentTarget.value)} />}</Campo>
         <div class="barra-ferramentas__acoes"><Botao tamanho="p" onClick={() => mes(-1)}>Mês anterior</Botao><Botao tamanho="p" onClick={() => mes(1)}>Próximo</Botao></div>
       </div>
-      <Dados consulta={consulta} recurso="O consumo interno" esqueleto={<Cartao><Esqueleto linhas={6} /></Cartao>}>
+      {!valido && <Aviso tom="atencao">Confira o período: a data inicial é depois da final ou falta uma data.</Aviso>}
+      {valido && <Dados consulta={consulta} recurso="O consumo interno" esqueleto={<Cartao><Esqueleto linhas={6} /></Cartao>}>
         {(c: ConsumoInterno) => (!c.disponivel ? <Cartao><Vazio compacto titulo="Histórico de consumo indisponível">{c.motivo}</Vazio></Cartao> : (
           <>
             <p class="fraco">O desconto de 15% vale para funcionários e já está aplicado uma vez. Nada é descontado da folha por aqui.{c.historico_desde ? ` Histórico desde ${dataCurta(c.historico_desde, { ano: true })}.` : ''}</p>
@@ -200,7 +207,7 @@ function Consumo() {
             )}
           </>
         ))}
-      </Dados>
+      </Dados>}
       {acertar && <Acerto p={acertar} ate={ate} aoFechar={() => setAcertar(null)} />}
       {elemento}
     </>

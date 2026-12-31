@@ -695,7 +695,14 @@ function fechamento(mes: string) {
     it('cmv', 'Custo das mercadorias (CMV)', r.disponivel && r.cmv.fonte !== 'indisponivel' ? 'ok' : 'indisponivel', null, null, r.disponivel && r.cmv.fonte !== 'indisponivel' ? null : 'Sem inventário nem fichas suficientes', null),
   ];
   const ap = E.apuracoes.get(mes) ?? { status: 'rascunho' as const, excecao: null };
-  return { mes: `${mes}-01`, concluido: itens.every((i) => i.situacao === 'ok'), pendencias: itens.filter((i) => i.situacao !== 'ok'), itens, conciliacao: conc, apuracao: { status: ap.status, congelada: ap.status !== 'rascunho', qualidade: r.disponivel ? r.qualidade.nivel : 'indisponivel', excecao_conciliacao: ap.excecao } };
+  const falta = [...(mes >= mesDe(hojeFortaleza()) ? ['O mês ainda não terminou'] : []), ...(itens.some((i) => i.codigo === 'cobertura_extrato' && i.situacao !== 'ok') ? ['Extrato bancário conciliado'] : [])];
+  const leitura = {
+    situacao: falta.length ? 'incompleto' as const : 'completo' as const, falta, fora_dos_numeros: ['Vendas e taxas do iFood (não entram no sistema)'],
+    texto: falta.length ? 'Ainda não dá para afirmar o lucro líquido deste mês. O resultado mostrado é parcial.' : 'Tudo o que forma o resultado está conferido.',
+    lucro_liquido: !falta.length && r.disponivel ? r.resultado_gerencial : null, resultado_ate_aqui: r.disponivel ? r.resultado_gerencial : null,
+    resultado_operacional: r.disponivel ? r.resultado_operacional : null, fluxo_de_caixa: null,
+  };
+  return { leitura, mudou_depois_de_fechar: null, mes: `${mes}-01`, concluido: itens.every((i) => i.situacao === 'ok'), pendencias: itens.filter((i) => i.situacao !== 'ok'), itens, conciliacao: conc, apuracao: { status: ap.status, congelada: ap.status !== 'rascunho', qualidade: r.disponivel ? r.qualidade.nivel : 'indisponivel', excecao_conciliacao: ap.excecao } };
 }
 
 // Sigilo (sigilo.py): sem financeiro.ver_societario, nada de retiradas de sócios nem participação.
@@ -747,7 +754,7 @@ function receitasRegime(de: string, ate: string, regime: Regime, agrupar?: Agrup
   const total = v.consolidado.receita_consolidada ?? v.consolidado.totais.faturamento;
   const porBalde = new Map(v.periodos.map((x) => [x.inicio, x.faturamento_pdv]));
   return {
-    regime, de, ate, disponivel: true, total, faturamento: total, presencial: total, delivery: null, outras: '0.00', vendas: v.totais.vendas, completo: true,
+    regime, de, ate, disponivel: true, total, faturamento: total, presencial: total, delivery: null, outras: '0.00', vendas: v.totais.vendas, ticket_medio: v.totais.ticket_medio_venda, ticket_presencial: v.totais.ticket_medio_venda, ticket_delivery: null, completo: true,
     ...(agrupar ? { periodos: baldesDemo(de, ate, agrupar).map((b) => ({ inicio: b, valor: porBalde.get(b) ?? '0.00' })) } : {}),
   };
 }
@@ -787,7 +794,7 @@ function painelDemo(query: URLSearchParams, papel: Papel) {
     const r2 = receitasRegime(ad, aa, regime);
     const d2_ = despesasRegime(ad, aa, regime, papel);
     const res2 = resultadoRegime(r2, d2_, regime);
-    saida.anterior = { de: ad, ate: aa, receitas: r2.total, despesas: d2_.total, resultado: res2.valor, resultado_tipo: res2.tipo };
+    saida.anterior = { de: ad, ate: aa, receitas: r2.total, despesas: d2_.total, resultado: res2.valor, resultado_tipo: res2.tipo, ticket_medio: r2.ticket_medio };
   }
   const fim = ultimoDia(mesDe(de));
   if (de.endsWith('-01') && mesDe(ate) === mesDe(de) && ate < fim) {
@@ -1056,6 +1063,18 @@ function valoresDemo(d: Despesa) {
 const PASSAGEM_DEMO = { feita: false };
 const CONTAGENS_DEMO: { id: string; dia: string; momento: string; valor_contado: string; valor_esperado: string; diferenca: string; responsavel: string; observacao: string | null; cedulas?: Record<string, number> }[] = [];
 const ACERTOS_DEMO: { id: string; valor: string; dia: string; referente_ate: string; nota: string }[] = [];
+const VENDEDOR_DEMO: { nome: string | null } = { nome: null };
+const FOLHA_DEMO: { id: string; tipo: string; nome: string; funcionario_id: string; folha: string; descricao: string; valor: string; de: string; ate: string; status: string; revertido_motivo: string | null; esta_na_folha: boolean }[] = [];
+const duvidaDemo = () => ({ chave: 'demo-40-ragu', comanda: '40', fechada_em: hojeFortaleza(), produto: 'Ragù', valor: '39.00', pode_ser_de: ['Miguel', 'Rita'] });
+interface PedidoFolhaDemo { mes: string; de: string; ate: string; percentual: string; pessoas?: string[]; aceitar_duvidas?: boolean }
+function previaFolhaDemo(e: PedidoFolhaDemo) {
+  const c = comissoesDemo(new URLSearchParams({ de: e.de, ate: e.ate, percentual: e.percentual }));
+  const pessoas = c.vendedores.map((v) => ({
+    funcionario_id: v.funcionario_id, nome: v.nome, valor_vendido: v.lancou.valor_vendido, comissao: v.comissao, a_confirmar: c.a_confirmar,
+    impede: FOLHA_DEMO.some((l) => l.status === 'ativo' && l.funcionario_id === v.funcionario_id) ? 'Comissão deste período já lançada. Reverta antes.' : null,
+  }));
+  return { folha_id: 'demo-folha', folha: 'Folha de pagamento', mes: e.mes, de: e.de, ate: e.ate, total: c.total.comissao, bloqueios: [] as string[], aviso: '', pessoas };
+}
 function comissoesDemo(q: URLSearchParams) {
   const pct = Number(q.get('percentual') ?? 4), h = hojeFortaleza(), com = (v: number) => d2((v * pct) / 100);
   const vendedor = (nome: string, valor: number) => ({
@@ -1066,7 +1085,7 @@ function comissoesDemo(q: URLSearchParams) {
   return {
     disponivel: true, regra: { confirmada: false, aviso: 'Simulação. Percentual, período e consumo interno são padrões não confirmados. Nada foi lançado na folha.' },
     de: q.get('de'), ate: q.get('ate'), percentual: String(pct), periodo_incompleto: true, vendedores: [vendedor('Rita', 1000), vendedor('Miguel', 500)], outros_operadores: [],
-    a_confirmar: [{ comanda: '40', fechada_em: h, produto: 'Ragù', valor: '39.00', pode_ser_de: ['Miguel', 'Rita'] }], total: { valor_vendido: '1500.00', itens: 4, comissao: com(1500) },
+    a_confirmar: VENDEDOR_DEMO.nome ? [] : [duvidaDemo()], decididas: VENDEDOR_DEMO.nome ? [{ ...duvidaDemo(), decidido_para: VENDEDOR_DEMO.nome }] : [], total: { valor_vendido: '1500.00', itens: 4, comissao: com(1500) },
   };
 }
 const ROTULO_QUITACAO: Record<TipoQuitacao, string> = { previsao_incorreta: 'previsão incorreta', desconto: 'desconto', abatimento: 'abatimento', credito: 'crédito usado', pagamento_excedente: 'pagamento excedente' };
@@ -1929,6 +1948,26 @@ export const ROTAS_FINANCEIRO: Rota[] = [
       return { funcionario_id: x.funcionario_id, nome: v.nome, confere: Number(diferenca) === 0, comissao: { aqui: v.comissao, painel: x.comissao, diferenca } };
     });
     return { ...c, comparacao: { confere: pessoas.every((x) => x.confere), pessoas } };
+  }],
+  ['POST', R('financeiro/comissoes/vendedor'), ADMIN, async ({ corpo }) => {
+    VENDEDOR_DEMO.nome = (await corpo<{ vendedor: string | null }>()).vendedor;
+    return { ...duvidaDemo(), decidido_para: VENDEDOR_DEMO.nome };
+  }],
+  ['POST', R('financeiro/comissoes/folha/previa'), ADMIN, async ({ corpo }) => previaFolhaDemo(await corpo<PedidoFolhaDemo>())],
+  ['POST', R('financeiro/comissoes/folha'), ADMIN, async ({ corpo }) => {
+    const e = await corpo<PedidoFolhaDemo>();
+    const vao = previaFolhaDemo(e).pessoas.filter((x) => !e.pessoas?.length || e.pessoas.includes(x.funcionario_id));
+    if (vao.some((x) => x.impede)) throw new ErroDemo(409, 'comissao_impedida', 'Comissão deste período já lançada. Reverta antes.');
+    if (vao.some((x) => x.a_confirmar.length) && !e.aceitar_duvidas) throw new ErroDemo(409, 'itens_a_confirmar', 'Há item sem vendedor certo.');
+    for (const x of vao) FOLHA_DEMO.unshift({ id: `demo-fl-${FOLHA_DEMO.length}`, tipo: 'comissao', nome: x.nome, funcionario_id: x.funcionario_id, folha: 'Folha de pagamento', descricao: `Comissão (${e.percentual}%)`, valor: x.comissao, de: e.de, ate: e.ate, status: 'ativo', revertido_motivo: null, esta_na_folha: true });
+    return { folha_id: 'demo-folha' };
+  }],
+  ['GET', R('financeiro/comissoes/folha/lancamentos'), ADMIN, () => ({ itens: FOLHA_DEMO })],
+  ['POST', R('financeiro/comissoes/folha/lancamentos/([^/]+)/reverter'), ADMIN, async ({ params, corpo }) => {
+    const x = FOLHA_DEMO.find((l) => l.id === params[0]);
+    if (!x) throw new ErroDemo(404, 'alvo_inexistente', 'Lançamento da folha não encontrado.');
+    x.status = 'revertido'; x.revertido_motivo = (await corpo<{ motivo: string }>()).motivo; x.esta_na_folha = false;
+    return { folha_id: 'demo-folha' };
   }],
   ['GET', R('consumo-interno'), ADMIN, ({ query }) => {
     const h = hojeFortaleza(), acertado = ACERTOS_DEMO.reduce((t, a) => t + Number(a.valor), 0);

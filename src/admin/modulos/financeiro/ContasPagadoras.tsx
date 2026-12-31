@@ -115,7 +115,10 @@ function FormConta({ conta, aoFechar }: { conta: ContaPagadoraCadastro | 'nova' 
       // Documento, conta e Pix voltam vazios: o backend só tem a máscara; deixar vazio = não mudar.
       setF({ apelido: existente.apelido, instituicao: existente.instituicao, parte: existente.parte, natureza: existente.natureza, titular_nome: existente.titular_nome, documento: '', codigo_banco: existente.codigo_banco ?? '', agencia: existente.agencia ?? '', conta: '', chave_pix: '', padrao: existente.padrao });
       setInativa(existente.status === 'inativa');
-    } else setF(VAZIO);
+    } else {
+      setF(VAZIO);
+      setInativa(false);
+    }
   }, [conta]);
   if (!conta) return null;
   const mudar = <K extends keyof ContaPagadoraEntrada>(k: K, v: ContaPagadoraEntrada[K]) => setF((x) => ({ ...x, [k]: v }));

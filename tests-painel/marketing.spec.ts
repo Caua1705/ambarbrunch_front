@@ -140,21 +140,17 @@ test('Vendas: filtro de canal e o faturamento consolidado com a situação de ca
   await expect(page.getByRole('table', { name: 'Vendas por período', exact: true })).toBeVisible();
 });
 
-test('Visão Geral com o Rapidex na apuração: "Faturamento" = Presencial + Delivery, parcial quando falta dia', async ({ page }) => {
+// O cartão chama-se "Receitas" e vem do painel financeiro (relatorios/painel, 08 e 18/12/2026), não mais do relatório de vendas.
+test('Visão Geral com o Rapidex na apuração: "Receitas" = Presencial + Delivery, parcial quando falta dia', async ({ page }) => {
   await entrarDemo(page, 'gerente');
-  await page.route(/\/admin\/api\/financeiro\/relatorios\/vendas\?/, async (rota) => {
+  await page.route(/\/admin\/api\/financeiro\/relatorios\/painel\?/, async (rota) => {
     const r = await rota.fetch();
     const corpo = await r.json();
-    const bloco = (v: string | null, conhecido?: string) => ({ faturamento: v, ...(conhecido ? { faturamento_conhecido: conhecido } : {}), vendas: 4, ticket_medio: null, disponivel: v !== null, configurado: true, dias_faltando: v === null ? ['2026-12-04'] : [] });
-    corpo.consolidado = {
-      ...corpo.consolidado,
-      totais: { ...corpo.consolidado.totais, faturamento: '1263.00', vendas: 12, ticket_medio: '105.25', completo: false, faturamento_confirmado: null, presencial: bloco('1000.00'), delivery: bloco(null, '263.00') },
-      fontes: corpo.consolidado.fontes.map((f: { fonte: string }) => (f.fonte === 'rapidex' ? { ...f, configurada: true, em_escopo: true, situacao: 'indisponivel', texto: 'integração com falha' } : f)),
-    };
+    corpo.receitas = { ...corpo.receitas, disponivel: true, total: '1263.00', faturamento: '1263.00', presencial: '1000.00', delivery: '263.00', outras: '0.00', completo: false };
     await rota.fulfill({ response: r, json: corpo });
   });
   await page.goto(`${DEMO}/admin`);
-  const kpi = page.locator('.indicador', { has: page.getByText('Faturamento', { exact: true }) });
+  const kpi = page.locator('.indicador', { has: page.getByText('Receitas', { exact: true }) });
   await expect(kpi.locator('.indicador__valor')).toHaveText(/1\.263,00/);
   await expect(kpi).toContainText('Parcial');
   await expect(kpi).toContainText(/Presencial R\$\s?1\.000,00 · Delivery R\$\s?263,00/);

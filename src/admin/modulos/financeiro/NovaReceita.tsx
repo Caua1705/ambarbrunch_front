@@ -150,6 +150,9 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
             )}
           </Aviso>
         )}
+        {opcoes.erro && !opcoes.dados && (
+          <Aviso tom="perigo" icone={<AlertTriangle aria-hidden="true" />}>As categorias não carregaram. {opcoes.erro.message} <Botao tamanho="p" onClick={opcoes.recarregar}>Tentar de novo</Botao></Aviso>
+        )}
         {erros.ciente && <p class="campo__erro" role="alert">{erros.ciente}</p>}
         <Campo rotulo="Descrição" erro={erros.descricao}>
           {(id, d) => <input id={id} class="entrada" maxLength={300} aria-describedby={d} aria-invalid={!!erros.descricao || undefined} value={descricao} onInput={(e) => setDescricao(e.currentTarget.value)} data-autofoco />}
@@ -171,7 +174,7 @@ export function NovaReceita({ aberta, aoFechar, editar }: { aberta: boolean; aoF
           <Campo rotulo="Categoria" class="inteiro" erro={erros.categoria} ajuda={cat && !cat.operacional ? 'Fica registrada, mas não entra no faturamento nem no resultado.' : 'Entra na receita do mês.'}>
             {(id, d) => (
               <select id={id} class="selecao" aria-describedby={d} value={categoria} onChange={(e) => setCategoria(e.currentTarget.value)}>
-                {!opcoes.dados && <option value={categoria}>Carregando…</option>}
+                {!opcoes.dados && <option value={categoria}>{opcoes.erro ? 'Não foi possível carregar' : 'Carregando…'}</option>}
                 <optgroup label="Receita (entra no faturamento)">
                   {(opcoes.dados?.categorias ?? []).filter((c) => c.operacional).map((c) => <option key={c.codigo} value={c.codigo}>{c.nome}</option>)}
                 </optgroup>

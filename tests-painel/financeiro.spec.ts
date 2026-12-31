@@ -30,8 +30,8 @@ test.afterEach(() => expect(erros).toEqual([]));
 test('abas do Gerente (sem Repasses); Movimentações em Receitas | Despesas, sem indicadores, sem Filtros, botões pequenos', async ({ page }) => {
   await page.goto(`${DEMO}/admin/financeiro`);
   const abas = page.getByRole('tablist', { name: 'Seções' }).getByRole('tab');
-  await expect(abas).toHaveCount(5);
-  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Planejamento/, /^Pendências/].entries()) await expect(abas.nth(i)).toHaveText(nome);
+  await expect(abas).toHaveCount(4);
+  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Pendências/].entries()) await expect(abas.nth(i)).toHaveText(nome);
   await expect(aba(page, /^Movimentações/)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.indicador')).toHaveCount(0);
   // Sem a faixa dos cinco indicadores e sem o botão Filtros.
@@ -516,7 +516,7 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   await expect(aba(page, /^Repasses/)).toHaveAttribute('aria-selected', 'true');
   // 17/11: Repasses é a última aba.
   const abas = page.getByRole('tablist', { name: 'Seções' }).getByRole('tab');
-  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Planejamento/, /^Pendências/, /^Equipe/, /^Repasses/].entries()) await expect(abas.nth(i)).toHaveText(nome);
+  for (const [i, nome] of [/^Movimentações/, /^Contas a pagar/, /^Contas recorrentes/, /^Pendências/, /^Repasses/].entries()) await expect(abas.nth(i)).toHaveText(nome);
   // 0053 (08/12): três empresas (ÂMBAR, ROLL, ÂMBARXROLL) com bruto, pago e saldo líquido; valores prontos do backend
   // (GET /entre-empresas/saldos, que a demonstração devolve zerado: a resposta vem daqui).
   const item = (descricao: string, empresa: 'ambar' | 'roll' | null, valor: string, a_receber: string, pendencia: string | null = null) => ({
@@ -616,6 +616,10 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   await expect(page.getByRole('table', { name: 'Pagadores do grupo ÂMBAR' }).getByRole('row', { name: /Giardini — Antiga/ })).toContainText('Santander');
   await expect(page.locator('.config-cadastros')).not.toContainText(/\d{3}\.\d{3}\.\d{3}-\d{2}/); // CPF nunca inteiro
   await expect(page.getByLabel('Responsável padrão das despesas novas')).toHaveValue('conjunto');
+  // "Conta inativa" marcada numa edição desfeita não passa para a conta nova (travava a opção de conta padrão).
+  await page.getByRole('table', { name: 'Pagadores do grupo ÂMBAR' }).getByRole('row', { name: /Giardini — Antiga/ }).click();
+  await page.getByRole('dialog').getByLabel(/^Conta inativa/).check();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
   await page.getByRole('button', { name: 'Nova conta' }).click();
   const form = page.getByRole('dialog', { name: 'Nova conta' });
   await expect(form.getByLabel('Grupo').locator('option')).toHaveText(['ÂMBAR', 'ROLL', 'ÂMBARXROLL (conta conjunta)']);
@@ -623,6 +627,7 @@ test('Repasses do Conjunto e contas pagadoras: só o Proprietário', async ({ pa
   await form.getByLabel('Grupo').selectOption('conjunta');
   await expect(form.getByLabel('Tipo de conta')).toHaveValue('empresarial');
   await expect(form.getByLabel('Tipo de conta')).toBeDisabled();
+  await expect(form.getByLabel('Conta padrão de novos pagamentos')).toBeEnabled();
   await form.getByRole('button', { name: 'Cancelar' }).click();
 
   await entrarDemo(page, 'gerente');
@@ -718,7 +723,7 @@ test('Vendas: por dia, semana e mês, com o recebido por meio', async ({ page })
   await expect(page.getByRole('heading', { name: 'Recebido por meio' })).toBeVisible();
   // Faturamento PDV (igual à Eyemobile) e receita líquida (sem a taxa de serviço): dois números, dois nomes.
   const totais = page.getByRole('region', { name: 'Totais do período' });
-  for (const k of ['Faturamento PDV', 'Receita líquida', 'Ticket médio por venda', 'Taxa de serviço']) await expect(totais.getByText(k, { exact: true })).toBeVisible();
+  for (const k of ['Faturamento PDV', 'Receita líquida', 'Ticket médio presencial', 'Taxa de serviço']) await expect(totais.getByText(k, { exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Faturamento PDV' })).toBeVisible();
   await expect(page.getByText(/Conferido com a Eyemobile/)).toBeVisible();
   await page.getByRole('group', { name: 'Agrupar por' }).getByRole('button', { name: 'Mês' }).click();

@@ -144,7 +144,7 @@ function Relatorio({ r }: { r: Extract<RelatorioVendas, { disponivel: true }> })
       <section class="indicadores" aria-label="Totais do período">
         <Indicador rotulo="Faturamento PDV" medio icone={<ShoppingBag aria-hidden="true" />} valor={moeda(t.faturamento_pdv)} rodape={<>{r.conferencia?.situacao === 'divergente' && <Situacao tom="atencao">Em conferência</Situacao>} {`Total da Eyemobile · ${plural(t.vendas, 'venda', 'vendas')}`}</>} />
         <Indicador rotulo="Receita líquida" medio icone={<Wallet aria-hidden="true" />} valor={moeda(t.receita_liquida)} rodape="Sem a taxa de serviço, menos devoluções" />
-        <Indicador rotulo="Ticket médio por venda" medio icone={<Receipt aria-hidden="true" />} valor={moeda(t.ticket_medio_venda)} rodape={`Por pagamento ${moeda(t.ticket_medio_pagamento)} · ${plural(t.pagamentos ?? 0, 'pagamento', 'pagamentos')}`} />
+        <Indicador rotulo="Ticket médio presencial" medio icone={<Receipt aria-hidden="true" />} valor={moeda(t.ticket_medio_venda)} rodape={`Por pagamento ${moeda(t.ticket_medio_pagamento)} · ${plural(t.pagamentos ?? 0, 'pagamento', 'pagamentos')}`} />
         <Indicador rotulo="Taxa de serviço" medio icone={<HandCoins aria-hidden="true" />} valor={moeda(t.taxa_servico)} rodape="Fora da receita (vai para a equipe)" />
         <Indicador rotulo="Descontos" medio icone={<Percent aria-hidden="true" />} valor={moeda(t.descontos)} rodape={`Devoluções ${moeda(t.devolucoes)} · ${plural(t.vendas_canceladas, 'cancelada', 'canceladas')}`} />
       </section>

@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { DEMO, entrarDemo, semRolagemHorizontal } from './apoio';
 
-test('Gerente não vê a aba Equipe', async ({ page }) => {
+test('Gerente não abre Equipe nem pelo endereço', async ({ page }) => {
   await entrarDemo(page, 'gerente');
   await page.goto(`${DEMO}/admin/financeiro?aba=equipe`);
   await expect(page.getByRole('tab', { name: /Movimentações/ })).toHaveAttribute('aria-selected', 'true');
@@ -34,8 +34,28 @@ for (const [nome, viewport] of [['computador', { width: 1366, height: 860 }], ['
     await page.getByRole('dialog').getByRole('button', { name: 'Comparar', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText(/diferença de R\$\s?2,00/);
     await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).last().click();
+    // Item em dúvida: dá para escolher e desfazer; sem escolher, a folha pede a confirmação.
+    await page.getByRole('button', { name: 'Ragù da comanda 40 é de Rita' }).click();
+    await expect(page.getByText(/contado para Rita/)).toBeVisible();
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+    await page.getByRole('button', { name: 'Levar para a folha' }).click();
+    const folha = page.getByRole('dialog', { name: 'Levar a comissão para a folha' });
+    const somar = folha.getByRole('button', { name: 'Somar à folha' });
+    await expect(somar).toBeDisabled();
+    await folha.getByLabel(/sem vendedor certo/).check();
+    await folha.getByLabel('Miguel').uncheck();
+    await expect(folha).toContainText(/Total na folha de .*50,00/);
+    await somar.click();
+    await expect(folha).toHaveCount(0);
+    // A mesma pessoa não entra duas vezes.
+    await page.getByRole('button', { name: 'Levar para a folha' }).click();
+    await expect(folha.getByLabel('Rita')).toBeDisabled();
+    await folha.getByRole('button', { name: 'Cancelar' }).click();
+    await page.getByRole('button', { name: /^Desfazer Comissão .* de Rita$/ }).click();
+    await page.getByRole('alertdialog').getByLabel('Motivo').fill('Lançada no teste');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Desfazer' }).click();
+    await expect(page.getByText('Desfeito: Lançada no teste').first()).toBeVisible();
     await semRolagemHorizontal(page);
-    await page.screenshot({ path: `test-results/comissoes-${nome}.png`, fullPage: true });
 
     await page.getByRole('button', { name: 'Consumo interno' }).click();
     await expect(page.getByText('Sem dono confirmado')).toBeVisible();

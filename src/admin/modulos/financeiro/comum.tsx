@@ -180,6 +180,9 @@ export const MOTIVO_REVISAO: Record<string, string> = {
   pode_ser_pagamento_registrado: 'Pode ser de um pagamento já lançado',
   pagamento_dividido: 'Paga em mais de uma forma: falta o valor de cada uma',
   movimentacao_nao_despesa: 'Troco, aporte, retirada ou transferência (não é despesa)',
+  // 30/12: quem recebeu foi a própria empresa.
+  transferencia_entre_contas_proprias: 'Transferência entre contas da empresa',
+  entrada_na_empresa: 'Dinheiro que entrou na empresa, não é despesa',
   corrigido: 'Corrigido no painel',
   // 31/10: valor em dinheiro na legenda diferente do lido; nada foi lançado e corrigir o valor tira o motivo.
   valor_diverge_da_legenda: 'O valor da legenda não bate com o documento',

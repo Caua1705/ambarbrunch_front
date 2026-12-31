@@ -2,7 +2,7 @@
 // com UM filtro de período para tudo. Pendências não moram aqui: ficam no sino do topo (layout/avisos.ts).
 //
 // Fontes (todas oficiais do backend; nada é recalculado aqui):
-//  - Faturamento PDV e ticket médio por venda: GET /financeiro/relatorios/vendas (view v_vendas_dia — a venda da
+//  - Faturamento PDV: GET /financeiro/relatorios/vendas (view v_vendas_dia — a venda da
 //    Eyemobile, uma vez só; o repasse da Stone é recebimento, não receita). Faturamento PDV é o MESMO total da Eyemobile
 //    (com a taxa de serviço); a receita líquida (sem a taxa) aparece com esse nome, nunca como se fossem o mesmo número
 //    (divergência de 14/11/2026: Eyemobile R$ 1.318,90 × "Receita" R$ 1.199,00 = taxa de serviço de 10%).
@@ -24,8 +24,9 @@
 //  - Produtos mais vendidos: GET /estoque/analises/produtos?consolidado=true — Eyemobile (presencial) + itens do Rapidex
 //    (delivery e retirada), só vendas que faturam. 0056: o produto do Rapidex vinculado ao produto interno (Financeiro →
 //    Produtos do Rapidex) soma numa linha só; sem vínculo, cada um fica com a sua fonte (nome parecido nunca junta). Sem eles, as vendas por forma de pagamento do próprio relatório de vendas.
-//  - Receitas: faturamento (Presencial + Delivery, com as taxas) + outras receitas pela competência (as mesmas da DRE). Ticket médio
-//    continua comercial (relatório de vendas).
+//  - Receitas: faturamento (Presencial + Delivery, com as taxas) + outras receitas pela competência (as mesmas da DRE).
+//  - Ticket médio (31/12/2026): faturamento ÷ vendas, Presencial + Delivery, sem outras receitas; vem do mesmo painel. Antes
+//    era só o Presencial e não batia com a Júlia e a Muse (dezembro: 83,73 × 81,97).
 //
 // Estados: sem a loja do PDV ligada, o backend responde `disponivel: false` e a tela mostra "—", nunca zero, sem faixa de
 // aviso. Falha de API é outra coisa: fica no próprio indicador ou cartão, com "Tentar de novo", e nunca vira "sem vendas".
@@ -122,7 +123,6 @@ function Executiva({ produtos }: { produtos: boolean }) {
   const agrupar = agrupamento(janela.de, janela.ate);
 
   const vendas = useConsulta(`financeiro/relatorios/vendas:${p.de}:${p.ate}`, () => financeiro.vendas(p.de, p.ate, 'dia'));
-  const vendasAnt = useConsulta(`financeiro/relatorios/vendas:${ant.de}:${ant.ate}`, () => financeiro.vendas(ant.de, ant.ate, 'dia'));
   // 18/12/2026: receitas, despesas, resultado, gráfico e categorias saem de UMA chamada (financeiro/regimes.py), no
   // pago por competência. O painel não soma nem recalcula nada.
   const painel = useConsulta(
@@ -137,7 +137,6 @@ function Executiva({ produtos }: { produtos: boolean }) {
   const maisVendidos = useConsulta(produtos ? `estoque/analises/produtos:consolidado:${p.de}:${p.ate}` : null, () => estoque.produtos(p.de, p.ate, 'quantidade', true));
 
   const v = vendas.dados?.disponivel ? vendas.dados : null;
-  const va = vendasAnt.dados?.disponivel ? vendasAnt.dados : null;
   const divergentes = v?.conferencia?.situacao === 'divergente' ? v.conferencia.dias_divergentes : [];
   const emConferencia = divergentes.length > 0 ? <Situacao tom="atencao">Em conferência</Situacao> : null;
   const [verConferencia, setVerConferencia] = useState(false);
@@ -146,6 +145,9 @@ function Executiva({ produtos }: { produtos: boolean }) {
   const rec = fin?.receitas;
   const desp = fin?.despesas;
   const res = fin?.resultado;
+  // Backend anterior a 31/12 não manda o ticket: cai no do relatório de vendas (só Presencial).
+  const ticket = rec && 'ticket_medio' in rec ? rec.ticket_medio : v?.totais.ticket_medio_venda;
+  const aPagar = fin?.a_pagar_do_periodo && num(fin.a_pagar_do_periodo.valor) ? fin.a_pagar_do_periodo : null;
   // Só cai para "formas de pagamento" quando não há análise por produto. Erro de API aparece no cartão, com nova tentativa.
   const semProdutos = !produtos || maisVendidos.erro?.tipo === 'nao_implantado' || (maisVendidos.dados?.length === 0 && !!v?.por_meio.length);
   const linkResultado = mes ? `/admin/financeiro?aba=relatorios&relatorio=resultado&mes=${mes}` : '/admin/financeiro?aba=relatorios&relatorio=resultado';
@@ -230,16 +232,26 @@ function Executiva({ produtos }: { produtos: boolean }) {
           valor={res && res.valor !== null ? <span class={num(res.valor)! < 0 ? 'negativo' : 'positivo'}>{moeda(res.valor)}</span> : '—'}
           rodape={
             painel.erro ? <FalhaIndicador consulta={painel} />
-            : res ? rodape(<VariacaoResultado atual={num(res.valor)} anterior={fin?.anterior && fin.anterior.resultado_tipo === res.tipo ? num(fin.anterior.resultado) : null} />)
+            : res ? rodape(aPagar && <span>Ainda há {moeda(aPagar.valor)} a pagar do período</span>, <VariacaoResultado atual={num(res.valor)} anterior={fin?.anterior && fin.anterior.resultado_tipo === res.tipo ? num(fin.anterior.resultado) : null} />)
             : null
           }
           href={painel.erro ? undefined : linkResultado}
         />
         <Indicador
           rotulo="Ticket médio por venda"
-          carregando={vendas.carregando}
-          valor={v && v.totais.ticket_medio_venda != null ? moeda(v.totais.ticket_medio_venda) : '—'}
-          rodape={vendas.erro ? <FalhaIndicador consulta={vendas} /> : !v ? SEM_VENDAS : v.totais.vendas ? rodape(emConferencia, variacao(num(v.totais.ticket_medio_venda), va ? num(va.totais.ticket_medio_venda) : null)) : 'Nenhuma venda no período'}
+          carregando={painel.carregando}
+          valor={ticket != null ? moeda(ticket) : '—'}
+          rodape={
+            painel.erro ? <FalhaIndicador consulta={painel} />
+            : rec && !rec.disponivel ? SEM_VENDAS
+            : rec && !rec.vendas ? 'Nenhuma venda no período'
+            : rec ? rodape(
+                emConferencia,
+                rec.ticket_presencial != null && rec.ticket_delivery != null ? <span>Presencial {moeda(rec.ticket_presencial)} · Delivery {moeda(rec.ticket_delivery)}</span> : null,
+                variacao(num(ticket), fin?.anterior ? num(fin.anterior.ticket_medio) : null),
+              )
+            : null
+          }
         />
       </section>
 

@@ -275,3 +275,53 @@ test('B1: comprovante com conta aberta parecida não vira despesa paga nova sem 
   await registrar.getByRole('button', { name: 'Registrar como despesa' }).click();
   await expect(page.getByText('Despesa paga registrada a partir do documento.')).toBeVisible();
 });
+
+test('dinheiro da própria empresa: diz que não é despesa, leva ao lugar certo e descarta com motivo', async ({ page }) => {
+  await entrarDemo(page, 'admin');
+  let motivos = ['entrada_na_empresa'];
+  const enviados: unknown[] = [];
+  const doc = () => ({ id: 'aaaaaaaa-0000-4000-8000-000000000009', tipo_documento: 'comprovante_pagamento', legenda: 'pix fictício', autor_nome: null, extraido: { valor: '50.00', recebedor_nome: 'Empresa Fictícia' }, motivos, candidatas: [], arquivo_id: null, criado_em: new Date().toISOString() });
+  await page.route('**/admin/api/financeiro/revisao?*', (r) => r.fulfill({ json: { documentos: { itens: [doc()], total: 1 }, despesas: { itens: [], total: 0 } } }));
+  await page.route('**/admin/api/financeiro/revisao/documentos/**', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: doc() });
+    enviados.push(r.request().postDataJSON());
+    return r.fulfill({ json: { ok: true } });
+  });
+  await abrirRevisao(page);
+  let gaveta = await abrirDocumento(page, /Empresa Fictícia/);
+  await expect(gaveta.getByText('Dinheiro que entrou na empresa, não é despesa')).toBeVisible();
+  await expect(gaveta.getByRole('link', { name: 'Aportes' })).toHaveAttribute('href', '/admin/financeiro?vista=aportes');
+  await expect(gaveta.getByRole('link', { name: 'Repasses' })).toHaveAttribute('href', '/admin/financeiro?aba=repasses');
+
+  motivos = ['transferencia_entre_contas_proprias'];
+  await abrirRevisao(page);
+  gaveta = await abrirDocumento(page, /Empresa Fictícia/);
+  await expect(gaveta.getByText('Transferência entre contas da empresa')).toBeVisible();
+  await expect(gaveta.getByRole('link', { name: 'Movimentações' })).toHaveAttribute('href', '/admin/financeiro');
+  await gaveta.getByRole('button', { name: 'Descartar' }).click();
+  await page.getByRole('alertdialog').getByLabel('Motivo').fill('Transferência entre contas');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Descartar' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  expect(enviados).toEqual([expect.objectContaining({ acao: 'descartar', motivo: 'Transferência entre contas' })]);
+});
+
+test('ressarcimento: se a busca das despesas falha, a tela diz isso em vez de "nenhuma despesa"', async ({ page }) => {
+  await entrarDemo(page, 'admin');
+  let falhar = true;
+  await page.route('**/admin/api/financeiro/**', (r) => (falhar && /ressarci/.test(r.request().url()) ? r.fulfill({ status: 503, json: { detail: 'Em manutenção.', codigo: 'indisponivel' } }) : r.fallback()));
+  // A demonstração não tem esta busca: a resposta boa também é simulada.
+  await page.route('**/admin/api/financeiro/ressarcimentos/candidatas*', (r) => (falhar ? r.fallback() : r.fulfill({ json: [] })));
+  // Fila simulada: os documentos da demonstração já foram resolvidos pelos testes acima.
+  const doc = { id: 'aaaaaaaa-0000-4000-8000-000000000010', tipo_documento: 'comprovante_pagamento', legenda: 'pix fictício', autor_nome: null, extraido: { valor: '50.00', recebedor_nome: 'Pessoa Fictícia' }, motivos: ['categoria_ausente'], candidatas: [], arquivo_id: null, criado_em: new Date().toISOString() };
+  await page.route('**/admin/api/financeiro/revisao?*', (r) => r.fulfill({ json: { documentos: { itens: [doc], total: 1 }, despesas: { itens: [], total: 0 } } }));
+  await page.route(`**/admin/api/financeiro/revisao/documentos/${doc.id}`, (r) => r.fulfill({ json: doc }));
+  await abrirRevisao(page);
+  const gaveta = await abrirDocumento(page, /Pessoa Fictícia/);
+  await gaveta.getByRole('button', { name: /É ressarcimento de uma despesa/ }).click();
+  await expect(gaveta.getByText(/As despesas não carregaram/)).toBeVisible();
+  await expect(gaveta.getByText(/Nenhuma despesa paga/)).toHaveCount(0);
+  falhar = false;
+  await gaveta.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(gaveta.getByText(/As despesas não carregaram/)).toHaveCount(0);
+  await expect(gaveta.getByText(/Nenhuma despesa paga/)).toBeVisible();
+});

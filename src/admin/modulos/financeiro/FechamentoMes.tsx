@@ -11,7 +11,7 @@ import { rotaPainel } from '../../lib/rotas';
 import { useConfirmacao } from '../../ui/camadas';
 import { Botao, Cartao, Situacao, Aviso } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
-import type { Fechamento } from '../../lib/tipos/financeiro';
+import type { Fechamento, LeituraFechamento } from '../../lib/tipos/financeiro';
 import { SeloQualidade, ESTADO_CONCILIACAO, atualizarFinanceiro, avisar, avisarFalha, temPermissao } from './comum';
 
 /** Pendência do fechamento → a tela que resolve (as do extrato abrem Configurações → Contas bancárias). */
@@ -19,6 +19,22 @@ function destinoPendencia(rota: string | null) {
   if (!rota) return null;
   if (rota.startsWith('/admin/financeiro/revisao')) return '/admin/financeiro?aba=pendencias';
   return rotaPainel(rota);
+}
+
+/** O que dá para afirmar do mês: lucro só quando está completo; antes disso, o resultado parcial e o que falta. */
+function Leitura({ l }: { l: LeituraFechamento }) {
+  return (
+    <Cartao titulo="O que dá para afirmar" acoes={<Situacao tom={l.situacao === 'completo' ? 'ok' : 'atencao'}>{l.situacao === 'completo' ? 'Completo' : 'Incompleto'}</Situacao>}>
+      <p>{l.texto}</p>
+      <dl class="definicoes">
+        {l.lucro_liquido !== null ? <><dt>Lucro líquido</dt><dd>{moeda(l.lucro_liquido)}</dd></> : <><dt>Resultado parcial</dt><dd>{l.resultado_ate_aqui === null ? 'Sem dados' : moeda(l.resultado_ate_aqui)}</dd></>}
+        <dt>Resultado da operação</dt><dd>{l.resultado_operacional === null ? 'Sem dados' : moeda(l.resultado_operacional)}</dd>
+        {l.fluxo_de_caixa && <><dt>Entrou menos saiu (caixa)</dt><dd>{l.fluxo_de_caixa.valor === null ? 'Sem dados' : moeda(l.fluxo_de_caixa.valor)}</dd></>}
+      </dl>
+      {l.falta.length > 0 && <><p><strong>Falta para fechar a conta</strong></p><ul class="fin-lista-simples">{l.falta.map((x) => <li key={x}>{x}</li>)}</ul></>}
+      {l.fora_dos_numeros.length > 0 && <p class="fraco">Fora destes números: {l.fora_dos_numeros.join('; ')}.</p>}
+    </Cartao>
+  );
 }
 
 export function FechamentoMes({ mes, contexto }: { mes: string; contexto: ContextoPainel }) {
@@ -97,6 +113,8 @@ export function FechamentoMes({ mes, contexto }: { mes: string; contexto: Contex
             </Cartao>
 
             <div class="pilha">
+              {x.mudou_depois_de_fechar && <Aviso tom="atencao">{x.mudou_depois_de_fechar.aviso} Fechado: {moeda(x.mudou_depois_de_fechar.resultado_fechado)}. Hoje: {moeda(x.mudou_depois_de_fechar.resultado_hoje)}.</Aviso>}
+              {x.leitura && <Leitura l={x.leitura} />}
               <Cartao titulo="Extrato bancário" descricao={ESTADO_CONCILIACAO[x.conciliacao.estado].rotulo} justo>
                 {x.conciliacao.contas.length ? (
                   <ul class="lista">

@@ -324,6 +324,7 @@ function Leitura({ x, cats }: { x: LeituraDocumento; cats: (c: string | null | u
 function DocumentoDetalhe({ doc, aoResolver, aoCorrigir, confirmar }: { doc: DocumentoRevisao; aoResolver: () => void; aoCorrigir: () => void; confirmar: (p: PedidoConfirmacao) => void }) {
   const nome = useNomeCategoria();
   const lancar = usePermissao('financeiro.lancar');
+  const societario = usePermissao('financeiro.ver_societario');
   const tipo = doc.tipo_documento;
   const podePagar = !NAO_PAGAM.includes(tipo);
   const unica = doc.candidatas.length === 1 && doc.candidatas[0].forca === 'forte';
@@ -377,6 +378,17 @@ function DocumentoDetalhe({ doc, aoResolver, aoCorrigir, confirmar }: { doc: Doc
         {doc.legenda && <p class="suave">“{doc.legenda}”</p>}
         {doc.motivos.includes('movimentacao_nao_despesa') && (
           <Aviso tom="info" icone={<Info aria-hidden="true" />}>A Júlia entendeu que isto é troco, aporte, retirada ou transferência: nada foi lançado. Se for uma despesa, registre abaixo; se não, descarte.</Aviso>
+        )}
+        {doc.motivos.includes('transferencia_entre_contas_proprias') && (
+          <Aviso tom="info" icone={<Info aria-hidden="true" />}>O dinheiro saiu de uma conta da empresa e entrou em outra: não é despesa, e nada foi lançado. Registre em <a class="link" href="/admin/financeiro">Movimentações</a>, no botão “Transferência entre contas”, e depois descarte este documento com o motivo.</Aviso>
+        )}
+        {doc.motivos.includes('entrada_na_empresa') && (
+          <Aviso tom="info" icone={<Info aria-hidden="true" />}>
+            Quem recebeu foi a própria empresa: não é despesa, e nada foi lançado.{' '}
+            {societario
+              ? <>Se foi aporte, registre em <a class="link" href="/admin/financeiro?vista=aportes">Aportes</a>; se foi pagamento entre as empresas, em <a class="link" href="/admin/financeiro?aba=repasses">Repasses</a>. Depois descarte este documento com o motivo.</>
+              : 'O Proprietário registra se foi aporte ou repasse. Depois, descarte este documento com o motivo.'}
+          </Aviso>
         )}
 
         <div class="pilha pilha--p fin-destaque" data-categoria-julia>

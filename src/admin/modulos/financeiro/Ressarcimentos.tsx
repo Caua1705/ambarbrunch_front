@@ -303,7 +303,9 @@ export function RessarcimentoDoDocumento({ doc, ocupado, setOcupado, aoResolver,
       </p>
       {!x.data && <Aviso tom="atencao" icone={<Info aria-hidden="true" />}>Sem a data do recebimento: use “Corrigir leitura” antes.</Aviso>}
       {erro && <Aviso tom="perigo" icone={<Info aria-hidden="true" />}>{erro.message}</Aviso>}
-      {candidatas.carregando ? <p class="fraco">Procurando despesas…</p> : (candidatas.dados ?? []).length === 0 ? (
+      {candidatas.carregando ? <p class="fraco">Procurando despesas…</p> : candidatas.erro && !candidatas.dados ? (
+        <Aviso tom="perigo" icone={<Info aria-hidden="true" />}>As despesas não carregaram. {candidatas.erro.message} <Botao tamanho="p" onClick={candidatas.recarregar}>Tentar de novo</Botao></Aviso>
+      ) : (candidatas.dados ?? []).length === 0 ? (
         <p class="fraco">Nenhuma despesa paga nos últimos 90 dias cabe {moeda(x.valor ?? null)}.</p>
       ) : (
         <div role="radiogroup" aria-label="Despesa ressarcida" class="pilha pilha--p">

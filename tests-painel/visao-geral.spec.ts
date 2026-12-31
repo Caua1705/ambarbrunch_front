@@ -1,5 +1,5 @@
 // Visão Geral (demonstração e respostas simuladas): os números na tela são os do backend (GET /relatorios/painel, no PAGO
-// por competência desde 18/12/2026: sem seletor de regime, sem parágrafos explicativos, sem "a pagar" no KPI), sem
+// por competência desde 18/12/2026: sem seletor de regime, sem parágrafos explicativos; 31/12: o Resultado diz quanto falta pagar), sem
 // loja ligada não há zero nem faixa de aviso, e falha de API aparece onde aconteceu, com nova tentativa. Não prova a
 // integração real com a Eyemobile.
 import { test, expect, type Page } from '@playwright/test';
@@ -17,7 +17,7 @@ async function semLoja(page: Page) {
   // O painel (financeiro/regimes) responde receita desconhecida: total e baldes nulos, nunca zero.
   await page.route('**/admin/api/financeiro/relatorios/painel*', async (r) => {
     const j = await (await r.fetch()).json();
-    j.receitas = { ...j.receitas, disponivel: false, total: null, faturamento: null, periodos: j.receitas.periodos?.map((b: { inicio: string }) => ({ inicio: b.inicio, valor: null })) };
+    j.receitas = { ...j.receitas, disponivel: false, total: null, faturamento: null, ticket_medio: null, ticket_presencial: null, periodos: j.receitas.periodos?.map((b: { inicio: string }) => ({ inicio: b.inicio, valor: null })) };
     j.resultado = { ...j.resultado, valor: null, tipo: j.regime === 'caixa' ? 'caixa' : 'indisponivel', rotulo: 'Resultado indisponível' };
     return r.fulfill({ json: j });
   });
@@ -27,14 +27,14 @@ test.beforeEach(async ({ page }) => {
   await entrarDemo(page, 'gerente');
 });
 
-test('receitas, despesas e resultado vêm do painel do backend (pago por competência); ticket do relatório de vendas', async ({ page }) => {
+test('receitas, despesas e resultado vêm do painel do backend (pago por competência); ticket também', async ({ page }) => {
   // "Este mês", o período padrão: do dia 1 até hoje (as outras consultas pedem o mês anterior e a janela do gráfico).
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
   const doPeriodo = (u: string) => u.includes(`de=${hoje.slice(0, 8)}01`) && u.includes(`ate=${hoje}`);
   const respostaVendas = page.waitForResponse((r) => /relatorios\/vendas\?/.test(r.url()) && doPeriodo(r.url()) && r.ok());
   const respostaPainel = page.waitForResponse((r) => /relatorios\/painel\?/.test(r.url()) && doPeriodo(r.url()) && r.ok());
   await page.goto(`${DEMO}/admin`);
-  const vendas = await (await respostaVendas).json();
+  await respostaVendas;
   const rPainel = await respostaPainel;
   const painel = await rPainel.json();
   // 18/12/2026: o pago por competência (visão gerencial), sem seletor de regime; o painel não calcula nada.
@@ -47,7 +47,7 @@ test('receitas, despesas e resultado vêm do painel do backend (pago por compet�
   await expect(kpi(page, 'Resultado').locator('.indicador__valor')).toHaveText(brl(painel.resultado.valor));
   expect(Number(painel.resultado.valor)).toBeCloseTo(Number(painel.receitas.total) - Number(painel.despesas.total), 2);
   for (const t of ['parcial', 'Parcial', 'CMV', 'tributos', 'taxas de cartão']) await expect(kpi(page, 'Resultado')).not.toContainText(t);
-  await expect(kpi(page, 'Ticket médio por venda').locator('.indicador__valor')).toHaveText(brl(vendas.totais.ticket_medio_venda));
+  await expect(kpi(page, 'Ticket médio por venda').locator('.indicador__valor')).toHaveText(brl(painel.receitas.ticket_medio));
   for (const t of ['Total da Eyemobile', 'sem a taxa de serviço', 'Pagas em', 'Não é lucro contábil', 'por pagamento', 'a pagar']) await expect(page.locator('.indicadores')).not.toContainText(t);
   // Sem o parágrafo explicativo embaixo dos KPIs.
   for (const t of ['até hoje (', 'Despesas do mês completo', 'fora da conta', 'Compras de estoque não entram']) await expect(page.locator('body')).not.toContainText(t);
@@ -159,23 +159,37 @@ test('erro do painel fica nos indicadores financeiros, não vira "sem vendas", e
   await expect(kpi(page, 'Despesas').locator('.indicador__falha')).toContainText('Fora do ar.');
   await expect(page.locator('a.indicador', { hasText: 'Receitas' })).toHaveCount(0);
   await expect(page.getByText('Sem vendas sincronizadas')).toHaveCount(0);
-  await expect(kpi(page, 'Ticket médio').locator('.indicador__falha')).toHaveCount(0);
+  await expect(kpi(page, 'Ticket médio').locator('.indicador__falha')).toContainText('Fora do ar.');
   falhar = false;
   await receita.getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(receita.locator('.indicador__falha')).toHaveCount(0);
   await expect(receita.locator('.indicador__valor')).toContainText('R$');
 });
 
-test('erro da API de vendas fica no ticket médio, com nova tentativa', async ({ page }) => {
-  let falhar = true;
-  await page.route('**/admin/api/financeiro/relatorios/vendas*', (r) => (falhar ? r.fulfill({ status: 500, json: { detail: 'erro' } }) : r.fallback()));
+test('ticket e resultado com os números de dezembro: Presencial + Delivery e o que falta pagar', async ({ page }) => {
+  await page.route('**/admin/api/financeiro/relatorios/painel*', async (r) => {
+    const j = await (await r.fetch()).json();
+    j.receitas = { ...j.receitas, total: '30145.33', faturamento: '28280.53', presencial: '26208.10', delivery: '2072.43', outras: '1864.80', vendas: 345, ticket_medio: '81.97', ticket_presencial: '83.73', ticket_delivery: '64.76' };
+    j.a_pagar_do_periodo = { qtd: 4, valor: '16368.60', vencido: '9.60' };
+    return r.fulfill({ json: j });
+  });
   await page.goto(`${DEMO}/admin`);
   const ticket = kpi(page, 'Ticket médio');
-  await expect(ticket.locator('.indicador__falha')).toContainText('O sistema teve um problema');
-  await expect(kpi(page, 'Despesas').locator('.indicador__falha')).toHaveCount(0);
-  falhar = false;
-  await ticket.getByRole('button', { name: 'Tentar de novo' }).click();
-  await expect(ticket.locator('.indicador__falha')).toHaveCount(0);
+  await expect(ticket.locator('.indicador__valor')).toHaveText(brl('81.97'));
+  await expect(ticket).toContainText('Presencial');
+  await expect(ticket).toContainText('83,73');
+  await expect(ticket).toContainText('64,76');
+  await expect(kpi(page, 'Resultado')).toContainText('16.368,60 a pagar do período');
+});
+
+test('backend anterior, sem o ticket no painel: usa o do relatório de vendas', async ({ page }) => {
+  await page.route('**/admin/api/financeiro/relatorios/painel*', async (r) => {
+    const j = await (await r.fetch()).json();
+    for (const k of ['ticket_medio', 'ticket_presencial', 'ticket_delivery']) delete j.receitas[k];
+    return r.fulfill({ json: j });
+  });
+  await page.goto(`${DEMO}/admin`);
+  await expect(kpi(page, 'Ticket médio').locator('.indicador__valor')).toContainText('R$');
 });
 
 test('erro nos produtos aparece no cartão, sem trocar de assunto para as formas de pagamento', async ({ page }) => {
@@ -198,6 +212,7 @@ test('período sem nenhum dado: estados vazios, não números inventados', async
   });
   await page.route('**/admin/api/financeiro/relatorios/painel*', async (r) => {
     const j = await (await r.fetch()).json();
+    j.receitas = { ...j.receitas, total: '0.00', faturamento: '0.00', presencial: '0.00', vendas: 0, ticket_medio: null, ticket_presencial: null, ticket_delivery: null };
     j.despesas = { ...j.despesas, total: '0.00', itens: [], periodos: j.despesas.periodos?.map((b: { inicio: string }) => ({ inicio: b.inicio, valor: '0.00' })) };
     return r.fulfill({ json: j });
   });

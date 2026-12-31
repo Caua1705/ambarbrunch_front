@@ -588,6 +588,15 @@ function Aportes({ de, ate, busca, confirmar, editar }: { de?: string; ate?: str
                 <div><span>Aportes</span><strong class="num">{itens.length}</strong></div>
                 <div><span>Total aportado</span><strong class="num">{moeda(total)}</strong></div>
               </div>
+              {!termo && (r.por_origem?.length ?? 0) > 0 && (
+                <ul class="lista" aria-label="Aportes por sócio e empresa">{r.por_origem!.map((o) => (
+                  <li key={`${o.origem_tipo}-${o.nome}`} class="lista__item">
+                    <span class="lista__texto"><strong>{o.origem_tipo === 'empresa' ? EMPRESA[o.nome as keyof typeof EMPRESA] ?? o.nome : o.nome}</strong>
+                      <span>{Number(o.a_devolver) > 0 ? `Falta devolver ${moeda(o.a_devolver)}` : 'Nada a devolver'}{Number(o.devolvido) > 0 ? ` · devolvido ${moeda(o.devolvido)}` : ''}</span></span>
+                    <span class="num">{moeda(o.aportado)}</span>
+                  </li>
+                ))}</ul>
+              )}
               <Tabela rotulo="Aportes do período" colunas={colunas} linhas={itens} chave={(a) => a.id} aoAbrir={editar}
                 ordemInicial={{ coluna: 'data', desc: true }}
                 vazio={<Vazio titulo="Nenhum aporte no período">Aportes entre as empresas entram pelo botão “+ Aporte”.</Vazio>} />

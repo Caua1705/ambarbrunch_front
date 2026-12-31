@@ -9,20 +9,23 @@
 // Ver cálculo (08/12): UMA tabela em ordem de data só com o que mexe no repasse (despesa com R$ 0,00 a receber fica fora
 // da lista, mas soma em "Despesas pagas"); rodapé com despesas pagas, aportes realizados, total desembolsado e total a
 // receber (este fecha com o cartão).
+// Aportes a devolver (30/12): os aportes com "gera valor a receber", com o que falta, o registro da devolução (parcial ou
+// integral), o histórico e o cancelamento com motivo. Devolução abate do mesmo saldo dos cartões. Só registro.
 // O painel não recalcula. Faturamento (PDV e Rapidex) não gera repasse.
 import { useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Plus } from 'lucide-preact';
 import { useConsulta } from '../../lib/consulta';
 import { financeiro } from '../../lib/api/financeiro';
-import { moeda, plural, dataCurta, hojeISO, inicioMes, fimMes, somarMeses } from '../../lib/formato';
+import { moeda, plural, dataCurta, dataHora, hojeISO, inicioMes, fimMes, somarMeses } from '../../lib/formato';
 import { Gaveta, type PedidoConfirmacao } from '../../ui/camadas';
 import { Botao, Cartao, Etiqueta } from '../../ui/base';
 import { Dados, Esqueleto, Vazio } from '../../ui/estados';
-import type { EmpresaPagadora, ItemRessarcimento, ListaAportes, SaldosEntreEmpresas } from '../../lib/tipos/financeiro';
+import { Tabela, type Coluna } from '../../ui/tabela';
+import type { Aporte, DevolucaoAporte, EmpresaPagadora, ItemRessarcimento, ListaAportes, SaldosEntreEmpresas } from '../../lib/tipos/financeiro';
 import { RESPONSAVEL, EMPRESA, atualizarFinanceiro, avisarFalha } from './comum';
 import { DetalheDespesa } from './DetalheDespesa';
-import { EMPRESAS, FormLancamento, type InicialLancamento } from './EntreEmpresas';
+import { EMPRESAS, FormDevolucao, FormLancamento, origemAporte, type InicialLancamento } from './EntreEmpresas';
 
 type Periodo = 'todo' | 'mes' | 'anterior' | 'personalizado';
 const pct = (v: string | number) => `${Math.round(Number(v) * 100)}%`;
@@ -103,6 +106,7 @@ export function Repasses({ confirmar }: { confirmar: (p: PedidoConfirmacao) => v
           }}
         </Dados>
       )}
+      {!invalido && <AportesADevolver q={q} confirmar={confirmar} />}
       <FormLancamento inicial={lancar} aoFechar={() => setLancar(null)} />
       <DetalheDespesa id={despesa} aoFechar={() => setDespesa(null)} confirmar={confirmar} />
     </>
@@ -131,6 +135,92 @@ function Pendencias({ r, abrir }: { r: SaldosEntreEmpresas; abrir: (id: string) 
         ))}
       </div>
     </Cartao>
+  );
+}
+
+const SITUACAO_APORTE: Record<string, { rotulo: string; tom: 'atencao' | 'info' | 'ok' }> = {
+  a_devolver: { rotulo: 'A devolver', tom: 'atencao' }, parcial: { rotulo: 'Devolvido em parte', tom: 'info' }, devolvido: { rotulo: 'Devolvido', tom: 'ok' },
+};
+
+/** Aportes que geram valor a receber (de empresa ou de sócio), pela data do aporte. Sem nenhum, o bloco não aparece. */
+function AportesADevolver({ q, confirmar }: { q: { de?: string; ate?: string }; confirmar: (p: PedidoConfirmacao) => void }) {
+  const lista = useConsulta(`financeiro/aportes?${JSON.stringify(q)}`, () => financeiro.aportes(q));
+  const [devolver, setDevolver] = useState<Aporte | null>(null);
+  const [historico, setHistorico] = useState<string | null>(null);
+  const aberto = lista.dados?.itens.find((a) => a.id === historico) ?? null;
+  const partes = (a: Aporte) => `${dataCurta(a.data, { ano: true })} · ${origemAporte(a)} → ${EMPRESA[a.destino_empresa]}`;
+  const situacao = (a: Aporte) => { const s = SITUACAO_APORTE[a.situacao]; return s ? <Etiqueta tom={s.tom}>{s.rotulo}</Etiqueta> : null; };
+  const acoes = (a: Aporte) => (
+    <span class="linha" style={{ gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+      {a.devolucoes.length > 0 && <Botao tamanho="p" variante="fantasma" aria-label={`Ver devoluções de ${a.descricao}`} onClick={() => setHistorico(a.id)}>Ver devoluções</Botao>}
+      {Number(a.saldo) > 0 && <Botao tamanho="p" aria-label={`Registrar devolução de ${a.descricao}`} onClick={() => setDevolver(a)}>Registrar devolução</Botao>}
+    </span>
+  );
+  const colunas: Coluna<Aporte>[] = [
+    { id: 'descricao', titulo: 'Aporte', celula: (a) => <><span class="principal-celula">{a.descricao}</span><span class="sub">{partes(a)}</span></> },
+    { id: 'valor', titulo: 'Valor', numero: true, celula: (a) => <span class="num">{moeda(a.valor)}</span> },
+    { id: 'devolvido', titulo: 'Devolvido', numero: true, celula: (a) => <span class="num">{moeda(a.devolvido)}</span> },
+    { id: 'saldo', titulo: 'Falta devolver', numero: true, celula: (a) => <span class="num forte">{moeda(a.saldo)}</span> },
+    { id: 'situacao', titulo: 'Situação', celula: situacao },
+    { id: 'acoes', titulo: '', celula: acoes },
+  ];
+  return (
+    <>
+      <Dados consulta={lista} recurso="Os aportes" compacto esqueleto={<></>}>
+        {(r: ListaAportes) => {
+          const itens = r.itens.filter((a) => a.reembolsavel && !a.cancelado_em);
+          if (!itens.length) return null;
+          return (
+            <Cartao justo titulo="Aportes a devolver" descricao={`Só registro: o painel não transfere dinheiro.${q.de || q.ate ? ' Aportes feitos no período escolhido.' : ''}`}>
+              <Tabela rotulo="Aportes a devolver" colunas={colunas} linhas={itens} chave={(a) => a.id}
+                movel={(a) => (
+                  <div class="pilha pilha--p">
+                    <span class="linha linha--entre"><strong>{a.descricao}</strong>{situacao(a)}</span>
+                    <span class="fraco">{partes(a)}</span>
+                    <span class="fraco">Aporte de {moeda(a.valor)} · devolvido {moeda(a.devolvido)} · <strong>falta {moeda(a.saldo)}</strong></span>
+                    {acoes(a)}
+                  </div>
+                )} />
+            </Cartao>
+          );
+        }}
+      </Dados>
+      <FormDevolucao aporte={devolver} aoFechar={() => setDevolver(null)} />
+      {aberto && <Devolucoes a={aberto} confirmar={confirmar} aoFechar={() => setHistorico(null)} />}
+    </>
+  );
+}
+
+/** Histórico das devoluções de um aporte. A cancelada continua na lista, riscada, sem abater. */
+function Devolucoes({ a, confirmar, aoFechar }: { a: Aporte; confirmar: (p: PedidoConfirmacao) => void; aoFechar: () => void }) {
+  const cancelar = (d: DevolucaoAporte) => confirmar({
+    titulo: `Cancelar a devolução de ${moeda(d.valor)}?`, texto: 'O valor volta a faltar devolver. Nenhum dinheiro é movimentado, e o registro fica no histórico como cancelado.', confirmar: 'Cancelar devolução', perigo: true,
+    motivo: { rotulo: 'Motivo' }, acao: async (m) => { await financeiro.cancelarDevolucao(d.id, m); atualizarFinanceiro(); }, sucesso: 'Devolução cancelada.',
+  });
+  return (
+    <Gaveta aberta aoFechar={aoFechar} titulo="Devoluções do aporte" subtitulo={a.descricao}>
+      <div class="pilha">
+        <div class="fin-valores">
+          <div><span>Aporte</span><strong class="num">{moeda(a.valor)}</strong></div>
+          <div><span>Devolvido</span><strong class="num">{moeda(a.devolvido)}</strong></div>
+          <div><span>Falta devolver</span><strong class="num">{moeda(a.saldo)}</strong></div>
+        </div>
+        <ul class="lista" aria-label="Histórico das devoluções">
+          {a.devolucoes.map((d) => (
+            <li key={d.id} class="lista__item">
+              <span class="lista__texto">
+                <strong style={d.cancelado_em ? { textDecoration: 'line-through' } : undefined}>{moeda(d.valor)} em {dataCurta(d.data, { ano: true })}</strong>
+                {d.descricao && <span>{d.descricao}</span>}
+                {(d.conta_origem || d.conta_destino) && <span class="fraco">{d.conta_origem?.apelido ?? 'Conta não informada'} → {d.conta_destino?.apelido ?? 'conta não informada'}</span>}
+                {d.arquivo_id && <span><ArquivoLink id={d.arquivo_id} /></span>}
+                {d.cancelado_em && <span class="fraco">Cancelada em {dataHora(d.cancelado_em)}{d.cancelado_motivo ? `: ${d.cancelado_motivo}` : ''}</span>}
+              </span>
+              {!d.cancelado_em && <Botao tamanho="p" variante="fantasma" aria-label={`Cancelar devolução de ${moeda(d.valor)}`} onClick={() => cancelar(d)}>Cancelar</Botao>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Gaveta>
   );
 }
 
